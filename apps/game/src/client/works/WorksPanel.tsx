@@ -37,7 +37,7 @@ import {
   type ProjectDef,
   type ProjectGroupId,
   type ProjectLock,
-} from "@gantt-quest/world";
+} from "@heylets/world";
 import { api } from "../api";
 import { DragPanel } from "../DragPanel";
 import { blurb, costLabel, label } from "../labels";

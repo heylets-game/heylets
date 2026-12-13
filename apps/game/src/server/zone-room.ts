@@ -40,13 +40,14 @@
 // written on the socket itself, which outlives the room's hibernation.
 
 import { DurableObject } from "cloudflare:workers";
-import { bestiaryMarks, boardingProblem, callVote, castVote, shipById, voteResult, EMOTE_MIN_MS, HARBOR_MAX_SAY, THROWABLE_KINDS, ZONE_CLIENT_ACTIONS, createZone, hiddenEnemies, loadZone, nextTick, stepZone, zoneAwaiting, zoneHero, zoneOptions, zoneUntimed, zoneView, validEmote, type SeaThingId, type Vote, type ZoneAction, type ZoneEvent, type ZoneState } from "@gantt-quest/world";
+import { renameOldIds, bestiaryMarks, boardingProblem, callVote, castVote, shipById, voteResult, EMOTE_MIN_MS, HARBOR_MAX_SAY, THROWABLE_KINDS, ZONE_CLIENT_ACTIONS, createZone, hiddenEnemies, loadZone, nextTick, stepZone, zoneAwaiting, zoneHero, zoneOptions, zoneUntimed, zoneView, validEmote, type FightRecord, type SeaThingId, type Vote, type ZoneAction, type ZoneEvent, type ZoneState } from "@heylets/world";
 import { consumablesOf, gainConsumables, kitStatements, spendConsumables, type Consumables } from "./consumables";
 import { returnLuck, takeLuck } from "./well";
-import { applyZoneGrant, crewFor, heroInitFor, refreshHarbor, wearShip, type Env } from "./db";
+import { applyZoneGrant, crewFor, heroInitFor, payGold, raiseIslandTier, refreshHarbor, wearShip, type Env } from "./db";
 import { isDev } from "./dev";
 import { clearNode, wearForLetGo } from "./atlas";
 import { bestiaryStatements, onePerAccount } from "./bestiary";
+import { fightStatements } from "./metrics";
 import { clearPresence, getZoneRow, letGoZone, saveZoneStatement, setPresence, zoneStatus } from "./zones";
 import { closeBack, sendTo, tellTrades } from "./walk-room";
 
@@ -70,6 +71,8 @@ interface Asked {
 }
 
 const isHex = (v: unknown): v is { q: number; r: number } => !!v && typeof v === "object" && Number.isInteger((v as { q: unknown }).q) && Number.isInteger((v as { r: unknown }).r);
+/** Whether a hero is on the map already: standing on it, or parked there while their player was gone (ZoneState.parked). */
+const onMap = (zone: ZoneState, id: string): boolean => zone.units.some((u) => u.id === id) || !!zone.parked?.some((u) => u.id === id);
 const text = (v: unknown): v is string => typeof v === "string" && v.length > 0 && v.length <= 64;
 const SURFACES = ["poison", "fire", "oil", "water", "ice", "slime"];
 
@@ -79,6 +82,12 @@ const SURFACES = ["poison", "fire", "oil", "water", "ice", "slime"];
  * Dev actions pass only on a development deployment.
  */
 export function zoneActionFrom(raw: unknown, by: string, dev: boolean): ZoneAction | null {
+  const action = actionFrom(raw, by, dev);
+  // Asked for out of a fight: the reducer refuses it if one has taken them in since (ZoneAction `calm`).
+  return action && (raw as { calm?: unknown } | null)?.calm === true ? { ...action, calm: true } : action;
+}
+
+function actionFrom(raw: unknown, by: string, dev: boolean): ZoneAction | null {
   const a = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   if (!ZONE_CLIENT_ACTIONS.has(a.type as ZoneAction["type"])) return null;
   const hex = (v: unknown) => (isHex(v) ? { q: v.q, r: v.r } : undefined);
@@ -86,8 +95,8 @@ export function zoneActionFrom(raw: unknown, by: string, dev: boolean): ZoneActi
   if (a.type === "dev") {
     const d = (a.dev && typeof a.dev === "object" ? a.dev : {}) as Record<string, unknown>;
     if (!dev) return null;
-    if (d.op === "spawn" && Array.isArray(d.kinds) && isHex(d.at)) return { type: "dev", by, dev: { op: "spawn", kinds: d.kinds.filter(text).slice(0, 6), at: hex(d.at)!, ...(Number.isFinite(d.level) ? { level: Number(d.level) } : {}) } };
-    if (d.op === "set_level" && text(d.unit) && Number.isFinite(d.level)) return { type: "dev", by, dev: { op: "set_level", unit: d.unit, level: Number(d.level) } };
+    if (d.op === "spawn" && Array.isArray(d.kinds) && isHex(d.at)) return { type: "dev", by, dev: { op: "spawn", kinds: d.kinds.filter(text).slice(0, 6), at: hex(d.at)!, ...(Number.isFinite(d.tier) ? { tier: Number(d.tier) } : {}) } };
+    if (d.op === "set_tier" && text(d.unit) && Number.isFinite(d.tier)) return { type: "dev", by, dev: { op: "set_tier", unit: d.unit, tier: Number(d.tier) } };
     if (d.op === "hero_levels" && Number.isFinite(d.level)) return { type: "dev", by, dev: { op: "hero_levels", level: Number(d.level) } };
     if (d.op === "paint" && Array.isArray(d.hexes) && (d.kind === null || SURFACES.includes(d.kind as string))) {
       return { type: "dev", by, dev: { op: "paint", kind: d.kind as never, hexes: d.hexes.filter(isHex).slice(0, 60).map((p) => hex(p)!) } };
@@ -104,6 +113,7 @@ export function zoneActionFrom(raw: unknown, by: string, dev: boolean): ZoneActi
     if (d.op === "undying") return { type: "dev", by, dev: { op: "undying", on: !!d.on } };
     if (d.op === "adrift" && text(d.kind) && Number.isFinite(d.x) && Number.isFinite(d.y)) return { type: "dev", by, dev: { op: "adrift", kind: d.kind as SeaThingId, x: Math.max(-12, Math.min(12, Number(d.x))), y: Math.max(-12, Math.min(16, Number(d.y))) } };
     if (d.op === "leak") return { type: "dev", by, dev: { op: "leak" } };
+    if (d.op === "through") return { type: "dev", by, dev: { op: "through" } };
     if (d.op === "stock") return { type: "dev", by, dev: { op: "stock", wood: Number(d.wood) || 9 } };
     if (d.op === "calm_sea") return { type: "dev", by, dev: { op: "calm_sea", on: !!d.on } };
     if (d.op === "trouble") return text(d.lead) ? { type: "dev", by, dev: { op: "trouble", lead: d.lead } } : null;
@@ -117,10 +127,17 @@ export function zoneActionFrom(raw: unknown, by: string, dev: boolean): ZoneActi
   }
   if (!text(a.unit)) return null;
   // `from`: where the hero has got to on a walk still being played, to call it off there (the reducer decides whether it may).
-  if (a.type === "move") return isHex(a.to) ? { type: "move", by, unit: a.unit, to: hex(a.to)!, ...(isHex(a.from) ? { from: hex(a.from)! } : {}) } : null;
+  if (a.type === "move") return isHex(a.to) ? { type: "move", by, unit: a.unit, to: hex(a.to)!, ...(isHex(a.from) ? { from: hex(a.from)! } : {}), ...(a.wary === true ? { wary: true } : {}) } : null;
   // `lean`: where in `at` it is aimed; the rules keep it inside that hex (leanWithin).
-  const lean = a.lean && typeof a.lean === "object" && Number.isFinite((a.lean as { q: unknown }).q) && Number.isFinite((a.lean as { r: unknown }).r) ? { q: Number((a.lean as { q: number }).q), r: Number((a.lean as { r: number }).r) } : undefined;
-  if (a.type === "use") return text(a.ability) ? { type: "use", by, unit: a.unit, ability: a.ability, target, at: hex(a.at), ...(lean ? { lean } : {}) } : null;
+  const leanOf = (raw: unknown) => (raw && typeof raw === "object" && Number.isFinite((raw as { q: unknown }).q) && Number.isFinite((raw as { r: unknown }).r) ? { q: Number((raw as { q: number }).q), r: Number((raw as { r: number }).r) } : undefined);
+  const lean = leanOf(a.lean);
+  // `hexes`: those laid one by one (a `placed` shape), a few at most; the rules check each.
+  const hexes = Array.isArray(a.hexes) && a.hexes.length > 0 && a.hexes.length <= 12 && a.hexes.every(isHex) ? a.hexes.map((p) => hex(p)!) : undefined;
+  // `leans`: where in each of `hexes` it was aimed, one each (null for none); kept only when there is one for each.
+  const leans = hexes && Array.isArray(a.leans) && a.leans.length === hexes.length ? a.leans.map((l) => leanOf(l) ?? null) : undefined;
+  // `targets`: which foe on each of `hexes`, by id, for foes picked one at a time; kept only when there is one for each.
+  const targets = hexes && Array.isArray(a.targets) && a.targets.length === hexes.length && a.targets.every(text) ? (a.targets as string[]) : undefined;
+  if (a.type === "use") return text(a.ability) ? { type: "use", by, unit: a.unit, ability: a.ability, target, at: hex(a.at), ...(lean ? { lean } : {}), ...(hexes ? { hexes } : {}), ...(leans ? { leans } : {}), ...(targets ? { targets } : {}) } : null;
   if (a.type === "common") return text(a.what) ? { type: "common", by, unit: a.unit, what: a.what as never, target, at: hex(a.at) } : null;
   // A voyage's stations: an aim in the ship's own frame (finite numbers, nothing more is asked of it here), or which way to put the helm.
   if (a.type === "harpoon") {
@@ -151,7 +168,7 @@ export function zoneActionFrom(raw: unknown, by: string, dev: boolean): ZoneActi
   }
   if (a.type === "unlock") return text(a.poi) ? { type: "unlock", by, unit: a.unit, poi: a.poi } : null;
   if (a.type === "forage") return text(a.poi) ? { type: "forage", by, unit: a.unit, poi: a.poi } : null;
-  if (a.type === "light") return { type: "light", by, unit: a.unit, ...(a.hand === "main" ? { hand: "main" as const } : {}) };
+  if (a.type === "light") return { type: "light", by, unit: a.unit };
   if (a.type === "stow") return { type: "stow", by, unit: a.unit };
   return { type: "end_turn", by, unit: a.unit };
 }
@@ -173,6 +190,8 @@ export class ZoneRoom extends DurableObject<Env> {
   /** On a zone the atlas made: whose chart and which node of it, and whether that node has been marked cleared from here. */
   /** A map made for the crew's chart: whose, for which node, and whether the chart (`told`) and, for a voyage, the ship's hull (`worn`) have been told how it ended. */
   private landfall: { crewId: string; node: string; told: boolean; worn: boolean } | null = null;
+  /** The crew whose map this is, if it is one (an atlas landfall, a delve): the combat metrics say whose fights they were. */
+  private crewId: string | null = null;
   private queue: Promise<unknown> = Promise.resolve();
   /** Whether each player here was last written down as fighting, so presence is only rewritten when it changes. */
   private fighting = new Map<string, boolean>();
@@ -200,8 +219,12 @@ export class ZoneRoom extends DurableObject<Env> {
     if (!zoneCode) throw new Error("zone room has no code");
     const row = await getZoneRow(this.env.DB, zoneCode);
     if (!row) throw new Error(`zone ${zoneCode} not found`);
-    // A saved zone is brought up to date: a cave gets a mouth, an enemy its abilities (loadZone).
-    this.zone = row.state_json ? loadZone(JSON.parse(row.state_json) as ZoneState) : createZone(row.code, row.seed, zoneOptions(JSON.parse(row.options_json)));
+    // A saved zone is brought up to date: a cave gets a mouth, an enemy its abilities (loadZone), and an id it was
+    // saved with that has since been renamed its new one (oldids.ts: one written by the build before, mid-release).
+    this.zone = row.state_json
+      ? loadZone(renameOldIds(JSON.parse(row.state_json) as ZoneState))
+      : createZone(row.code, row.seed, zoneOptions(renameOldIds(JSON.parse(row.options_json))));
+    this.crewId = row.crew_id;
     this.landfall = row.kind === "atlas" && row.crew_id && row.node ? { crewId: row.crew_id, node: row.node, told: row.status === "cleared", worn: row.status === "cleared" || row.status === "lost" } : null;
     if (code) await this.ctx.storage.put("code", code);
     return this.zone;
@@ -222,6 +245,16 @@ export class ZoneRoom extends DurableObject<Env> {
     return refused;
   }
 
+  /**
+   * A hero read again from their sheet as it is now (their gear, their level). In a fight the reducer leaves them as
+   * they were, unless `midFight` (the dev toolbox's slotsOnMap): then their class abilities and passives are read again.
+   */
+  private async resheet(playerId: string, midFight = false): Promise<void> {
+    await this.load();
+    const hero = await heroInitFor(this.env.DB, playerId);
+    if (hero) await this.apply({ type: "join", hero: zoneHero(hero, await consumablesOf(this.env.DB, playerId)), ...(midFight && { midFight }) });
+  }
+
   async fetch(request: Request): Promise<Response> {
     if (request.headers.get("Upgrade") !== "websocket") {
       // A trade changed: tell the player it concerns to look again, if they are here and connected.
@@ -233,6 +266,15 @@ export class ZoneRoom extends DurableObject<Env> {
         const ids = Array.isArray(body?.ids) ? body.ids.filter((id): id is string => typeof id === "string" && id.length <= 64).slice(0, 32) : [];
         const bench = new Set([...((await this.ctx.storage.get<string[]>("bench")) ?? []), ...ids]);
         await this.ctx.storage.put("bench", [...bench]);
+        return new Response(null, { status: 204 });
+      }
+      // A hero's sheet changed elsewhere (the dev toolbox set their level): each named hero here is read again.
+      if (url.pathname === "/sheet") {
+        const ids = url.searchParams.getAll("hero").slice(0, 32);
+        await this.serial(async () => {
+          const zone = await this.load().catch(() => null);
+          for (const id of ids) if (zone?.units.some((u) => u.id === id && u.side === "hero")) await this.resheet(id);
+        });
         return new Response(null, { status: 204 });
       }
       if (url.pathname !== "/trades") return new Response("expected websocket", { status: 426 });
@@ -254,8 +296,8 @@ export class ZoneRoom extends DurableObject<Env> {
       // The crew's ship carries so many (voyage/ships.ts): the player and their party come ashore whole, or not at
       // all, if that would be more. Back from a dropped connection, they are never turned away.
       if (ship) {
-        const arriving = [playerId, ...asked.filter((id) => !bench.has(id) || zone.units.some((u) => u.id === id))];
-        const full = boardingProblem(ship, zone.units, arriving);
+        const arriving = [playerId, ...asked.filter((id) => !bench.has(id) || onMap(zone, id))];
+        const full = boardingProblem(ship, [...zone.units, ...(zone.parked ?? [])], arriving);
         if (full) return full;
       }
       const refused = await this.walkOn(playerId, near, key);
@@ -263,7 +305,7 @@ export class ZoneRoom extends DurableObject<Env> {
       // The party comes on beside the hero the player went in as. One who cannot is left behind; the rest still come.
       // So is one a muster left behind, unless they are on the map already.
       for (const id of asked) {
-        if (bench.has(id) && !this.zone?.units.some((u) => u.id === id)) continue;
+        if (bench.has(id) && !onMap(zone, id)) continue;
         if (!(await this.walkOn(id, playerId, key))) party.push(id);
       }
       return null;
@@ -290,22 +332,21 @@ export class ZoneRoom extends DurableObject<Env> {
 
   async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
     if (typeof message !== "string" || message.length > 8000) return;
-    let msg: { type?: string; action?: unknown; n?: unknown; emote?: unknown; text?: unknown; as?: unknown; op?: unknown };
+    let msg: { type?: string; action?: unknown; n?: unknown; emote?: unknown; text?: unknown; as?: unknown; op?: unknown; midFight?: unknown };
     try {
       msg = JSON.parse(message);
     } catch {
       return;
     }
+    // From a tab still on the build before ids were renamed (oldids.ts).
+    msg.action = renameOldIds(msg.action);
     const seat = ws.deserializeAttachment() as Attachment;
     // Which hero of the party this is from: one of this connection's, else the player's own.
     const playerId = typeof msg.as === "string" && seat.party?.includes(msg.as) ? msg.as : seat.playerId;
     if (msg.type === "sheet") {
-      // Gear was changed in the bag: the hero is read again. In a fight the reducer leaves them as they were.
-      await this.serial(async () => {
-        await this.load();
-        const hero = await heroInitFor(this.env.DB, playerId);
-        if (hero) await this.apply({ type: "join", hero: zoneHero(hero, await consumablesOf(this.env.DB, playerId)) });
-      });
+      // Gear was changed in the bag: the hero is read again. In a fight the reducer leaves them as they were, unless
+      // the logbook asks for its slots mid-fight (the dev toolbox's slotsOnMap), which a development deployment allows.
+      await this.serial(() => this.resheet(playerId, msg.midFight === true && isDev(this.env)));
       return;
     }
     if (msg.type === "emote") return this.serial(() => this.emote(playerId, msg.emote));
@@ -391,11 +432,14 @@ export class ZoneRoom extends DurableObject<Env> {
     let prev = this.zone!;
     // Time out of a fight has gone by since the last thing done here (zone/clock.ts): it passes first.
     let passed: ZoneEvent[] = [];
+    // Fights ended along the way, for the combat metrics.
+    const fights: FightRecord[] = [];
     if (action.type !== "time") {
       const timed = stepZone(prev, { type: "time", now: Date.now() });
       if (timed.ok) {
         prev = timed.state;
         passed = timed.events;
+        fights.push(...timed.fights);
       }
     }
     if (pack) {
@@ -410,6 +454,10 @@ export class ZoneRoom extends DurableObject<Env> {
       console.error("zone-room:step-failed", { type: action.type, err: err instanceof Error ? err.message : String(err) });
       return "That could not be done.";
     }
+    // What it costs in gold is taken before anything else is written: if it cannot be paid, none of it happened.
+    const owed = res.ok ? res.owed : undefined;
+    const unpaid = owed ? await payGold(db, owed.heroId, owed.gold) : null;
+    if (unpaid) res = { ok: false, error: unpaid };
     if (!res.ok) {
       // Refused, but the count may have been wrong on screen (the pack held fewer than the map thought): put it right.
       if (prev !== this.zone) {
@@ -420,6 +468,7 @@ export class ZoneRoom extends DurableObject<Env> {
       return res.error;
     }
     const next = res.state;
+    fights.push(...res.fights);
     // A new turn, or turns timed or untimed again (DevOp "timer", "sandbox").
     if (zoneAwaiting(next) !== zoneAwaiting(prev) || zoneUntimed(next) !== zoneUntimed(prev)) await this.armTimer(next);
     // Out of a fight, the clock's next round.
@@ -448,15 +497,28 @@ export class ZoneRoom extends DurableObject<Env> {
       }
       await saveZoneStatement(db, next).run();
     }
+    // A landfall cleared: each hero active in clearing it (world zone/clearing.ts) has the island's tier as their own,
+    // if it is higher. Not a sea passage: that is no island.
+    if (res.cleared && this.landfall && !next.options.voyage) {
+      await raiseIslandTier(db, res.cleared.heroes, res.cleared.tier);
+      for (const id of res.cleared.heroes) news.add(id);
+    }
     // The bestiary: who has now faced what, and what went down in whose fight. A courtesy to the log book: nobody
     // waits on it to be told of the fight, and it is never a reason for one to fail. If it cannot be written (a
-    // database without migration 0069 yet), that is logged.
+    // database without migration 0070 yet), that is logged.
     const met = bestiaryMarks(prev, next, res.events);
     if (met.length > 0) {
       this.ctx.waitUntil(
         onePerAccount(db, met)
           .then((marks) => db.batch(bestiaryStatements(db, marks)))
           .catch((err) => console.warn("zone-room:bestiary-failed", { err: err instanceof Error ? err.message : String(err) })),
+      );
+    }
+    // The combat metrics: each fight that ended, all that was done in it. A courtesy, as the bestiary is: never a
+    // reason for the step to fail (a database without migration 0076 yet logs it).
+    if (fights.length > 0) {
+      this.ctx.waitUntil(
+        db.batch(fightStatements(db, fights, { crewId: this.crewId, environment: this.env.ENVIRONMENT })).catch((err) => console.warn("zone-room:metrics-failed", { err: err instanceof Error ? err.message : String(err) })),
       );
     }
     // A landfall cleared (nobody left to fight, nothing left to open) is cleared on the crew's chart: once, and

@@ -4,7 +4,7 @@
 // still wants watering.
 
 import { useEffect, useRef, type RefObject } from "react";
-import { growText, type Crop } from "@gantt-quest/world";
+import { growText, type Crop } from "@heylets/world";
 import type { WorldRenderer } from "./render/WorldRenderer";
 import { ThingIcon, resourceIcon } from "./thingIcons";
 import { uiZoom } from "./uiScale";

@@ -65,7 +65,7 @@ export function contentRoutes(app: GameApp): void {
 
   // Export is the bundle itself; import takes one back (from another environment) and checks every entry first.
   app.get("/api/admin/export", async (c) => {
-    c.header("Content-Disposition", 'attachment; filename="gantt-quest-content.json"');
+    c.header("Content-Disposition", 'attachment; filename="heylets-content.json"');
     return c.json(await contentBundle(c.env.DB));
   });
 

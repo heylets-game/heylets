@@ -6,7 +6,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
-import type { HarborPlayer } from "@gantt-quest/world";
+import type { HarborPlayer } from "@heylets/world";
 import type { Env } from "../src/server/db";
 import { pubLeaderboard, scoreStatements, type PubLeaderboard, type PubResult } from "../src/server/pub-scores";
 import { CREW_RULES, StakeTable } from "../src/server/stake-table";

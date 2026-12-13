@@ -16,7 +16,7 @@
 // round by (felling.ts), so what you see is what is paid.
 
 import * as THREE from "three";
-import { ANGLE_MAX, ANGLE_MIN, CHOP_GAP_MS, FELL_DEPTH, FELL_ROUND_MS, REGROW_MS, TREE_SLOTS, chopTree, cutAngle, freshCut, reachOf, type Chop, type Notch, type TreeCut, type TreeSize } from "@gantt-quest/world";
+import { ANGLE_MAX, ANGLE_MIN, CHOP_GAP_MS, FELL_DEPTH, FELL_ROUND_MS, REGROW_MS, TREE_SLOTS, chopTree, cutAngle, freshCut, reachOf, type Chop, type Notch, type TreeCut, type TreeSize } from "@heylets/world";
 import { audio } from "../audio/engine";
 import { soundName } from "../audio/names";
 import type { WorldMinigame } from "./WorldRenderer";

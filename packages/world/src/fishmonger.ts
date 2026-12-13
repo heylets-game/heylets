@@ -3,7 +3,7 @@
 // board (fishmarket.ts), sells bait and boats (fishing.ts, BAIT_SALE and BOAT_SALE) and rods (fishfight.ts, RODS) and, asked, says where they are biting
 // (fishingholes.ts, bestHole). He keeps out of the way of the shack's door, which is the one way to the water there.
 
-import type { HexPos } from "@gantt-quest/core";
+import type { HexPos } from "@heylets/core";
 import { FISH_WANTED_BONUS, QUAY_RATE } from "./fishmarket";
 import { HARBOR_GATHER } from "./harbor";
 

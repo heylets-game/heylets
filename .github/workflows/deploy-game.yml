@@ -28,6 +28,10 @@ on:
         type: choice
         options: [staging, production]
         default: staging
+      reset_staging_db:
+        description: "Staging only: empty the staging database first, so every migration runs from 0001 (after a renumbering, say). Its players and heroes are lost; the bookmark step can restore it."
+        type: boolean
+        default: false
   push:
     branches: [main]
     tags: ["game-v*"]
@@ -114,7 +118,7 @@ jobs:
           if grep -q "REPLACE_WITH_" wrangler.jsonc; then echo "::error::wrangler.jsonc still has a REPLACE_WITH_ placeholder"; exit 1; fi
 
       - name: Unit tests
-        run: pnpm --filter @gantt-quest/world --filter @gantt-quest/game test
+        run: pnpm --filter @heylets/world --filter @heylets/game test
         working-directory: .
 
       # A Time Travel bookmark from just before the migration, so the job log
@@ -124,6 +128,30 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: pnpm exec wrangler d1 time-travel info DB --env "$TARGET" || echo "::warning::could not read a bookmark"
+
+      # Staging only, and only when asked (reset_staging_db): drop every table, the migrations record included, so
+      # the step below builds the database again from 0001. For when staging ran migrations that were later
+      # renumbered or folded. Never production: the `if` and the script both check.
+      - name: Empty the staging database
+        if: needs.pick.outputs.target == 'staging' && inputs.reset_staging_db
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ "$TARGET" != "staging" ]; then echo "::error::only staging is ever emptied"; exit 1; fi
+          list() {
+            pnpm exec wrangler d1 execute DB --remote --env staging --json --command \
+              "SELECT type, name FROM sqlite_master WHERE type IN ('table','view') AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'" \
+              | jq -r '.[0].results[] | "DROP \(.type | ascii_upcase) IF EXISTS \"\(.name)\";"'
+          }
+          drops="$(list)"
+          echo "$drops"
+          if [ -n "$drops" ]; then
+            pnpm exec wrangler d1 execute DB --remote --env staging --command "PRAGMA defer_foreign_keys = true; $drops"
+          fi
+          left="$(list)"
+          if [ -n "$left" ]; then echo "::error::still there: $left"; exit 1; fi
+          echo "The staging database is empty."
 
       - name: Apply D1 migrations
         env:

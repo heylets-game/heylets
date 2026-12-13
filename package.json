@@ -1,13 +1,13 @@
 {
-  "name": "gantt-quest",
+  "name": "heylets",
   "version": "0.0.1",
   "private": true,
   "type": "module",
   "scripts": {
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
-    "dev": "pnpm --filter @gantt-quest/game dev",
-    "dev:game": "pnpm --filter @gantt-quest/game dev"
+    "dev": "pnpm --filter @heylets/game dev",
+    "dev:game": "pnpm --filter @heylets/game dev"
   },
   "devDependencies": {
     "@types/node": "^25.9.1"

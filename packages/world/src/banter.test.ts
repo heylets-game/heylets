@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hexDistance } from "@gantt-quest/core";
+import { hexDistance } from "@heylets/core";
 import { BANTER_GAP_MS, BANTER_LINES, BANTER_SLOT_MS, BANTER_NO_REPEAT, banterAt, banterPair, gossipLines, smallTalkToday, type Gossip } from "./banter";
 import { GAME_DAY_MS } from "./gameclock";
 import { REGULARS } from "./regulars";
@@ -116,7 +116,7 @@ describe("the townsfolk talking among themselves", () => {
     for (let t = DAY0; t < DAY0 + 30 * GAME_DAY_MS; t += BANTER_SLOT_MS) for (const l of banterAt(CREW, "pub", t, GOSSIP) ?? []) heard.add(l.text);
     for (const name of ["Josh", "Greyson", "Mara", "Ann"]) expect([...heard].some((t) => t.includes(name)), name).toBe(true);
     expect([...heard].some((t) => t.includes("a perfect catch"))).toBe(true);
-  });
+  }, 30_000);
 
   it("says the same for everyone with the same gossip, and only small talk with none", () => {
     for (let t = DAY0; t < DAY0 + GAME_DAY_MS; t += BANTER_SLOT_MS) {

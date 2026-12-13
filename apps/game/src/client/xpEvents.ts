@@ -1,6 +1,6 @@
 // A room's `xp` message, as the renderer's events: the sparkle over the hero, and the level-up flourish.
 
-import type { XpMessage } from "@gantt-quest/world";
+import type { XpMessage } from "@heylets/world";
 import type { SceneEvent } from "./render/WorldRenderer";
 
 export function xpEvents(m: XpMessage): SceneEvent[] {

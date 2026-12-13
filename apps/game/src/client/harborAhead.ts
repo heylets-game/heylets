@@ -1,7 +1,7 @@
 // Your own walks about the Harbor are shown at the click (useHarbor.ts), before the room has answered.
 // This is the part of that with no connection in it: holding an answer against what was shown.
 
-import type { HexPos } from "@gantt-quest/core";
+import type { HexPos } from "@heylets/core";
 
 const samePath = (a: HexPos[], b: HexPos[]) => a.length === b.length && a.every((p, i) => p.q === b[i].q && p.r === b[i].r);
 

@@ -5,18 +5,20 @@
 //
 // Fights are played on the map itself: enemies stand on their own hexes like the heroes do.
 
+import { FIGURE_SPEED, FLING_RISE, FLING_RUSH, KNOCK_RUSH, knockSeconds } from "./shoveTiming";
+import { makeWorldAnchors, placeAnchors, type AnchorSpec, type WorldAnchors } from "./fx/anchors";
 import * as THREE from "three";
 import { flamesIn, flickerFlame, torchFlame } from "./torchFlame";
 import { buildCaveDressing } from "./caveDressing";
 import { reportEnv } from "../ui/env";
 import { makeRenderer } from "./graphics";
-import { apothecaryWallTexture, galleyWallTexture, lapidaryWallTexture, panelTexture, smithyWallTexture, wallpaperTexture } from "./groundArt";
+import { apothecaryWallTexture, galleyWallTexture, chartmakerWallTexture, panelTexture, smithyWallTexture, wallpaperTexture } from "./groundArt";
 import { Ambience, type RoomLight, TILE_FILLET, TILE_RADIUS, TORCH_LIFT, dryPatch, hexTop, meadowAt, tallGrass, type BuildingGlow } from "./ambience";
 import "./camera.css";
-import { CAMERA_ICON, PINCH_PAN_SLACK, followIconSvg, pixelGlyphSvg, readFollow, writeFollow } from "./cameraFollow";
-import type { HexPos } from "@gantt-quest/core";
-import { hexDistance } from "@gantt-quest/core";
-import { lookStep, lookYaw, BASE_HEIGHT, HARBOR_HEART_AT, BIG_REACH, ENEMIES, HEX_DIRS, SEATS, onFloorPart, spanAt, squaredWalls, tileCost, WALL_FACE_HALF, WALL_ITEM_BOTTOM, WALL_ITEM_TOP, hexAt, reachable, tileAt, wallFace, wallFaces, wallOutline, wallSheets, type WallSheet, type Biome, type Clime, type Emote, type Outfit, type Poi, type Tile, type WorldMap, type FloorLook, type WallCut, type WallLook } from "@gantt-quest/world";
+import { MORE_ICON, PINCH_PAN_SLACK, followIconSvg, pixelGlyphSvg, readFollow, writeFollow } from "./cameraFollow";
+import type { HexPos } from "@heylets/core";
+import { hexDistance } from "@heylets/core";
+import { lookStep, lookYaw, BASE_HEIGHT, HARBOR_HEART_AT, BIG_REACH, ENEMIES, SUMMONS, HEX_DIRS, SEATS, onFloorPart, spanAt, squaredWalls, tileCost, WALL_FACE_HALF, WALL_ITEM_BOTTOM, WALL_ITEM_TOP, hexAt, reachable, tileAt, wallFace, wallFaces, wallOutline, wallSheets, type WallSheet, type Biome, type Clime, type Emote, type Outfit, type Poi, type Tile, type WorldMap, type FloorLook, type WallCut, type WallLook } from "@heylets/world";
 import { fancy, fancyGrass, inkLine } from "./fancy";
 import { NightLife } from "./nightlife";
 import { Storm } from "./storm";
@@ -28,7 +30,7 @@ import { FishingHoleMarks, type HoleMark } from "./fishingHoles";
 import { FlotsamMarks, type FlotsamMark } from "./flotsam";
 import { OVERLAY_LAYER, PostFx, type Air } from "./post";
 import { fishMount } from "./catchArt";
-import { FRAME, OUTLINE, SITTING_DROP, inflate, makeFigure, type Figure } from "./figures";
+import { FRAME, OUTLINE, SITTING_DROP, inflate, makeFigure, swingLands, type Figure } from "./figures";
 import { ownMove } from "../zone/ownMoves";
 import { POUNCE, dashTime, groundWave, leapAir, pounceAt, pounceLands, pounceOver, type MoveStage } from "./signatureMoves";
 import { HIDES, hidingMaterial } from "./silhouette";
@@ -70,7 +72,7 @@ import { bedsSig } from "./places/garden";
 import { SQRT3, UP, hexToWorld, placeOf, yawOf } from "./places/placing";
 import { buildHexGrid, disposeHexGrid } from "./hexGrid";
 import { nearWater, openEar, sounds } from "../audio/gameSounds";
-import type { AttackStyle, Fighter } from "../audio/names";
+import type { AttackStyle, Fighter, Outcome } from "../audio/names";
 import { PUFFS, footfalls, stepGround, worldToHex, type PuffLook } from "./footsteps";
 import { badgeTexture, badgesKey, bubbleTexture, markTexture, fxTexture, labelTexture, lookFor, plateFontsReady, plateKey, sleepZTexture, spriteKey, textTexture, type Badge, type FxKind, type PlateStats, type PlateTone } from "./sprites";
 
@@ -84,9 +86,16 @@ const SPELL_COLOR: Record<string, string> = {
   Waterbolt: "#38bdf8",
   "Lightning Strike": "#ffe98a",
   "Dark Bolt": "#b06cff",
+  "Sundering Curse": "#7fd4c8",
+  "Withering Curse": "#7fc24a",
+  "Evil Eye": "#7fc24a",
   Immolate: "#ff6a3c",
   "Frost Mote": "#bfeaff",
   "Icy Bomb": "#bfeaff",
+  // An Orbweaver's three spells: its own moves are played (signatureMoves.ts), so this is what sounds as they are cast.
+  "Arcane Bolt": "#a58bff",
+  "Venom Orb": "#9dff5a",
+  "Star Lance": "#cfc2ff",
 };
 const ARROW_ABILITIES = new Set(["Shot", "Volley"]);
 /** Thrown things: a rock lobbed in an arc, tumbling, that bursts into dust where it lands. */
@@ -102,12 +111,20 @@ const HEAVY_SWINGS = new Set([...SMASHES, "Cleave", "Eviscerate", "Stone Fist", 
 const QUAKES = new Set(["Slam", "Earthquake"]);
 /** How an attack travels, for its sound: the same split the effects above are drawn by. */
 const attackStyle = (ability: string): AttackStyle => (SPELL_COLOR[ability] ? "magic" : ARROW_ABILITIES.has(ability) || THROWN[ability] ? "ranged" : "melee");
+/**
+ * What an enemy's blow lays that lasts, for a move of its own that leads into it (SignatureMove `laysImage`): the hexes it lies on
+ * (as the fight told them: none on a miss, or where no hex could hold it), and how to show it, held out of sight till then (TacticsLayer.revealImage).
+ */
+export interface Laying {
+  hexes(): HexPos[];
+  reveal(): void;
+}
 const isBoss = (kind: string) => !!ENEMIES[kind]?.boss;
 /** Rank-and-file drawn a size up: the heavy hitters. */
-const isBig = (kind: string) => kind === "brute" || kind === "bear" || kind === "snow_bear" || kind === "ogre" || kind === "troll";
+const isBig = (kind: string) => kind === "brute" || kind === "dark_knight" || kind === "bear" || kind === "giant_wolverine" || kind === "snow_bear" || kind === "ogre" || kind === "troll" || kind === "shambler";
 /** How tall an enemy is drawn. The Pack Leader is half as big again as the wolves it leads, and a Great Bear half again a Cave Bear. */
 /** How big an enemy of a kind is drawn (a figure's size, setSize). */
-export const enemySize = (kind: string) => (kind === "spiderling" ? 0.75 : kind === "alpha" ? 2.1 : kind === "great_bear" ? 2.4 : kind === "guardian" ? 3.4 : kind === "kraken" ? 3 : kind === "kraken_arm" ? 2.3 : isBoss(kind) ? 1.9 : isBig(kind) ? 1.6 : 1.4);
+export const enemySize = (kind: string) => (kind === "spiderling" ? 0.75 : kind === "giant_tarantula" || kind === "orbweaver" || kind === "grave_hulk" ? 1.9 : kind === "sea_imp" ? 1.4 : kind === "specter" ? 1.75 : kind === "pack_leader" ? 2.1 : kind === "great_bear" ? 2.4 : kind === "guardian" ? 3.4 : kind === "kraken" ? 3 : kind === "sea_monster" ? 2.2 : kind === "kraken_arm" ? 2.3 : isBoss(kind) ? 1.9 : isBig(kind) ? 1.6 : 1.4);
 
 /** Seconds between one pickup told over a hero's head and the next. */
 const PICKUP_GAP = 0.55;
@@ -153,7 +170,7 @@ export interface RenderState {
   lampOff?: boolean;
   /** With `lampOff`: a room kept dim for the mood of it, each small light a pool with dark between (the apothecary's shop). */
   gloom?: boolean;
-  /** How a room's walls are dressed inside: the pub's oak and plaster, the smithy's stone and sooted timber, the apothecary's green wainscot and paper, the galley's oxblood boards, tiles and limewash, the Lapidary's slate-blue boards and stencilled plaster. The pub's is the default for the pub; other rooms have bare walls without it. */
+  /** How a room's walls are dressed inside: the pub's oak and plaster, the smithy's stone and sooted timber, the apothecary's green wainscot and paper, the galley's oxblood boards, tiles and limewash, the Chartmaker's slate-blue boards and stencilled plaster. The pub's is the default for the pub; other rooms have bare walls without it. */
   walls?: WallDressing | FinishWalls;
   /** What a room's floor is laid with: boards (the default), flagstones (the smithy), or a hut's own finish from Nell's stall. Changing it relays the floor. */
   floor?: FloorDressing;
@@ -192,8 +209,8 @@ export interface RenderState {
 }
 
 /** The ways a room's walls can be dressed inside (see RenderState.walls). */
-export type WallDressing = "pub" | "smithy" | "apothecary" | "galley" | "lapidary";
-const WALL_DRESSINGS: Record<WallDressing, () => THREE.CanvasTexture> = { pub: panelTexture, smithy: smithyWallTexture, apothecary: apothecaryWallTexture, galley: galleyWallTexture, lapidary: lapidaryWallTexture };
+export type WallDressing = "pub" | "smithy" | "apothecary" | "galley" | "chartmaker";
+const WALL_DRESSINGS: Record<WallDressing, () => THREE.CanvasTexture> = { pub: panelTexture, smithy: smithyWallTexture, apothecary: apothecaryWallTexture, galley: galleyWallTexture, chartmaker: chartmakerWallTexture };
 /** A hut's walls papered with one of Nell's finishes (packages/world/src/finishes.ts): its id, and how it is painted. */
 export interface FinishWalls {
   id: string;
@@ -260,6 +277,8 @@ export interface RenderHero {
   shield?: number;
   /** Knocked down in a fight: drawn lying where they fell. */
   down?: boolean;
+  /** Gone for good when it falls (a creature called into a fight), not lying there to be got up: no mark that it is down. */
+  fleeting?: boolean;
   /** Knocked flat (Prone) but still in the fight: lying, not dimmed. */
   prone?: boolean;
   /** Unseen (Sneak): drawn thinned out. */
@@ -449,17 +468,17 @@ const COMBAT_LIFT = 0.15;
 /** Camera distance per unit of zoom, kept from when the tilt was fixed. */
 const CAMERA_REACH = Math.hypot(0.72, 0.78);
 const PLAYER_COLORS = ["#ffd23f", "#5ce1e6", "#ff7ab6", "#9dff6b"];
-const BIOME_COLOR: Record<string, string> = { plains: "#7cb856", forest: "#4c9a52", hills: "#a39672", water: "#3f86dc", dock: "#9a7748", cobble: "#6f7279", mud: "#5f5140", rampart: "#6c6f55", floor: "#b08a5c", wall: "#6e5a48", cave: "#4a4552", rock: "#2a2730", gate: "#4a4552", fog: "#2b3140", sand: "#e2d09a", paved: "#8b8f98" };
+const BIOME_COLOR: Record<string, string> = { plains: "#7cb856", forest: "#4c9a52", undergrowth: "#4a8a42", hills: "#a39672", water: "#3f86dc", dock: "#9a7748", cobble: "#6f7279", mud: "#5f5140", rampart: "#6c6f55", floor: "#b08a5c", wall: "#6e5a48", cave: "#4a4552", rock: "#2a2730", gate: "#4a4552", fog: "#2b3140", sand: "#e2d09a", paved: "#8b8f98" };
 /**
  * How the ground is painted in each climate that is not the greenwood (Tile.clime): the same kinds of ground,
  * in that climate's own colours. Snowfields and blue ice in the frost; sand, scrub and red rock in the dunes;
  * moss, mud and dark water in the mire; cinders and black rock in the ashlands.
  */
 const CLIME_COLOR: Record<Exclude<Clime, "greenwood">, Partial<Record<Biome, string>>> = {
-  frost: { plains: "#e6edf4", forest: "#cfdbe6", hills: "#a3afbf", sand: "#b9dcec", water: "#2b5a8a", rock: "#8793a4", paved: "#9aa6b8" },
-  dunes: { plains: "#d9aa66", forest: "#c2965a", hills: "#ad5c38", sand: "#ead29a", water: "#2f9ea4", rock: "#874830", paved: "#cdab7c" },
-  mire: { plains: "#586a3a", forest: "#3f5238", hills: "#625d4c", sand: "#66553a", water: "#3b5a44", rock: "#3a372e", paved: "#69725f" },
-  ash: { plains: "#58525d", forest: "#443d46", hills: "#36303a", sand: "#29232b", water: "#3b3340", rock: "#221e26", paved: "#4d4751" },
+  frost: { plains: "#e6edf4", forest: "#cfdbe6", undergrowth: "#cfdbe6", hills: "#a3afbf", sand: "#b9dcec", water: "#2b5a8a", rock: "#8793a4", paved: "#9aa6b8" },
+  dunes: { plains: "#d9aa66", forest: "#c2965a", undergrowth: "#c2965a", hills: "#ad5c38", sand: "#ead29a", water: "#2f9ea4", rock: "#874830", paved: "#cdab7c" },
+  mire: { plains: "#586a3a", forest: "#3f5238", undergrowth: "#3f5238", hills: "#625d4c", sand: "#66553a", water: "#3b5a44", rock: "#3a372e", paved: "#69725f" },
+  ash: { plains: "#58525d", forest: "#443d46", undergrowth: "#443d46", hills: "#36303a", sand: "#29232b", water: "#3b3340", rock: "#221e26", paved: "#4d4751" },
 };
 /** The ashlands' lowest ground is molten: far brighter than anything lit can be, so it glows where there is glow to be had. */
 const MOLTEN = new THREE.Color(1.5, 0.4, 0.07);
@@ -481,7 +500,7 @@ const groundKind = (t: Tile): number => {
   if (!t.clime) return GROUND_KIND[t.biome] ?? 0;
   if (t.biome === "water") return 0;
   if (t.clime === "ash" && t.biome === "sand" && t.h < MOLTEN_BELOW) return 0;
-  return t.clime === "mire" && (t.biome === "plains" || t.biome === "forest") ? 2 : 3;
+  return t.clime === "mire" && (t.biome === "plains" || t.biome === "forest" || t.biome === "undergrowth") ? 2 : 3;
 };
 /** How the water of a climate is told to the shader (see water.ts): 0 the sea as it is, 1 cold, 2 dark and still, 3 clear and green. */
 const WATER_KIND: Partial<Record<Clime, number>> = { frost: 1, mire: 2, dunes: 3 };
@@ -492,7 +511,7 @@ const DRAB = new THREE.Color("#5d6a5c");
 const PARCHED = new THREE.Color("#a59a5a");
 const DUSTY = new THREE.Color("#9a835a");
 /** The places that are buildings: inked round with a dark line, like the people, so a hero and the house behind them are drawn alike. */
-const BUILDINGS = new Set<Poi["kind"]>(["plot", "pub", "shop", "works", "lighthouse", "apothecary", "smithy", "galley", "lapidary", "fishing"]);
+const BUILDINGS = new Set<Poi["kind"]>(["plot", "pub", "shop", "works", "lighthouse", "apothecary", "smithy", "galley", "chartmaker", "fishing"]);
 /**
  * How thick a building's outline is, in world units: a hero's (a 0.12 edge on their 22-unit frame, drawn 1.5
  * tall), made heavier so a building's big plain walls and roofs read as inked from across the plaza.
@@ -635,7 +654,7 @@ const noise = (q: number, r: number, salt: number) => {
 const DUST_TRAIL = { every: 0.045, life: 0.45, color: "#c9b994" };
 
 /** How many hexes an enemy of this kind stands on (ENEMIES `size`): it is drawn in the middle of them all. */
-const hexesOf = (kind: string): number => ENEMIES[kind.split("|")[0]]?.size ?? 1;
+const hexesOf = (kind: string): number => ENEMIES[kind.split("|")[0]]?.size ?? SUMMONS[kind]?.size ?? 1;
 
 interface Unit {
   /** Wearing Phase Treads (shown): it leaves a faint afterimage trail as it walks. */
@@ -644,6 +663,8 @@ interface Unit {
   nextGhost?: number;
   /** How fast it walks, as a share of a hero's pace (see RenderHero.pace). */
   pace?: number;
+  /** A hurried walk (walkUnit `gait`): this many times its pace, leaving afterimages and dust as it goes, until its path is walked. */
+  hurry?: number;
   /** Knocked across the ground (a shove): moved this many times faster than a walk, without steps, until it arrives. */
   rush?: number;
   /** Its rush is a dash of its own through the air (dashUnit), not a knock: it throws up no dust. */
@@ -891,6 +912,9 @@ const UNSEEN_FADE = 0.4;
 /** A walker in Phase Treads leaves an afterimage this often (seconds), in this colour. */
 const PHASE_TRAIL_EVERY = 0.22;
 const PHASE_TRAIL_COLOR = "#b98cff";
+/** The faint afterimages a hurried walk (walkUnit `gait`) leaves, a dusty brown, and how often. */
+const HURRY_TRAIL_COLOR = "#a89a82";
+const HURRY_TRAIL_EVERY = 0.07;
 
 /** XP motes: gold and pale blue, like the XP bar lighting up. */
 const XP_MOTES = ["#ffd23f", "#ffe98a", "#bfe6ff", "#8fd3ff"];
@@ -1282,6 +1306,8 @@ export class WorldRenderer {
   /** Speech over units' heads, by unit id; kept apart from the unit so a change of gear does not cut it short. */
   private bubbles = new Map<string, Bubble>();
   private pending: { at: number; run: () => void }[] = [];
+  /** What is waiting for figures to get where they are going (whenThere): looked at every frame. */
+  private waiting: { there: () => boolean; then: () => void }[] = [];
 
   private state: RenderState | null = null;
   private reach = new Map<string, { cost: number; prev: string | null; pos: HexPos; way?: HexPos[] }>();
@@ -1341,6 +1367,13 @@ export class WorldRenderer {
   /** How high the last wall piece was aimed, for when the pointer is on top of a wall. */
   private wallY = 1.1;
   private rotateButtons: HTMLDivElement;
+  /**
+   * A place in the camera column for a view's own buttons (a map's combat log and emotes, on a phone), opened and
+   * folded with the camera's: a view draws into it (a React portal), and the column's look styles what is in it.
+   */
+  readonly rail: HTMLDivElement;
+  /** The same, for a view's buttons that stay out when the column is folded: just under its button (a map's magnifier, on a phone). */
+  readonly pinned: HTMLDivElement;
   /** The camera buttons in that column, hidden in a fight. */
   private turnButtons: HTMLButtonElement[] = [];
   /**
@@ -1467,28 +1500,33 @@ export class WorldRenderer {
     canvas.addEventListener("pointerleave", this.onPointerLeave);
     canvas.addEventListener("wheel", this.onWheel, { passive: false });
     canvas.addEventListener("contextmenu", this.onContextMenu);
+    document.addEventListener("visibilitychange", this.onHidden);
     if (!opts.backdrop && !this.resting) {
       addEventListener("keydown", this.onKeyDown);
       addEventListener("keyup", this.onKeyUp);
       addEventListener("blur", this.onBlur);
     }
 
-    // A touch screen's camera buttons at the right edge: follow your hero, and (on a battle map) the combat view, folded
-    // away behind a camera button that opens them under it. Two fingers turn and zoom the view, so there are no
-    // turning buttons; a computer has keys for all of it (Q E R F C V, listed in the menu's Keys) and shows none of
-    // this column (camera.css).
+    // A touch screen's (or a phone-sized window's) camera buttons: follow your hero, and (on a battle map) the combat
+    // view, folded away behind a button of three dots (in the top-left corner on a phone, half way down the right edge
+    // on a bigger touch screen) that opens them, with the view's own (`rail`).
+    // Two fingers turn and zoom the view, so there are no turning buttons; a computer has keys for all of it (Q E R F C
+    // V, listed in the menu's Keys) and shows none of this column on a wide screen (camera.css).
     this.rotateButtons = document.createElement("div");
     this.rotateButtons.className = "camera-rotate";
     const fold = document.createElement("button");
     fold.type = "button";
     fold.className = "camera-fold";
-    fold.title = "Camera";
-    fold.setAttribute("aria-label", "Camera");
+    fold.title = "More";
+    fold.setAttribute("aria-label", "More: the camera's buttons, and the view's own");
     fold.setAttribute("aria-expanded", "false");
-    fold.appendChild(pixelGlyphSvg(CAMERA_ICON, 22));
+    fold.appendChild(pixelGlyphSvg(MORE_ICON, 8));
     fold.addEventListener("click", () => fold.setAttribute("aria-expanded", String(this.rotateButtons.classList.toggle("open"))));
     this.rotateButtons.appendChild(fold);
     this.turnButtons.push(fold);
+    this.pinned = document.createElement("div");
+    this.pinned.className = "camera-pinned";
+    this.rotateButtons.appendChild(this.pinned);
     this.followButton = document.createElement("button");
     this.followButton.type = "button";
     this.followButton.className = "camera-follow";
@@ -1499,6 +1537,10 @@ export class WorldRenderer {
     this.showFollow();
     // And the combat view's, under Follow: there only on a battle map (see setCombat).
     this.rotateButtons.appendChild(cutawayButton(this.combat));
+    // And whatever the view puts in its rail, after the camera's own.
+    this.rail = document.createElement("div");
+    this.rail.className = "camera-rail";
+    this.rotateButtons.appendChild(this.rail);
     container.appendChild(this.rotateButtons);
     this.holdRing = document.createElement("div");
     this.holdRing.className = "hold-ring";
@@ -1666,6 +1708,8 @@ export class WorldRenderer {
   dispose() {
     this.gone = true;
     notShowing(this);
+    this.allThere();
+    document.removeEventListener("visibilitychange", this.onHidden);
     this.carried?.release();
     this.noWait();
     cancelAnimationFrame(this.raf);
@@ -2005,11 +2049,13 @@ export class WorldRenderer {
 
   /**
    * Walk a unit along these hexes, after whatever it is already walking. Any unit, not only a hero. A step
-   * onto a hex a level higher or lower than the one before is jumped, not walked (see leapUnit).
+   * onto a hex a level higher or lower than the one before is jumped, not walked (see leapUnit). `gait`: a hurried run
+   * (an ability's own: signatureMoves.ts gaitOf), `hurry` times as fast, its feet still stepping.
    */
-  walkUnit(id: string, path: HexPos[]) {
+  walkUnit(id: string, path: HexPos[], gait?: { hurry: number }) {
     const unit = this.units.get(id);
     if (!unit) return;
+    if (gait && path.length > 0) unit.hurry = gait.hurry;
     if (path.length > 0) this.fight.setOff(id);
     const map = this.state?.map;
     const level = (pos: HexPos) => (map ? (tileAt(map, pos)?.elev ?? 0) : 0);
@@ -2103,6 +2149,42 @@ export class WorldRenderer {
   }
 
   /**
+   * Whether this unit's figure has got to `at`: it is not still on its way there (walking, leaping, flung or dashing),
+   * nor under the water or going into a pit. One that has gone on past it, on a walk asked for after (client/zone/ahead.ts),
+   * has got there; so has one with no figure, or none to be seen.
+   */
+  isThere(id: string, at: HexPos): boolean {
+    const unit = this.units.get(id);
+    if (!unit || !unit.root.visible) return true;
+    if (unit.dive || (unit.sinkUntil ?? 0) > this.clock) return false;
+    // A walk's and a fling's points are where its body stands (bodyAt); a leap's, where its feet do (standAt).
+    const spots = [this.bodyAt(unit.kind, at), this.standAt(at)];
+    return !unit.path.some((p) => spots.some((s) => Math.hypot(p.x - s.x, p.z - s.z) < 0.05));
+  }
+
+  /**
+   * Run `then` once every one of these units' figures has got to its hex (isThere): at once if they all have. So
+   * whatever a fight plays next is not shown at a hex the figure has yet to reach. Nothing is drawn in a hidden tab,
+   * so there, and when the view is let go, it runs straight away.
+   */
+  whenThere(where: readonly { id: string; at: HexPos }[], then: () => void) {
+    const there = () => where.every((w) => this.isThere(w.id, w.at));
+    if (this.gone || document.hidden || there()) return then();
+    this.waiting.push({ there, then });
+  }
+
+  /** Everything waiting on figures (whenThere) goes on now. */
+  private allThere() {
+    const all = this.waiting;
+    this.waiting = [];
+    for (const w of all) w.then();
+  }
+
+  private onHidden = () => {
+    if (document.hidden) this.allThere();
+  };
+
+  /**
    * A walk that was shown before the server had made it (client/zone/ahead.ts) turned out shorter than shown, or
    * was refused: the unit's walk ends at this hex after all. Whatever it was to walk after that hex is dropped;
    * if it has already gone past (or was never bound for it), it turns round and walks straight back.
@@ -2135,16 +2217,47 @@ export class WorldRenderer {
    * A unit knocked from where it stands to another hex (a shove, a blow that throws it back): it is
    * flung there, not walked, and with `fall` lands on its back for a moment before getting up.
    */
-  knock(id: string, to: HexPos, fall = true) {
+  knock(id: string, to: HexPos | readonly HexPos[], fall = true) {
     const unit = this.units.get(id);
     if (!unit) return;
-    const dest = this.standAt(to);
-    // Knocked off a height: out over the edge first, then straight down to the ground below.
-    const drop = unit.root.position.y - dest.y;
-    unit.path = drop > 0.6 ? [new THREE.Vector3(dest.x, unit.root.position.y, dest.z), dest] : [dest];
-    unit.rush = 3.2;
+    // Driven over several hexes at once: one slide through them all, without a stop on any.
+    const hexes = Array.isArray(to) ? (to as readonly HexPos[]) : [to as HexPos];
+    if (hexes.length === 0) return;
+    const path: THREE.Vector3[] = [];
+    let y = unit.root.position.y;
+    let dropped = false;
+    for (const hex of hexes) {
+      const dest = this.standAt(hex);
+      // Knocked off a height: out over the edge first, then straight down to the ground below.
+      if (y - dest.y > 0.6) {
+        path.push(new THREE.Vector3(dest.x, y, dest.z));
+        dropped = true;
+      }
+      path.push(dest);
+      y = dest.y;
+    }
+    const last = path[path.length - 1];
+    const before = path.length > 1 ? path[path.length - 2] : unit.root.position;
+    unit.path = path;
+    unit.rush = KNOCK_RUSH;
     unit.bob = 0.22;
-    if (fall) this.knockDown(unit, dest.clone().sub(unit.root.position).setY(0), FLOORED_S + (drop > 0.6 ? 0.35 : 0));
+    if (fall) this.knockDown(unit, last.clone().sub(before).setY(0), FLOORED_S + (dropped ? 0.35 : 0) + knockSeconds(hexes.length - 1));
+  }
+
+  /**
+   * A unit thrown up into the air (Whirlwind): up high over where it was, across, and down on `to`, flat on its back
+   * for a moment once it lands.
+   */
+  fling(id: string, to: HexPos) {
+    const unit = this.units.get(id);
+    if (!unit) return;
+    const from = unit.root.position.clone();
+    const dest = this.standAt(to);
+    const top = Math.max(from.y, dest.y) + FLING_RISE;
+    unit.path = [new THREE.Vector3(from.x, top, from.z), new THREE.Vector3(dest.x, top, dest.z), dest];
+    unit.rush = FLING_RUSH;
+    unit.bob = 0.22;
+    this.knockDown(unit, dest.clone().sub(from).setY(0), FLOORED_S + 0.6);
   }
 
   /**
@@ -2231,6 +2344,8 @@ export class WorldRenderer {
   blinkUnit(id: string, to: HexPos) {
     const unit = this.units.get(id);
     if (!unit) return;
+    // One put out of sight for its blink (hideUnit) is seen again where it comes out.
+    if (this.hidden.delete(id)) unit.root.visible = true;
     this.fight.setOff(id);
     unit.path = [];
     unit.leaps?.clear();
@@ -2240,6 +2355,20 @@ export class WorldRenderer {
     const at = this.standAt(to).add(new THREE.Vector3(0, 0, 0.25));
     unit.root.position.copy(at);
     unit.goal.copy(at);
+  }
+
+  /** The units put out of sight for a blink (hideUnit), to be seen again when blinkUnit puts them down. */
+  private hidden = new Set<string>();
+
+  /**
+   * Put a unit out of sight for a blink that takes a moment (a Shadowstep, melted into shadow): call blinkUnit to bring
+   * it back where it comes out. Take any afterimages of it first, as they are copied from it as it stands.
+   */
+  hideUnit(id: string) {
+    const unit = this.units.get(id);
+    if (!unit || !unit.root.visible) return;
+    this.hidden.add(id);
+    unit.root.visible = false;
   }
 
   /**
@@ -2368,17 +2497,17 @@ export class WorldRenderer {
 
   /**
    * One blow or shot from one unit at another, named for its look and sound. `onImpact` runs as it lands (or flies
-   * wide). `color` tints a blow's slash (a critical one is gold whatever it is).
+   * wide). `color` tints a blow's slash (a critical one is gold whatever it is). `how`: how its roll came out, for its sound.
    */
-  blow(actorId: string, targetId: string, name: string, opts: { crit?: boolean; landed?: boolean; onImpact?: () => void; color?: string } = {}) {
+  blow(actorId: string, targetId: string, name: string, opts: { crit?: boolean; landed?: boolean; onImpact?: () => void; color?: string; how?: Outcome; lays?: Laying } = {}) {
     const style = attackStyle(name);
     this.attack(actorId, targetId, name, !!opts.crit, () => {
       if (opts.landed) {
-        sounds.impact(name, style, !!opts.crit, this.fighter(targetId), this.spot(targetId), this.fighter(actorId));
+        sounds.impact(name, style, !!opts.crit, this.fighter(targetId), this.spot(targetId), this.fighter(actorId), opts.how);
         this.recoil(targetId, actorId, opts.crit ? 0.6 : 0.38);
-      } else sounds.miss(name, style, this.spot(targetId));
+      } else sounds.miss(name, style, this.spot(targetId), opts.how);
       opts.onImpact?.();
-    }, !!opts.landed, opts.color);
+    }, !!opts.landed, opts.color, opts.lays);
   }
 
   /** A unit rocked back by a blow: knocked a little away from whoever dealt it (or just jolted), and settling back. */
@@ -2634,12 +2763,12 @@ export class WorldRenderer {
     if (unit && !unit.lying) unit.figure.guard();
   }
 
-  /** That shot or spell arriving: the sound of it landing on its target, or going wide. */
-  landed(targetId: string, name: string, hit: boolean, crit = false, fromId: string | null = null) {
+  /** That shot or spell arriving: the sound of it landing on its target, or going wide. `how`: how its roll came out, for its sound. */
+  landed(targetId: string, name: string, hit: boolean, crit = false, fromId: string | null = null, how?: Outcome) {
     if (hit) {
-      sounds.impact(name, attackStyle(name), crit, this.fighter(targetId), this.spot(targetId), fromId ? this.fighter(fromId) : undefined);
+      sounds.impact(name, attackStyle(name), crit, this.fighter(targetId), this.spot(targetId), fromId ? this.fighter(fromId) : undefined, how);
       this.recoil(targetId, fromId, crit ? 0.5 : 0.3);
-    } else sounds.miss(name, attackStyle(name), this.spot(targetId));
+    } else sounds.miss(name, attackStyle(name), this.spot(targetId), how);
   }
 
   /** Text rising off a unit: damage, healing, a condition's name. */
@@ -2662,7 +2791,7 @@ export class WorldRenderer {
    * A unit's own move thrown at a spot on the ground, not at anyone (a Cultist's Immolate, thrown at a hex): it turns
    * to the spot and plays it there, and `then` runs as it lands. Whoever it catches flinches as their hit is told.
    */
-  moveAt(actorId: string, ability: string, ground: THREE.Vector3, then: () => void) {
+  moveAt(actorId: string, ability: string, ground: THREE.Vector3, then: () => void, caught: readonly string[] = []) {
     const unit = this.units.get(actorId);
     const move = unit && ownMove(ability, unit);
     if (!unit || !move || unit.lying) return then();
@@ -2671,12 +2800,32 @@ export class WorldRenderer {
     sounds.attack(ability, attackStyle(ability), this.fighter(actorId), this.spot(actorId));
     // Nobody is jolted by it here: the stage's target is the thrower, and it has not landed on them.
     const stage = this.moveStage(actorId, actorId, ability, unit, dir, false);
-    move.play(stage, { figure: unit.figure, hitAt: ground.clone().setY(ground.y + 0.45), dir, crit: false, onImpact: then });
+    // The heads of everyone it catches, for a move that marks each of them as it lands.
+    const heads = caught.flatMap((id) => { const head = this.unitAnchors(id)?.head; return head ? [head] : []; });
+    move.play(stage, { figure: unit.figure, hitAt: ground.clone().setY(ground.y + 0.45), dir, crit: false, onImpact: then, ...(heads.length ? { heads } : {}) });
   }
 
   /** Where a unit's feet are this frame (the hop left out), or null if it is not on the map. */
   unitFeet(id: string): THREE.Vector3 | null {
     return this.units.get(id)?.feet.clone() ?? null;
+  }
+
+  /**
+   * Where effects attach on a unit this frame (see fx/anchors.ts): its figure's own anchors laid on where it stands,
+   * turned as it is, drawn as big as it is and as low as it lies. Fills `out` (made with `makeWorldAnchors(unitAnchorSpec(id))`;
+   * a new one if none is given) and returns it, or null if it is not on the map. Allocates nothing when `out` is given.
+   */
+  unitAnchors(id: string, out?: WorldAnchors): WorldAnchors | null {
+    const unit = this.units.get(id);
+    if (!unit) return null;
+    const spec = unit.figure.anchors;
+    const into = out && out.spots.length === spec.spots.length ? out : makeWorldAnchors(spec);
+    return placeAnchors(into, spec, unit.feet, unit.root.rotation.y, unit.size, unit.lying ? LYING : 1, unit.lying ? 0 : unit.figure.anchorDrop());
+  }
+
+  /** A unit's figure's anchors in its own space (what `makeWorldAnchors` is made from), or null if it is not on the map. */
+  unitAnchorSpec(id: string): AnchorSpec | null {
+    return this.units.get(id)?.figure.anchors ?? null;
   }
 
   /** Where a unit stands in the world, for a sound's distance. */
@@ -2738,12 +2887,36 @@ export class WorldRenderer {
   }
 
   /**
+   * Leap a unit bodily at `targetId` as a Dire Wolf's Lunge does (pounce): a crouch, a low fast spring that comes down in
+   * the target's face, a moment there, then settling onto `to`, the hex it took beside them (none: back where it set
+   * off, as in the dev toolbox). For a hero's move that carries its user (MoveDef `carries`: Lead the Charge), which is
+   * played before the leap is told (see lungeFrom). `swing`: a blow of the figure's own (a person's), started so that it
+   * comes down as it lands. Returns the seconds until it lands, 0 if it does not leap.
+   */
+  leapAt(actorId: string, targetId: string, o: { to?: HexPos | null; swing?: Parameters<typeof swingLands>[0] } = {}): number {
+    const a = this.units.get(actorId);
+    if (!a) return 0;
+    if (o.to) {
+      this.fight.setOff(actorId);
+      const from = a.root.position.clone();
+      from.y -= a.bob;
+      a.launch = { from, since: this.clock };
+      a.goal.copy(this.standAt(o.to));
+    }
+    const lands = this.pounce(actorId, targetId);
+    const swing = o.swing;
+    if (lands > 0 && swing) this.later(() => a.figure.strike(swing), Math.max(0, lands - swingLands(swing)));
+    return lands;
+  }
+
+  /**
    * The leap of a Lunge, given before its blow: the unit is held where it stands, though its hex is now the one
    * beside its target, and the blow's own animation (signatureMoves.ts wolfLunge, by pounce) carries it there.
    */
   lungeFrom(id: string) {
     const unit = this.units.get(id);
-    if (!unit) return;
+    // Already leaping there (leapAt: a hero's move that carries them, played before the leap was told).
+    if (!unit || unit.pounce) return;
     this.fight.setOff(id);
     const from = unit.root.position.clone();
     from.y -= unit.bob;
@@ -2769,11 +2942,12 @@ export class WorldRenderer {
    * on the target at once, or a bolt or arrow flies across first. `onImpact`
    * runs when it lands.
    */
-  private attack(actorId: string, targetId: string, ability: string, crit: boolean, onImpact: () => void, landed = false, tint?: string) {
+  private attack(actorId: string, targetId: string, ability: string, crit: boolean, onImpact: () => void, landed = false, tint?: string, lays?: Laying) {
     const a = this.units.get(actorId);
     const t = this.units.get(targetId);
     if (!a || !t || a === t) return onImpact();
-    sounds.attack(ability, attackStyle(ability), this.fighter(actorId), this.spot(actorId));
+    // One that sounds its own (a gun's report, where the shot goes off) is not sounded as it begins.
+    if (!ownMove(ability, a)?.ownSound) sounds.attack(ability, attackStyle(ability), this.fighter(actorId), this.spot(actorId));
     // Left or right as the viewer sees it, whichever way the camera has been turned.
     const dir = t.goal.clone().project(this.camera).x >= a.goal.clone().project(this.camera).x ? 1 : -1;
     const flip = dir < 0;
@@ -2817,7 +2991,8 @@ export class WorldRenderer {
     if (signature) {
       const stage = this.moveStage(actorId, targetId, ability, t, dir, landed);
       if (ownSweep && !caughtAlready) this.quakeAt.set(actorId, this.clock);
-      signature.play(stage, { figure: a.figure, hitAt, dir, crit, onImpact, echo: caughtAlready });
+      const laid = lays?.hexes();
+      signature.play(stage, { figure: a.figure, hitAt, head: this.unitAnchors(targetId)?.head, dir, crit, onImpact, echo: caughtAlready, ...(landed ? {} : { missed: true }), ...(lays ? { revealImage: lays.reveal } : {}), ...(laid ? { lays: laid } : {}) });
       return;
     }
     const rock = THROWN[ability];
@@ -2918,8 +3093,8 @@ export class WorldRenderer {
       lunge: () => this.lunge(actorId, targetId),
       pounce: () => this.pounce(actorId, targetId),
       shake: (by, seconds) => this.shake(by, seconds),
-      jolt: () => {
-        if (landed) t.kick.set(dir * 0.1, 0, 0);
+      jolt: (by = 1) => {
+        if (landed) t.kick.set(dir * 0.1 * by, 0, 0);
       },
     };
   }
@@ -3235,7 +3410,7 @@ export class WorldRenderer {
     const land = this.tiles.filter((t) => t.biome !== "water");
     // For the night life: where the grass is, and where the land lies.
     this.nightLife.setGrass(
-      this.tiles.filter((t) => (t.biome === "plains" || t.biome === "forest") && !t.built).map((t) => {
+      this.tiles.filter((t) => (t.biome === "plains" || t.biome === "forest" || t.biome === "undergrowth") && !t.built).map((t) => {
         const { x, z } = hexToWorld(t);
         return new THREE.Vector3(x, tileTop(t), z);
       }),
@@ -3408,6 +3583,26 @@ export class WorldRenderer {
           const a = turn + 3.6 + i * 1.3 + n(330 + i) * 0.5;
           const d = 0.55 + n(340 + i) * 0.2;
           rock(Math.sin(a) * d, Math.cos(a) * d * 0.9, 0.16 + n(350 + i) * 0.14, 0.18 + n(360 + i) * 0.16, 370 + i * 5);
+        }
+      } else if (t.biome === "undergrowth") {
+        // Thick undergrowth: bushes and ferns crowded over the hex, nothing taller than a hero's waist.
+        const brush = (kind: "bush" | "fern", dx: number, dz: number, size: number, salt: number) => {
+          const tint = tintOf(n(salt + 3), n(salt + 4));
+          if (clime && TREE_TINT[clime]) tint.multiply(TREE_TINT[clime]!);
+          trees.push({ x: x + dx, y: top, z: z + dz, yaw: n(salt + 2) * Math.PI * 2, tint, size, kind });
+        };
+        const turn = n(420) * Math.PI * 2;
+        const bushes = 3 + Math.floor(n(421) * 1.99);
+        for (let i = 0; i < bushes; i++) {
+          const a = turn + (i / bushes) * Math.PI * 2 + (n(430 + i) - 0.5) * 0.7;
+          const d = 0.38 + n(440 + i) * 0.26;
+          brush("bush", Math.sin(a) * d, Math.cos(a) * d * 0.92, 0.42 + n(450 + i) * 0.2, 460 + i * 5);
+        }
+        const ferns = 4 + Math.floor(n(422) * 2.99);
+        for (let i = 0; i < ferns; i++) {
+          const a = turn + ((i + 0.5) / ferns) * Math.PI * 2 + (n(500 + i) - 0.5) * 0.8;
+          const d = i === 0 ? n(510) * 0.15 : 0.2 + n(510 + i) * 0.5;
+          brush("fern", Math.sin(a) * d, Math.cos(a) * d * 0.92, 0.48 + n(520 + i) * 0.22, 530 + i * 5);
         }
       } else if (t.biome === "forest") {
         // Open woods: two trees, room to walk between.
@@ -3908,7 +4103,7 @@ export class WorldRenderer {
       const lava = t.clime === "ash" && t.biome === "water";
       if (lava) c.copy(MOLTEN_DEEP).lerp(MOLTEN, noise(t.q, t.r, 61));
       // In a wet, walled port the green is tired.
-      if (this.sodden && (t.biome === "plains" || t.biome === "forest")) c.lerp(DRAB, 0.5);
+      if (this.sodden && (t.biome === "plains" || t.biome === "forest" || t.biome === "undergrowth")) c.lerp(DRAB, 0.5);
       // The Harbor's shore: damp sand and shingle, paler and warmer than mud, no two hexes quite one shade.
       if (this.mapCode === "harbor" && t.biome === "mud") c.set("#8f7f62").offsetHSL(0, 0, (noise(t.q, t.r, 41) - 0.5) * 0.05);
       // And its piers stand on piles (townDressing.ts): what shows under a deck, between them, is wet shadow, not a block of planks.
@@ -4178,7 +4373,7 @@ export class WorldRenderer {
   }
 
   /**
-   * A dev switch (the Maps tab): the camera never moves of itself. Nobody is followed, your hero or whoever's turn it is, no
+   * The setting "Camera follows the action", off (cameraFollow.ts cameraStill): the camera never moves of itself. Nobody is followed, your hero or whoever's turn it is, no
    * shot is framed and nothing is looked at for you (lookAt `auto`); it goes only where you pan it, or send it.
    */
   setStill(on: boolean) {
@@ -5498,27 +5693,30 @@ export class WorldRenderer {
     const seen = new Map<string, number>();
     const seats = this.seatsOf(state);
     for (const h of state.heroes) {
-      const n = stacks.get(key(h.pos))!;
-      const i = seen.get(key(h.pos)) ?? 0;
-      seen.set(key(h.pos), i + 1);
-      const pos = this.standAt(h.pos);
+      // A creature called as big as a great enemy (a young kraken) stands over all its hexes, as one of those does.
+      const wide = hexesOf(h.classId) > 1;
+      const n = wide ? 1 : stacks.get(key(h.pos))!;
+      const i = wide ? 0 : (seen.get(key(h.pos)) ?? 0);
+      if (!wide) seen.set(key(h.pos), i + 1);
+      const pos = wide ? this.bodyAt(h.classId, h.pos) : this.standAt(h.pos);
       // Whoever is on a stool's hex sits on the stool, wherever in the hex it stands.
       const seat = i === 0 && !h.at && !h.asleep && !h.down && !h.prone ? seats.get(key(h.pos)) : undefined;
       if (h.at) pos.add(new THREE.Vector3(h.at.x, h.at.y, h.at.z));
       else if (seat) {
         pos.x += seat.x;
         pos.z += seat.z;
-      } else {
+      } else if (!wide) {
         pos.x += (i - (n - 1) / 2) * 0.6;
         pos.z += 0.25;
       }
       const plate = plateOf(h);
-      // A plate shows a first name only: full names run long over a crowd.
+      // A player's hero's plate shows a first name only: full names run long over a crowd. A creature called into a
+      // fight (a sea monster) is named in full, as an enemy is: its name is what it is, not a forename and surname.
       const full = h.label ?? (plate ? h.name : undefined);
-      const label = plate && full ? firstName(full) : full;
+      const label = plate && full && !h.fleeting ? firstName(full) : full;
       // A player's hero is named in their side's colour: yours gold, the rest sea-green. Townsfolk in plain parchment.
       const tone: PlateTone = !plate ? "plain" : h.id === state.you ? "you" : "ally";
-      want.set(h.id, { kind: h.classId, pace: h.pace, outfit: h.outfit, pos, hex: key(h.pos), size: 1.5, label, plate: label ? plate : undefined, tone, stack: i, ring: colorOf(h.id), through: colorOf(h.id), pulse: !!h.active, asleep: h.asleep, rod: h.rod, boat: h.boat, down: h.down, falls: true, prone: h.prone, effects: h.effects, mark: h.down ? DOWN_MARK : undefined, seat: seat?.top, floorSit: h.floorSit, unseen: h.unseen });
+      want.set(h.id, { kind: h.classId, pace: h.pace, outfit: h.outfit, pos, hex: key(h.pos), ...(wide ? { hexes: spanAt(h.pos, hexesOf(h.classId)).map(key) } : {}), size: wide ? enemySize(h.classId) : 1.5, label, plate: label ? plate : undefined, tone, stack: i, ring: colorOf(h.id), through: colorOf(h.id), pulse: !!h.active, asleep: h.asleep, rod: h.rod, boat: h.boat, down: h.down, falls: true, prone: h.prone, effects: h.effects, mark: h.down && !h.fleeting ? DOWN_MARK : undefined, seat: seat?.top, floorSit: h.floorSit, unseen: h.unseen });
     }
     // A zone's enemies: beside whoever else is on their hex. The fallen lie in the middle of theirs.
     for (const u of state.units ?? []) {
@@ -6060,6 +6258,8 @@ export class WorldRenderer {
       this.pointer.button = e.button;
       this.pointer.downX = this.pointer.x = e.clientX;
       this.pointer.downY = this.pointer.y = e.clientY;
+      // A finger has no hover before it: the hex it comes down on is worked out now, as a pointer's move would have it.
+      if (e.pointerType === "touch") this.pointer.dirty = true;
       this.press = this.holdToTap && e.pointerType === "touch" && !this.rotating ? "hold" : "tap";
       if (this.press === "hold") this.armHold(e.clientX, e.clientY);
     } else if (this.touches.size === 2) {
@@ -6378,8 +6578,9 @@ export class WorldRenderer {
   }
 
   private onPointerLeave = (e: PointerEvent) => {
-    // A lifted finger leaves the canvas too; with hold-to-confirm, the hex it showed stays shown until the next.
-    if (this.touches.size > 0 || (this.holdToTap && e.pointerType === "touch")) return;
+    // A lifted finger leaves the canvas too: the hex it touched stays shown until the next (with hold-to-confirm, the one
+    // it would act on; and what the map's panel on what is there, opened by the magnifier on a phone, is about).
+    if (this.touches.size > 0 || e.pointerType === "touch") return;
     this.pointer.inside = false;
     this.setHovered(null);
     this.setHoveredPlace(null);
@@ -6570,6 +6771,11 @@ export class WorldRenderer {
 
     for (let i = this.pending.length - 1; i >= 0; i--) {
       if (this.pending[i].at <= this.clock) this.pending.splice(i, 1)[0].run();
+    }
+    if (this.waiting.length > 0) {
+      const ready = this.waiting.filter((w) => w.there());
+      if (ready.length > 0) this.waiting = this.waiting.filter((w) => !ready.includes(w));
+      for (const w of ready) w.then();
     }
 
     // Held movement keys slide the view, at a speed that covers the screen in about a second and a half.
@@ -6856,7 +7062,7 @@ export class WorldRenderer {
           if (acted) this.pending.push({ at: Math.max(this.clock, land - LEAP.thud), run: () => sounds.zone("jump", spot) });
         }
         const leap = unit.leap;
-        const step = 4.2 * (unit.rush ?? unit.pace ?? 1) * dt;
+        const step = FIGURE_SPEED * (unit.rush ?? unit.pace ?? 1) * (unit.hurry ?? 1) * dt;
         if (leap) {
           const k = (this.clock - leap.at) / leap.air;
           if (k >= 1) {
@@ -6882,13 +7088,13 @@ export class WorldRenderer {
           if (Math.hypot(next.x - p.x, next.z - p.z) > 1e-4) unit.turnGoal = Math.atan2(next.x - p.x, next.z - p.z);
         }
         // Knocked across the ground, it is followed by the dust it throws up (see trailDust).
-        const slid = unit.rush && !leap && !unit.glide ? p.clone() : null;
+        const slid = (unit.rush && !leap && !unit.glide) || (unit.hurry && !leap) ? p.clone() : null;
         if (leap) {
           // Carried by the jump, above.
         } else if (p.distanceTo(next) <= step) {
           p.copy(next);
           unit.path.shift();
-          if (unit.path.length === 0) unit.rush = unit.glide = undefined;
+          if (unit.path.length === 0) unit.rush = unit.glide = unit.hurry = undefined;
         } else {
           p.add(next.sub(p).setLength(step));
         }
@@ -7129,9 +7335,9 @@ export class WorldRenderer {
 
     // Phase Treads leave a faint afterimage behind a walker every few strides, fading where they stepped.
     for (const unit of this.units.values()) {
-      if (!unit.phase || unit.path.length === 0 || unit.lying || !unit.root.visible || this.clock < (unit.nextGhost ?? 0)) continue;
-      unit.nextGhost = this.clock + PHASE_TRAIL_EVERY;
-      this.ghostOf(unit, unit.root.position.clone(), PHASE_TRAIL_COLOR, 0.22, 0.4);
+      if (!(unit.phase || unit.hurry) || unit.path.length === 0 || unit.lying || !unit.root.visible || this.clock < (unit.nextGhost ?? 0)) continue;
+      unit.nextGhost = this.clock + (unit.hurry ? HURRY_TRAIL_EVERY : PHASE_TRAIL_EVERY);
+      this.ghostOf(unit, unit.root.position.clone(), unit.hurry ? HURRY_TRAIL_COLOR : PHASE_TRAIL_COLOR, 0.22, 0.4);
     }
 
     // Sleepers breathe out a z now and then: small, small, then a big one.

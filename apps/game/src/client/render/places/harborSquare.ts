@@ -116,7 +116,7 @@ export const townchest: PlaceModel = (_poi, kit) => {
   // The town chest, the crew's shared store, out in the open on a round dais of its own: a great sea chest
   // of oak with a barrelled lid, strapped with iron, its corners and feet turned brass, a rope becket at each
   // end and a brass lock with its hasp on the front. Its lid is shut until someone opens it (setChestOpen
-  // swings it back), and then what is in it shows over the rim, gold and the blue of lodestones, and lights
+  // swings it back), and then what is in it shows over the rim, gold and the blue of charters, and lights
   // the air over it. A lantern on a crook stands by it to find it by after dark, a coil of rope lies on the
   // dais, and the crew's pennant flies from a pole behind.
   const oak = new THREE.MeshLambertMaterial({ color: "#75502c" });

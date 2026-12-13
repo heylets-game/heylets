@@ -2,7 +2,7 @@
 // figure lab, which plays them straight (see src/client/zone/ownMoves.ts).
 
 import { describe, expect, it } from "vitest";
-import { ABILITIES, ENEMIES, ENEMY_ABILITIES } from "@gantt-quest/world";
+import { ABILITIES, ENEMIES, ENEMY_ABILITIES } from "@heylets/world";
 import { SIGNATURE_MOVES, moveName } from "../src/client/render/signatureMoves";
 import { ownMove, ownRoute, playsFor } from "../src/client/zone/ownMoves";
 
@@ -36,7 +36,7 @@ describe("an enemy's own moves in a fight", () => {
   });
 
   it("play only for the kinds they were made for, though others have abilities of the same name", () => {
-    const { wolf_bite: Bite, bear_maul: Maul, mauling_swipe: swipe } = SIGNATURE_MOVES;
+    const { wolf_bite: Bite, bear_maul: Maul, rending_swipe: swipe } = SIGNATURE_MOVES;
     // A rendered unit's kind is its sprite key.
     expect(playsFor(Bite, { kind: "wolf|r2" })).toBe(true);
     expect(playsFor(Bite, { kind: "bat" })).toBe(false);

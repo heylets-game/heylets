@@ -3,7 +3,7 @@
  * It is only for the win as it happens: sitting down at a table already over shows nothing.
  */
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { prizeText } from "@gantt-quest/world";
+import { prizeText } from "@heylets/world";
 import "./winBanner.css";
 
 /** What every pub table's view has to say who won. */

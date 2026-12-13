@@ -3,7 +3,7 @@
 // table scene makes textures of them; the rules show them at a whole multiple
 // with `image-rendering: pixelated`, to match the sprites).
 
-import type { Marker } from "@gantt-quest/world";
+import type { Marker } from "@heylets/world";
 
 const INK = "#1b1830";
 const cache = new Map<string, string>();

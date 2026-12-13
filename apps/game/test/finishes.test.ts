@@ -3,7 +3,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DUSK, GAME_DAY_MS, finishById, finishDay, finishStock, finishesOf } from "@gantt-quest/world";
+import { DUSK, GAME_DAY_MS, finishById, finishDay, finishStock, finishesOf } from "@heylets/world";
 import { buyFinish, finishesView, hutFinish, ownedFinishes, setFinish } from "../src/server/finishes";
 import { getHut, harborBoard } from "../src/server/db";
 import { addHero, openDb } from "./d1";

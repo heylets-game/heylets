@@ -3,15 +3,17 @@
 // The client uses the same functions to draw ranges, so what is lit up is
 // exactly what the server will allow.
 
-import { hexDistance, hexNeighbors, inBounds, posKey, type HexPos } from "@gantt-quest/core";
+import { hexDistance, hexNeighbors, inBounds, posKey, type HexPos } from "@heylets/core";
 import { MOVE_COST, tileAt, tilesByKey, type Tile, type WorldMap } from "../map";
 import { crateAt } from "./crates";
-import { ENEMY_KIT, gripping, holdsShip } from "./kit";
+import { ENEMY_KIT, SUMMONS, weatherRule } from "./kit";
+import { gripping, holdsShip } from "./enemystats";
 import { ENEMY_ABILITIES } from "./enemyabilities";
 import { ENEMIES } from "../content";
 import { propOf } from "./props";
 import type { Side, Unit, Weather, ZoneState } from "./types";
-import type { GearPerk } from "../gear";
+import type { GearExtra } from "../gear/extras";
+import type { GearTrait } from "../gear/traits";
 
 /** The six neighbours of a hex, clockwise from the upper right. */
 export const HEX_DIRS: readonly HexPos[] = [
@@ -27,7 +29,7 @@ export const sameHex = (a: HexPos, b: HexPos): boolean => a.q === b.q && a.r ===
 
 // ---------- how much ground a unit stands on ----------
 //
-// Most stand on one hex. A few great enemies stand on three (ENEMIES `size`): a triangle of hexes all touching, its
+// Most stand on one hex. A few great enemies stand on three (ENEMIES `size`), and so does a creature called as big (SummonDef `size`): a triangle of hexes all touching, its
 // `pos` (the anchor) and the hexes to the east and the south-east of it, never turned. Wherever the rules ask where a
 // unit is, how far it is from something, or whether something reaches it, a big one is all three of its hexes: it is
 // as near as its nearest. It walks only where all three can go, and nothing pushes it.
@@ -37,8 +39,8 @@ export const SPAN3: readonly HexPos[] = [{ q: 0, r: 0 }, { q: 1, r: 0 }, { q: 0,
 
 type Placed = Pick<Unit, "kind" | "side" | "pos">;
 
-/** How many hexes a unit stands on (ENEMIES `size`): 1 for all but a few great enemies. */
-export const bulk = (unit: Pick<Unit, "kind" | "side">): number => (unit.side === "enemy" ? (ENEMIES[unit.kind]?.size ?? 1) : 1);
+/** How many hexes a unit stands on (ENEMIES `size`, SummonDef `size`): 1 for all but a few great enemies and big creatures called. */
+export const bulk = (unit: Pick<Unit, "kind" | "side">): number => (unit.side === "enemy" ? (ENEMIES[unit.kind]?.size ?? 1) : (SUMMONS[unit.kind]?.size ?? 1));
 
 /** Whether a unit is bigger than a hex: too heavy for anything to push. */
 export const big = (unit: Pick<Unit, "kind" | "side">): boolean => bulk(unit) > 1;
@@ -181,6 +183,16 @@ export function strikes(map: WorldMap, a: HexPos, b: HexPos): boolean {
   return Math.abs(elevOf(map, a) - elevOf(map, b)) <= 1 || ladderBetween(map, a, b);
 }
 
+/**
+ * Whether a blow by hand from `a` reaches the hex `b`, for one whose blows reach `reach` hexes (1 for most; Long Reach
+ * more): beside it, with no cliff between (strikes); further, in sight and no more than a level up or down.
+ */
+export function inArmsReach(map: WorldMap, a: HexPos, b: HexPos, reach = 1): boolean {
+  const dist = hexDistance(a, b);
+  if (dist <= 1) return strikes(map, a, b);
+  return dist <= reach && sees(map, a, b) && Math.abs(elevOf(map, a) - elevOf(map, b)) <= 1;
+}
+
 // A shut door (a delve's "gate") blocks the view and the light like the rock round it.
 const SIGHT_BLOCKERS: ReadonlySet<string> = new Set(["rock", "wall", "rampart", "fog", "gate"]);
 // Reckoned once for each tiles array and kept with it (as `relief` is, below), from step to step: once a zone is made
@@ -267,16 +279,35 @@ function seeAlong(map: WorldMap, blocked: Set<string>, hilly: boolean, from: Hex
 }
 
 /**
- * `sees`, for one of `side`: a wall (Fortify) raised by the other side blocks the view as rock does, and one raised by
- * their own side they see over.
+ * `sees`, for one of `side`: a weather that blinds (WeatherRule `blinds`) blocks the view as rock does: a wall (Stone Wall)
+ * raised by the other side, which their own side sees over, or a mine (Depth Charge), which nobody sees through.
  */
 export function seesFor(state: Pick<ZoneState, "map" | "weather">, side: Side, from: HexPos, to: HexPos): boolean {
   if (!sees(state.map, from, to)) return false;
   if (!state.weather?.length) return true;
-  const walls = (state.weather ?? []).filter((w) => w.kind === "wall" && w.side !== side);
+  const walls = state.weather.filter((w) => { const b = weatherRule(w.kind).blinds; return b === "all" || (b === "foes" && w.side !== side); });
   if (walls.length === 0) return true;
   const blocked = new Set(walls.flatMap((w) => w.hexes.map(posKey)));
   return hexesBetween(from, to).every((p) => !blocked.has(posKey(p)));
+}
+
+/**
+ * Whether a leap from `from` to `to` would pass over a weather nobody passes (WeatherRule `blocks`: a wall, a mine).
+ * Both ways a line along an edge between two hexes can fall are taken, so no leap slips through the corner where two
+ * hexes of a wall meet.
+ */
+export function leapCrosses(state: { weather?: Weather[] }, from: HexPos, to: HexPos): boolean {
+  const blocked = (state.weather ?? []).filter((w) => weatherRule(w.kind).blocks);
+  if (blocked.length === 0) return false;
+  const keys = new Set(blocked.flatMap((w) => w.hexes.map(posKey)));
+  const dist = hexDistance(from, to);
+  for (let i = 1; i < dist; i++) {
+    const t = i / dist;
+    const q = from.q + (to.q - from.q) * t;
+    const r = from.r + (to.r - from.r) * t;
+    if (keys.has(posKey(hexRound(q + 1e-6, r + 1e-6))) || keys.has(posKey(hexRound(q - 1e-6, r - 1e-6)))) return true;
+  }
+  return false;
 }
 
 /**
@@ -340,16 +371,19 @@ export function noWayThere(state: ZoneState, unit: Unit, to: HexPos): string | n
 
 export const unitById = (state: ZoneState, id: string): Unit | undefined => state.units.find((u) => u.id === id);
 
-export const flies = (unit: Unit): boolean => unit.side === "enemy" && !!ENEMY_KIT[unit.kind]?.fly;
+export const flies = (unit: Unit): boolean => (unit.side === "enemy" && !!ENEMY_KIT[unit.kind]?.fly) || (!!unit.summon && !!SUMMONS[unit.kind]?.fly);
 
-/** How strong a power from a hero's gear is on them (gear.ts GearPerk), or 0 when they don't have it. */
-export const perkOf = (unit: Unit, perk: GearPerk): number => unit.perks?.[perk] ?? 0;
+/** How strong a trait from a hero's gear is on them (gear/traits.ts TRAITS), or 0 when they don't have it. */
+export const traitOf = (unit: Unit, trait: GearTrait): number => unit.traits?.[trait] ?? 0;
+
+/** What a hero's gear adds to one of the numbers a fight goes by besides their stats (gear/extras.ts GEAR_EXTRAS), or 0. */
+export const extraOf = (unit: Pick<Unit, "extras">, extra: GearExtra): number => unit.extras?.[extra] ?? 0;
 
 /** Whether a unit floats over the ground in Cloudstep Boots: nothing on it touches them but fire. Unlike flying, they still climb, fall and keep off water. */
-export const hovers = (unit: Unit): boolean => perkOf(unit, "hover") > 0;
+export const hovers = (unit: Unit): boolean => traitOf(unit, "hover") > 0;
 
 /** Whether oil and slime underfoot cost a unit nothing extra: they fly, hover, or have cleats on. */
-export const slickProof = (unit: Unit): boolean => flies(unit) || hovers(unit) || perkOf(unit, "sure_footed") > 0;
+export const slickProof = (unit: Unit): boolean => flies(unit) || hovers(unit) || traitOf(unit, "sure_footed") > 0;
 
 export const inFight = (state: ZoneState, id: string): boolean => !!state.encounter?.order.includes(id);
 
@@ -363,7 +397,12 @@ export interface Reached {
   way?: HexPos[];
   /** Reckoned with a course charted: the course's movement still unspent here. */
   courseLeft?: number;
+  /** Reckoned by tolledReach: what the steps of the way here add up to in toll. */
+  toll?: number;
 }
+
+/** What stepping onto a hex counts for over the movement it takes (harm, say): 0 or more. For a big unit, `at` is its anchor. */
+export type Toll = (at: HexPos) => number;
 
 /** A course charted for a walk: the marks it heads for, and the movement it has left to spend on steps nearer one of them. */
 export interface Course {
@@ -381,11 +420,11 @@ export const courseShare = (course: Course | undefined, from: HexPos, to: HexPos
 /** A chest, strongbox or hoard stands on this hex (it is opened from beside it). */
 export const chestAt = (state: Pick<ZoneState, "map">, pos: HexPos): boolean => state.map.pois.some((p) => p.kind === "cache" && p.pos.q === pos.q && p.pos.r === pos.r);
 
-/** The wall (Fortify) standing on this hex, if one is. */
+/** The weather nobody passes (WeatherRule `blocks`: a wall raised by Stone Wall, a Depth Charge's mine) standing on this hex, if one is. */
 export const wallAt = (state: { weather?: Weather[] }, pos: HexPos): Weather | undefined =>
-  state.weather?.find((w) => w.kind === "wall" && w.hexes.some((p) => p.q === pos.q && p.r === pos.r));
+  state.weather?.find((w) => weatherRule(w.kind).blocks && w.hexes.some((p) => p.q === pos.q && p.r === pos.r));
 
-/** Something stands on this hex that nobody walks, lands or is shoved onto: a chest of any kind, a crate not yet broken, or a wall. */
+/** Something stands on this hex that nobody walks, lands or is shoved onto: a chest of any kind, a crate not yet broken, a wall or a mine. */
 export const blockerAt = (state: Pick<ZoneState, "map"> & { weather?: Weather[] }, pos: HexPos): boolean => chestAt(state, pos) || !!crateAt(state, pos) || !!wallAt(state, pos);
 
 /**
@@ -419,7 +458,7 @@ function footingFor(state: ZoneState, unit: Unit): Footing {
   }
   const blocked = new Set<string>();
   for (const p of state.map.pois) if (p.kind === "cache" || (p.kind === "crate" && !p.cleared)) blocked.add(posKey(p.pos));
-  for (const w of state.weather ?? []) if (w.kind === "wall") for (const p of w.hexes) blocked.add(posKey(p));
+  for (const w of state.weather ?? []) if (weatherRule(w.kind).blocks) for (const p of w.hexes) blocked.add(posKey(p));
   return { held, blocked, tiles: tilesByKey(state.map), air: flies(unit) };
 }
 
@@ -479,8 +518,8 @@ function hexStep(state: ZoneState, unit: Unit, from: HexPos, to: HexPos, shut?: 
   if (!tile || tile.built || propOf(tile)?.blocks || shut?.has(toKey) || (footing ? footing.blocked.has(toKey) : blockerAt(state, to))) return none;
   let cost = air ? (SIGHT_BLOCKERS.has(tile.biome) ? Infinity : 1) : MOVE_COST[tile.biome];
   if (!Number.isFinite(cost)) return none;
-  // Pathfinder's Breeches: forest and hills are open ground to the wearer.
-  if (!air && cost > 1 && perkOf(unit, "trailblazer") > 0) cost = 1;
+  // Pathfinder's Breeches: slow ground (thick undergrowth) is open ground to the wearer.
+  if (!air && cost > 1 && traitOf(unit, "trailblazer") > 0) cost = 1;
   if (!air) {
     const climb = (tile.elev ?? 0) - (fromElev ?? elevOf(state.map, from));
     if (Math.abs(climb) >= 2) {
@@ -489,6 +528,8 @@ function hexStep(state: ZoneState, unit: Unit, from: HexPos, to: HexPos, shut?: 
     } else if (climb === 1) cost += 1;
     const underfoot = state.surfaces[toKey]?.kind;
     if ((underfoot === "oil" || underfoot === "slime") && !slickProof(unit)) cost += 1;
+    // A swimmer (a sea turtle) goes further for its AP over water.
+    if (underfoot === "water" && unit.waterStep) cost *= unit.waterStep;
   }
   if (footing) {
     const there = footing.held.get(toKey) ?? 0;
@@ -508,7 +549,9 @@ function hexStep(state: ZoneState, unit: Unit, from: HexPos, to: HexPos, shut?: 
 /**
  * Everywhere `unit` can get to within `budget`, cheapest way first (Dijkstra): round whoever of the other
  * side stands in the way, and through its own (stepCost). `shut` closes hexes
- * off altogether: the enemy uses it to look for a way round a burning or poisoned hex. With a `course`
+ * off altogether. `toll` is added to what each step costs, in `cost` and against `budget` alike, so a way goes round
+ * what it is set on if that is no longer than the toll (to spend no more than the movement there is, and still go
+ * the way of least toll: tolledReach). It is not reckoned with a course charted. With a `course`
  * (Chart a Course), steps nearer a mark spend its movement first, and `cost` is what is spent of `budget`.
  *
  * `enough` is for a caller that wants one answer and not the whole ground: the first hex it says yes to, as the
@@ -521,7 +564,7 @@ function hexStep(state: ZoneState, unit: Unit, from: HexPos, to: HexPos, shut?: 
  * where no count is kept). Where it is not set, the flood took in all the ground there is to reach, and a bigger
  * budget would find the same Map again.
  */
-export function zoneReach(state: ZoneState, unit: Unit, budget: number, shut?: ReadonlySet<string>, course?: Course, enough?: (r: Reached) => boolean, told?: { short: boolean }): Map<string, Reached> {
+export function zoneReach(state: ZoneState, unit: Unit, budget: number, shut?: ReadonlySet<string>, course?: Course, enough?: (r: Reached) => boolean, told?: { short: boolean }, toll?: Toll): Map<string, Reached> {
   if (course && course.left > 0 && course.marks.length > 0) {
     if (told) told.short = true;
     return chartedReach(state, unit, budget, course, shut);
@@ -545,7 +588,7 @@ export function zoneReach(state: ZoneState, unit: Unit, budget: number, shut?: R
       const key = posKey(n);
       const step = stepCost(state, unit, cur.pos, n, shut, footing, fromElev, key);
       if (!Number.isFinite(step.cost)) continue;
-      const cost = cur.cost + step.cost;
+      const cost = cur.cost + step.cost + (toll ? toll(n) : 0);
       if (cost > budget) {
         if (told) told.short = true;
         continue;
@@ -556,6 +599,50 @@ export function zoneReach(state: ZoneState, unit: Unit, budget: number, shut?: R
       out.set(key, entry);
       frontier.push(entry);
     }
+  }
+  return out;
+}
+
+/**
+ * Everywhere `unit` can get to within `budget`, as zoneReach finds it, but each hex by the way of least `toll` the
+ * budget runs to, and the cheapest of those. `cost` is the movement alone, and `toll` what the way adds up to.
+ *
+ * A hex can be worth reaching twice: by a longer way of less toll, and by a shorter one that leaves the movement to go
+ * on further. Ways are taken up in order of toll, then cost, so the first to a hex is its best, and a later one is
+ * only worth going on from if it is cheaper than every one before it.
+ */
+export function tolledReach(state: ZoneState, unit: Unit, budget: number, toll: Toll): Map<string, Reached> {
+  interface Label { cost: number; toll: number; pos: HexPos; prev: Label | null; stop: boolean }
+  const footing = footingFor(state, unit);
+  const best = new Map<string, Label>();
+  /** The cheapest way yet taken up to each hex. */
+  const cheapest = new Map<string, number>();
+  const frontier: Label[] = [{ cost: 0, toll: 0, pos: unit.pos, prev: null, stop: true }];
+  while (frontier.length > 0) {
+    let first = 0;
+    for (let i = 1; i < frontier.length; i++) {
+      const [a, b] = [frontier[i], frontier[first]];
+      if (a.toll < b.toll || (a.toll === b.toll && a.cost < b.cost)) first = i;
+    }
+    const cur = frontier.splice(first, 1)[0];
+    const curKey = posKey(cur.pos);
+    if (cur.cost >= (cheapest.get(curKey) ?? Infinity)) continue;
+    cheapest.set(curKey, cur.cost);
+    if (!best.has(curKey)) best.set(curKey, cur);
+    const fromElev = footing.tiles.get(curKey)?.elev ?? 0;
+    for (const n of hexNeighbors(cur.pos, state.map.grid)) {
+      const key = posKey(n);
+      const step = stepCost(state, unit, cur.pos, n, undefined, footing, fromElev, key);
+      const cost = cur.cost + step.cost;
+      if (!Number.isFinite(cost) || cost > budget || cost >= (cheapest.get(key) ?? Infinity)) continue;
+      frontier.push({ cost, toll: cur.toll + toll(n), pos: n, prev: cur, stop: step.stop });
+    }
+  }
+  const out = new Map<string, Reached>();
+  for (const [key, label] of best) {
+    const way: HexPos[] = [];
+    for (let l: Label | null = label; l && l.prev; l = l.prev) way.unshift(l.pos);
+    out.set(key, { cost: label.cost, toll: label.toll, prev: label.prev ? posKey(label.prev.pos) : null, pos: label.pos, stop: label.stop, way });
   }
   return out;
 }
@@ -638,12 +725,6 @@ export function pitAt(map: WorldMap, pos: HexPos): Pit | null {
   return tile.clime === "ash" ? "lava" : "water";
 }
 
-/** The most that standing above a target adds to how far a shot or a spell reaches: a hex for each level, up to this. */
-export const HIGH_REACH = 2;
-
-/** How far a shot or a spell of this range reaches from one hex to another: further from above, a hex for each level up to `HIGH_REACH`. */
-export const reachFrom = (map: WorldMap, from: HexPos, to: HexPos, range: number): number => range + Math.max(0, Math.min(HIGH_REACH, elevOf(map, from) - elevOf(map, to)));
-
 /** Whether two hexes lie side by side. */
 export const adjacent = (a: HexPos, b: HexPos): boolean => hexDistance(a, b) === 1;
 
@@ -717,18 +798,43 @@ export function ringToward(from: HexPos, d: number, aim: number, width: number):
  * A run of hexes from `from` (not included) toward `toward`, one a step further out each time, as near the straight
  * line through `toward` as hexes can lie, whichever way it points: `length` of them, each beside the last, but it
  * stops at the map's edge or at rock.
+ *
+ * `width`: so many such runs side by side, each step out the `width` hexes of that ring nearest the line (ringToward),
+ * so a band that points whichever way it is aimed (Wave of Mutilation: 3 wide, 5 long). Each run stops at rock or the
+ * map's edge on its own, so rock in the middle leaves the sides going on. An odd width keeps the 1-wide line in its
+ * middle; 3 wide, its first step is the arc of three beside `from`.
  */
-export function lineFrom(map: WorldMap, from: HexPos, toward: HexPos, length: number): HexPos[] {
+export function lineFrom(map: WorldMap, from: HexPos, toward: HexPos, length: number, width = 1): HexPos[] {
   if (sameHex(from, toward)) return [];
   const aim = bearing(from, toward);
   const blocked = sightBlockers(map);
   const out: HexPos[] = [];
+  // A ring near `from` may be narrower than the band: it is taken whole, each hex once.
+  const taken = new Set<string>();
+  const open = Array.from({ length: width }, () => true);
   for (let d = 1; d <= length; d++) {
-    const [cur] = ringToward(from, d, aim, 1);
-    if (!inBounds(cur, map.grid) || blocked.has(posKey(cur))) break;
-    out.push(cur);
+    for (const [lane, cur] of ringToward(from, d, aim, width).entries()) {
+      if (!open[lane]) continue;
+      if (!inBounds(cur, map.grid) || blocked.has(posKey(cur))) open[lane] = false;
+      else if (!taken.has(posKey(cur))) {
+        taken.add(posKey(cur));
+        out.push(cur);
+      }
+    }
+    if (!open.some(Boolean)) break;
   }
   return out;
+}
+
+/**
+ * The `length` hexes in a straight line from `from` (not included) through `toward`, as lineFrom lays one but not cut
+ * short at rock or the map's edge: where a thing sent along it (a push `aimed`) would go if nothing were in the way,
+ * for the rules to meet what is, and for the aim preview to draw.
+ */
+export function lineThrough(from: HexPos, toward: HexPos, length: number): HexPos[] {
+  if (sameHex(from, toward)) return [];
+  const aim = bearing(from, toward);
+  return Array.from({ length }, (_, i) => ringToward(from, i + 1, aim, 1)[0]);
 }
 
 /** Every hex within `radius` of `center`, itself included, that is on the map. */
@@ -744,7 +850,11 @@ export function blast(map: WorldMap, center: HexPos, radius: number): HexPos[] {
 }
 
 /** The shapes an attack can land on several hexes in, by size: a hero's ability (Tactic) and an enemy's (EnemyAbilityDef) each name one. None covers a hex with no ground (combat.ts spreadOver). */
-export type Spread =
+export type Spread = SpreadShape & {
+  /** And every hex within this many of the user, their own left out, besides the shape (a Grave Hulk's Grave Roar: a line and the ring round it). */
+  around?: number;
+};
+type SpreadShape =
   /** A clump of this many hexes round the hex aimed at (weather.ts clusterHexes), turned by `lean` when the pointer says. */
   | { shape: "cluster"; size: number; lean?: Lean }
   /** Every hex within `radius` of the hex aimed at. */
@@ -753,8 +863,8 @@ export type Spread =
   | { shape: "sweep"; rows: number }
   /** A cone `rows` rows long (coneHexes). */
   | { shape: "cone"; rows: number }
-  /** A straight line `length` hexes long (geometry.ts lineFrom). */
-  | { shape: "line"; length: number }
+  /** A straight line `length` hexes long, `width` side by side (1 unless said), pointing whichever way it is aimed (lineFrom). */
+  | { shape: "line"; length: number; width?: number }
   /** A swing's three hexes beside the user (arcHexes). */
   | { shape: "arc" }
   /** Every hex within `radius` of the user, their own hex left out. */

@@ -7,6 +7,9 @@
 // walking among them pushes them aside: they bend away as you pass and spring
 // back with a wobble after.
 //
+// Thick undergrowth (a zone's slow ground) is low brush instead: leafy bushes and ferns crowded over the hex, to
+// wade through, pushed aside as you pass like the trees are.
+//
 // Old oaks stand alone in the open grass: a stout trunk, a few heavy limbs and a
 // broad crown of leafy lumps that shivers in the wind while the
 // trunk barely moves. Where the grass has died the oaks have too: the same
@@ -32,7 +35,7 @@ const BRUSH_LEAN = 0.45;
 const SPRING_K = 70;
 const SPRING_C = 5.5;
 
-type Kind = "pine" | "broad" | "oak" | "snag";
+type Kind = "pine" | "broad" | "oak" | "snag" | "bush" | "fern";
 /** How many different oaks there are, and as many bare ones (snags). */
 export const OAK_SHAPES = 3;
 
@@ -115,6 +118,71 @@ function broadGeometry(sodden: boolean): THREE.BufferGeometry {
     lump(0.22, 0.2, 0.52, 0.06, 0.92),
     lump(0.2, -0.16, 0.54, -0.1, 0.96),
   ])!;
+  geo.translate(0, -TREE_H / 2, 0);
+  return geo;
+}
+
+/**
+ * A bush of the undergrowth: a low, wide mound of leafy lumps, darker underneath, with a few berries showing.
+ * Wider than it is tall, so an instance's size is its height.
+ */
+function bushGeometry(sodden: boolean): THREE.BufferGeometry {
+  const leaves = new THREE.Color(sodden ? "#46603f" : "#3f7a36");
+  const parts: THREE.BufferGeometry[] = [];
+  const lump = (r: number, x: number, y: number, z: number, shade: number) => {
+    const g = new THREE.IcosahedronGeometry(r, 0);
+    g.scale(1, 0.72, 1);
+    g.translate(x, y, z);
+    parts.push(painted(g, leaves.clone().multiplyScalar(shade)));
+  };
+  lump(0.5, 0, 0.36, 0, 1.0);
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2 + 0.4;
+    lump(0.32 + (i % 2) * 0.06, Math.sin(a) * 0.52, 0.22 + (i % 3) * 0.04, Math.cos(a) * 0.48, 0.84 + (i % 3) * 0.08);
+  }
+  lump(0.28, 0.12, 0.72, -0.08, 1.14);
+  for (let i = 0; i < 6; i++) {
+    const a = i * 2.3 + 0.7;
+    const g = new THREE.IcosahedronGeometry(0.05, 0);
+    g.translate(Math.sin(a) * 0.5, 0.42 + (i % 3) * 0.1, Math.cos(a) * 0.46);
+    parts.push(painted(g, i % 2 ? "#8c2f3c" : "#6a2a52"));
+  }
+  const geo = mergeGeometries(parts)!;
+  for (const p of parts) p.dispose();
+  geo.translate(0, -TREE_H / 2, 0);
+  return geo;
+}
+
+/**
+ * A fern of the undergrowth: fronds springing from one root and arching out and over, each a long flat blade,
+ * the inner ones taller and lighter.
+ */
+function fernGeometry(sodden: boolean): THREE.BufferGeometry {
+  const green = new THREE.Color(sodden ? "#557047" : "#4f9440");
+  const parts: THREE.BufferGeometry[] = [];
+  const fronds = 9;
+  for (let i = 0; i < fronds; i++) {
+    const inner = i % 3 === 0;
+    const a = (i / fronds) * Math.PI * 2 + (i % 2) * 0.3;
+    const len = inner ? 0.95 : 0.78;
+    // Two flat segments a frond: the first rises out from the root, the second bends over toward the ground.
+    const seg = (from: THREE.Vector3, to: THREE.Vector3, w0: number, w1: number, shade: number) => {
+      const along = to.clone().sub(from);
+      const g = new THREE.CylinderGeometry(w1, w0, along.length(), 4, 1);
+      g.scale(1, 1, 0.18);
+      g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), along.clone().normalize()));
+      g.translate((from.x + to.x) / 2, (from.y + to.y) / 2, (from.z + to.z) / 2);
+      parts.push(painted(g, green.clone().multiplyScalar(shade)));
+    };
+    const out = (d: number, y: number) => new THREE.Vector3(Math.sin(a) * d, y, Math.cos(a) * d);
+    const root = out(0.02, 0);
+    const knee = out(len * 0.42, inner ? 0.78 : 0.6);
+    const tip = out(len * 0.85, inner ? 0.62 : 0.34);
+    seg(root, knee, 0.05, 0.09, inner ? 1.12 : 0.96);
+    seg(knee, tip, 0.09, 0.012, inner ? 1.2 : 1.02);
+  }
+  const geo = mergeGeometries(parts)!;
+  for (const p of parts) p.dispose();
   geo.translate(0, -TREE_H / 2, 0);
   return geo;
 }
@@ -411,6 +479,8 @@ export class Woods {
     const kinds: { of: (t: TreeSpot) => boolean; geometry: () => THREE.BufferGeometry; stout: boolean }[] = [
       { of: (t) => t.kind === "pine", geometry: () => pineGeometry(sodden), stout: false },
       { of: (t) => t.kind === "broad", geometry: () => broadGeometry(sodden), stout: false },
+      { of: (t) => t.kind === "bush", geometry: () => bushGeometry(sodden), stout: false },
+      { of: (t) => t.kind === "fern", geometry: () => fernGeometry(sodden), stout: false },
       ...Array.from({ length: OAK_SHAPES }, (_, shape) => ({ of: (t: TreeSpot) => t.kind === "oak" && shapeOf(t) === shape, geometry: () => oakGeometry(shape, false, sodden, plain), stout: true })),
       ...Array.from({ length: OAK_SHAPES }, (_, shape) => ({ of: (t: TreeSpot) => t.kind === "snag" && shapeOf(t) === shape, geometry: () => oakGeometry(shape, true, sodden), stout: true })),
     ];

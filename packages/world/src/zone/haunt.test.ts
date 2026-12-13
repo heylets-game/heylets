@@ -1,13 +1,17 @@
 import { describe, expect, it } from "vitest";
+import { spreadOf } from "./spec";
 import { at, flatBoard, has, must, standEnemy as enemy, standHero, unit } from "../test/zoneBoard";
-import { hexDistance, posKey, type HexPos } from "@gantt-quest/core";
+import { hexDistance, posKey, type HexPos } from "@heylets/core";
 import { makeRng } from "../rng";
-import { checkCommon, coneHexes, enemyAct } from "./combat";
+import { checkCommon, coneHexes } from "./aim";
+import { enemyAct } from "./combat";
 import { lineFrom, noWayThere, zoneReach } from "./geometry";
-import { BEHAVIOURS } from "./behaviours";
+import { behaviourOf } from "./behaviours";
 import { ENEMIES } from "../content";
-import { DEFAULT_MIND, enemyStrikes } from "./kit";
-import { dreadOver, saveRoll, type Ctx } from "./engine";
+import { DEFAULT_MIND } from "./kit";
+import { enemyStrikes } from "./enemystats";
+import { dreadOver } from "./unitstate";
+import { saveRoll, type Ctx } from "./engine";
 import type { ZoneEvent, ZoneState } from "./types";
 
 // A Haunt: an icy hand reaching out over a cone, a spear of ice down a line, a chain that holds a hero to a spot, and
@@ -23,7 +27,7 @@ function setUp(hauntAt: HexPos, heroes: HexPos[]) {
   let state = flatBoard({ rng: 12345, start: at(2, 6), options: { party: heroes.length }, flags: { shareTurns: true } });
   state.aiOff = true;
   const ids = ["ann", "bo", "cy"].slice(0, heroes.length);
-  ids.forEach((id, i) => Object.assign(standHero(state, id, heroes[i], { classId: "qa_paladin", level: 1, armor: 0, power: 1, abilities: ["bash"], items: {} }), { hp: 900, maxHp: 900 }));
+  ids.forEach((id, i) => Object.assign(standHero(state, id, heroes[i], { classId: "paladin", level: 1, abilities: ["bash"], items: {} }), { hp: 900, maxHp: 900 }));
   const haunt = enemy(state, "haunt", hauntAt).id;
   state = must(state, { type: "dev", by: "ann", dev: { op: "start_fight" } });
   // Everyone in it, however far off they stand (a fight starts with only those near).
@@ -42,9 +46,9 @@ describe("a Haunt's kit", () => {
   it("is Grave Grasp, Ice Spear, Ghastly Fetter and Terror Aura, and only the first three are ever used", () => {
     expect(ENEMIES.haunt.abilities).toEqual(["grave_grasp", "ice_spear", "ghastly_fetter", "terror_aura"]);
     expect(enemyStrikes("haunt", 1).map((s) => s.name)).toEqual(["Grave Grasp", "Ice Spear", "Ghastly Fetter"]);
-    expect(graveGrasp.kit.spread).toEqual({ shape: "cone", rows: 3 });
+    expect(spreadOf(graveGrasp.spec)).toEqual({ shape: "cone", rows: 3 });
     expect(iceSpear).toMatchObject({ cooldown: 2 });
-    expect(iceSpear.kit.spread).toEqual({ shape: "line", length: 5 });
+    expect(spreadOf(iceSpear.spec)).toEqual({ shape: "line", length: 5 });
     expect(fetter).toMatchObject({ range: 5, cost: 1, cooldown: 3, saveOr: { effect: "reeling", turns: 3, amount: 1 } });
   });
 });
@@ -59,29 +63,31 @@ describe("a Haunt's Grave Grasp", () => {
     expect(cone).toContain(posKey(at(8, 6)));
     expect(cone).not.toContain(posKey(at(5, 9)));
     let slowed = 0;
-    let halved = 0;
+    let weakly = 0;
     for (let seed = 1; seed <= 20; seed++) {
       const ctx = ctxOf(state, seed);
       enemyAct(ctx, unit(ctx.state, haunt), graveGrasp, null, aim);
       for (const id of ["ann", "bo"]) {
         const hit = hits(ctx, id);
-        expect(hit, `seed ${seed} ${id}`).toHaveLength(1);
-        const saved = hit[0].t === "hit" && !!hit[0].dice?.halved;
+        // A natural 20 on the save: nothing of it lands.
+        const unharmed = ctx.events.some((e) => e.t === "miss" && e.saved && e.target === id);
+        expect(hit, `seed ${seed} ${id}`).toHaveLength(unharmed ? 0 : 1);
+        const saved = unharmed || (hit[0].t === "hit" && hit[0].dice?.weak === "save");
         expect(has(ctx.state, id, "slowed"), `seed ${seed} ${id}`).toBe(!saved);
-        if (saved) halved++;
+        if (saved) weakly++;
         else slowed++;
       }
       expect(hits(ctx, "cy")).toHaveLength(0);
     }
     expect(slowed).toBeGreaterThan(0);
-    expect(halved).toBeGreaterThan(0);
+    expect(weakly).toBeGreaterThan(0);
   });
 
   it("is aimed by the enemy to catch as many as it can", () => {
     const { state, haunt } = setUp(at(5, 6), [at(6, 6), at(7, 6), at(5, 9)]);
     const look = { state, enemy: unit(state, haunt), mind: DEFAULT_MIND };
     const heroes = ["ann", "bo", "cy"].map((id) => unit(state, id));
-    const use = BEHAVIOURS[graveGrasp.behaviour].value(look, unit(state, haunt).pos, graveGrasp, heroes);
+    const use = behaviourOf(graveGrasp).value(look, unit(state, haunt).pos, graveGrasp, heroes);
     expect(use?.at).toBeDefined();
     const caught = coneHexes(state, unit(state, haunt).pos, use!.at!, 3).map(posKey);
     expect(caught).toContain(posKey(at(6, 6)));
@@ -112,8 +118,8 @@ describe("a Haunt's Terror Aura", () => {
     expect(dreadOver(state, unit(state, "ann"))).toBe("Terror Aura");
     expect(dreadOver(state, unit(state, "bo"))).toBeNull();
     const ctx = ctxOf(state, 3);
-    expect(saveRoll(ctx, unit(ctx.state, "ann"), "agi", 10, "test").adv).toBe(-1);
-    expect(saveRoll(ctx, unit(ctx.state, "bo"), "agi", 10, "test").adv).toBe(0);
+    expect(saveRoll(ctx, unit(ctx.state, "ann"), 10, "test").adv).toBe(-1);
+    expect(saveRoll(ctx, unit(ctx.state, "bo"), 10, "test").adv).toBe(0);
   });
 
   it("is gone with the Haunt", () => {
@@ -136,7 +142,7 @@ describe("a Haunt's Ghastly Fetter", () => {
   }
 
   it("is never rolled to hit: a save for half and nothing else, or all of it, Reeling and the chain", () => {
-    expect(fetter.kit.saves).toBe(true);
+    expect(fetter.spec.lands.kind).toBe("save");
     let saved = 0;
     let failed = 0;
     for (let seed = 1; seed <= 30; seed++) {
@@ -144,13 +150,15 @@ describe("a Haunt's Ghastly Fetter", () => {
       const ctx = ctxOf(state, seed);
       enemyAct(ctx, unit(ctx.state, haunt), fetter, unit(ctx.state, "ann"));
       expect(ctx.events.some((e) => e.t === "roll" && e.roll.kind === "attack"), `seed ${seed}`).toBe(false);
-      expect(ctx.events.some((e) => e.t === "miss"), `seed ${seed}`).toBe(false);
+      // A natural 20 on the save: nothing of it lands.
+      const unharmed = ctx.events.some((e) => e.t === "miss" && e.saved);
+      expect(ctx.events.some((e) => e.t === "miss" && !e.saved), `seed ${seed}`).toBe(false);
       const hit = hits(ctx, "ann");
-      expect(hit, `seed ${seed}`).toHaveLength(1);
-      const halved = hit[0].t === "hit" && !!hit[0].dice?.halved;
-      expect(has(ctx.state, "ann", "fettered"), `seed ${seed}`).toBe(!halved);
-      expect(has(ctx.state, "ann", "reeling"), `seed ${seed}`).toBe(!halved);
-      if (halved) saved++;
+      expect(hit, `seed ${seed}`).toHaveLength(unharmed ? 0 : 1);
+      const weak = unharmed || (hit[0].t === "hit" && hit[0].dice?.weak === "save");
+      expect(has(ctx.state, "ann", "fettered"), `seed ${seed}`).toBe(!weak);
+      expect(has(ctx.state, "ann", "reeling"), `seed ${seed}`).toBe(!weak);
+      if (weak) saved++;
       else failed++;
     }
     expect(saved).toBeGreaterThan(0);

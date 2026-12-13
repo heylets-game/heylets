@@ -14,7 +14,7 @@
 // but the counting.
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { MUSTER_CHOOSE_MS, MUSTER_LINGER_MS, MUSTER_MS, musterGoing, musterMost, musterHeroes, musterOpen, musterReadyHeroes, type Muster, type MusterAnswer } from "@gantt-quest/world";
+import { MUSTER_CHOOSE_MS, MUSTER_LINGER_MS, MUSTER_MS, musterGoing, musterMost, musterHeroes, musterOpen, musterReadyHeroes, type Muster, type MusterAnswer } from "@heylets/world";
 import { api } from "../api";
 import { useCountdown } from "../ui/useCountdown";
 import "./muster.css";
@@ -116,7 +116,7 @@ export function MusterPanel({ muster, me, onSay, busy, error }: { muster: Muster
   const people = [muster.by, ...muster.asked, ...muster.ready.filter((r) => r.id !== muster.by.id && !muster.asked.some((a) => a.id === r.id))];
   const stateOf = (id: string) => (id === muster.by.id ? "caller" : muster.ready.some((r) => r.id === id) ? "ready" : muster.declined.includes(id) ? "no" : "asked");
   const waiting = muster.asked.filter((a) => stateOf(a.id) === "asked").length;
-  const what = [muster.site, muster.level !== undefined ? `level ${muster.level}` : null].filter(Boolean).join(" · ");
+  const what = [muster.site, muster.tier !== undefined ? `tier ${muster.tier}` : null].filter(Boolean).join(" · ");
 
   let line: string;
   if (muster.failed) line = muster.failed;

@@ -5,14 +5,15 @@ import { ENEMIES } from "../content";
 import { troublePlan, SEA_TROUBLE } from "../voyage/trouble";
 import { newVoyage } from "../voyage/voyage";
 import { groupKinds } from "./gen";
-import { checkAbility, enemyAct } from "./combat";
-import { behaviourOf, hullReach } from "./behaviours";
-import { unitStrike, unitStrikes } from "./kit";
-import { atRail, mayAim, reachedByHand } from "./geometry";
+import { checkAbility } from "./aim";
+import { enemyAct } from "./combat";
+import { behaviourOf, hullReach, BEHAVIOURS } from "./behaviours";
+import { unitStrike, unitStrikes } from "./enemystats";
+import { mayAim, reachedByHand } from "./geometry";
 import { DECK_MARGIN, boardingHexes, mastsOn, mastSteps, shipPlan } from "../voyage/voyage";
 import { createZone, standInHero, zoneOptions } from "../zone";
 import { SHIPS } from "../voyage/ships";
-import { hexDistance } from "@gantt-quest/core";
+import { hexDistance } from "@heylets/core";
 import type { Ctx } from "./engine";
 import type { ZoneEvent, ZoneState } from "./types";
 
@@ -20,7 +21,7 @@ import type { ZoneEvent, ZoneState } from "./types";
 // the ship with its arms round her (EnemyDef retinue), and its Crushing Hold strikes her hull itself (EnemyAbilityDef
 // `hull`), which a fight can hole through.
 
-const hero = { classId: "qa_paladin", level: 1, armor: 0, power: 1, abilities: ["bash"], items: {} };
+const hero = { classId: "paladin", level: 1, armor: 0, power: 1, abilities: ["bash"], items: {} };
 const ctxOf = (state: ZoneState, seed = 1): Ctx => ({ state: structuredClone(state), rng: makeRng(seed), events: [] as ZoneEvent[], effects: [] });
 const SHIP = { deck: { cols: 3, rows: 8 }, hull: 60, hold: 8 };
 
@@ -73,7 +74,7 @@ describe("a kraken", () => {
     const ctx = ctxOf(state);
     const kraken = unit(ctx.state, id);
     const hold = unitStrike(ctx.state, kraken, "crushing_hold")!;
-    expect(hold.behaviour).toBe("hull");
+    expect(behaviourOf(hold)).toBe(BEHAVIOURS.hull);
     const before = ctx.state.voyage!.hull;
     const annHp = unit(ctx.state, "ann").hp;
     enemyAct(ctx, kraken, hold, null);
@@ -213,7 +214,7 @@ describe("a kraken", () => {
       const ctx = ctxOf(state, seed);
       const kraken = unit(ctx.state, id);
       const toss = unitStrike(ctx.state, kraken, "squid_toss")!;
-      expect(toss.behaviour).toBe("summon");
+      expect(behaviourOf(toss)).toBe(BEHAVIOURS.summon);
       for (let i = 0; i < 3; i++) enemyAct(ctx, kraken, toss, null);
       const landed = ctx.state.units.filter((u) => u.kind === "squid" && u.summon?.by === id);
       expect(landed).toHaveLength(2);
@@ -237,14 +238,14 @@ describe("a kraken", () => {
   });
 
   it("dives under her and comes up on her other side, as far off her as it was", () => {
-    let state = createZone("SEA1", "dive-seed", zoneOptions({ party: 2, level: 4, voyage: { ...SHIP, ms: 60_000 } }));
-    state = must(state, { type: "join", hero: standInHero("refactor_rogue", "ann", 3)! });
+    let state = createZone("SEA1", "dive-seed", zoneOptions({ party: 2, tier: 4, voyage: { ...SHIP, ms: 60_000 } }));
+    state = must(state, { type: "join", hero: standInHero("rogue", "ann", 3)! });
     state = must(state, { type: "time", now: 1_000_000 });
     state = must(state, { type: "dev", by: "ann", dev: { op: "trouble", lead: "kraken" } });
     const ctx = ctxOf(state);
     const kraken = ctx.state.units.find((u) => u.kind === "kraken")!;
     const dive = unitStrike(ctx.state, kraken, "deep_dive")!;
-    expect(dive.behaviour).toBe("dive");
+    expect(behaviourOf(dive)).toBe(BEHAVIOURS.dive);
     const deck = ctx.state.map.tiles.filter((t) => t.biome !== "water");
     const offHer = (p: { q: number; r: number }) => Math.min(...deck.map((t) => hexDistance(t, p)));
     const middle = DECK_MARGIN + (SHIP.deck.cols - 1) / 2;
@@ -274,8 +275,8 @@ describe("a kraken", () => {
   });
 
   it("shoves whoever stands where it hauls itself up onto her rail, as its arm first takes her mast", () => {
-    let state = createZone("SEA1", "aboard-seed", zoneOptions({ party: 2, level: 4, voyage: { ...SHIP, ms: 60_000 } }));
-    state = must(state, { type: "join", hero: standInHero("refactor_rogue", "ann", 3)! });
+    let state = createZone("SEA1", "aboard-seed", zoneOptions({ party: 2, tier: 4, voyage: { ...SHIP, ms: 60_000 } }));
+    state = must(state, { type: "join", hero: standInHero("rogue", "ann", 3)! });
     state = must(state, { type: "time", now: 1_000_000 });
     state = must(state, { type: "dev", by: "ann", dev: { op: "trouble", lead: "kraken" } });
     const ctx = ctxOf(state);

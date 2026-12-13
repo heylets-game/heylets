@@ -14,7 +14,7 @@
 //   `userData.size` (its full size).
 
 import * as THREE from "three";
-import type { Poi } from "@gantt-quest/world";
+import type { Poi } from "@heylets/world";
 import { OVERLAY_LAYER } from "./post";
 
 /** How far a chest's lid swings back when it is thrown open, about its hinge. */

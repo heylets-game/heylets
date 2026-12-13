@@ -1,13 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { at, fails, flatBoard, has, inAFight, must, standEnemy as enemy, standHero, unit } from "../test/zoneBoard";
 import { ABILITIES, onlyInFights } from "../content";
-import { FIGHTS_ONLY, checkAbility } from "./combat";
+import { AP_TURN } from "./kit";
+import { FIGHTS_ONLY, checkAbility } from "./aim";
 import type { ZoneEvent } from "./types";
 
 // Out of a fight, no condition takes hold but Lucky, and the abilities for the user or an ally (onlyInFights) wait
 // for one. A blow that starts a fight is part of it: what it leaves takes hold.
 
-const kit = (abilities: string[]) => ({ classId: "qa_paladin", level: 1, armor: 0, power: 1, abilities, items: {} });
+const kit = (abilities: string[]) => ({ classId: "paladin", level: 1, abilities, items: {} });
 
 function calm(abilities: string[]) {
   const state = flatBoard({ rng: 12345, start: at(1, 6), options: { party: 2 } });
@@ -34,6 +35,20 @@ describe("out of a fight", () => {
     inAFight(state, "bo");
     expect(checkAbility(state, unit(state, "ann"), "mend", { target: "bo" })).toBeNull();
     expect(checkAbility(state, unit(state, "ann"), "mend", { target: "ann" })).toBe(FIGHTS_ONLY);
+  });
+
+  it("what was asked for out of a fight is not done in one that has taken them in since", () => {
+    const { state } = calm([]);
+    inAFight(state, "bo");
+    // And it is Bo's turn, with AP to walk on.
+    state.encounter!.acting = ["bo"];
+    state.encounter!.budgets.bo = { ap: AP_TURN, move: 5, stride: 2, disengaged: false };
+    // Bo's walk was sent before the fight took Bo in: refused, not walked on Bo's turn.
+    expect(fails(state, { type: "move", by: "bo", unit: "bo", to: at(3, 6), calm: true })).toBe("A fight has begun.");
+    // Asked for in the fight, it is.
+    must(state, { type: "move", by: "bo", unit: "bo", to: at(3, 6) });
+    // Ann is still out of it: hers goes ahead.
+    must(state, { type: "move", by: "ann", unit: "ann", to: at(5, 5), calm: true });
   });
 
   it("the ground does no harm: fire and poison underfoot neither hurt nor leave anything", () => {

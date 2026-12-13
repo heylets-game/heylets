@@ -3,7 +3,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
-import { CARRY_BASE, FURNISHINGS, itemCells, GATHER_DAILY_OUTINGS, STORAGE_CHEST, gatherDay, type ItemDef } from "@gantt-quest/world";
+import { CARRY_BASE, FURNISHINGS, itemCells, GATHER_DAILY_OUTINGS, STORAGE_CHEST, gatherDay, type ItemDef } from "@heylets/world";
 import { applyZoneGrant, buyShopItem, carryState, craftFurnishing, equipItem, getInventory, getShop, sellItem, setAbilitySlot, stashMaterial, storeItem, stowGear, unstowGear } from "../src/server/db";
 import { rest } from "../src/server/gather";
 import { rowToItem } from "../src/server/db/rows";
@@ -17,7 +17,7 @@ let db: D1Database;
 /** Every pack is the same grid. The rings these tests fill it with take a square each. */
 const LIMIT = CARRY_BASE;
 
-const loot: ItemDef = { kind: "trinket", ref: "ring", name: "Sea Ring", rarity: "rare", slot: "ring", power: 0, statBonus: {}, levelReq: 1, icon: "ring" };
+const loot: ItemDef = { kind: "trinket", ref: "ring", name: "Sea Ring", rarity: "rare", slot: "ring", power: 0, statBonus: {}, tier: 1, icon: "ring" };
 /** What a map pays a hero who found `item` on it; says where the item went. */
 const grant = async (item: ItemDef | null = loot) => (await applyZoneGrant(db, "ann", { xp: 0, resources: {}, gold: 0, item })).place;
 const one = <T = Row>(text: string, ...args: (string | number)[]) => sql.prepare(text).get(...args) as T;
@@ -45,13 +45,13 @@ beforeEach(() => {
   sql.prepare("INSERT INTO inventory (player_id, kind, ref, name, rarity, slot, equipped, created_at) VALUES ('ann', 'weapon', 'mace', 'Mace', 'common', 'main_hand', 1, ?)").run(at);
 });
 
-describe("a piece with a power", () => {
-  it("is saved with how strong its power is, and read back with it", async () => {
-    const boots: ItemDef = { kind: "trinket", ref: "springheels", name: "Masterwork Springheel Boots", rarity: "epic", slot: "boots", power: 0, statBonus: { agi: 2 }, levelReq: 3, icon: "springheel-boots", perkAmount: 2 };
+describe("a piece with a trait", () => {
+  it("is saved with it, and read back with it", async () => {
+    const boots: ItemDef = { kind: "trinket", ref: "springheels", name: "Masterwork Springheel Boots", rarity: "epic", slot: "boots", statBonus: { agi: 2 }, tier: 4, icon: "springheel-boots", traits: { spring_heels: 2 } };
     await grant(boots);
     const [row] = (await getInventory(db, "ann")).filter((i) => i.ref === "springheels");
-    expect(row).toMatchObject({ perk_amount: 2 });
-    expect(rowToItem(row)).toMatchObject({ ref: "springheels", perkAmount: 2 });
+    expect(row).toMatchObject({ traits_json: '{"spring_heels":2}' });
+    expect(rowToItem(row)).toMatchObject({ ref: "springheels", traits: { spring_heels: 2 } });
   });
 });
 
@@ -97,7 +97,7 @@ describe("carryState", () => {
     expect(await carryState(db, "ann")).toEqual({ carried: 2, limit: LIMIT, stored: 0, hasHome: false, room: 0 });
     // A coat is two squares by three; a greatsword two by four.
     sql.prepare("INSERT INTO inventory (player_id, kind, ref, name, rarity, slot, equipped, created_at) VALUES ('ann', 'armor', 'coat', 'Coat', 'common', 'body', 0, 0)").run();
-    sql.prepare("INSERT INTO inventory (player_id, kind, ref, name, rarity, slot, equipped, created_at) VALUES ('ann', 'weapon', 'greatsword', 'Greatsword', 'common', 'main_hand', 0, 0)").run();
+    sql.prepare("INSERT INTO inventory (player_id, kind, ref, name, rarity, slot, equipped, created_at) VALUES ('ann', 'weapon', 'cutlass', 'Greatsword', 'common', 'main_hand', 0, 0)").run();
     expect((await carryState(db, "ann"))!.carried).toBe(2 + 6 + 8);
   });
 
@@ -311,7 +311,7 @@ describe("resting at home", () => {
 });
 
 describe("class ability slots", () => {
-  const pools = { qa_paladin: [{ id: "bash", level: 1 }, { id: "cleave", level: 1 }, { id: "block", level: 50 }] };
+  const pools = { paladin: [{ id: "bash", level: 1 }, { id: "cleave", level: 1 }, { id: "block", level: 50 }] };
   const slots = () => one<{ ability_loadout: string }>("SELECT ability_loadout FROM characters WHERE player_id = 'ann'").ability_loadout;
 
   it("starts empty, then keeps what is slotted", async () => {

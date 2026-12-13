@@ -19,7 +19,7 @@
 //   crag      a hill in steps, ladders from one to the next, a beacon on top
 //   den       a hollow ringed with boulders and bones
 
-import { hexDistance, type HexPos } from "@gantt-quest/core";
+import { hexDistance, type HexPos } from "@heylets/core";
 import type { Clime } from "../map";
 import { makeRng, seedFromString } from "../rng";
 import type { ZoneBiome } from "./types";
@@ -37,21 +37,66 @@ export interface Faction {
 }
 
 export const FACTIONS = {
-  raiders: { front: ["bandit"], shot: ["archer"], heavy: ["brute"] },
-  cult: { front: ["bandit"], shot: ["cultist"], heavy: ["brute"] },
-  wolves: { front: ["wolf"], shot: [], heavy: ["bear"] },
-  spiders: { front: ["spider"], shot: [], heavy: [] },
-  coven: { front: ["wolf", "spider"], shot: ["witch"], heavy: ["bear"] },
-  dead: { front: ["skeleton", "skeleton", "shade"], shot: ["shade"], heavy: [] },
-  frost: { front: ["frost_wolf"], shot: ["wraith"], heavy: ["snow_bear"] },
-  frostdead: { front: ["skeleton"], shot: ["wraith"], heavy: [] },
-  fen: { front: ["spider", "slime"], shot: ["witch"], heavy: ["troll"] },
-  ash: { front: ["ember_hound"], shot: ["cultist"], heavy: ["ogre"] },
-  giants: { front: ["bandit"], shot: ["archer"], heavy: ["ogre"] },
-  deep: { front: ["spider", "slime"], shot: ["shade"], heavy: ["troll"] },
+  raiders: { front: ["bandit", "cutthroat"], shot: ["archer", "gunner"], heavy: ["brute", "dark_knight"] },
+  cult: { front: ["bandit", "fanatic"], shot: ["cultist", "acolyte"], heavy: ["brute", "dark_knight"] },
+  wolves: { front: ["wolf", "scarred_wolf"], shot: [], heavy: ["bear", "giant_wolverine"] },
+  spiders: { front: ["spider", "huntsman_spider"], shot: ["spitting_spider"], heavy: ["giant_tarantula", "orbweaver"] },
+  coven: { front: ["wolf", "spider"], shot: ["witch", "hag"], heavy: ["bear", "troll"] },
+  dead: { front: ["skeleton", "skeleton", "shade"], shot: ["shade", "skeleton_archer"], heavy: ["grave_hulk", "specter"] },
+  frost: { front: ["frost_wolf", "shade"], shot: ["wraith", "skeleton_archer"], heavy: ["snow_bear", "specter"] },
+  frostdead: { front: ["skeleton", "shade"], shot: ["wraith", "skeleton_archer"], heavy: ["specter", "grave_hulk"] },
+  fen: { front: ["spider", "slime"], shot: ["witch", "hag"], heavy: ["troll", "shambler"] },
+  ash: { front: ["ember_hound", "scarred_wolf"], shot: ["cultist", "acolyte"], heavy: ["ogre", "brute"] },
+  giants: { front: ["bandit", "cutthroat"], shot: ["archer", "gunner"], heavy: ["ogre", "troll"] },
+  deep: { front: ["spider", "slime"], shot: ["spitting_spider", "skeleton_archer"], heavy: ["troll", "orbweaver"] },
 } satisfies Record<string, Faction>;
 
 export type FactionId = keyof typeof FACTIONS;
+type Role = "front" | "shot" | "heavy";
+
+/**
+ * One of a slot's kinds for the `i`th member of a band, the same every time for the same `seed` and `i`, so a band grown
+ * for more heroes keeps the members it had (zone.ts growGroups). With no seed, the slot's first: as the band always was.
+ */
+export const slotPick = (seed: string | undefined) => (list: readonly string[], i: number): string =>
+  !seed || list.length < 2 ? list[0] : list[seedFromString(`${seed}|${i}`) % list.length];
+
+/** What can lead a roaming band. */
+export type RoamerLead = "wolf" | "bandit" | "bear" | "ogre";
+
+/**
+ * A roaming band, by its leader: the faction it is of, and the slot each member after the leader comes from, in the order
+ * they join as the party grows (ROAMER_SIZES). The leader's own slot is `lead`.
+ */
+const ROAMERS: Record<RoamerLead, { faction: FactionId; lead: Role; rest: Role[] }> = {
+  bandit: { faction: "raiders", lead: "front", rest: ["shot", "front", "shot"] },
+  wolf: { faction: "wolves", lead: "front", rest: ["front", "front", "front"] },
+  // A bear is a pair's worth on its own: it comes alone until there are four, then with a second, and a third for six.
+  bear: { faction: "wolves", lead: "heavy", rest: ["heavy", "heavy"] },
+  // So is an ogre, and what comes with it is one to keep it fed, and for six one to watch its back.
+  ogre: { faction: "giants", lead: "heavy", rest: ["front", "shot"] },
+};
+
+/** The smallest party each member after the leader comes for: a party a pair, four a third, six a fourth; a big leader (a bear, an ogre) brings its first only at four. */
+const ROAMER_SIZES = { small: [2, 4, 6], big: [4, 6] };
+
+/**
+ * A roaming band for a party of `party` heroes, led by `lead`: a lone hero meets one enemy, a party a pair, four a
+ * third, six a fourth; a bear or an ogre is a pair's worth on its own (ROAMERS). Each member is one of its faction's
+ * slot (FACTIONS), picked by `seed` (slotPick): with none, each slot's first, and the leader always `lead` itself.
+ * With one, the leader too is picked from its slot.
+ */
+export function bandKinds(lead: RoamerLead, party: number, seed?: string): string[] {
+  const band = ROAMERS[lead];
+  const slots: Faction = FACTIONS[band.faction];
+  const pick = slotPick(seed);
+  const sizes = band.lead === "heavy" ? ROAMER_SIZES.big : ROAMER_SIZES.small;
+  const first = seed ? pick(slots[band.lead] ?? [lead], 0) : lead;
+  return [first, ...band.rest.filter((_, i) => party >= sizes[i]).map((role, i) => pick(slots[role] ?? [], i + 1))];
+}
+
+/** Whether a kind leads a roaming band (bandKinds). */
+export const isRoamerLead = (kind: string): kind is RoamerLead => kind in ROAMERS;
 
 export interface SiteDef {
   name: string;
@@ -107,7 +152,7 @@ export const SITES = {
   cove: { name: "Cove", blurb: "A landing, and whoever got there first.", backdrop: "sea", pieces: ["camp", "watch", "keep", "camp"], factions: ["raiders", "cult", "giants", "raiders"], woods: 0.2, water: 0.2, scatter: ["boulder", "barrels", "dead_tree", "cart"], shore: COAST_SHORE },
   crag: { name: "Crag", blurb: "A hill in steps, and whoever holds the top sees everything.", backdrop: "mist", pieces: ["crag", "camp", "watch"], factions: ["raiders", "wolves", "giants"], woods: 0.2, water: 0.05, scatter: ["boulder", "boulder", "standing_stone", "dead_tree"] },
   den: { name: "Den", blurb: "Something big sleeps here, and its own kind keep it company.", backdrop: "mist", pieces: ["den", "camp", "henge"], factions: ["wolves", "spiders", "coven"], woods: 0.4, water: 0.15, scatter: ["boulder", "ribs", "dead_tree", "great_tree"] },
-  citadel: { name: "Stronghold", blurb: "Inside the walls: guardrooms, a gallery, and a great hall with somebody in the high seat.", backdrop: "dark", inside: "halls", pieces: [], factions: ["raiders", "giants", "cult", "raiders"], woods: 0, water: 0, scatter: ["barrels", "table", "weapon_rack", "statue", "bookshelf", "cage"] },
+  stronghold: { name: "Stronghold", blurb: "Inside the walls: guardrooms, a gallery, and a great hall with somebody in the high seat.", backdrop: "dark", inside: "halls", pieces: [], factions: ["raiders", "giants", "cult", "raiders"], woods: 0, water: 0, scatter: ["barrels", "table", "weapon_rack", "statue", "bookshelf", "cage"] },
   crypt: { name: "Crypt", blurb: "Vaults under the ruin, and the ones laid in them, who did not stay laid.", backdrop: "dark", inside: "halls", pieces: [], factions: ["dead", "cult", "dead", "dead"], woods: 0, water: 0, scatter: ["sarcophagus", "sarcophagus", "statue", "pillar_broken", "altar", "bones"] },
   cavern: { name: "Cavern", blurb: "Under the hill: wet stone, cold light, and what lives without the sun.", backdrop: "dark", inside: "caves", pieces: [], factions: ["deep", "spiders", "dead", "deep"], woods: 0, water: 0.5, scatter: ["stalagmite", "stalagmite", "boulder", "mushrooms", "crystal"] },
   hollow: { name: "Hollow", blurb: "A den gone deep into the rock. The bones get thicker the further in you go.", backdrop: "dark", inside: "caves", pieces: [], factions: ["wolves", "spiders", "coven"], woods: 0, water: 0.2, scatter: ["bones", "stalagmite", "boulder", "ribs", "mushrooms"] },
@@ -135,11 +180,11 @@ export const SITE_GROUNDS: SiteGround[] = ["meadow", "woods", "shore", "heights"
  * sand, a fen in the mire, a crag in the hills. (The ashlands have no sea, so no cove: their shore is the edge of the fire.)
  */
 const CLIME_SITES: Record<Clime, Record<SiteGround, SiteId[]>> = {
-  greenwood: { meadow: ["keep", "ruins", "camp", "citadel"], woods: ["wilds", "henge", "camp", "cavern"], shore: ["cove", "camp", "keep", "cavern"], heights: ["crag", "keep", "ruins", "cavern"] },
-  frost: { meadow: ["icefield", "keep", "ruins", "citadel"], woods: ["icefield", "henge", "camp", "cavern"], shore: ["cove", "icefield", "keep", "cavern"], heights: ["crag", "icefield", "keep", "cavern"] },
+  greenwood: { meadow: ["keep", "ruins", "camp", "stronghold"], woods: ["wilds", "henge", "camp", "cavern"], shore: ["cove", "camp", "keep", "cavern"], heights: ["crag", "keep", "ruins", "cavern"] },
+  frost: { meadow: ["icefield", "keep", "ruins", "stronghold"], woods: ["icefield", "henge", "camp", "cavern"], shore: ["cove", "icefield", "keep", "cavern"], heights: ["crag", "icefield", "keep", "cavern"] },
   dunes: { meadow: ["boneyard", "ruins", "camp", "crypt"], woods: ["boneyard", "henge", "ruins", "crypt"], shore: ["cove", "boneyard", "camp", "crypt"], heights: ["crag", "ruins", "boneyard", "crypt"] },
   mire: { meadow: ["fen", "henge", "ruins", "cavern"], woods: ["fen", "wilds", "henge", "cavern"], shore: ["fen", "cove", "camp", "crypt"], heights: ["crag", "henge", "ruins", "cavern"] },
-  ash: { meadow: ["caldera", "ruins", "keep", "citadel"], woods: ["caldera", "boneyard", "ruins", "cavern"], shore: ["caldera", "boneyard", "keep", "crypt"], heights: ["crag", "caldera", "keep", "cavern"] },
+  ash: { meadow: ["caldera", "ruins", "keep", "stronghold"], woods: ["caldera", "boneyard", "ruins", "cavern"], shore: ["caldera", "boneyard", "keep", "crypt"], heights: ["crag", "caldera", "keep", "cavern"] },
 };
 
 /** What the void round the land is in each climate, where a site does not say otherwise (the sea is the sea everywhere). */
@@ -165,8 +210,8 @@ export const LAIR_INSIDE = 0.7;
  * the ground: the likeliest comes up a little under half the time, and the last, the one indoors, about one time in six.
  */
 export function siteFor(biome: ZoneBiome | SiteGround, clime: Clime | undefined, what: "landfall" | "lookout" | "lair", roll: number): SiteId {
-  if (what === "lookout") return roll < LOOKOUT_INSIDE ? "citadel" : "crag";
-  if (what === "lair") return roll >= LAIR_INSIDE ? "den" : biome === "shore" ? "citadel" : "hollow";
+  if (what === "lookout") return roll < LOOKOUT_INSIDE ? "stronghold" : "crag";
+  if (what === "lair") return roll >= LAIR_INSIDE ? "den" : biome === "shore" ? "stronghold" : "hollow";
   const sites = CLIME_SITES[clime ?? "greenwood"][biome === "caves" ? "meadow" : biome];
   return sites[roll < 0.44 ? 0 : roll < 0.68 ? 1 : roll < 0.84 ? 2 : 3];
 }
@@ -228,7 +273,7 @@ export function factionsOf(site: SiteId, clime: Clime | undefined): FactionId[] 
  * A band of `size` from a faction: one that shoots for every three, the big one once there are four or more, and
  * the rest to stand in front. In the order they are posted: the front first, then the big one, then those that shoot.
  */
-export function bandOf(faction: FactionId, size: number, pick: <T>(list: readonly T[]) => T): { kind: string; role: "front" | "shot" | "heavy" }[] {
+export function bandOf(faction: FactionId, size: number, pick: <T>(list: readonly T[]) => T): { kind: string; role: Role }[] {
   const f: Faction = FACTIONS[faction];
   const n = Math.max(1, size);
   const heavy = n >= 4 && f.heavy && f.heavy.length > 0 ? 1 : 0;
@@ -241,7 +286,7 @@ export function bandOf(faction: FactionId, size: number, pick: <T>(list: readonl
   ];
 }
 
-type Member = { kind: string; role: "front" | "shot" | "heavy" };
+type Member = { kind: string; role: Role };
 
 /** How far apart a band's members stand where the ground allows: not shoulder to shoulder, but a free hex between. */
 export const BAND_SPACING = 2;

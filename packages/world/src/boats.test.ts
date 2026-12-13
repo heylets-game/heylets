@@ -8,7 +8,7 @@ import { hutRoom, placeProblem } from "./hutroom";
 import { makeRng } from "./rng";
 import { startSitting } from "./sitting";
 import { reachable, tileAt } from "./map";
-import { hexDistance } from "@gantt-quest/core";
+import { hexDistance } from "@heylets/core";
 
 const map = generateHarbor();
 const water = map.tiles.filter((t) => t.biome === "water");

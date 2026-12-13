@@ -2,7 +2,7 @@
 // floor is laid as one: no seams) when something has to be placed by them: shown only for as long as it is wanted.
 
 import * as THREE from "three";
-import type { HexPos } from "@gantt-quest/core";
+import type { HexPos } from "@heylets/core";
 import { hexToWorld } from "./places/placing";
 
 /**

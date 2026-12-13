@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { at, flatBoard, must, standEnemy as enemy, standHero, unit } from "../test/zoneBoard";
 import { makeRng } from "../rng";
 import { enemyAct } from "./combat";
-import { enemyStrikes } from "./kit";
+import { enemyStrikes } from "./enemystats";
 import { ENEMIES } from "../content";
 import { ENEMY_ABILITIES } from "./enemyabilities";
 import { addCondition, addUses, damage, tick, type Ctx } from "./engine";
@@ -13,7 +13,7 @@ import type { ZoneEvent, ZoneState } from "./types";
 // each time they are hurt, for 4 turns, unless they are Fumbling already.
 
 const strike = (name: string) => enemyStrikes("skeleton", 1).find((s) => s.name === name)!;
-const hero = { classId: "qa_paladin", level: 1, armor: 0, power: 1, abilities: ["bash"], items: {} };
+const hero = { classId: "paladin", level: 1, abilities: ["bash"], items: {} };
 const fumbles = (state: ZoneState, id: string) => unit(state, id).conditions.find((c) => c.kind === "fumbling")?.amount ?? 0;
 const marked = (state: ZoneState, id: string) => unit(state, id).conditions.find((c) => c.kind === "memento_mori");
 
@@ -40,7 +40,7 @@ describe("a Skeleton", () => {
     expect(ENEMIES.skeleton.abilities).toContain("rusted_cutlass");
     expect(ENEMIES.skeleton.abilities).toContain("memento_mori");
     expect(ENEMIES.skeleton.abilities).not.toContain("bone_rattle");
-    expect(ENEMY_ABILITIES.memento_mori).toMatchObject({ shape: "burst", range: 1, cooldown: 4, weight: 3, saveOr: { effect: "memento_mori", turns: 4 } });
+    expect(ENEMY_ABILITIES.memento_mori).toMatchObject({ reach: { kind: "around", range: 1 }, cooldown: 4, weight: 3, saveOr: { effect: "memento_mori", turns: 4 } });
     expect(strike("Memento Mori")).toMatchObject({ burst: true, range: 1, cooldown: 4, harmless: true });
   });
 

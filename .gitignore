@@ -13,3 +13,5 @@ dist
 /apps/slack/
 /packages/db/
 /public/
+# The golden combat recordings are made on demand (GOLDEN=1, see golden.test.ts), never kept.
+packages/world/src/zone/__snapshots__/golden.test.ts.snap

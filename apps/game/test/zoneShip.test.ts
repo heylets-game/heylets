@@ -5,7 +5,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
-import { MAP_FULL, zoneOptions, type ZoneView } from "@gantt-quest/world";
+import { MAP_FULL, zoneOptions, type ZoneView } from "@heylets/world";
 import { createZoneRow } from "../src/server/zones";
 import { addHero, openDb } from "./d1";
 import { FakeSocket as RoomSocket, fakeRoomState, fakeUpgrades } from "./rooms";

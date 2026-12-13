@@ -35,7 +35,7 @@ import {
   type HutFinish,
   type HutServerMessage,
   type Placed,
-  type WorldMap, } from "@gantt-quest/world";
+  type WorldMap, } from "@heylets/world";
 import { containerUsed, getCharacter, getHut, hasShack, heroInitFor, homeCrewOf, homeOf, hutHeaders, hutRoomOf, type Env, type Player } from "./db";
 import { HERO_WIDE_FURNISHINGS } from "./db/rows";
 import { Walkers, hexAsked, walkerFrom, withHero } from "./walk-room";

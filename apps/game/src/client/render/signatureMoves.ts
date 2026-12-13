@@ -6,10 +6,17 @@
 // figure lab (FigureLab.tsx), where each one has a button of its own. A new one added here shows in both.
 
 import * as THREE from "three";
-import { ENEMY_ABILITIES, type EnemyAbilityDef, type FieldKind } from "@gantt-quest/world";
+import type { HexPos } from "@heylets/core";
+import { ENEMY_ABILITIES, spreadOf, type EnemyAbilityDef, type FieldKind } from "@heylets/world";
 import { BREATHE, ENGULF, FLARE, FLURRY_BLOWS, KRAKEN_LOOK, SLICES_APART, type Figure } from "./figures";
 import type { FxKind } from "./sprites";
 import { CRACK_DARK, CRACK_EDGE, crackGeometry, crackPaths, type CrackOpts } from "./cracks";
+import { knifeThrust } from "./fx/thrusts";
+import { hookChain } from "./fx/hookChain";
+import { vineLash } from "./fx/vineLash";
+import { layVineWall } from "./fx/vineWall";
+import { hexToWorld } from "./places/placing";
+import { aimLine, dizzySwirl, gunShot, muzzleOf } from "./fx/gunShot";
 import { AMBER, CRIMSON, FROST_WHITE, PALE_GOLD, PARCHMENT, SAND, WARM_WHITE, WHITE, YELLOW } from "./fxPalette";
 
 /** One effect sprite: flown from `from` to `to` over `life` seconds, growing from one size to the other. */
@@ -103,8 +110,8 @@ export interface MoveStage {
    * off (a Lunge), from where it set off, settling onto the hex it took after. Returns the seconds until it lands.
    */
   pounce(): number;
-  /** A blow has landed on the target: jolt it. */
-  jolt(): void;
+  /** A blow has landed on the target: jolt it. `by` is how hard, 1 an ordinary blow (a heavy shot is more). */
+  jolt(by?: number): void;
   /**
    * Dash the attacker straight along its way and on through whoever is on it, to come to rest at the far end (a Cave
    * Bat's Fell Swoop): where it goes through each one it passes, how many seconds in, and a jolt for them as it does;
@@ -128,12 +135,31 @@ export interface MoveCtx {
   figure: Figure;
   /** Where on the target it lands. */
   hitAt: THREE.Vector3;
+  /** The top of the target's head, from its anchors (fx/anchors.ts), for a move that aims there; none where it is not known (the lab, a round-it move). */
+  head?: THREE.Vector3;
+  /**
+   * The tops of the heads of everyone it catches, from their anchors, for a move played at a spot over an area (a cone,
+   * a clump: WorldRenderer.moveAt) that marks each of them as it lands, all together. None in the lab or where unknown.
+   */
+  heads?: THREE.Vector3[];
   /** Which way the target is from the attacker as the viewer sees it: 1 right, -1 left. */
   dir: 1 | -1;
   /** A critical hit: what lands is drawn gold, as any critical blow is. */
   crit: boolean;
   /** When the blow is told: the damage and what it leaves show then. */
   onImpact(): void;
+  /**
+   * The blow missed: nothing it does once it lands happened (a wall raised behind the target), so a move that draws that
+   * leaves it out. Left out: it landed (and in the lab).
+   */
+  missed?: boolean;
+  /**
+   * For a move that lays something lasting (SignatureMove `laysImage`), in a fight: the hexes the fight laid it on, as it told
+   * them (a wall may rise on fewer than the move would have drawn), and how to show the lasting image, kept out of sight
+   * until it is called (the move's own stand-in goes in the same frame). Neither in the lab, nor on a miss (`hexes`).
+   */
+  lays?: HexPos[];
+  revealImage?(): void;
   /**
    * For a move that catches several at once (a Slam), played once for each: this one is not the first, so what it
    * throws out round its user has been drawn already, and only its landing on this target is left to time.
@@ -179,11 +205,33 @@ export interface SignatureMove {
    */
   sweeps?: boolean;
   /**
+   * Its blow carries its user through the air onto the hex it took beside the target (MoveStage.pounce: a Dire Wolf's
+   * Lunge), so the leap told before it is held for it, not drawn by itself (ZoneView lungeBlow). A hero's move does the
+   * same with MoveDef `carries`; any other leaping blow is leapt first, as a Jump, and then struck.
+   */
+  carries?: boolean;
+  /**
    * How long, in seconds, the telling of the fight waits on it before going on, where what it brings is only to be seen
    * once it has landed (a Kraken's Squid Toss: the squid is on the deck once it has flown there). None: the usual pause.
    */
   holds?: number;
+  /**
+   * It sounds its own attack sound where its shot goes off, with `MoveStage.sound`, in place of the stage sounding it as the
+   * move begins (a gun's report should come with the flash, not before the aim).
+   */
+  ownSound?: boolean;
+  /**
+   * It leads into something lasting it leaves on the ground (a wall of vines): in a fight that is kept out of sight until the
+   * move calls MoveCtx `revealImage`, so it is not drawn before the move has raised it (zone/playOut.tsx `laying`), as a
+   * hero's MoveDef `laysImage` is.
+   */
+  laysImage?: boolean;
   play(stage: MoveStage, ctx: MoveCtx): void;
+  /**
+   * It moves its user by a walk of its own (a `scuttle` effect: the fight tells the walk as moved `via` this ability): how
+   * that walk is gaited, `hurry` times a walk's pace, leaving afterimages and dust as it goes (WorldRenderer.walkUnit).
+   */
+  gait?: { hurry: number };
   /**
    * Its second part, played on a later turn (an Earthquake's heave, told as the ability used `again`): the lab has a
    * button for it too.
@@ -216,6 +264,56 @@ function cheapShot(stage: MoveStage, { figure, hitAt, dir, crit, onImpact }: Mov
     onImpact();
   }, first + (first > 0 ? SLICES_APART : 0.2));
 }
+
+/** A Cutthroat's knife: a bright steel line, a pale flash and a cool glint at the point. */
+const KNIFE = { line: "#f1f5fa", flash: "#ffffff", glint: "#cfe0f2" };
+/** A Shadowstep's strike: the same knife, trailing a thick black smear with a dim violet flash at the point. */
+const SHADOW_KNIFE = { line: "#e6e0f2", trail: "#15101d", flash: "#8e72c4", glint: "#a48ad6" };
+
+/**
+ * A Cutthroat's Stab: a quick, straight thrust of the knife (figures.ts THRUST: a step in and the arm shot out), with
+ * none of a sword's swing. A thin line of steel is driven in at their chest, a small flash and a crossed glint at the
+ * point and a few sparks off it, and the target jolted. The blow is told as the point lands.
+ */
+function cutthroatStab(stage: MoveStage, { figure, hitAt, dir, crit, onImpact }: MoveCtx) {
+  const lands = figure.strike("stab");
+  // A creature has no thrust of its own: it springs at the target.
+  if (lands <= 0) stage.lunge();
+  stage.later(() => {
+    knifeThrust(stage, hitAt, dir, crit ? { ...KNIFE, line: CRIT_GLINT, glint: CRIT_GLINT } : KNIFE);
+    stage.jolt();
+    onImpact();
+  }, lands);
+}
+
+/**
+ * A Cutthroat's Shadowstep, the strike it comes out of the shadows with (the blink itself is render/fx/blinkLooks.ts):
+ * the same quick thrust, but darker and faster at the end of it. Black smoke curls off the knife-arm as it goes in,
+ * the line of the blade drags a thick black smear behind it, and a dim violet flash and crossed glint mark the
+ * point; a ring of shadow spreads at the target's feet and wisps of it curl up off them.
+ */
+function shadowstepStrike(stage: MoveStage, { figure, hitAt, dir, crit, onImpact }: MoveCtx) {
+  const lands = figure.strike("stab");
+  if (lands <= 0) stage.lunge();
+  // Shadow shed off it as the arm draws back to thrust.
+  const at = figure.root.getWorldPosition(new THREE.Vector3());
+  for (let i = 0; i < 3; i++) {
+    const from = offset(at, (Math.random() - 0.5) * 0.4, 0.3 + Math.random() * 0.6, 0);
+    stage.spawnFx("dust", SHADOW_SMOKE_COLOR, dir > 0, { from, to: offset(from, -dir * 0.25, 0.25, 0), life: 0.35, size: [0.5, 1.1], spin: 0, fade: true });
+  }
+  stage.later(() => {
+    knifeThrust(stage, hitAt, dir, crit ? { ...SHADOW_KNIFE, line: CRIT_GLINT, glint: CRIT_GLINT } : SHADOW_KNIFE);
+    stage.wave({ at: hitAt.clone().setY(hitAt.y - 0.2), radius: 1, life: 0.4, color: "#2d2140", width: 0.18 });
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2 + Math.random() * 0.5;
+      const from = offset(hitAt, Math.cos(a) * 0.3, -0.1, Math.sin(a) * 0.2);
+      stage.spawnFx("dust", SHADOW_SMOKE_COLOR, Math.cos(a) < 0, { from, to: offset(from, Math.cos(a) * 0.2, 0.7, 0), life: 0.6, size: [0.6, 1.4], spin: 0, fade: true });
+    }
+    stage.jolt();
+    onImpact();
+  }, lands);
+}
+const SHADOW_SMOKE_COLOR = "#1d1727";
 
 /**
  * A creature's leap at its target (MoveStage.pounce), in seconds for each part: gathering itself (drawn back by
@@ -467,15 +565,16 @@ const CLAW_MARKS = { apart: 0.17, every: 0.025 };
 
 /**
  * Three red claw marks torn across the target one after another, raked the way `dir` says (1: down to the right as
- * the viewer sees it), `at` a little off its middle; `size` scales them.
+ * the viewer sees it), `at` a little off its middle; `size` scales them, and `life` is the seconds each lasts (a longer
+ * one leaves the marks lying on the target).
  */
-function clawMarks(stage: MoveStage, at: THREE.Vector3, dir: 1 | -1, color: string, size = 1) {
+function clawMarks(stage: MoveStage, at: THREE.Vector3, dir: 1 | -1, color: string, size = 1, life = 0.28) {
   const flip = dir < 0;
   [-1, 0, 1].forEach((i, n) =>
     stage.later(() => {
       // Each mark a little further across, and a little lower, than the one before: three parallel rakes.
       const mark = at.clone().setX(at.x + i * CLAW_MARKS.apart * size * dir).setY(at.y - i * CLAW_MARKS.apart * size * 0.5);
-      stage.spawnFx("slash", color, flip, { from: mark, to: mark, life: 0.28, size: [1.1 * size, 1.9 * size], turn: (flip ? -1 : 1) * 0.15, spin: (flip ? 1 : -1) * 0.35, fade: true });
+      stage.spawnFx("slash", color, flip, { from: mark, to: mark, life, size: [1.1 * size, 1.9 * size], turn: (flip ? -1 : 1) * 0.15, spin: (flip ? 1 : -1) * 0.35, fade: true });
     }, n * CLAW_MARKS.every),
   );
 }
@@ -1261,7 +1360,13 @@ export const SLOWING_FIELD = { reach: HEX * 2.75, rings: 3, life: 1.3, apart: 0.
  * How each kind of field round an enemy looks while it lasts (ZoneView, as it goes up): a glowing ring at its edge
  * (SpellFx.aura), or a storm of snow whirling round its bearer (SpellFx.storm).
  */
-export const FIELD_LOOKS: Record<FieldKind, "ring" | "storm"> = { slowing_field: "ring", blizzard_aura: "storm" };
+export const FIELD_LOOKS: Record<FieldKind, "ring" | "storm" | "tendrils"> = { slowing_field: "ring", blizzard_aura: "storm", lashing_tendrils: "tendrils" };
+
+/**
+ * The fields whose bite is drawn as a lash from the one carrying it to each foe it catches, not just a flinch (playOut: a
+ * hit by a field): the colours of the whip (SpellFx.whip). Fields not here only make the one caught flinch.
+ */
+export const FIELD_WHIPS: Partial<Record<FieldKind, { color: string; strand: string }>> = { lashing_tendrils: { color: "#c9ffb0", strand: "#4d3822" } };
 
 /** How far out a field reaching `radius` hexes past its bearer's own is drawn (a Slowing Field's 2: SLOWING_FIELD.reach). */
 export const fieldReach = (radius: number): number => HEX * (radius + 0.75);
@@ -2086,7 +2191,6 @@ function tentacleWrap(stage: MoveStage, { figure, hitAt, dir, crit, onImpact }: 
     // No coils yet: one that keeps hold winds them round them once it has stretched right out to them (SpellFx.coil,
     // shown when WorldRenderer.holdReached says it is there), and one that does not is shaken off with only the spray.
   }, lands);
-  void dir;
 }
 
 /**
@@ -2179,6 +2283,178 @@ function venomousBite(stage: MoveStage, { figure, hitAt, dir, crit, onImpact }: 
       stage.later(() => stage.wave({ at: floor, radius: 0.8, life: 0.7, color: VENOM_DEEP, width: 0.45 }), 0.08);
     }, 0.3);
   }, lands);
+}
+
+/** What a Huntsman Spider's venom is made of: a violet under the green. */
+const HUNTSMAN_VIOLET = "#7a4fb8";
+const HUNTSMAN_DUST = "#a89a82";
+
+/**
+ * A Huntsman Spider's Bite: as a Giant Spider's (it rears, front legs thrown wide, fangs beaded with venom, then plunges),
+ * but the venom is a sickly violet-green: a violet-and-green flash as the two pale fang streaks go in, venom splashed
+ * out either side, and thin veins of it creeping out over the target. It slows what it catches: a shimmer ring rolls
+ * out at the target's feet with slow violet motes drifting up off it. The blow is told as the fangs go in.
+ */
+function huntsmanBite(stage: MoveStage, { figure, hitAt, dir, crit, onImpact }: MoveCtx) {
+  const wait = figure.strike("fang");
+  if (wait <= 0) stage.lunge();
+  const lands = Math.max(0.12, wait);
+  const green = crit ? CRIT_GLINT : VENOM;
+  const violet = crit ? CRIT_GLINT : HUNTSMAN_VIOLET;
+  // Rearing: venom beading on the fangs and dripping off them.
+  for (let s = 0.04; s < lands - 0.06; s += 0.05) {
+    stage.later(() => {
+      const from = offset(fangsOf(figure, hitAt), (Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.15, 0.05);
+      stage.spawnFx("fleck", Math.random() < 0.5 ? VENOM : HUNTSMAN_VIOLET, Math.random() < 0.5, { from, to: offset(from, 0, -0.55, 0), life: 0.28, size: [0.28, 0.16], spin: 0, fade: true });
+    }, s);
+  }
+  const stab = 0.08;
+  stage.later(() => {
+    for (const side of [-1, 1]) {
+      const from = offset(hitAt, side * 0.26 * dir, 0.6, 0.06);
+      stage.spawnFx("streak", crit ? CRIT_GLINT : FANG_BONE, dir < 0, { from, to: offset(hitAt, side * 0.1 * dir, -0.08, 0.06), life: stab, size: [0.5, 0.9], turn: Math.PI / 2 - side * 0.3, spin: 0, fade: false });
+    }
+  }, lands - stab);
+  stage.later(() => {
+    const feet = figure.root.getWorldPosition(new THREE.Vector3());
+    const floor = hitAt.clone().setY(feet.y + 0.06);
+    stage.spawnFx("burst", crit ? CRIT_GLINT : VENOM_PALE, false, { from: hitAt, to: hitAt, life: 0.18, size: [0.6, 1.7], spin: 0.5, fade: true });
+    stage.spawnFx("burst", violet, true, { from: hitAt, to: hitAt, life: 0.34, size: [0.7, 2], spin: -0.4, fade: true });
+    for (const side of [-1, 1]) for (const up of [0.05, 0.3]) stage.spawnFx("splash", up > 0.1 ? violet : green, side < 0, { from: hitAt, to: offset(hitAt, side * 0.6, up, 0), life: 0.28, size: [0.5, 1], spin: 0, fade: true });
+    // Veins of it creeping out over them: thin streaks slanting every way.
+    for (let i = 0; i < 6; i++) {
+      const at = offset(hitAt, (Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.5, 0.06);
+      stage.spawnFx("streak", i % 2 ? green : violet, i % 2 === 0, { from: at, to: at, life: 0.5, size: [0.5, 0.7], turn: (Math.random() - 0.5) * 2.2, spin: 0, fade: true });
+    }
+    stage.jolt();
+    onImpact();
+    // The slowing shimmer at their feet: two rings and slow violet motes drifting up.
+    stage.wave({ at: floor, radius: 1.1, life: 0.55, color: green, width: 0.18 });
+    stage.later(() => stage.wave({ at: floor, radius: 0.75, life: 0.65, color: HUNTSMAN_VIOLET, width: 0.3 }), 0.08);
+    for (let i = 0; i < 8; i++) {
+      stage.later(() => {
+        const from = offset(floor, (Math.random() - 0.5) * 0.9, 0.05, (Math.random() - 0.5) * 0.4);
+        stage.spawnFx("mote", i % 2 ? VENOM_PALE : HUNTSMAN_VIOLET, Math.random() < 0.5, { from, to: offset(from, 0, 0.5 + Math.random() * 0.3, 0), life: 0.7, size: [0.26, 0.08], spin: 0, fade: true });
+      }, 0.05 + i * 0.07);
+    }
+  }, lands);
+}
+
+/**
+ * A Huntsman Spider's Skitter, as it sets off: it flattens to the ground and a ring of dust is kicked up under its legs,
+ * with low streaks flung out along the ground either way. The run itself is a quick, low, jittery scuttle along its path
+ * (`gait`: WorldRenderer.walkUnit), faint afterimages and little dust puffs left behind it as it goes.
+ */
+function skitter(stage: MoveStage, { figure, onImpact }: MoveCtx) {
+  const at = figure.root.getWorldPosition(new THREE.Vector3());
+  const ground = at.clone().setY(at.y + 0.1);
+  stage.wave({ at: ground, radius: 0.9, life: 0.3, color: HUNTSMAN_DUST, width: 0.2 });
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 + Math.random() * 0.4;
+    const from = offset(ground, Math.cos(a) * 0.3, 0.05, Math.sin(a) * 0.2);
+    stage.spawnFx("dust", HUNTSMAN_DUST, Math.cos(a) < 0, { from, to: offset(from, Math.cos(a) * 0.5, 0.25, 0), life: 0.35, size: [0.4, 0.9], spin: 0, fade: true });
+  }
+  for (const side of [false, true]) stage.spawnFx("streak", STREAK_PALE, side, { from: ground, to: ground, life: 0.16, size: [0.5, 1.2], turn: side ? -1.45 : 1.45, spin: 0, fade: true });
+  stage.later(onImpact, 0.18);
+}
+
+/** A Spitting Spider's venom-gum: how big the glob is, how long it takes to fly a hex (and the least and most), and how far its zig-zag swings. */
+export const GUM_SPIT = { size: 0.16, perUnit: 0.09, least: 0.22, most: 0.5, zig: 0.32, zags: 4 };
+
+/**
+ * A Spitting Spider's Venom Spit: it rears its swollen head-and-chest (as it does to bite, figures/acts.ts FANG), venom
+ * beading at its fangs; then a glistening glob of venom-gum is spat at the target and flies a zig-zag strand through the
+ * air, trailing drops. Where it lands: a violet-and-green splash, venom flung out either side, a ring of it on the ground.
+ * The blow is told as it lands.
+ */
+function gumSpit(stage: MoveStage, { figure, hitAt, crit, onImpact }: MoveCtx) {
+  const { size, perUnit, least, most, zig, zags } = GUM_SPIT;
+  const wait = figure.strike("fang");
+  if (wait <= 0) stage.lunge();
+  const lands = Math.max(0.12, wait);
+  const green = crit ? CRIT_GLINT : VENOM;
+  const violet = crit ? CRIT_GLINT : HUNTSMAN_VIOLET;
+  const { feet, ahead } = aheadOf(figure, hitAt);
+  const across = new THREE.Vector3(-ahead.z, 0, ahead.x);
+  const fly = Math.min(most, Math.max(least, perUnit * feet.distanceTo(hitAt)));
+  // Rearing: venom beading at the fangs and dripping off them.
+  for (let s = 0.04; s < lands - 0.05; s += 0.05) {
+    stage.later(() => {
+      const from = offset(fangsOf(figure, hitAt), (Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.15, 0.05);
+      stage.spawnFx("fleck", Math.random() < 0.6 ? VENOM : HUNTSMAN_VIOLET, Math.random() < 0.5, { from, to: offset(from, 0, -0.5, 0), life: 0.28, size: [0.26, 0.15], spin: 0, fade: true });
+    }, s);
+  }
+  stage.lay((group) => {
+    // The glob: a glistening green bead inside a violet glow.
+    const shapes = [new THREE.SphereGeometry(size, 10, 8), new THREE.SphereGeometry(size * 1.7, 10, 8)];
+    const beadMaterial = new THREE.MeshLambertMaterial({ color: VENOM_PALE, emissive: green, emissiveIntensity: 0.7 });
+    const glowMaterial = new THREE.MeshLambertMaterial({ color: violet, emissive: violet, emissiveIntensity: 0.5, transparent: true, opacity: 0.4, depthWrite: false });
+    const glob = new THREE.Group();
+    glob.add(new THREE.Mesh(shapes[0], beadMaterial), new THREE.Mesh(shapes[1], glowMaterial));
+    glob.visible = false;
+    group.add(glob);
+    let from: THREE.Vector3 | null = null;
+    let age = 0;
+    let drip = 0;
+    return (dt) => {
+      age += dt;
+      if (age < lands) return true;
+      from ??= fangsOf(figure, hitAt);
+      const k = Math.min(1, (age - lands) / fly);
+      // A zig-zag strand: swinging off the straight line and back, damped as it nears them, a little up over it.
+      const at = from.clone().lerp(hitAt, k).addScaledVector(across, Math.sin(k * Math.PI * zags) * zig * (1 - k));
+      at.y += Math.sin(k * Math.PI) * 0.3;
+      glob.visible = true;
+      glob.position.copy(at);
+      glob.scale.set(1 + Math.sin(age * 40) * 0.12, 1 - Math.sin(age * 40) * 0.12, 1);
+      if (age >= drip) {
+        drip = age + 0.03;
+        stage.spawnFx("fleck", Math.random() < 0.5 ? VENOM : HUNTSMAN_VIOLET, Math.random() < 0.5, { from: at, to: offset(at, (Math.random() - 0.5) * 0.2, -0.35, 0), life: 0.3, size: [0.22, 0.1], spin: 0, fade: true });
+      }
+      if (k < 1) return true;
+      group.remove(glob);
+      for (const g of shapes) g.dispose();
+      beadMaterial.dispose();
+      glowMaterial.dispose();
+      return false;
+    };
+  });
+  stage.later(() => {
+    const floor = hitAt.clone().setY(feet.y + 0.06);
+    stage.spawnFx("burst", crit ? CRIT_GLINT : VENOM_PALE, false, { from: hitAt, to: hitAt, life: 0.18, size: [0.6, 1.6], spin: 0.4, fade: true });
+    stage.spawnFx("burst", violet, true, { from: hitAt, to: hitAt, life: 0.34, size: [0.7, 1.9], spin: -0.4, fade: true });
+    for (const side of [-1, 1]) for (const up of [0.05, 0.3]) stage.spawnFx("splash", up > 0.1 ? violet : green, side < 0, { from: hitAt, to: offset(hitAt, side * 0.6, up, 0), life: 0.28, size: [0.5, 1], spin: 0, fade: true });
+    stage.wave({ at: floor, radius: 1, life: 0.5, color: green, width: 0.18 });
+    stage.later(() => stage.wave({ at: floor, radius: 0.7, life: 0.6, color: violet, width: 0.3 }), 0.08);
+    stage.jolt();
+    onImpact();
+  }, lands + fly);
+}
+
+/**
+ * A Spitting Spider's Spring Back: it crouches low on its legs, a ring of dust kicked up under it, silk flung out behind it
+ * (the way it is going, away from the target); then it springs (the leap itself is WorldRenderer.leapUnit), and as it goes
+ * pale silk threads stream from it, a thread let off every few moments from wherever it is in the air. The web it leaves on
+ * the ground behind it is the map's own surfaces, drawn as they settle.
+ */
+function springBack(stage: MoveStage, { figure, onImpact }: MoveCtx) {
+  const at = figure.root.getWorldPosition(new THREE.Vector3());
+  const ground = at.clone().setY(at.y + 0.1);
+  stage.wave({ at: ground, radius: 0.9, life: 0.3, color: HUNTSMAN_DUST, width: 0.2 });
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 + Math.random() * 0.4;
+    const from = offset(ground, Math.cos(a) * 0.3, 0.05, Math.sin(a) * 0.2);
+    stage.spawnFx("dust", HUNTSMAN_DUST, Math.cos(a) < 0, { from, to: offset(from, Math.cos(a) * 0.5, 0.25, 0), life: 0.35, size: [0.4, 0.9], spin: 0, fade: true });
+  }
+  // Threads trailing it: from wherever it is as it goes, drifting down, for about as long as the leap lasts.
+  for (let s = 0.1; s < 0.7; s += 0.05) {
+    stage.later(() => {
+      const here = upFigure(figure, 0.3);
+      stage.spawnFx("streak", Math.random() < 0.5 ? SILK : SILK_DIM, Math.random() < 0.5, { from: here, to: offset(here, (Math.random() - 0.5) * 0.4, -0.35, 0), life: 0.5, size: [0.4, 0.9], turn: (Math.random() - 0.5) * 2.4, spin: 0, fade: true });
+      if (Math.random() < 0.5) stage.spawnFx("mote", SILK, Math.random() < 0.5, { from: here, to: offset(here, (Math.random() - 0.5) * 0.3, -0.5, 0), life: 0.6, size: [0.2, 0.08], spin: 0, fade: true });
+    }, s);
+  }
+  stage.later(onImpact, 0.15);
 }
 
 /** An Impaling Fang: the Broodmother's red and the dark violet of her shell, the grey of dented armour, and how far its point goes through. */
@@ -2461,11 +2737,12 @@ function iceHand(): { hand: THREE.Group; curl(k: number): void; fade(o: number):
 
 /** How many rows long an enemy ability's cone is (its `spread`), if it has one. */
 function coneRows(def: EnemyAbilityDef | undefined): number | undefined {
-  return def?.spread?.shape === "cone" ? def.spread.rows : undefined;
+  const spread = spreadOf(def);
+  return spread?.shape === "cone" ? spread.rows : undefined;
 }
 
 /**
- * A Grave Grasp: how far its hand reaches (to the far row of its cone, EnemyAbilityDef `spread`), and the seconds the hand
+ * A Grave Grasp: how far its hand reaches (to the far row of its cone, its reach's `spread`), and the seconds the hand
  * takes to reach out, to close on what it caught, and to drag it back.
  */
 export const GRAVE_GRASP = { reach: HEX * ((coneRows(ENEMY_ABILITIES.grave_grasp) ?? 3) - 0.1), out: 0.28, close: 0.14, back: 0.55 };
@@ -2558,10 +2835,10 @@ function graveGrasp(stage: MoveStage, { figure, hitAt, crit, onImpact }: MoveCtx
 }
 
 /**
- * An Ice Spear: how far it flies (to the end of its line, EnemyAbilityDef `spread`), how long it is, how high over its
+ * An Ice Spear: how far it flies (to the end of its line, its reach's `spread`), how long it is, how high over its
  * user's head it forms, and the seconds it takes to fly.
  */
-export const ICE_SPEAR = { reach: HEX * (ENEMY_ABILITIES.ice_spear?.spread?.shape === "line" ? ENEMY_ABILITIES.ice_spear.spread.length : 5), length: 2, over: 0.6, fly: 0.3 };
+export const ICE_SPEAR = { reach: HEX * ((spread) => (spread?.shape === "line" ? spread.length : 5))(spreadOf(ENEMY_ABILITIES.ice_spear)), length: 2, over: 0.6, fly: 0.3 };
 
 /**
  * A Haunt's Ice Spear: it rises and leans back with its arms raised high and drawn together (figures.ts HURL), and a
@@ -2710,7 +2987,7 @@ function frostFan(from: THREE.Vector3, ahead: THREE.Vector3, o: { reach: number;
 }
 
 /**
- * A Frost Breath: how far it reaches (to the far row of its cone, EnemyAbilityDef `spread`), how wide it spreads (a
+ * A Frost Breath: how far it reaches (to the far row of its cone, its reach's `spread`), how wide it spreads (a
  * three-row cone on hexes is a sixth of a turn), and how long the frost it lays stays and fades.
  */
 export const FROST_BREATH = { reach: HEX * ((coneRows(ENEMY_ABILITIES.frost_breath) ?? 3) - 0.05), spread: Math.PI / 3, hold: 0.7, fade: 0.9 };
@@ -2823,12 +3100,197 @@ function rimeBite(stage: MoveStage, ctx: MoveCtx) {
   }, ICE);
 }
 
+// ---------- a Mangey Wolf's ----------
+
+/** The sickly colours of a festering wound: dark dried red, bile green, and the rot between. */
+const FESTER_RED = "#5a1a1c";
+const FESTER_GREEN = "#8fae2f";
+const FESTER_ROT = "#3f4a17";
+
 /**
- * An Ember Burst: how far its fire rolls out (just past every hero its reach away: EnemyAbilityDef `range`, ENEMY_BURST
+ * A Mangey Wolf's Festering Bite: a snap forward heavier than a plain bite, its jaws (dark red) closing on the target
+ * and then WORRYING it, a second, shorter shut a moment after the first. As they meet, a dark red flash with a
+ * sickly green swell behind it, short dark streaks either side and a ring rolling out over the ground. The bite is left
+ * on the target as a festering wound: two dark arches (the marks of the jaws) that linger and fade slowly, bile-green
+ * motes lifting off them and a few dark drops sinking, and the target is jolted twice.
+ */
+function festeringBite(stage: MoveStage, ctx: MoveCtx) {
+  const { figure, hitAt, dir, crit, onImpact } = ctx;
+  const red = crit ? CRIT_GLINT : FESTER_RED;
+  const green = crit ? CRIT_GLINT : FESTER_GREEN;
+  const rot = crit ? CRIT_GLINT : FESTER_ROT;
+  stage.lunge();
+  // The wound: two arches where the jaws were, left on the target and fading slowly.
+  const wound = () => {
+    const flat = dir < 0 ? -Math.PI / 4 : Math.PI / 4;
+    for (const upper of [false, true]) {
+      const at = hitAt.clone().setY(hitAt.y + (upper ? 1 : -1) * 0.07);
+      stage.spawnFx("slash", upper ? red : rot, dir < 0, { from: at, to: at, life: 1.1, size: [1.5, 1.2], turn: upper ? flat : flat + Math.PI, spin: 0, fade: true });
+    }
+    for (let i = 0; i < 6; i++) {
+      stage.later(() => {
+        const from = offset(hitAt, (Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.3, 0);
+        stage.spawnFx("mote", green, Math.random() < 0.5, { from, to: offset(from, 0, 0.7 + Math.random() * 0.3, 0), life: 0.7, size: [0.3, 0.08], spin: 0, fade: true });
+      }, 0.1 + i * 0.1);
+    }
+    for (let i = 0; i < 3; i++) {
+      stage.later(() => {
+        const from = offset(hitAt, (Math.random() - 0.5) * 0.4, -0.1, 0);
+        stage.spawnFx("drop", red, Math.random() < 0.5, { from, to: offset(from, 0, -0.8, 0), life: 0.5, size: [0.2, 0.12], spin: 0, fade: true });
+      }, 0.15 + i * 0.16);
+    }
+  };
+  jaws(stage, ctx, LUNGE_BITE, 0.36, () => {
+    stage.spawnFx("burst", red, false, { from: hitAt, to: hitAt, life: 0.22, size: [0.7, 1.9], spin: 0.5, fade: true });
+    stage.later(() => stage.spawnFx("burst", green, true, { from: hitAt, to: hitAt, life: 0.4, size: [0.8, 2.2], spin: -0.4, fade: true }), 0.05);
+    for (const side of [false, true]) for (const [n, turn] of [-0.45, 0, 0.45].entries()) stage.spawnFx("streak", n === 1 ? green : red, side, { from: hitAt, to: hitAt, life: 0.2, size: [0.5, 1.5], turn: side ? -turn : turn, spin: 0, fade: true });
+    const feet = figure.root.getWorldPosition(new THREE.Vector3());
+    stage.wave({ at: hitAt.clone().setY(feet.y + 0.06), radius: 1.15, life: 0.42, color: red, width: 0.16 });
+    stage.jolt();
+    wound();
+    // Worried: it shakes the bite, and the jaws shut again, tighter, with the second jolt.
+    stage.later(() => {
+      jaws(stage, ctx, QUICK_BITE, 0.16, () => {
+        stage.spawnFx("burst", rot, true, { from: hitAt, to: hitAt, life: 0.2, size: [0.5, 1.3], spin: 0.5, fade: true });
+        stage.jolt();
+        onImpact();
+      }, red);
+    }, 0.16);
+  }, red);
+}
+
+// ---------- a Giant Wolverine's ----------
+
+/** The giant wolverine's colours: the pale tan of its flank band, and the dust it throws up. */
+const WOLVERINE_TAN = "#c9a96a";
+const WOLVERINE_DUST = "#a89468";
+
+/**
+ * A Giant Wolverine's Crushing Maul: a heavy snap forward, its broad jaws crushing shut on the target, a hard white
+ * flash and shock lines either side. It slows what it catches: a cold blue-white shimmer rises round the target's
+ * feet as a ring rolls out over the ground and pale motes drift up off it. The target is jolted twice, the second
+ * harder, as the jaws grind.
+ */
+function crushingMaul(stage: MoveStage, ctx: MoveCtx) {
+  const { figure, hitAt, crit, onImpact } = ctx;
+  const white = crit ? CRIT_GLINT : TEETH;
+  const cold = crit ? CRIT_GLINT : ICE;
+  const deep = crit ? CRIT_GLINT : ICE_DEEP;
+  stage.lunge();
+  jaws(stage, ctx, LUNGE_BITE, 0.38, () => {
+    stage.spawnFx("burst", white, false, { from: hitAt, to: hitAt, life: 0.24, size: [0.8, 2.1], spin: 0.5, fade: true });
+    for (const side of [false, true]) for (const turn of [-0.5, 0, 0.5]) stage.spawnFx("streak", turn === 0 ? white : cold, side, { from: hitAt, to: hitAt, life: 0.2, size: [0.5, 1.6], turn: side ? -turn : turn, spin: 0, fade: true });
+    stage.jolt();
+    // The slowing shimmer at the target's feet.
+    const feet = figure.root.getWorldPosition(new THREE.Vector3());
+    const ground = hitAt.clone().setY(feet.y + 0.06);
+    stage.wave({ at: ground, radius: 1.1, life: 0.5, color: cold, width: 0.16 });
+    stage.wave({ at: ground, radius: 0.7, life: 0.4, color: deep, width: 0.12 });
+    for (let i = 0; i < 8; i++) {
+      stage.later(() => {
+        const from = offset(ground, (Math.random() - 0.5) * 0.9, 0.05, (Math.random() - 0.5) * 0.4);
+        stage.spawnFx("mote", i % 2 ? cold : ICE_CORE, Math.random() < 0.5, { from, to: offset(from, 0, 0.55 + Math.random() * 0.3, 0), life: 0.6, size: [0.28, 0.08], spin: 0, fade: true });
+      }, 0.05 + i * 0.07);
+    }
+    // The jaws grind: a second, harder shut.
+    stage.later(() => {
+      stage.spawnFx("burst", deep, true, { from: hitAt, to: hitAt, life: 0.2, size: [0.6, 1.5], spin: -0.5, fade: true });
+      stage.jolt(1.3);
+      onImpact();
+    }, 0.14);
+  }, white);
+}
+
+/**
+ * A Giant Wolverine's Deep Cuts: a fast double rake of both forepaws, one raking down the target and the second
+ * crossing it the other way, each tearing three red claw marks that are left lying on the target, fading slowly, with a
+ * few dark red flecks flicking off. It is jolted by each rake, and the light damage and the Deep Cuts it leaves are told with the second. The marks echo what the Deep Cuts condition shows after.
+ */
+function deepCutsRake(stage: MoveStage, { figure, hitAt, dir, crit, onImpact }: MoveCtx) {
+  const red = crit ? CRIT_GLINT : CRIMSON;
+  const wait = Math.max(0, figure.strike("claw"));
+  // A creature with no swipe of its own springs at the target, and the marks land as it does.
+  if (wait <= 0) stage.lunge();
+  [dir, -dir as 1 | -1].forEach((way, n) => {
+    stage.later(() => {
+      if (n > 0) stage.sound();
+      const at = hitAt.clone().setY(hitAt.y + 0.1 - n * 0.08);
+      clawMarks(stage, at, way, red, 1.15, 1.3);
+      stage.spawnFx("burst", red, way < 0, { from: at, to: at, life: 0.2, size: [0.5, 1.3], spin: 0.5, fade: true });
+      for (let i = 0; i < 3; i++) {
+        const from = offset(at, (Math.random() - 0.5) * 0.4, (Math.random() - 0.5) * 0.4, 0);
+        stage.spawnFx("drop", red, Math.random() < 0.5, { from, to: offset(from, (Math.random() - 0.5) * 0.6, -0.4, 0), life: 0.35, size: [0.16, 0.1], spin: 0, fade: true });
+      }
+      stage.jolt();
+      if (n > 0) onImpact();
+    }, wait + n * 0.16);
+  });
+}
+
+/**
+ * A Giant Wolverine's Barrel Through: it lowers itself and charges the whole way at a gallop (WorldRenderer.dashUnit),
+ * dust thrown up behind it and speed lines streaming back along the ground. Everyone in the band it sweeps, in its line
+ * and a hex either side, is struck together as it passes: a flash, a burst of dust, pale slashes, red marks, and a jolt
+ * knocking them aside. As it comes to rest it skids, a wide ring of dust rolling out and speed lines flung out round it.
+ */
+function barrelThrough(stage: MoveStage, ctx: MoveCtx) {
+  const { figure, hitAt, dir, crit, onImpact } = ctx;
+  const flip = dir < 0;
+  const dust = crit ? CRIT_GLINT : WOLVERINE_DUST;
+  const red = crit ? CRIT_GLINT : CRIMSON;
+  const body = () => {
+    const at = figure.root.getWorldPosition(hitAt.clone());
+    at.y += 0.35;
+    return at;
+  };
+  const start = body();
+  // Back the way it came, along the ground: the way what it throws off goes.
+  const back = start.clone().sub(hitAt).setY(0).normalize();
+  // It digs in: dust kicked up behind it as it sets off.
+  stage.spawnFx("dust", dust, flip, { from: start, to: offset(start, 0, 0.5, 0), life: 0.5, size: [0.6, 1.5], spin: 0, fade: true });
+  stage.spawnFx("burst", crit ? CRIT_GLINT : WOLVERINE_TAN, flip, { from: start, to: start, life: 0.2, size: [0.6, 1.5], spin: 0.4, fade: true });
+  // A stage with nowhere to dash plays it at its target, as a blow.
+  const way: DashWay = stage.dash?.() ?? { passes: [{ at: hitAt, when: 0.05, jolt: () => stage.jolt() }], over: 0 };
+  for (let s = 0; s < way.over; s += SWOOP_STREAK_EVERY * 1.6) {
+    stage.later(() => {
+      const at = body();
+      for (let i = 0; i < 3; i++) {
+        const from = at.clone().setY(at.y - 0.2 + Math.random() * 0.5).addScaledVector(back, 0.2 + Math.random() * 0.2);
+        stage.spawnFx("streak", i === 0 ? WOLVERINE_TAN : STREAK_PALE, flip, { from, to: from.clone().addScaledVector(back, 0.8), life: 0.16, size: [1.2, 0.8], spin: 0, fade: true });
+      }
+      // The dust it kicks up under its feet.
+      const heel = at.clone().setY(at.y - 0.3).addScaledVector(back, 0.3);
+      stage.spawnFx("dust", dust, Math.random() < 0.5, { from: heel, to: offset(heel, 0, 0.45, 0), life: 0.45, size: [0.5, 1.2], spin: 0, fade: true });
+    }, s);
+  }
+  // Everyone in the band is struck together, as the charge reaches them.
+  for (const pass of way.passes) {
+    stage.later(() => {
+      stage.spawnFx("burst", crit ? CRIT_GLINT : TEETH, false, { from: pass.at, to: pass.at, life: 0.22, size: [0.7, 1.9], spin: 0.5, fade: true });
+      for (const side of [false, true]) stage.spawnFx("slash", red, side, { from: pass.at, to: pass.at, life: 0.24, size: [1, 1.7], turn: side ? -0.6 : 0.6, spin: (side ? 1 : -1) * 0.5, fade: true });
+      const heel = pass.at.clone().setY(pass.at.y - 0.4);
+      stage.spawnFx("dust", dust, flip, { from: heel, to: offset(heel, 0, 0.6, 0), life: 0.5, size: [0.6, 1.4], spin: 0, fade: true });
+      stage.sound();
+      pass.jolt();
+    }, pass.when);
+  }
+  stage.later(() => {
+    // It skids to rest: a wide ring of dust rolling out over the ground, and lines flung out round it.
+    const at = body();
+    const ground = at.clone().setY(at.y - 0.3);
+    stage.wave({ at: ground, radius: 1.5, life: 0.5, color: dust, width: 0.2 });
+    stage.spawnFx("dust", dust, flip, { from: ground, to: offset(ground, 0, 0.7, 0), life: 0.6, size: [0.9, 2], spin: 0, fade: true });
+    for (const side of [false, true]) stage.spawnFx("streak", WOLVERINE_TAN, side, { from: at, to: at, life: 0.2, size: [0.5, 1.4], turn: side ? -1.2 : 1.2, spin: 0, fade: true });
+    onImpact();
+  }, Math.max(0.1, way.over));
+}
+
+/**
+ * An Ember Burst: how far its fire rolls out (just past every hero its reach away: its reach's `range`, ENEMY_BURST
  * when not said), how long each ring takes, the seconds between them, and how bright its eyes and coat flare as it
  * gathers itself (`held`) and as it lets go (`flash`), back to their own over `fade` seconds (Figure.setGlow).
  */
-export const EMBER_BURST = { radius: HEX * (ENEMY_ABILITIES.ember_burst?.range ?? 2) + 0.5, life: 0.55, apart: 0.1, held: 2.4, flash: 4, fade: 0.7 };
+export const EMBER_BURST = { radius: HEX * ((r) => (r.kind === "around" ? r.range : 2))(ENEMY_ABILITIES.ember_burst.reach) + 0.5, life: 0.55, apart: 0.1, held: 2.4, flash: 4, fade: 0.7 };
 /** The scorched glow left on the ground round it. */
 const EMBER_SCORCH = "#3a1a10";
 
@@ -2916,6 +3378,276 @@ function emberBurst(stage: MoveStage, { figure, hitAt, crit, onImpact, echo, alo
     stage.jolt();
     onImpact();
   }, wait + waveReaches(far, radius, life));
+}
+
+// ---------- a Fanatic's ----------
+
+/** The dark red of a rite: blood drawn for it and the power it gathers. */
+const RITE_DARK = "#5a0f1a";
+const RITE_RED = "#b3202c";
+
+/**
+ * A Fanatic's Ritual Cut: the dagger comes round in a slash (the quick stab of a light weapon), and where it lands a
+ * second cut is drawn across the first, crossed like a mark, with a dark red ring pulsing out of the ground under
+ * the target and short red streaks off the cross. The target is jolted, and the blow is told as the second cut lands.
+ */
+function ritualCut(stage: MoveStage, { figure, hitAt, dir, crit, onImpact }: MoveCtx) {
+  const red = crit ? CRIT_GLINT : CRIMSON;
+  const wait = figure.strike("stab");
+  // A creature with no stab of its own springs at the target, and the cuts land as it does.
+  if (wait <= 0) stage.lunge();
+  const cut = (flip: boolean, drop: number) => {
+    const at = hitAt.clone().setY(hitAt.y + drop);
+    stage.spawnFx("slash", red, flip, { from: at, to: at, life: 0.24, size: [1.3, 2.1], turn: flip ? -Math.PI / 4 : Math.PI / 4, spin: (flip ? 1 : -1) * 0.5, fade: true });
+  };
+  stage.later(() => {
+    cut(dir < 0, 0.12);
+    stage.jolt();
+  }, Math.max(0, wait));
+  stage.later(() => {
+    stage.sound();
+    cut(dir > 0, -0.08);
+    const ground = hitAt.clone().setY(hitAt.y - 0.45);
+    stage.wave({ at: ground.clone().setY(ground.y + 0.05), radius: 1.1, life: 0.38, color: crit ? CRIT_GLINT : RITE_RED, width: 0.2 });
+    stage.spawnFx("burst", red, dir < 0, { from: hitAt, to: hitAt, life: 0.22, size: [0.6, 1.5], spin: 0.5, fade: true });
+    for (const side of [false, true]) for (const turn of [-0.5, 0.5]) stage.spawnFx("streak", red, side, { from: hitAt, to: hitAt, life: 0.2, size: [0.6, 1.6], turn: side ? -turn : turn, spin: 0, fade: true });
+    stage.jolt();
+    onImpact();
+  }, Math.max(0, wait) + (wait > 0 ? 0.14 : 0.2));
+}
+
+/**
+ * A Blood Rite: how far it rolls out (just past every hero its reach away), how long each ring takes, the seconds
+ * between them, and how bright it glows as the rite is gathered (`held`) and let go (`flash`), back to its own over
+ * `fade` seconds (Figure.setGlow).
+ */
+export const BLOOD_RITE = { radius: HEX * ((r) => (r.kind === "around" ? r.range : 2))(ENEMY_ABILITIES.blood_rite.reach) + 0.5, life: 0.5, apart: 0.1, held: 1.9, flash: 3, fade: 0.6 };
+
+/**
+ * A Fanatic's Blood Rite: it draws the dagger across its own palm (a bright red line at the hand, a few stylised red
+ * drops falling from it), and dark red power is drawn in to it from all round as it glows brighter, the dagger arm
+ * lifted as it casts. At its height it lets go: a red flash at its chest, three rings of dark red rolling out over the
+ * ground to every hero beside it at once, red streaks bursting off it every way and motes flung out. Each hero is
+ * caught as the first ring reaches them, a red burst and short streaks at their feet, and jolted. The harm it does
+ * itself is told by the fight (a hit on it, with no blow), not here.
+ */
+function bloodRite(stage: MoveStage, { figure, hitAt, crit, onImpact, echo, alone }: MoveCtx) {
+  const feet = figure.root.getWorldPosition(new THREE.Vector3());
+  const ground = feet.clone().setY(feet.y + 0.07);
+  const { radius, life, apart, held, flash, fade } = BLOOD_RITE;
+  const red = crit ? CRIT_GLINT : CRIMSON;
+  const deep = crit ? CRIT_GLINT : RITE_RED;
+  const dark = crit ? CRIT_GLINT : RITE_DARK;
+  // Only the first plays the rite: by the time the others are told, it has already gone out.
+  const wait = echo ? 0 : Math.max(0.6, figure.cast());
+  if (!echo) {
+    // Where the cut is made: the hand its dagger is not in, or the middle of it if it has none to show.
+    const palm = () => {
+      const open = figure.hands()?.[1];
+      return open ? open.getWorldPosition(new THREE.Vector3()) : upFigure(figure, 0.5);
+    };
+    // The cut: a red line drawn across the palm, and a few drops falling off it.
+    stage.later(() => {
+      const at = palm();
+      stage.spawnFx("slash", red, false, { from: at, to: at, life: 0.2, size: [0.7, 1.1], turn: Math.PI / 4, spin: 0.4, fade: true });
+      stage.spawnFx("spark", WARM_WHITE, true, { from: at, to: offset(at, 0, 0.12, 0), life: 0.14, size: [0.35, 0.12], spin: 1.5, fade: true });
+      for (let i = 0; i < 4; i++) {
+        stage.later(() => {
+          const from = offset(palm(), (Math.random() - 0.5) * 0.15, -0.05, 0);
+          stage.spawnFx("drop", deep, Math.random() < 0.5, { from, to: offset(from, 0, -0.7, 0), life: 0.4, size: [0.22, 0.14], spin: 0, fade: true });
+        }, 0.06 + i * 0.09);
+      }
+    }, wait * 0.2);
+    // Power drawn in to it from all round, low and wide, thickening as the glow builds.
+    for (let s = wait * 0.3; s < wait; s += 0.035) {
+      const k = s / wait;
+      stage.later(() => {
+        figure.setGlow(1 + (held - 1) * k * k);
+        const a = Math.random() * Math.PI * 2;
+        const far = 0.9 + Math.random() * 1.3;
+        const from = offset(ground, Math.cos(a) * far, 0.1 + Math.random() * 0.7, Math.sin(a) * far * 0.7);
+        stage.spawnFx("mote", Math.random() < 0.6 ? deep : dark, Math.cos(a) < 0, { from, to: upFigure(figure, 0.5 + Math.random() * 0.15), life: 0.34, size: [0.4, 0.14], spin: 0, fade: true });
+      }, s - wait * 0.3);
+    }
+    stage.later(() => {
+      const heart = upFigure(figure, 0.55);
+      stage.spawnFx("burst", crit ? CRIT_GLINT : WARM_WHITE, false, { from: heart, to: heart, life: 0.2, size: [0.9, 2.8], spin: 0.6, fade: true });
+      stage.spawnFx("burst", deep, true, { from: heart, to: heart, life: 0.4, size: [0.9, 3], spin: -0.5, fade: true });
+      for (let s = 0; s <= fade; s += 0.03) stage.later(() => figure.setGlow(1 + (flash - 1) * (1 - s / fade) ** 2), s);
+      stage.later(() => figure.setGlow(1), fade + 0.05);
+      // Three rings rolling out over the ground, each darker than the last, and one level through the air at its middle.
+      [red, deep, dark].forEach((color, n) => stage.later(() => stage.wave({ at: ground, radius: radius * (1 - n * 0.07), life, color, width: n ? 0.2 : 0.12 }), n * apart));
+      stage.wave({ at: heart, radius: radius * 0.8, life: life * 0.8, color: red, width: 0.06 });
+      // Red streaks bursting off it every way, and motes flung out over the ground.
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        stage.spawnFx("streak", i % 2 ? red : deep, Math.cos(a) < 0, { from: heart, to: offset(heart, Math.cos(a) * 1.4, Math.sin(a) * 0.8, 0), life: 0.26, size: [0.7, 1.6], turn: a, spin: 0, fade: true });
+      }
+      for (let i = 0; i < 14; i++) {
+        const a = (i / 14) * Math.PI * 2 + Math.random() * 0.3;
+        const far = radius * (0.5 + Math.random() * 0.4);
+        stage.spawnFx("fleck", i % 2 ? deep : dark, Math.cos(a) < 0, { from: heart, to: offset(ground, Math.cos(a) * far, 0, Math.sin(a) * far), life: 0.45 + Math.random() * 0.2, size: [0.35, 0.2], spin: 0, fade: true, arc: 0.5 + Math.random() * 0.4 });
+      }
+      stage.shake?.(0.015, 0.4);
+    }, wait);
+  }
+  if (alone) return stage.later(onImpact, wait);
+  // Whoever it reaches is caught as the first ring passes under them, every one of them together.
+  const far = Math.hypot(hitAt.x - feet.x, hitAt.z - feet.z);
+  stage.later(() => {
+    const at = hitAt.clone().setY(hitAt.y - 0.45);
+    stage.spawnFx("burst", red, false, { from: at, to: offset(at, 0, 0.5, 0), life: 0.3, size: [0.6, 1.6], spin: 0.5, fade: true });
+    for (const side of [-1, 1]) stage.spawnFx("streak", deep, side > 0, { from: at, to: offset(at, side * 0.2, 0.7, 0), life: 0.3, size: [0.8, 0.5], turn: Math.PI / 2, spin: 0, fade: true });
+    stage.jolt();
+    onImpact();
+  }, wait + waveReaches(far, radius, life));
+}
+
+// ---------- a Dark Knight's ----------
+
+/** The black of its plate, the grey of its steel and the red it is edged in. */
+const KNIGHT_BLACK = "#16161d";
+const KNIGHT_STEEL = "#aab0bf";
+const KNIGHT_RED = "#b3202c";
+
+/**
+ * A Dark Knight's Spiked Blow: a heavy two-handed-weight swing (the blow it strikes with, figures.ts "heavy"), the sword
+ * coming down hard. Where it lands a dark cut is drawn through a red one, a black ring and a red one rolling out
+ * over the ground, red-black streaks bursting off the point and flecks of steel flung off; the target is jolted hard.
+ */
+function spikedBlow(stage: MoveStage, { figure, hitAt, dir, crit, onImpact }: MoveCtx) {
+  const wait = figure.strike("heavy");
+  if (wait <= 0) stage.lunge();
+  const red = crit ? CRIT_GLINT : KNIGHT_RED;
+  const steel = crit ? CRIT_GLINT : KNIGHT_STEEL;
+  stage.later(() => {
+    stage.sound();
+    const at = hitAt.clone();
+    const ground = hitAt.clone().setY(hitAt.y - 0.45);
+    stage.spawnFx("slash", red, dir < 0, { from: at, to: at, life: 0.26, size: [1.5, 2.4], turn: dir < 0 ? -Math.PI / 3 : Math.PI / 3, spin: dir * 0.4, fade: true });
+    stage.spawnFx("slash", KNIGHT_BLACK, dir > 0, { from: offset(at, 0, -0.05, 0), to: offset(at, 0, -0.05, 0), life: 0.3, size: [1.8, 2.8], turn: dir < 0 ? -Math.PI / 3 : Math.PI / 3, spin: dir * 0.4, fade: true });
+    stage.spawnFx("burst", red, false, { from: at, to: at, life: 0.24, size: [0.8, 2], spin: 0.5, fade: true });
+    stage.wave({ at: offset(ground, 0, 0.06, 0), radius: 1.2, life: 0.4, color: KNIGHT_BLACK, width: 0.22 });
+    stage.wave({ at: offset(ground, 0, 0.08, 0), radius: 0.9, life: 0.34, color: red, width: 0.12 });
+    for (const side of [false, true]) for (const turn of [-0.6, 0, 0.6]) stage.spawnFx("streak", side ? red : KNIGHT_BLACK, side, { from: at, to: at, life: 0.22, size: [0.7, 1.8], turn: side ? -turn : turn, spin: 0, fade: true });
+    for (let i = 0; i < 6; i++) {
+      const a = Math.random() * Math.PI * 2;
+      stage.spawnFx("fleck", steel, Math.cos(a) < 0, { from: at, to: offset(at, Math.cos(a) * 0.7, 0.2 + Math.random() * 0.4, Math.sin(a) * 0.5), life: 0.32, size: [0.3, 0.2], spin: 0, fade: true, arc: 0.4 });
+    }
+    stage.jolt(1.3);
+    stage.shake?.(0.01, 0.25);
+    onImpact();
+  }, Math.max(0, wait));
+}
+
+/**
+ * A Serrated Shield: how far it bursts (just past every hero its reach away), how long each ring takes, the seconds
+ * between them, and how bright it glows as it braces (`held`) and lets go (`flash`), back to its own over `fade` seconds.
+ */
+export const SERRATED_SHIELD = { radius: HEX * ((r) => (r.kind === "around" ? r.range : 1))(ENEMY_ABILITIES.serrated_shield.reach) + 0.5, life: 0.4, apart: 0.08, held: 1.5, flash: 2.4, fade: 0.5, brace: 0.45 };
+
+/**
+ * A Dark Knight's Serrated Shield: it braces behind the shield, the arm drawn up (the cast stance), the serrated rim
+ * flashing white at the shield hand and a pale steel shimmer settling on it, motes of steel drawn down in to it, a ring
+ * of the shimmer drawn round it. Then it drives the rim out: a ring of jagged steel and red streaks bursts from it to
+ * every adjacent hero at once, a black ring and a red one rolling out over the ground; each hero is caught as the first
+ * ring reaches them, a red burst and jagged streaks at their feet, and jolted together. The shield it gains is shown
+ * by the fight (the shield on its bar), not here.
+ */
+function serratedShield(stage: MoveStage, { figure, hitAt, crit, onImpact, echo, alone }: MoveCtx) {
+  const feet = figure.root.getWorldPosition(new THREE.Vector3());
+  const ground = feet.clone().setY(feet.y + 0.07);
+  const { radius, life, apart, held, flash, fade, brace } = SERRATED_SHIELD;
+  const red = crit ? CRIT_GLINT : KNIGHT_RED;
+  const steel = crit ? CRIT_GLINT : KNIGHT_STEEL;
+  const wait = echo ? 0 : Math.max(brace, figure.cast());
+  if (!echo) {
+    // The rim catching the light at the shield hand (the hand its weapon is not in, or its middle).
+    const rim = () => {
+      const open = figure.hands()?.[1];
+      return open ? open.getWorldPosition(new THREE.Vector3()) : upFigure(figure, 0.5);
+    };
+    stage.later(() => {
+      const at = rim();
+      stage.spawnFx("burst", WARM_WHITE, false, { from: at, to: at, life: 0.22, size: [0.7, 1.7], spin: 0.7, fade: true });
+      for (let i = 0; i < 5; i++) stage.spawnFx("spark", steel, i % 2 === 0, { from: at, to: offset(at, (i - 2) * 0.12, 0.25, 0), life: 0.18, size: [0.3, 0.1], spin: 1.2, fade: true });
+    }, wait * 0.15);
+    // A shimmer settling on it: steel motes drawn down in to it from over its head, and the glow rising.
+    for (let s = wait * 0.2; s < wait; s += 0.04) {
+      const k = s / wait;
+      stage.later(() => {
+        figure.setGlow(1 + (held - 1) * k * k);
+        const a = Math.random() * Math.PI * 2;
+        const from = offset(upFigure(figure, 0.95), Math.cos(a) * 0.7, 0.3 + Math.random() * 0.4, Math.sin(a) * 0.5);
+        stage.spawnFx("mote", Math.random() < 0.7 ? steel : WARM_WHITE, Math.cos(a) < 0, { from, to: upFigure(figure, 0.5 + Math.random() * 0.15), life: 0.3, size: [0.3, 0.12], spin: 0, fade: true });
+      }, s - wait * 0.2);
+    }
+    stage.later(() => stage.wave({ at: upFigure(figure, 0.5), radius: 0.8, life: 0.35, color: steel, width: 0.07 }), wait * 0.6);
+    stage.later(() => {
+      const heart = upFigure(figure, 0.55);
+      stage.spawnFx("burst", crit ? CRIT_GLINT : WARM_WHITE, false, { from: heart, to: heart, life: 0.2, size: [0.9, 2.6], spin: 0.6, fade: true });
+      for (let s = 0; s <= fade; s += 0.03) stage.later(() => figure.setGlow(1 + (flash - 1) * (1 - s / fade) ** 2), s);
+      stage.later(() => figure.setGlow(1), fade + 0.05);
+      // A black ring and a red one rolling out over the ground, and one level through the air at its middle.
+      [KNIGHT_BLACK, red, steel].forEach((color, n) => stage.later(() => stage.wave({ at: ground, radius: radius * (1 - n * 0.06), life, color, width: n === 0 ? 0.22 : 0.12 }), n * apart));
+      stage.wave({ at: heart, radius: radius * 0.8, life: life * 0.8, color: steel, width: 0.06 });
+      // Jagged streaks of steel and red bursting off it every way: a longer and a shorter in turn, so the ring is toothed.
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2;
+        const len = i % 2 ? 1.1 : 1.7;
+        stage.spawnFx("streak", i % 2 ? red : steel, Math.cos(a) < 0, { from: heart, to: offset(heart, Math.cos(a) * len, Math.sin(a) * len * 0.55, 0), life: 0.24, size: [0.7, i % 2 ? 1.3 : 1.9], turn: a, spin: 0, fade: true });
+      }
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * Math.PI * 2 + Math.random() * 0.3;
+        const far = radius * (0.5 + Math.random() * 0.4);
+        stage.spawnFx("fleck", i % 2 ? steel : KNIGHT_BLACK, Math.cos(a) < 0, { from: heart, to: offset(ground, Math.cos(a) * far, 0, Math.sin(a) * far), life: 0.4 + Math.random() * 0.2, size: [0.3, 0.2], spin: 0, fade: true, arc: 0.4 + Math.random() * 0.3 });
+      }
+      stage.shake?.(0.012, 0.3);
+    }, wait);
+  }
+  if (alone) return stage.later(onImpact, wait);
+  // Whoever it reaches is caught as the first ring passes under them, every one of them together.
+  const far = Math.hypot(hitAt.x - feet.x, hitAt.z - feet.z);
+  stage.later(() => {
+    const at = hitAt.clone().setY(hitAt.y - 0.45);
+    stage.spawnFx("burst", red, false, { from: at, to: offset(at, 0, 0.5, 0), life: 0.28, size: [0.6, 1.6], spin: 0.5, fade: true });
+    for (const side of [-1, 1]) stage.spawnFx("streak", side > 0 ? steel : red, side > 0, { from: at, to: offset(at, side * 0.25, 0.7, 0), life: 0.28, size: [0.8, 0.6], turn: Math.PI / 2 + side * 0.4, spin: 0, fade: true });
+    stage.jolt();
+    onImpact();
+  }, wait + waveReaches(far, radius, life));
+}
+
+/** Binding Chains: seconds the hook is in the air, held once it bites, and reeled in; the links it is made of. */
+export const BINDING_CHAINS = { fly: 0.24, hold: 0.14, reel: 0.45, links: 16, iron: "#3a3b45", glow: "#d34a54" };
+
+/**
+ * A Dark Knight's Binding Chains: it hurls a hook on a chain (the same throw as a Haunt's, arms up), the links paying
+ * out through the air to the target (fx/hookChain.ts). The hook catches in a red flash and a bite of sparks, the chain
+ * drawn taut and the target jolted, and the blow is told as it bites. The chain then reels back into its hand while the
+ * fight's own forced move hauls the target in along it (WorldRenderer: dragged as a shove is, and dust at its heels).
+ * The hook that misses is not told here: a miss shows as the target's, and the chain is drawn the same.
+ */
+function bindingChains(stage: MoveStage, { figure, hitAt, crit, onImpact }: MoveCtx) {
+  const { fly, hold, reel, links, iron, glow } = BINDING_CHAINS;
+  const wait = Math.max(0, figure.strike("hurl"));
+  if (wait <= 0) stage.lunge();
+  const red = crit ? CRIT_GLINT : KNIGHT_RED;
+  const catchAt = hitAt.clone().setY(hitAt.y + 0.05);
+  stage.lay(hookChain({ hand: () => upFigure(figure, 0.9), to: catchAt, after: wait, fly, hold, reel, links, iron, glow: crit ? CRIT_GLINT : glow }));
+  // A scatter of steel at its hand as it throws.
+  stage.later(() => {
+    const at = upFigure(figure, 0.9);
+    for (let i = 0; i < 4; i++) stage.spawnFx("spark", KNIGHT_STEEL, i % 2 === 0, { from: at, to: offset(at, (i - 1.5) * 0.15, 0.2, 0), life: 0.16, size: [0.3, 0.1], spin: 1.2, fade: true });
+  }, wait);
+  stage.later(() => {
+    stage.sound();
+    stage.spawnFx("burst", red, false, { from: catchAt, to: catchAt, life: 0.24, size: [0.8, 2], spin: 0.6, fade: true });
+    stage.spawnFx("burst", WARM_WHITE, true, { from: catchAt, to: catchAt, life: 0.14, size: [0.5, 1.2], spin: -0.4, fade: true });
+    for (const side of [-1, 1]) stage.spawnFx("streak", KNIGHT_STEEL, side > 0, { from: catchAt, to: offset(catchAt, side * 0.5, 0.15, 0), life: 0.22, size: [0.7, 0.5], turn: 0, spin: 0, fade: true });
+    stage.wave({ at: hitAt.clone().setY(hitAt.y - 0.4), radius: 0.9, life: 0.35, color: red, width: 0.1 });
+    stage.jolt();
+    onImpact();
+  }, wait + fly);
 }
 
 /**
@@ -3291,6 +4023,305 @@ function weakeningHex(stage: MoveStage, { figure, hitAt, dir, crit, onImpact }: 
   }, wait);
 }
 
+const CURSE_TEAL = "#7fd4c8";
+const CURSE_DEEP = "#2f6f78";
+const CURSE_PALE = "#e8fffa";
+
+/** A Sundering Curse: how long its bolt is in the air, how many shards its cracked guard breaks into, and how long they fall. */
+export const SUNDERING_CURSE = { flight: 0.34, shards: 9, fall: 0.7 };
+
+/**
+ * An Acolyte's Sundering Curse: it mutters a chant, cold sea-light curling in to its casting hand from all round (the
+ * cast), then flings a curse bolt of dark brine-teal at the target, motes dripping off it. Where it lands their guard is
+ * drawn round them for a beat, a shield-round ring of teal arcs at their middle, and cracked: pale cracks run across it
+ * from the middle, it bursts apart and its shards are flung out and fall, with a ring rolling out at their feet and
+ * cracks running over the ground there. The blow is told as it lands.
+ */
+function sunderingCurse(stage: MoveStage, { figure, hitAt, dir, crit, onImpact }: MoveCtx) {
+  const wait = Math.max(0, figure.cast());
+  const glint = crit ? CRIT_GLINT : CURSE_TEAL;
+  // The chant: sea-light curling in to the hand, and a drop or two of brine falling off it.
+  for (let s = 0; s < wait; s += 0.05) {
+    stage.later(() => {
+      const at = castingHand(figure);
+      const a = Math.random() * Math.PI * 2;
+      const from = offset(at, Math.cos(a) * 0.5, (Math.random() - 0.5) * 0.4, Math.sin(a) * 0.5);
+      stage.spawnFx("mote", Math.random() < 0.6 ? CURSE_TEAL : CURSE_PALE, Math.cos(a) < 0, { from, to: at, life: 0.3, size: [0.34, 0.14], spin: 2, fade: true });
+      if (Math.random() < 0.3) stage.spawnFx("drop", SEA_SPRAY, false, { from: at, to: offset(at, 0, -0.5, 0), life: 0.35, size: [0.2, 0.1], spin: 0, fade: true });
+    }, s);
+  }
+  stage.later(() => {
+    const from = castingHand(figure);
+    const { flight, shards, fall } = SUNDERING_CURSE;
+    stage.spawnFx("burst", CURSE_TEAL, false, { from, to: from, life: 0.14, size: [0.3, 0.9], spin: 0.5, fade: true });
+    const land = () => {
+      const feet = hitAt.clone().setY(hitAt.y - 0.45);
+      const floor = feet.clone().setY(feet.y + 0.05);
+      stage.spawnFx("burst", glint, false, { from: hitAt, to: hitAt, life: 0.24, size: [0.8, 2.2], spin: 0.7, fade: true });
+      // Their guard, drawn round them as a ring of arcs...
+      const arcs = 6;
+      for (let i = 0; i < arcs; i++) {
+        const a = (i / arcs) * Math.PI * 2;
+        const at = offset(hitAt, Math.cos(a) * 0.55, Math.sin(a) * 0.6, 0);
+        stage.spawnFx("slash", glint, Math.cos(a) < 0, { from: at, to: at, life: 0.22, size: [0.7, 0.7], turn: a, spin: 0, fade: false });
+      }
+      // ...and cracked: pale jagged strokes across it from the middle, then it bursts, its shards flung out and falling.
+      stage.later(() => {
+        for (let i = 0; i < 5; i++) {
+          const a = (i / 5) * Math.PI * 2 + 0.4;
+          stage.spawnFx("streak", CURSE_PALE, Math.cos(a) < 0, { from: hitAt, to: offset(hitAt, Math.cos(a) * 0.5, Math.sin(a) * 0.55, 0), life: 0.2, size: [0.9, 0.2], turn: a, spin: 0, fade: true });
+        }
+        stage.spawnFx("burst", CURSE_DEEP, true, { from: hitAt, to: hitAt, life: 0.3, size: [0.6, 1.8], spin: -0.5, fade: true });
+        for (let i = 0; i < shards; i++) {
+          const a = (i / shards) * Math.PI * 2 + Math.random() * 0.4;
+          const out = offset(hitAt, Math.cos(a) * (0.7 + Math.random() * 0.5), Math.sin(a) * 0.5 + 0.2, (Math.random() - 0.5) * 0.3);
+          stage.spawnFx("fleck", i % 3 ? CURSE_TEAL : CURSE_PALE, Math.cos(a) < 0, { from: hitAt, to: offset(out, 0, -fall * 0.6, 0), life: 0.45 + Math.random() * 0.25, size: [0.34, 0.18], spin: 4, fade: true, arc: 0.3 });
+        }
+        stage.jolt();
+        onImpact();
+      }, 0.16);
+      // The ground under them cracking as the curse takes hold, and rings going out over it.
+      stage.lay(groundCracks(floor, { count: 6, reach: 1.1, width: 0.05, step: 0.2, wander: 0.5, fork: 0.12, grow: 0.25, hold: 0.5, fade: 0.5 }));
+      stage.wave({ at: floor, radius: 1.2, life: 0.4, color: CURSE_TEAL, width: 0.16 });
+      stage.later(() => stage.wave({ at: floor, radius: 1.6, life: 0.55, color: CURSE_DEEP, width: 0.1 }), 0.2);
+    };
+    stage.spawnFx("bolt", glint, dir < 0, { from, to: hitAt, life: flight, size: [1.1, 1.3], spin: dir * 9, fade: false, onEnd: land });
+    // Brine-dark motes dripping off it as it goes.
+    for (let s = 0.03; s < flight; s += 0.04) {
+      stage.later(() => {
+        const at = from.clone().lerp(hitAt, s / flight);
+        stage.spawnFx("mote", CURSE_DEEP, Math.random() < 0.5, { from: at, to: offset(at, (Math.random() - 0.5) * 0.2, -0.35, 0), life: 0.35, size: [0.3, 0.15], spin: 0, fade: true });
+      }, s);
+    }
+  }, wait);
+}
+
+const HAG_GREEN = "#7fc24a";
+const HAG_VIOLET = "#7a4fb0";
+const HAG_DARK = "#2e1f3d";
+const HAG_PALE = "#d8f0a0";
+
+/** A Withering Curse: how long its wisp is on the way, how many rings close in on their guard, and how long the sag takes. */
+export const WITHERING_CURSE = { flight: 0.5, rings: 3, sag: 0.8 };
+
+/**
+ * A Hag's Withering Curse: it points its crooked staff and mutters, green and violet motes drawn in to the staff's tip
+ * (the cast). A twisting wisp of the curse drifts off to the target, two trails of it winding round each other as it
+ * goes, and wraps round them where it lands: a sigil of curse-strokes drawn round their middle and sinking down their
+ * body toward the ground, rings of green and violet closing in on them one after another at their feet, as their guard
+ * sags. The blow is told as the wisp wraps them.
+ */
+function witheringCurse(stage: MoveStage, { figure, hitAt, dir, crit, onImpact }: MoveCtx) {
+  const wait = Math.max(0, figure.cast());
+  const glint = crit ? CRIT_GLINT : HAG_GREEN;
+  for (let s = 0; s < wait; s += 0.05) {
+    stage.later(() => {
+      const at = castingHand(figure);
+      const a = Math.random() * Math.PI * 2;
+      const from = offset(at, Math.cos(a) * 0.5, (Math.random() - 0.5) * 0.4, Math.sin(a) * 0.5);
+      stage.spawnFx("mote", Math.random() < 0.5 ? HAG_GREEN : HAG_VIOLET, Math.cos(a) < 0, { from, to: at, life: 0.3, size: [0.34, 0.14], spin: 2, fade: true });
+    }, s);
+  }
+  stage.later(() => {
+    const from = castingHand(figure);
+    const { flight, rings, sag } = WITHERING_CURSE;
+    stage.spawnFx("burst", HAG_VIOLET, false, { from, to: from, life: 0.14, size: [0.3, 0.9], spin: 0.5, fade: true });
+    const land = () => {
+      const feet = hitAt.clone().setY(hitAt.y - 0.45);
+      const floor = feet.clone().setY(feet.y + 0.05);
+      stage.spawnFx("burst", glint, false, { from: hitAt, to: hitAt, life: 0.26, size: [0.8, 2.2], spin: 0.7, fade: true });
+      stage.spawnFx("burst", HAG_DARK, true, { from: hitAt, to: hitAt, life: 0.36, size: [0.6, 1.7], spin: -0.5, fade: true });
+      // The sigil of the curse: strokes drawn round their middle, then sinking down their body as their guard sags.
+      const strokes = 6;
+      for (let i = 0; i < strokes; i++) {
+        const a = (i / strokes) * Math.PI * 2;
+        const at = offset(hitAt, Math.cos(a) * 0.6, 0.35 + Math.sin(a) * 0.3, 0);
+        stage.spawnFx("streak", i % 2 ? HAG_VIOLET : glint, Math.cos(a) < 0, { from: at, to: offset(at, Math.cos(a) * -0.1, -0.7 - Math.random() * 0.2, 0), life: sag, size: [0.8, 0.45], turn: a + Math.PI / 2, spin: 0.4, fade: true });
+      }
+      // Rings of the curse closing in on them, one after another, green and violet by turns.
+      for (let r = 0; r < rings; r++) {
+        stage.later(() => stage.wave({ at: floor, radius: 1.5 - r * 0.25, life: 0.5, color: r % 2 ? HAG_VIOLET : HAG_GREEN, width: 0.16 }), r * 0.16);
+      }
+      // Their guard sinking: pale motes dropping off them to the ground.
+      for (let s = 0.1; s < sag; s += 0.07) {
+        stage.later(() => {
+          const a = Math.random() * Math.PI * 2;
+          const at = offset(hitAt, Math.cos(a) * 0.4, 0.3 + Math.random() * 0.3, Math.sin(a) * 0.2);
+          stage.spawnFx("mote", Math.random() < 0.6 ? HAG_PALE : HAG_VIOLET, Math.cos(a) < 0, { from: at, to: offset(feet, Math.cos(a) * 0.25, 0.05, Math.sin(a) * 0.15), life: 0.5, size: [0.3, 0.12], spin: 0, fade: true });
+        }, s);
+      }
+      stage.jolt();
+      onImpact();
+    };
+    // The wisp: a bolt of the curse with two trails winding round its path, crossing as it goes.
+    stage.spawnFx("bolt", glint, dir < 0, { from, to: hitAt, life: flight, size: [0.9, 1.1], spin: dir * 6, fade: false, onEnd: land });
+    for (let s = 0.02; s < flight; s += 0.03) {
+      stage.later(() => {
+        const at = from.clone().lerp(hitAt, s / flight);
+        const twist = Math.sin((s / flight) * Math.PI * 4);
+        for (const side of [-1, 1]) {
+          const here = offset(at, 0, side * twist * 0.28, 0);
+          stage.spawnFx("mote", side > 0 ? HAG_VIOLET : HAG_GREEN, side > 0, { from: here, to: offset(here, 0, -0.25, 0), life: 0.32, size: [0.3, 0.12], spin: 0, fade: true });
+        }
+      }, s);
+    }
+  }, wait);
+}
+
+/** An Evil Eye: how long its gaze takes to gather, how long the beam holds, and how long the eye hangs over the target's head. */
+export const EVIL_EYE = { gather: 0.25, beam: 0.18, hang: 1.4 };
+
+/**
+ * A Hag's Evil Eye: it fixes the target with a stare, a glow gathering at its eyes. Then a sharp beam lashes from its eye to
+ * the target, a line of bright streaks laid along the way with a bolt of light at its head, and strikes them with a
+ * flash and rings rolling out at their feet. An eye is left hanging over their head, from their anchors (MoveCtx `head`):
+ * a glowing almond of two lids with a bright green pupil and a halo of short rays round it, blinking once and
+ * watching them. The blow is told as the beam strikes.
+ */
+function evilEye(stage: MoveStage, { figure, hitAt, head, dir, crit, onImpact }: MoveCtx) {
+  const { gather, beam, hang } = EVIL_EYE;
+  const wait = Math.max(gather, figure.cast());
+  const glint = crit ? CRIT_GLINT : HAG_GREEN;
+  const eyes = () => upFigure(figure, 0.8);
+  // The stare: a glow gathering at its eyes, motes drawn in from all round.
+  for (let s = 0; s < wait; s += 0.05) {
+    stage.later(() => {
+      const at = eyes();
+      const a = Math.random() * Math.PI * 2;
+      stage.spawnFx("mote", Math.random() < 0.6 ? HAG_GREEN : HAG_PALE, Math.cos(a) < 0, { from: offset(at, Math.cos(a) * 0.5, Math.sin(a) * 0.4, 0), to: at, life: 0.25, size: [0.3, 0.12], spin: 2, fade: true });
+    }, s);
+  }
+  stage.later(() => {
+    const from = eyes();
+    stage.spawnFx("burst", glint, false, { from, to: from, life: 0.16, size: [0.4, 1.2], spin: 0.5, fade: true });
+    // The beam: a line of bright streaks laid along the way, pointing along it, and a bolt of light at its head.
+    const run = hitAt.clone().sub(from);
+    const aim = Math.atan2(-run.x, run.y);
+    const pieces = Math.max(4, Math.round(run.length() / 0.45));
+    for (let i = 0; i <= pieces; i++) {
+      const at = from.clone().lerp(hitAt, i / pieces);
+      stage.later(() => stage.spawnFx("streak", i % 2 ? HAG_PALE : glint, dir < 0, { from: at, to: at, life: 0.22, size: [0.9, 0.5], turn: aim, spin: 0, fade: true }), (i / pieces) * beam);
+    }
+    stage.spawnFx("bolt", glint, dir < 0, {
+      from,
+      to: hitAt,
+      life: beam,
+      size: [0.8, 1],
+      spin: 0,
+      fade: false,
+      onEnd: () => {
+        stage.spawnFx("burst", glint, false, { from: hitAt, to: hitAt, life: 0.26, size: [0.8, 2.4], spin: 0.7, fade: true });
+        stage.spawnFx("burst", HAG_VIOLET, true, { from: hitAt, to: hitAt, life: 0.36, size: [0.6, 1.8], spin: -0.5, fade: true });
+        const floor = hitAt.clone().setY(hitAt.y - 0.4);
+        stage.wave({ at: floor, radius: 1.2, life: 0.4, color: HAG_GREEN, width: 0.16 });
+        stage.later(() => stage.wave({ at: floor, radius: 1.6, life: 0.55, color: HAG_VIOLET, width: 0.1 }), 0.15);
+        stage.jolt();
+        onImpact();
+        // The eye left hanging over their head: two lids, a pupil, a halo of short rays; it blinks once and fades.
+        const over = (head ?? offset(hitAt, 0, 0.9, 0)).clone();
+        over.setY(over.y + 0.45);
+        const lid = (up: 1 | -1) => {
+          for (const x of [-0.3, -0.12, 0.12, 0.3]) {
+            const rise = Math.sqrt(Math.max(0, 1 - (x / 0.38) ** 2)) * 0.2 * up;
+            stage.spawnFx("streak", HAG_GREEN, false, { from: offset(over, x, rise, 0), to: offset(over, x, rise + 0.03, 0), life: hang, size: [0.34, 0.3], turn: Math.PI / 2 + x * -up * 1.4, spin: 0, fade: true });
+          }
+        };
+        lid(1);
+        lid(-1);
+        stage.spawnFx("burst", HAG_PALE, false, { from: over, to: over, life: hang, size: [0.32, 0.22], spin: 0, fade: true });
+        stage.spawnFx("mote", HAG_DARK, false, { from: over, to: over, life: hang, size: [0.16, 0.16], spin: 0, fade: true });
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2;
+          stage.spawnFx("streak", HAG_VIOLET, Math.cos(a) < 0, { from: offset(over, Math.cos(a) * 0.5, Math.sin(a) * 0.35, 0), to: offset(over, Math.cos(a) * 0.62, Math.sin(a) * 0.44, 0), life: hang * 0.8, size: [0.28, 0.2], turn: a - Math.PI / 2, spin: 0, fade: true });
+        }
+        stage.later(() => stage.spawnFx("burst", HAG_GREEN, true, { from: over, to: over, life: 0.2, size: [0.5, 0.9], spin: 0.3, fade: true }), hang * 0.5);
+      },
+    });
+  }, wait);
+}
+
+/** A Call Sea Imp: seconds of chanting before the rite breaks, how long the circle takes to draw, how many runes it has, how long the brine spirals up, and how high. */
+export const CALL_SEA_IMP = { chant: 0.8, draw: 0.35, runes: 8, spiral: 0.7, rise: 1.5 };
+
+/**
+ * An Acolyte's Call Sea Imp: it raises its arms and chants, sea-light and brine drawn up round it, then a ritual circle
+ * is drawn on the ground where the imp will stand (MoveCtx `calls`: where the fight put it; in the lab, a couple of hexes
+ * ahead): a ring spreading out over the stones with a ring of rune strokes round it, a second ring turning inside. Brine
+ * swirls up out of the circle in two spirals of drops and motes, higher as they go round, and the imp comes up out of it
+ * in a burst of spray with a splash and a ring rolling out over the ground, and there it is.
+ */
+function callSeaImp(stage: MoveStage, { figure, hitAt, crit, onImpact, calls }: MoveCtx) {
+  const { chant, draw, runes, spiral, rise } = CALL_SEA_IMP;
+  const { feet, ahead } = aheadOf(figure, hitAt);
+  const spots = calls?.length ? calls.map((p) => p.clone().setY(p.y + 0.05)) : [feet.clone().addScaledVector(ahead, HEX * 2).setY(feet.y + 0.05)];
+  const glint = crit ? CRIT_GLINT : CURSE_TEAL;
+  const wait = Math.max(chant, figure.cast());
+  // The chant: sea-light and drops drawn up round it from the ground, rising to its raised hands.
+  for (let s = 0.05; s < wait; s += 0.06) {
+    stage.later(() => {
+      const a = Math.random() * Math.PI * 2;
+      const from = offset(feet, Math.cos(a) * 0.7, 0.05, Math.sin(a) * 0.7);
+      stage.spawnFx("mote", Math.random() < 0.6 ? CURSE_TEAL : SEA_SPRAY, Math.cos(a) < 0, { from, to: upFigure(figure, 0.8), life: 0.45, size: [0.3, 0.12], spin: 2, fade: true });
+    }, s);
+  }
+  stage.later(() => {
+    stage.sound();
+    spots.forEach((spot, n) => {
+      const late = n * 0.1;
+      // The circle drawn: a ring spreading over the ground, a ring of rune strokes standing round it, an inner ring after.
+      stage.later(() => {
+        stage.wave({ at: spot, radius: HEX * 0.62, life: draw, color: glint, width: 0.1 });
+        for (let i = 0; i < runes; i++) {
+          const a = (i / runes) * Math.PI * 2;
+          const at = offset(spot, Math.cos(a) * HEX * 0.5, 0.03, Math.sin(a) * HEX * 0.5);
+          stage.later(() => stage.spawnFx("streak", i % 2 ? CURSE_PALE : CURSE_TEAL, Math.cos(a) < 0, { from: at, to: offset(at, 0, 0.35, 0), life: 0.5, size: [0.5, 0.18], turn: Math.PI / 2, spin: 0, fade: true }), (i / runes) * draw);
+        }
+        stage.later(() => stage.wave({ at: spot, radius: HEX * 0.38, life: 0.5, color: CURSE_DEEP, width: 0.3 }), draw * 0.6);
+      }, late);
+      // Brine swirling up out of it in two spirals, round and round and higher.
+      for (const turn of [0, Math.PI]) {
+        for (let k = 0; k < 14; k++) {
+          const at = late + draw * 0.5 + (k / 14) * spiral;
+          stage.later(() => {
+            const a = turn + (k / 14) * Math.PI * 3;
+            const r = HEX * 0.38 * (1 - (k / 14) * 0.4);
+            const low = offset(spot, Math.cos(a) * r, 0.05 + (k / 14) * rise * 0.4, Math.sin(a) * r);
+            stage.spawnFx(k % 3 ? "drop" : "mote", k % 2 ? SEA_SPRAY : SEA_DEEP, Math.cos(a) < 0, { from: low, to: offset(low, -Math.sin(a) * 0.3, rise * 0.25, Math.cos(a) * 0.3), life: 0.4, size: [0.26, 0.14], spin: 2, fade: true });
+          }, at);
+        }
+      }
+      // The imp comes up: spray and a splash, drops flung out every way, and a ring rolling out over the ground.
+      stage.later(() => {
+        stage.spawnFx("splash", crit ? CRIT_GLINT : SEA_SPRAY, false, { from: spot, to: offset(spot, 0, 0.5, 0), life: 0.4, size: [1, 2], spin: 0, fade: true });
+        stage.spawnFx("burst", CURSE_TEAL, false, { from: spot, to: offset(spot, 0, 0.35, 0), life: 0.3, size: [0.6, 1.6], spin: 0.4, fade: true });
+        for (let i = 0; i < 10; i++) {
+          const a = (i / 10) * Math.PI * 2;
+          stage.spawnFx("drop", i % 2 ? SEA_SPRAY : SEA_DEEP, Math.cos(a) < 0, { from: spot, to: offset(spot, Math.cos(a) * 0.8, 0.5 + Math.random() * 0.4, Math.sin(a) * 0.6), life: 0.45, size: [0.24, 0.12], spin: 0, fade: true, arc: 0.5 });
+        }
+        stage.wave({ at: spot, radius: HEX * 0.8, life: 0.45, color: SEA_SPRAY, width: 0.12 });
+        stage.jolt();
+      }, late + draw * 0.5 + spiral);
+    });
+    stage.later(onImpact, (spots.length - 1) * 0.1 + draw * 0.5 + spiral + 0.15);
+  }, wait);
+}
+
+/** A Sea Imp's Claw: a quick swipe of its webbed claw, three thin teal scratches across the target. */
+function impClaw(stage: MoveStage, { figure, hitAt, dir, crit, onImpact }: MoveCtx) {
+  const color = crit ? CRIT_GLINT : CURSE_TEAL;
+  const wait = figure.strike("light");
+  // A creature with no swing of its own springs at the target, and the scratches land as it does.
+  if (wait <= 0) stage.lunge();
+  stage.later(() => {
+    for (const k of [-1, 0, 1]) {
+      const at = offset(hitAt, 0, k * 0.16, 0);
+      stage.spawnFx("slash", k ? color : CURSE_PALE, dir < 0, { from: at, to: at, life: 0.22, size: [1, 1.7], spin: -dir * 0.8, fade: true });
+    }
+    stage.spawnFx("burst", color, dir < 0, { from: hitAt, to: hitAt, life: 0.2, size: [0.5, 1.2], spin: 0.5, fade: true });
+    onImpact();
+  }, Math.max(0, wait));
+}
+
 const BREW = "#6fdc6a";
 const BREW_DEEP = "#2f9e5a";
 const BREW_GLOW = "#e9ffb8";
@@ -3626,6 +4657,1184 @@ function icyBomb(stage: MoveStage, { figure, hitAt, dir, crit, onImpact }: MoveC
   }, wait + flight);
 }
 
+/** A Headshot's steadying: seconds the Gunner takes over its aim before it raises the gun, with the sights glinting on the head. */
+const HEADSHOT = { steady: 0.4, glint: 0.12 };
+
+/**
+ * A Gunner's Pistol Shot: it levels the pistol at arm's length and fires (figures.ts FIRE), the pistol kicking and its smoke
+ * hanging as it does; as it goes off there is a flare at the muzzle, a tracer streaking at the target and a burst where
+ * it lands (fx/gunShot.ts). The target is jolted, and the shot is told as it lands.
+ */
+function pistolShot(stage: MoveStage, { figure, hitAt, dir, crit, onImpact }: MoveCtx) {
+  const flip = dir < 0;
+  const { ahead } = aheadOf(figure, hitAt);
+  const wait = figure.fire();
+  // Nothing to fire (a creature, or no pistol in hand): it springs at the target instead, and the shot is told as it lands.
+  if (wait <= 0) stage.lunge();
+  stage.later(() => {
+    stage.sound();
+    gunShot(stage, { from: muzzleOf(figure, ahead), to: hitAt, flip, crit, onLand: () => {
+      stage.jolt();
+      onImpact();
+    } });
+  }, Math.max(0, wait));
+}
+
+/**
+ * A Gunner's Headshot: a slow, careful shot. It steadies first: a glint comes up on the target's head (from its
+ * anchors), and only then does it raise the pistol, a dotted line of light laid from the muzzle to the head as the aim
+ * settles. Then a heavier shot: a bigger flare, a fatter tracer, a harder burst at the head, the target's head snapped
+ * back by a hard jolt, and a dizzy swirl of pale motes turning round it.
+ */
+function headshot(stage: MoveStage, { figure, hitAt, head, dir, crit, onImpact }: MoveCtx) {
+  const flip = dir < 0;
+  const { ahead } = aheadOf(figure, hitAt);
+  // The head, a little under its top where the shot goes in: from its anchors, else a bit above where a blow lands.
+  const mark = head ? head.clone().setY(head.y - 0.12) : hitAt.clone().setY(hitAt.y + 0.4);
+  const top = head ? head.clone() : mark.clone();
+  stage.spawnFx("burst", WHITE, flip, { from: mark, to: mark, life: HEADSHOT.steady + HEADSHOT.glint, size: [0.1, 0.7], spin: 0.6, fade: true });
+  stage.later(() => {
+    const wait = figure.fire();
+    if (wait <= 0) stage.lunge();
+    const shoot = Math.max(0.2, wait);
+    // The gun is up by the time the aim has settled; the line is laid from where it points then.
+    const raised = shoot * 0.6;
+    stage.later(() => aimLine(stage, { from: muzzleOf(figure, ahead), to: mark, flip, over: shoot - raised }), raised);
+    stage.later(() => {
+      stage.sound();
+      gunShot(stage, { from: muzzleOf(figure, ahead), to: mark, flip, crit, heavy: true, onLand: () => {
+        stage.jolt(2.5);
+        dizzySwirl(stage, { at: top, flip });
+        onImpact();
+      } });
+    }, shoot);
+  }, HEADSHOT.steady);
+}
+
+/** A Giant Tarantula's hairs: the dark orange-brown of its pelt, the paler glint of one catching the light, and the dusty red of its itch. */
+const HAIR = "#a85a2a";
+const HAIR_GLINT = "#ffd9a0";
+const ITCH_RED = "#e0553a";
+/** Irritating Hairs: how far the cone reaches (as far as its rows) and how wide it opens, and how long the cloud hangs. */
+const IRRITATING_HAIRS = { reach: HEX * ((coneRows(ENEMY_ABILITIES.irritating_hairs) ?? 3) - 0.05), spread: Math.PI / 3, pour: 0.5, hang: 0.7 };
+
+/**
+ * A fanged plunge, heavy: it rears with its front legs flung up and fangs spread, then drives them down into the target
+ * (figures FANG). Two pale fang streaks stab in, a hard flash and a deep, thudding impact (twin rings, dust blown out
+ * either side and a double jolt). `hauls`: it does not let go: dust is thrown up at the target's feet and short streaks
+ * pulled back along the way it is about to be dragged, so the move runs straight into the walk that follows.
+ */
+function heavyBite(stage: MoveStage, { figure, hitAt, dir, crit, onImpact }: MoveCtx, hauls = false) {
+  const wait = figure.strike("fang");
+  if (wait <= 0) stage.lunge();
+  const lands = Math.max(0.14, wait);
+  const hard = crit ? CRIT_GLINT : FANG_BONE;
+  const { ahead } = aheadOf(figure, hitAt);
+  stage.later(() => {
+    for (const side of [-1, 1]) {
+      const from = offset(hitAt, side * 0.32 * dir, 0.7, 0.06);
+      stage.spawnFx("streak", hard, dir < 0, { from, to: offset(hitAt, side * 0.12 * dir, -0.1, 0.06), life: 0.09, size: [0.6, 1.1], turn: Math.PI / 2 - side * 0.3, spin: 0, fade: false });
+    }
+  }, lands - 0.09);
+  stage.later(() => {
+    const floor = hitAt.clone().setY(hitAt.y - 0.45);
+    stage.spawnFx("burst", crit ? CRIT_GLINT : WARM_WHITE, false, { from: hitAt, to: hitAt, life: 0.2, size: [0.8, 2.2], spin: 0.5, fade: true });
+    stage.spawnFx("burst", crit ? CRIT_GLINT : HAIR, true, { from: hitAt, to: hitAt, life: 0.36, size: [0.9, 2.5], spin: -0.4, fade: true });
+    for (const side of [-1, 1]) {
+      stage.spawnFx("dust", DUST, side > 0, { from: floor, to: offset(floor, side * 0.8, 0.45, 0), life: 0.5, size: [0.7, 1.5], spin: 0, fade: true });
+      for (const up of [0.05, 0.35]) stage.spawnFx("splash", hard, side < 0, { from: hitAt, to: offset(hitAt, side * 0.7, up, 0), life: 0.26, size: [0.55, 1.1], spin: 0, fade: true });
+    }
+    stage.wave({ at: floor, radius: 1.3, life: 0.5, color: hard, width: 0.2 });
+    stage.later(() => stage.wave({ at: floor, radius: 0.9, life: 0.6, color: HAIR, width: 0.3 }), 0.07);
+    stage.jolt(2);
+    stage.later(() => stage.jolt(), 0.09);
+    onImpact();
+    if (hauls) {
+      // Hauled back: the way it goes is directly away from where the spider stands (ahead is toward the target).
+      for (let i = 0; i < 9; i++) {
+        stage.later(() => {
+          const spread = (Math.random() - 0.5) * 0.9;
+          const from = offset(floor, spread * -ahead.z, 0.08, spread * ahead.x);
+          const to = offset(from, ahead.x * (1.1 + Math.random() * 0.8), 0.05, ahead.z * (1.1 + Math.random() * 0.8));
+          stage.spawnFx("streak", i % 2 ? DUST : hard, to.x < from.x, { from, to, life: 0.3, size: [0.6, 1.2], turn: 0, spin: 0, fade: true });
+          stage.spawnFx("dust", DUST, to.x < from.x, { from, to: offset(to, 0, 0.3, 0), life: 0.5, size: [0.6, 1.3], spin: 0, fade: true });
+        }, 0.1 + i * 0.05);
+      }
+    }
+  }, lands);
+}
+
+/** A Giant Tarantula's bite: a heavy fanged plunge, a deep thud of an impact and nothing left in the wound. */
+const tarantulaBite = (stage: MoveStage, ctx: MoveCtx) => heavyBite(stage, ctx);
+/** A Giant Tarantula's Drag: the same plunge, and then it does not let go; the walk that hauls them both away follows (told as `dragged`). */
+const tarantulaDrag = (stage: MoveStage, ctx: MoveCtx) => heavyBite(stage, ctx, true);
+
+/**
+ * A Giant Tarantula's Irritating Hairs: it turns and sinks, arching its abdomen up as its hind legs rub over it (figures.ts
+ * WEB). Barbed hairs are loosed in a glinting cloud: a dusty haze poured out over the whole cone with fine hairs streaming
+ * through it, flicked up and across, catching the light as they go, and a few lying on the ground after. As the cloud
+ * reaches the far row everyone in it is struck together, a ring spreading there, and an itchy red sparkle prickles at the
+ * target's head and eyes (from its anchors) as the hairs settle.
+ */
+function irritatingHairs(stage: MoveStage, { figure, hitAt, head, heads, crit, onImpact, alone }: MoveCtx) {
+  const { reach, spread, pour, hang } = IRRITATING_HAIRS;
+  const wait = Math.max(0.2, figure.strike("web") || figure.cast());
+  const { feet, ahead } = aheadOf(figure, hitAt);
+  const ground = feet.clone().setY(feet.y + 0.07);
+  const across = new THREE.Vector3(-ahead.z, 0, ahead.x);
+  const glint = crit ? CRIT_GLINT : HAIR_GLINT;
+  const coat = crit ? CRIT_GLINT : HAIR;
+  const inCone = (d: number, side: number, up: number) => ground.clone().addScaledVector(ahead, d).addScaledVector(across, Math.tan(spread / 2) * d * side).setY(ground.y + up);
+  // Over its back, where the legs rub: loose hairs lifting off the abdomen as it arches.
+  for (let t = 0; t < wait; t += 0.05) {
+    stage.later(() => {
+      const back = offset(feet, -ahead.x * 0.9 + (Math.random() - 0.5) * 0.6, 1.7 + Math.random() * 0.5, -ahead.z * 0.9 + (Math.random() - 0.5) * 0.6);
+      stage.spawnFx("fleck", Math.random() < 0.5 ? glint : coat, back.x < feet.x, { from: back, to: offset(back, 0, 0.5, 0), life: 0.3, size: [0.2, 0.14], spin: 3, fade: true });
+    }, t);
+  }
+  stage.later(() => {
+    const over = offset(feet, -ahead.x * 0.8, 2, -ahead.z * 0.8);
+    stage.spawnFx("burst", glint, false, { from: over, to: over, life: 0.2, size: [0.6, 1.8], spin: 0.5, fade: true });
+    // The cloud: haze poured over the cone, fine hairs flicked through it up and across.
+    for (let t = 0; t < pour; t += 0.022) {
+      stage.later(() => {
+        const side = (Math.random() * 2 - 1) * 0.9;
+        const far = reach * (0.7 + Math.random() * 0.3);
+        const to = inCone(far, side, 0.2 + Math.random() * 0.6);
+        stage.spawnFx("dust", Math.random() < 0.4 ? HAIR_GLINT : coat, to.x < over.x, { from: over, to, life: 0.55 + Math.random() * 0.2, size: [0.3, 1.4 + Math.random() * 0.5], spin: (Math.random() - 0.5) * 2, fade: true });
+        if (Math.random() < 0.8) stage.spawnFx("streak", Math.random() < 0.5 ? glint : coat, to.x < over.x, { from: over, to: inCone(far * 0.92, side * 0.9, 0.3 + Math.random() * 0.6), life: 0.34, size: [0.25, 0.9], turn: Math.atan2(ahead.z, ahead.x), spin: 0, fade: true });
+        if (Math.random() < 0.4) stage.spawnFx("spark", glint, to.x < over.x, { from: over, to: inCone(far, side, 0.3), life: 0.4, size: [0.3, 0.12], spin: 3, fade: true });
+      }, t);
+    }
+    // The far row: all of them caught together as it reaches them, a ring spreading there.
+    stage.later(() => {
+      stage.wave({ at: inCone(reach * 0.8, 0, 0), radius: HEX * 1.3, life: 0.5, color: coat, width: 0.14 });
+      stage.jolt();
+      // Itching at the eyes of everyone caught, all at once: a red prickle round each head, sparks flicking about it.
+      for (const h of heads ?? (!alone && head ? [head] : [])) {
+        for (let i = 0; i < 8; i++) {
+          stage.later(() => {
+            const at = offset(h, (Math.random() - 0.5) * 0.7, -0.05 - Math.random() * 0.3, (Math.random() - 0.5) * 0.4);
+            stage.spawnFx(i % 2 ? "spark" : "mote", i % 3 ? ITCH_RED : glint, Math.random() < 0.5, { from: at, to: offset(at, 0, 0.3, 0), life: 0.45, size: [0.3, 0.12], spin: 3, fade: true });
+          }, i * 0.05);
+        }
+      }
+      onImpact();
+    }, pour * 0.55);
+    // Hairs settling and glinting where they land.
+    for (let t = pour * 0.6; t < pour + hang; t += 0.07) {
+      stage.later(() => {
+        const at = inCone(0.6 + Math.random() * (reach - 0.6), Math.random() * 2 - 1, 0.5 + Math.random() * 0.3);
+        stage.spawnFx("fleck", Math.random() < 0.5 ? glint : coat, Math.random() < 0.5, { from: at, to: offset(at, 0, -0.5, 0), life: 0.5, size: [0.2, 0.14], spin: 2, fade: true });
+      }, t);
+    }
+  }, wait);
+}
+
+/** An Orbweaver's magic: the pale core of its light, the violet-blue of it, and the deep blue it fades to. */
+const ARCANE = { core: "#efe8ff", light: "#a58bff", deep: "#4a2fd0" };
+/** An Orbweaver's venom orb: the green of its venom (VENOM) over the same violet. */
+const ORB_VENOM = { core: VENOM_PALE, light: VENOM, deep: "#6a3fd0" };
+/**
+ * An Orbweaver's moves: the seconds a bolt or an orb takes to fly (the bolt straight and quick, the orb lobbed high and slow), how
+ * big each is, how far a burst's light spreads over the hexes it lands on (a clump of three; a blast's hex and the ring round it),
+ * and how long the lance takes to fly the whole line, which is as long as the ability's line.
+ */
+export const ORBWEAVER = {
+  bolt: { flight: 0.34, arc: 0.35, size: 0.3, spread: HEX * 1.15 },
+  orb: { flight: 0.7, arc: 2, size: 0.4, spread: HEX * 1.6, hold: 0.9, fade: 0.8 },
+  lance: { reach: HEX * ((spread) => (spread?.shape === "line" ? spread.length : 6))(spreadOf(ENEMY_ABILITIES.star_lance)), length: 2.4, fly: 0.34, over: 0.2 },
+};
+
+/**
+ * Light gathering at an Orbweaver's forelegs as it rears: motes of `colors` drawn in to the point just ahead of its fangs,
+ * for `wait` seconds, thickening as it goes.
+ */
+function gatherLight(stage: MoveStage, figure: Figure, hitAt: THREE.Vector3, wait: number, colors: typeof ARCANE, crit: boolean) {
+  for (let s = 0; s < wait; s += 0.035) {
+    stage.later(() => {
+      const at = fangsOf(figure, hitAt);
+      const a = Math.random() * Math.PI * 2;
+      const from = offset(at, Math.cos(a) * 1.1, (Math.random() - 0.5) * 0.9, Math.sin(a) * 1.1);
+      stage.spawnFx("mote", Math.random() < 0.5 ? colors.core : crit ? CRIT_GLINT : colors.light, Math.cos(a) < 0, { from, to: at, life: 0.3, size: [0.35, 0.12], spin: 0, fade: true });
+    }, s);
+  }
+}
+
+/**
+ * A ball of light flying from the spider's fangs to a hex (`to`), over `o.arc` high, a bright core in a soft halo, trailing
+ * sparks as it goes; it begins to fly `o.start` seconds in and is gone as it lands. `o.size` is its core's radius.
+ */
+function lightBall(stage: MoveStage, figure: Figure, hitAt: THREE.Vector3, to: THREE.Vector3, o: { start: number; flight: number; arc: number; size: number; colors: typeof ARCANE; crit: boolean }) {
+  const { colors } = o;
+  stage.lay((group) => {
+    const shapes = [new THREE.IcosahedronGeometry(o.size, 1), new THREE.SphereGeometry(o.size * 1.9, 12, 8)];
+    const coreMaterial = new THREE.MeshBasicMaterial({ color: o.crit ? CRIT_GLINT : colors.core });
+    const haloMaterial = new THREE.MeshBasicMaterial({ color: colors.light, transparent: true, opacity: 0.45, depthWrite: false });
+    const ball = new THREE.Group();
+    ball.add(new THREE.Mesh(shapes[0], coreMaterial), new THREE.Mesh(shapes[1], haloMaterial));
+    ball.visible = false;
+    group.add(ball);
+    let from: THREE.Vector3 | null = null;
+    let age = 0;
+    let trail = 0;
+    return (dt) => {
+      age += dt;
+      // Swelling at the fangs as the light gathers, before it is let go.
+      if (age < o.start) {
+        ball.visible = true;
+        ball.position.copy(fangsOf(figure, hitAt));
+        ball.scale.setScalar(Math.max(0.05, (age / Math.max(o.start, 1e-3)) * 0.8));
+        return true;
+      }
+      from ??= fangsOf(figure, hitAt);
+      const k = Math.min(1, (age - o.start) / o.flight);
+      const at = from.clone().lerp(to, k);
+      at.y += o.arc * 4 * k * (1 - k);
+      ball.position.copy(at);
+      ball.scale.setScalar(1 + Math.sin(age * 30) * 0.1);
+      ball.rotation.set(age * 4, age * 6, 0);
+      if (age >= trail) {
+        trail = age + 0.025;
+        stage.spawnFx(Math.random() < 0.5 ? "spark" : "mote", Math.random() < 0.5 ? colors.core : colors.light, Math.random() < 0.5, { from: at, to: offset(at, (Math.random() - 0.5) * 0.4, -0.3, (Math.random() - 0.5) * 0.3), life: 0.35, size: [0.3, 0.1], spin: 2, fade: true });
+      }
+      if (k < 1) return true;
+      group.remove(ball);
+      for (const g of shapes) g.dispose();
+      coreMaterial.dispose();
+      haloMaterial.dispose();
+      return false;
+    };
+  });
+}
+
+/**
+ * Magic bursting where it lands over `spread` of the ground round `at`: a hard flash of the core's light and a deeper one, rings
+ * of light rolling out over the hexes one after another, sparks flung every way, and a short light-pillar's worth of streaks up.
+ * Everyone caught (`heads`, from their anchors) is struck together, a glint of light flaring at each head, and the blow told.
+ */
+function arcaneBurst(stage: MoveStage, at: THREE.Vector3, o: { spread: number; colors: typeof ARCANE; crit: boolean; heads?: THREE.Vector3[]; onImpact(): void }) {
+  const { colors, spread } = o;
+  const core = o.crit ? CRIT_GLINT : colors.core;
+  const floor = at.clone().setY(at.y + 0.06);
+  const mid = offset(at, 0, 0.4, 0);
+  stage.spawnFx("burst", core, false, { from: mid, to: mid, life: 0.22, size: [1.3, 3.6], spin: 0.6, fade: true });
+  stage.spawnFx("burst", colors.light, true, { from: mid, to: mid, life: 0.42, size: [1.1, 3], spin: -0.5, fade: true });
+  stage.wave({ at: floor, radius: spread, life: 0.45, color: core, width: 0.14 });
+  stage.later(() => stage.wave({ at: floor, radius: spread * 0.85, life: 0.6, color: colors.light, width: 0.26 }), 0.07);
+  stage.later(() => stage.wave({ at: floor, radius: spread * 0.6, life: 0.6, color: colors.deep, width: 0.4 }), 0.15);
+  for (const side of [false, true]) for (const turn of [-0.6, -0.2, 0.2, 0.6]) stage.spawnFx("streak", core, side, { from: mid, to: mid, life: 0.2, size: [0.8, 2.2], turn: side ? -turn : turn, spin: 0, fade: true });
+  for (let i = 0; i < 14; i++) {
+    const a = (i / 14) * Math.PI * 2 + Math.random() * 0.3;
+    const far = spread * (0.5 + Math.random() * 0.5);
+    stage.spawnFx(i % 3 ? "spark" : "mote", i % 2 ? core : colors.light, Math.cos(a) < 0, { from: mid, to: offset(mid, Math.cos(a) * far, Math.random() * 0.5, Math.sin(a) * far * 0.8), life: 0.45 + Math.random() * 0.25, size: [0.4, 0.14], spin: 2, fade: true, arc: 0.3 });
+  }
+  // Everyone caught is struck as one: a flare of light at each head.
+  for (const h of o.heads ?? []) {
+    stage.spawnFx("burst", colors.light, false, { from: h, to: h, life: 0.26, size: [0.5, 1.4], spin: 0.4, fade: true });
+    for (let i = 0; i < 5; i++) stage.spawnFx("spark", i % 2 ? core : colors.light, i % 2 > 0, { from: h, to: offset(h, (Math.random() - 0.5) * 0.9, -0.1 - Math.random() * 0.4, (Math.random() - 0.5) * 0.5), life: 0.4, size: [0.3, 0.1], spin: 2, fade: true });
+  }
+  stage.jolt(2);
+  o.onImpact();
+}
+
+/**
+ * An Orbweaver's Arcane Bolt: it rears, arcane light gathering at its fangs and forelegs, swelling to a bright ball; then the
+ * bolt of magic flies quick and straight to the middle of the three hexes and bursts there in a flash of light, rings of
+ * violet-blue rolling out over all three one after another, sparks flung every way. Everyone caught is struck together.
+ */
+function arcaneBolt(stage: MoveStage, { figure, hitAt, heads, crit, onImpact }: MoveCtx) {
+  const { flight, arc, size, spread } = ORBWEAVER.bolt;
+  const wait = Math.max(0.2, figure.strike("fang"));
+  if (figure.strike("fang") <= 0) stage.lunge();
+  const ground = hitAt.clone().setY(hitAt.y - 0.45);
+  gatherLight(stage, figure, hitAt, wait, ARCANE, crit);
+  lightBall(stage, figure, hitAt, hitAt.clone().setY(hitAt.y - 0.2), { start: wait, flight, arc, size, colors: ARCANE, crit });
+  stage.later(() => arcaneBurst(stage, ground, { spread, colors: ARCANE, crit, heads, onImpact }), wait + flight);
+}
+
+/**
+ * An Orbweaver's Venom Orb: it rears, green-violet light gathering at its fangs into an orb, and lobs it high over the field;
+ * it bursts over the blast's hexes in a flash of green and violet, rings rolling out over every hex of it, a pool of poison
+ * spreading over the ground with bubbles rising off it, and everyone caught is struck together.
+ */
+function venomOrb(stage: MoveStage, { figure, hitAt, heads, crit, onImpact }: MoveCtx) {
+  const { flight, arc, size, spread, hold, fade } = ORBWEAVER.orb;
+  const wait = Math.max(0.2, figure.strike("fang"));
+  if (figure.strike("fang") <= 0) stage.lunge();
+  const ground = hitAt.clone().setY(hitAt.y - 0.45);
+  gatherLight(stage, figure, hitAt, wait, ORB_VENOM, crit);
+  lightBall(stage, figure, hitAt, ground.clone().setY(ground.y + 0.3), { start: wait, flight, arc, size, colors: ORB_VENOM, crit });
+  stage.later(() => {
+    arcaneBurst(stage, ground, { spread, colors: ORB_VENOM, crit, heads, onImpact });
+    // The poison it leaves, spread over every hex of the blast, with bubbles of it rising off.
+    stage.lay(iceSheet(ground.clone().setY(ground.y + 0.04), { radius: spread, color: crit ? CRIT_GLINT : VENOM, grow: 0.3, hold, fade }));
+    for (let t = 0.1; t < hold + 0.4; t += 0.08) {
+      stage.later(() => {
+        const a = Math.random() * Math.PI * 2;
+        const r = Math.sqrt(Math.random()) * spread * 0.9;
+        const from = offset(ground, Math.cos(a) * r, 0.08, Math.sin(a) * r * 0.8);
+        stage.spawnFx("mote", Math.random() < 0.5 ? VENOM : VENOM_PALE, Math.random() < 0.5, { from, to: offset(from, 0, 0.6, 0), life: 0.6, size: [0.2, 0.1], spin: 0, fade: true });
+      }, t);
+    }
+  }, wait + flight);
+}
+
+/**
+ * An Orbweaver's Star Lance: it rears, arcane light gathering in a long lance of white-violet over its fangs, swelling as it
+ * forms; then it is fired straight down the whole line, streaking through all six hexes quicker than the eye, a bright trail
+ * of speed-lines behind it and a ribbon of light laid along the ground under it. Everyone along it is struck together as it
+ * passes the middle of the line, a flare at each head and slow, heavy motes dragging at their feet; and it spends itself at the
+ * far end in a burst of light and a ring.
+ */
+function starLance(stage: MoveStage, { figure, hitAt, heads, crit, onImpact }: MoveCtx) {
+  const { reach, length, fly, over } = ORBWEAVER.lance;
+  const wait = Math.max(0.25, figure.strike("fang"));
+  if (figure.strike("fang") <= 0) stage.lunge();
+  const { feet, ahead } = aheadOf(figure, hitAt);
+  const core = crit ? CRIT_GLINT : ARCANE.core;
+  const end = feet.clone().addScaledVector(ahead, reach).setY(hitAt.y - 0.45 + 0.6);
+  gatherLight(stage, figure, hitAt, wait, ARCANE, crit);
+  stage.lay((group) => {
+    // A long, pointed lance of light, point first along its own +z, in a halo, with a smaller bar of light set across its back end.
+    const shapes = [
+      new THREE.ConeGeometry(0.2, length, 6).rotateX(Math.PI / 2),
+      new THREE.ConeGeometry(0.2, 0.5, 6).rotateX(-Math.PI / 2).translate(0, 0, -length / 2 - 0.25),
+      new THREE.ConeGeometry(0.45, length * 1.1, 8).rotateX(Math.PI / 2),
+    ];
+    const coreMaterial = new THREE.MeshBasicMaterial({ color: core });
+    const haloMaterial = new THREE.MeshBasicMaterial({ color: ARCANE.light, transparent: true, opacity: 0.4, depthWrite: false });
+    const lance = new THREE.Group();
+    lance.add(new THREE.Mesh(shapes[0], coreMaterial), new THREE.Mesh(shapes[1], coreMaterial), new THREE.Mesh(shapes[2], haloMaterial));
+    group.add(lance);
+    // The ribbon laid along the ground under it, from where it set off to where it is.
+    const ribbonMaterial = new THREE.MeshBasicMaterial({ color: ARCANE.light, transparent: true, opacity: 0, depthWrite: false });
+    const ribbon = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), ribbonMaterial);
+    ribbon.renderOrder = 7;
+    group.add(ribbon);
+    let from: THREE.Vector3 | null = null;
+    let age = 0;
+    let trail = 0;
+    const raised = () => fangsOf(figure, hitAt).setY(fangsOf(figure, hitAt).y + over);
+    return (dt) => {
+      age += dt;
+      if (age < wait) {
+        // Forming over its fangs: growing, its point ahead.
+        const at = raised();
+        lance.position.copy(at);
+        lance.scale.setScalar(Math.max(0.05, age / wait));
+        lance.lookAt(at.clone().add(ahead));
+      } else if (age < wait + fly) {
+        from ??= raised();
+        const k = (age - wait) / fly;
+        const at = from.clone().lerp(end, k);
+        lance.position.copy(at);
+        lance.scale.setScalar(1);
+        lance.lookAt(end.clone().addScaledVector(ahead, 0.5));
+        const ground = feet.clone().lerp(end, k).setY(feet.y + 0.05);
+        const start = feet.clone().addScaledVector(ahead, 0.5).setY(feet.y + 0.05);
+        ribbon.position.lerpVectors(start, ground, 0.5);
+        ribbon.scale.set(0.6, 1, Math.max(0.01, start.distanceTo(ground)));
+        ribbon.lookAt(ground.x, ribbon.position.y, ground.z);
+        ribbonMaterial.opacity = 0.5;
+        if (age >= trail) {
+          trail = age + 0.015;
+          const tail = at.clone().addScaledVector(ahead, -length * 0.7);
+          for (let i = 0; i < 2; i++) {
+            const b = offset(tail, (Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.5);
+            stage.spawnFx("streak", i ? core : ARCANE.light, ahead.x < 0, { from: b, to: b.clone().addScaledVector(ahead, -1.4), life: 0.22, size: [1.8, 0.6], spin: 0, fade: true });
+          }
+          stage.spawnFx("spark", core, ahead.x < 0, { from: tail, to: offset(tail, 0, -0.4, 0), life: 0.4, size: [0.3, 0.1], spin: 2, fade: true });
+        }
+      } else {
+        lance.visible = false;
+        ribbonMaterial.opacity = 0.5 * Math.max(0, 1 - (age - wait - fly) / 0.7);
+      }
+      if (age < wait + fly + 0.7) return true;
+      group.remove(lance, ribbon);
+      for (const g of shapes) g.dispose();
+      ribbon.geometry.dispose();
+      coreMaterial.dispose();
+      haloMaterial.dispose();
+      ribbonMaterial.dispose();
+      return false;
+    };
+  });
+  // Everyone along the line struck together as it passes the middle: a flare at each head and slow motes dragging at their feet.
+  stage.later(() => {
+    for (const h of heads ?? []) {
+      stage.spawnFx("burst", ARCANE.light, false, { from: h, to: h, life: 0.26, size: [0.5, 1.4], spin: 0.4, fade: true });
+      for (let i = 0; i < 5; i++) {
+        const foot = offset(h, (Math.random() - 0.5) * 0.8, -1 - Math.random() * 0.2, (Math.random() - 0.5) * 0.4);
+        stage.spawnFx("mote", i % 2 ? ARCANE.light : ARCANE.deep, i % 2 > 0, { from: foot, to: offset(foot, 0, -0.1, 0), life: 0.8, size: [0.32, 0.2], spin: 1, fade: true });
+      }
+    }
+    stage.jolt(2);
+    onImpact();
+  }, wait + fly * 0.5);
+  // Spent at the far end of the line.
+  stage.later(() => {
+    stage.spawnFx("burst", core, false, { from: end, to: end, life: 0.22, size: [1, 2.8], spin: 0.5, fade: true });
+    stage.wave({ at: end.clone().setY(end.y - 0.55), radius: HEX * 1.1, life: 0.5, color: ARCANE.light, width: 0.16 });
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2 + Math.random() * 0.3;
+      stage.spawnFx(i % 3 ? "spark" : "mote", i % 2 ? core : ARCANE.light, Math.cos(a) < 0, { from: end, to: offset(end, Math.cos(a) * (0.5 + Math.random() * 0.6), Math.sin(a) * 0.5 + 0.1, (Math.random() - 0.5) * 0.4), life: 0.45 + Math.random() * 0.25, size: [0.4, 0.15], spin: 2, fade: true });
+    }
+  }, wait + fly);
+}
+
+/** A Skeleton Archer's grave-light: the pale core of it, the sickly green it glows, and the dark it fades to; and its arrow's bone and fletching. */
+const GRAVE_LIGHT = { core: "#f1fbe6", light: "#a9d98c", deep: "#3c5a3a", bone: "#e8e2d0", feather: "#2a2f24" };
+/**
+ * A Skeleton Archer's arrows: how long one is, and how long it stands in the ground once spent. A Piercing Arrow flies as far as
+ * the ability's line, flat and fast; a Bone Arrow is quicker the nearer the mark, within its least and most, a little arced.
+ */
+export const BONE_ARROW = {
+  length: 1.3,
+  stand: 0.7,
+  pierce: { reach: HEX * ((spread) => (spread?.shape === "line" ? spread.length : 6))(spreadOf(ENEMY_ABILITIES.piercing_arrow)), fly: 0.3, height: 0.85 },
+  shot: { perUnit: 0.05, least: 0.16, most: 0.32, arc: 0.35 },
+};
+
+/**
+ * A bone arrow, point first along its own +z: a pale head, three dark feathers at the back, and a halo of grave-light round
+ * it. Lay it with MoveStage.lay; `fade` (0 to 1) fades all of it out, and `dispose` lets it go.
+ */
+function boneArrowMesh(core: string): { arrow: THREE.Group; fade(k: number): void; dimHalo(k: number): void; dispose(): void } {
+  const { length } = BONE_ARROW;
+  const shapes = [
+    new THREE.CylinderGeometry(0.035, 0.035, length, 5).rotateX(Math.PI / 2),
+    new THREE.ConeGeometry(0.09, 0.28, 5).rotateX(Math.PI / 2).translate(0, 0, length / 2 + 0.12),
+    new THREE.ConeGeometry(0.22, length * 1.15, 7).rotateX(Math.PI / 2),
+    ...[0, (Math.PI * 2) / 3, (Math.PI * 4) / 3].map((a) => new THREE.PlaneGeometry(0.14, 0.32).rotateY(Math.PI / 2).translate(0, 0.08, 0).rotateZ(a).translate(0, 0, -length / 2 + 0.16)),
+  ];
+  const boneMaterial = new THREE.MeshBasicMaterial({ color: GRAVE_LIGHT.bone, transparent: true });
+  const tipMaterial = new THREE.MeshBasicMaterial({ color: core, transparent: true });
+  const haloMaterial = new THREE.MeshBasicMaterial({ color: GRAVE_LIGHT.light, transparent: true, opacity: 0.35, depthWrite: false });
+  const featherMaterial = new THREE.MeshBasicMaterial({ color: GRAVE_LIGHT.feather, side: THREE.DoubleSide, transparent: true });
+  const arrow = new THREE.Group();
+  arrow.add(new THREE.Mesh(shapes[0], boneMaterial), new THREE.Mesh(shapes[1], tipMaterial), new THREE.Mesh(shapes[2], haloMaterial), ...shapes.slice(3).map((g) => new THREE.Mesh(g, featherMaterial)));
+  arrow.visible = false;
+  return {
+    arrow,
+    fade: (k) => {
+      for (const m of [boneMaterial, tipMaterial, featherMaterial]) m.opacity = 1 - k;
+      haloMaterial.opacity = 0.35 * (1 - k);
+    },
+    dimHalo: (k) => (haloMaterial.opacity = 0.35 * (1 - k)),
+    dispose: () => {
+      for (const g of shapes) g.dispose();
+      for (const m of [boneMaterial, tipMaterial, haloMaterial, featherMaterial]) m.dispose();
+    },
+  };
+}
+
+/** Green streaks and a dark mote shed off the back of a bone arrow at `at`, flying along `ahead`. */
+function graveTrail(stage: MoveStage, at: THREE.Vector3, ahead: THREE.Vector3, core: string) {
+  const tail = at.clone().addScaledVector(ahead, -BONE_ARROW.length * 0.6);
+  for (let i = 0; i < 2; i++) {
+    const b = offset(tail, (Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.3);
+    stage.spawnFx("streak", i ? core : GRAVE_LIGHT.light, ahead.x < 0, { from: b, to: b.clone().addScaledVector(ahead, -1.2), life: 0.2, size: [1.4, 0.4], spin: 0, fade: true });
+  }
+  stage.spawnFx("mote", GRAVE_LIGHT.deep, ahead.x < 0, { from: tail, to: offset(tail, 0, -0.35, 0), life: 0.5, size: [0.25, 0.1], spin: 1, fade: true });
+}
+
+/**
+ * A Skeleton Archer's Bone Arrow: it draws and looses (figures.ts shoot), and a bone arrow in a faint halo of grave-light flies
+ * at the target in a low arc, green motes falling off it. Where it lands, bone splinters burst off it and a curl of green
+ * grave-light wisps up off the target and is gone.
+ */
+function boneShot(stage: MoveStage, { figure, hitAt, crit, onImpact }: MoveCtx) {
+  const { perUnit, least, most, arc } = BONE_ARROW.shot;
+  const loosed = figure.loose() || figure.cast();
+  if (loosed <= 0) stage.lunge();
+  const wait = Math.max(0.2, loosed);
+  const { feet, ahead } = aheadOf(figure, hitAt);
+  const core = crit ? CRIT_GLINT : GRAVE_LIGHT.core;
+  const from = feet.clone().addScaledVector(ahead, 0.4).setY(feet.y + 0.85);
+  const fly = Math.min(most, Math.max(least, perUnit * from.distanceTo(hitAt)));
+  stage.lay((group) => {
+    const look = boneArrowMesh(core);
+    group.add(look.arrow);
+    let age = 0;
+    let trail = 0;
+    const lift = (k: number) => Math.sin(k * Math.PI) * arc;
+    return (dt) => {
+      age += dt;
+      if (age < wait) return true;
+      const k = Math.min(1, (age - wait) / fly);
+      const at = from.clone().lerp(hitAt, k);
+      at.y += lift(k);
+      look.arrow.visible = k < 1;
+      look.arrow.position.copy(at);
+      const next = from.clone().lerp(hitAt, Math.min(1, k + 0.05));
+      next.y += lift(Math.min(1, k + 0.05));
+      look.arrow.lookAt(k < 0.98 ? next : hitAt.clone().add(ahead));
+      if (age >= trail) {
+        trail = age + 0.02;
+        graveTrail(stage, at, ahead, core);
+      }
+      if (k < 1) return true;
+      group.remove(look.arrow);
+      look.dispose();
+      return false;
+    };
+  });
+  stage.later(() => {
+    stage.spawnFx("burst", GRAVE_LIGHT.light, false, { from: hitAt, to: hitAt, life: 0.22, size: [0.5, 1.3], spin: 0.4, fade: true });
+    for (let i = 0; i < 7; i++) {
+      const to = hitAt.clone().addScaledVector(ahead, 0.3 + Math.random() * 0.6).add(new THREE.Vector3((Math.random() - 0.5) * 0.8, (Math.random() - 0.3) * 0.7, (Math.random() - 0.5) * 0.5));
+      stage.spawnFx("fleck", i % 2 ? GRAVE_LIGHT.bone : core, ahead.x < 0, { from: hitAt, to, life: 0.35, size: [0.26, 0.1], spin: (Math.random() - 0.5) * 12, fade: true, arc: 0.25 });
+    }
+    for (let i = 0; i < 3; i++) {
+      const base = offset(hitAt, (i - 1) * 0.2, -0.1, 0);
+      wisp(stage, base, offset(base, (i - 1) * 0.25, 0.8, 0), 0.4, i === 1 ? GRAVE_LIGHT.light : GRAVE_LIGHT.deep, 0.6, [0.35, 0.2]);
+    }
+    stage.jolt();
+    onImpact();
+  }, wait + fly);
+}
+
+/**
+ * A Skeleton Archer's Piercing Arrow: it draws and looses (figures.ts shoot) and a bone arrow wreathed in pale green
+ * grave-light flies flat and fast down the whole line, a trail of green streaks and motes behind it. Everyone along it is
+ * struck together as it passes the middle: a pale flare at each, and the strength running out of them in green motes
+ * sinking to the ground. It buries itself in the ground at the far end, a puff of dust and a dim ring round it, and stands
+ * there a moment before it fades.
+ */
+function piercingArrow(stage: MoveStage, { figure, hitAt, heads, crit, onImpact }: MoveCtx) {
+  const { stand } = BONE_ARROW;
+  const { reach, fly, height } = BONE_ARROW.pierce;
+  const loosed = figure.loose() || figure.cast();
+  if (loosed <= 0) stage.lunge();
+  const wait = Math.max(0.25, loosed);
+  const { feet, ahead } = aheadOf(figure, hitAt);
+  const core = crit ? CRIT_GLINT : GRAVE_LIGHT.core;
+  const from = feet.clone().addScaledVector(ahead, 0.4).setY(feet.y + height);
+  // Where it comes down: the end of the line, sunk a little into the ground, slanting in.
+  const end = feet.clone().addScaledVector(ahead, reach).setY(feet.y + 0.25);
+  stage.lay((group) => {
+    const look = boneArrowMesh(core);
+    group.add(look.arrow);
+    let age = 0;
+    let trail = 0;
+    return (dt) => {
+      age += dt;
+      if (age >= wait && age < wait + fly) {
+        const k = (age - wait) / fly;
+        const at = from.clone().lerp(end, k * k * 0.15 + k * 0.85);
+        look.arrow.visible = true;
+        look.arrow.position.copy(at);
+        look.arrow.lookAt(end);
+        if (age >= trail) {
+          trail = age + 0.015;
+          graveTrail(stage, at, ahead, core);
+        }
+      } else if (age >= wait + fly) {
+        // Stood in the ground, its halo dimming, then the whole of it fading.
+        look.arrow.position.copy(end);
+        look.arrow.lookAt(end.clone().add(ahead).setY(end.y - 0.35));
+        const k = (age - wait - fly) / stand;
+        look.dimHalo(Math.min(1, k));
+        if (k > 0.6) look.fade(Math.min(1, (k - 0.6) / 0.4));
+      }
+      if (age < wait + fly + stand) return true;
+      group.remove(look.arrow);
+      look.dispose();
+      return false;
+    };
+  });
+  // Everyone along the line struck together as it passes the middle: a pale flare at each, the strength sinking out of them.
+  stage.later(() => {
+    for (const h of heads ?? []) {
+      stage.spawnFx("burst", GRAVE_LIGHT.light, false, { from: h, to: h, life: 0.24, size: [0.45, 1.2], spin: 0.4, fade: true });
+      stage.spawnFx("streak", core, ahead.x < 0, { from: h.clone().addScaledVector(ahead, -0.5), to: h.clone().addScaledVector(ahead, 0.9), life: 0.18, size: [1.6, 0.35], spin: 0, fade: true });
+      for (let i = 0; i < 6; i++) {
+        const off = offset(h, (Math.random() - 0.5) * 0.7, -0.1 - Math.random() * 0.4, (Math.random() - 0.5) * 0.4);
+        stage.spawnFx("mote", i % 2 ? GRAVE_LIGHT.light : GRAVE_LIGHT.deep, i % 2 > 0, { from: off, to: offset(off, 0, -0.9, 0), life: 0.85, size: [0.3, 0.18], spin: 1, fade: true });
+      }
+    }
+    stage.jolt(2);
+    onImpact();
+  }, wait + fly * 0.5);
+  // It buries itself at the far end: dust kicked up and a dim ring.
+  stage.later(() => {
+    const ground = end.clone().setY(feet.y);
+    stage.wave({ at: ground.clone().setY(ground.y + 0.05), radius: HEX * 0.6, life: 0.45, color: GRAVE_LIGHT.light, width: 0.1 });
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + Math.random() * 0.4;
+      stage.spawnFx("dust", DUST, Math.cos(a) < 0, { from: ground, to: offset(ground, Math.cos(a) * 0.5, 0.25 + Math.random() * 0.2, Math.sin(a) * 0.3), life: 0.4, size: [0.35, 0.8], spin: 0, fade: true });
+    }
+  }, wait + fly);
+}
+
+// ---------- a Grave Hulk's ----------
+
+/** What a Grave Hulk's moves throw about: its bone, grave-dirt, the pale green grave-light in it, and the dry dust and heat of Desiccation. */
+const HULK = { bone: "#ddd3b6", dirt: "#4a3b2c", light: "#b8f08a", pale: "#effbe0", dust: "#c9b48a", heat: "#e8c27a", steam: "#dfeef2" };
+/**
+ * A Grave Hulk's moves: how far Grave Roar's blast goes down its line (the ability's length) and round it (its `around`), how long
+ * the blast takes to roll out; and Desiccation's reach (two hexes and a little), how long the water is drawn up, how long its
+ * dry wave takes to go out, and its cracks.
+ */
+export const GRAVE_HULK_MOVES = {
+  roar: { reach: HEX * ((spread) => (spread?.shape === "line" ? spread.length : 4))(spreadOf(ENEMY_ABILITIES.grave_roar)), ring: HEX * (spreadOf(ENEMY_ABILITIES.grave_roar)?.around ?? 1) + 0.4, roll: 0.35 },
+  dry: { reach: HEX * 2.4, draw: 0.6, life: 0.5, cracks: 9, width: 0.12 },
+};
+
+/**
+ * A Grave Hulk's Grave Slam: both fists heaved up overhead and driven down on the target (figures.ts pound). Where they land
+ * the ground breaks: grave-dirt and chips of bone thrown up, cracks running out a little way, a dull ring of dust and a
+ * pale green flicker of the grave-light in it; the view shaken.
+ */
+function graveSlam(stage: MoveStage, { figure, hitAt, dir, crit, onImpact }: MoveCtx) {
+  const wait = figure.strike("pound");
+  if (wait <= 0) stage.lunge();
+  const feet = figure.root.getWorldPosition(new THREE.Vector3());
+  const floor = hitAt.clone().setY(feet.y + 0.05);
+  const flip = dir < 0;
+  stage.later(() => {
+    stage.spawnFx("burst", crit ? CRIT_GLINT : HULK.dirt, false, { from: hitAt, to: hitAt, life: 0.3, size: [1, 2.8], spin: 0.5, fade: true });
+    stage.later(() => stage.spawnFx("burst", HULK.light, true, { from: hitAt, to: hitAt, life: 0.24, size: [0.6, 1.6], spin: -0.5, fade: true }), 0.05);
+    stage.lay(groundCracks(floor, { count: 6, reach: HEX * 0.8, width: 0.1, step: 0.22, wander: 0.5, fork: 0.25, start: 0.15, grow: 0.15, hold: 0.6, fade: 0.5 }));
+    stage.wave({ at: floor, radius: HEX * 0.9, life: 0.35, color: crit ? CRIT_GLINT : HULK.dust, width: 0.14 });
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2 + Math.random() * 0.4;
+      const to = offset(floor, Math.cos(a) * (0.5 + Math.random() * 0.6), 0.1, Math.sin(a) * 0.4 * (0.5 + Math.random()));
+      const big = 0.2 + Math.random() * 0.2;
+      stage.spawnFx(i % 3 ? "rock" : "fleck", i % 3 === 0 ? HULK.bone : HULK.dirt, flip, { from: floor, to, life: 0.4 + Math.random() * 0.2, size: [big, big * 0.8], spin: (Math.random() - 0.5) * 10, fade: false, arc: 0.5 + Math.random() * 0.5 });
+    }
+    stage.shake?.(0.12, 0.3);
+    stage.jolt(2);
+    onImpact();
+  }, Math.max(0, wait));
+}
+
+/**
+ * A Grave Hulk's Grave Roar: it rears back, arms flung wide (figures.ts channel), the grave-light flaring in its chest and
+ * sockets, and roars. A ring of bone-dust and green shock bursts out all round it over the hexes beside it, and the blast drives
+ * on down the line it faces: rings of it rolling out along the ground one after another, streaks and dust driven before it.
+ * Everyone it catches, all round and down the line, is struck together as it rolls out: shaken, rings of pale green round
+ * their heads and flecks of bone rattling off them.
+ */
+function graveRoar(stage: MoveStage, { figure, hitAt, heads, crit, onImpact }: MoveCtx) {
+  const { reach, ring, roll } = GRAVE_HULK_MOVES.roar;
+  const peak = Math.max(0.3, figure.strike("channel") || figure.cast());
+  const { feet, ahead } = aheadOf(figure, hitAt);
+  const ground = feet.clone().setY(feet.y + 0.06);
+  const color = crit ? CRIT_GLINT : HULK.light;
+  // The grave-light flaring up as it draws breath.
+  for (let s = 0; s <= peak; s += 0.05) stage.later(() => figure.setGlow(1 + (s / peak) * 1.5), s);
+  stage.later(() => figure.setGlow(1), peak + roll + 0.3);
+  stage.later(() => {
+    const mouth = upFigure(figure, 0.9).addScaledVector(ahead, 0.4);
+    stage.spawnFx("burst", color, false, { from: mouth, to: mouth, life: 0.3, size: [0.8, 2.2], spin: 0.5, fade: true });
+    // All round it, over the hexes beside it.
+    stage.wave({ at: ground, radius: ring, life: roll, color: HULK.dust, width: 0.2 });
+    stage.wave({ at: upFigure(figure, 0.5), radius: ring * 0.9, life: roll, color, width: 0.08 });
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      const from = offset(ground, Math.cos(a) * 0.4, 0.2, Math.sin(a) * 0.4);
+      stage.spawnFx("dust", HULK.dust, Math.cos(a) < 0, { from, to: offset(ground, Math.cos(a) * ring, 0.3 + Math.random() * 0.3, Math.sin(a) * ring), life: roll + 0.15, size: [0.4, 0.9], spin: 0, fade: true });
+    }
+    // Down the line: rings rolling out along it, streaks and dust driven before the blast.
+    for (let n = 0; n < 4; n++) {
+      const at = ground.clone().addScaledVector(ahead, (reach * (n + 1)) / 4);
+      stage.later(() => stage.wave({ at, radius: HEX * (0.5 + n * 0.08), life: 0.35, color: n % 2 ? HULK.dust : color, width: 0.12 }), (roll * n) / 4);
+    }
+    for (let i = 0; i < 14; i++) {
+      const start = mouth.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.5));
+      stage.later(() => stage.spawnFx(i % 3 ? "streak" : "dust", i % 3 ? color : HULK.dust, ahead.x < 0, { from: start, to: start.clone().addScaledVector(ahead, reach).setY(feet.y + 0.3 + Math.random() * 0.8), life: roll, size: [1.6, 0.5], spin: 0, fade: true }), Math.random() * 0.12);
+    }
+    stage.shake?.(0.06, roll + 0.2);
+  }, peak);
+  // Everyone it catches struck together as the blast rolls out: rattled, rings round their heads, bone flecks shaken off them.
+  stage.later(() => {
+    for (const h of heads ?? []) {
+      stage.wave({ at: h, radius: 0.55, life: 0.3, color, width: 0.06 });
+      stage.later(() => stage.wave({ at: h, radius: 0.45, life: 0.3, color: HULK.pale, width: 0.05 }), 0.1);
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2;
+        stage.spawnFx("fleck", HULK.bone, Math.cos(a) < 0, { from: h, to: offset(h, Math.cos(a) * 0.5, 0.15, Math.sin(a) * 0.3), life: 0.3, size: [0.2, 0.1], spin: 10, fade: true, arc: 0.2 });
+      }
+    }
+    stage.jolt(2);
+    onImpact();
+  }, peak + roll * 0.6);
+}
+
+/**
+ * A Grave Hulk's Desiccation: it spreads its arms and draws, and the water all round it is pulled up off the ground in pale
+ * steam and drops, streaming in to the grave-light in its chest, which burns brighter as it drinks. Then a dry wave goes out
+ * from its feet two hexes all round: hot dust thrown up, the ground cracking dry as it passes, a shimmer of heat; and everyone
+ * in it is struck together as it reaches its edge, dust flung up round each and the wet drawn off them in steam.
+ */
+function desiccation(stage: MoveStage, { figure, hitAt, crit, onImpact, echo, alone }: MoveCtx) {
+  const { reach, draw, life, cracks, width } = GRAVE_HULK_MOVES.dry;
+  const feet = figure.root.getWorldPosition(new THREE.Vector3());
+  const ground = feet.clone().setY(feet.y + 0.06);
+  const peak = echo ? draw : Math.max(draw, figure.cast());
+  if (!echo) {
+    // The water drawn up off the ground all round and streaming in to its chest, its grave-light flaring as it drinks.
+    for (let s = 0; s < peak; s += 0.035) {
+      stage.later(() => {
+        const from = spotWithin(ground, reach, 0.05);
+        const chest = upFigure(figure, 0.55);
+        stage.spawnFx(Math.random() < 0.5 ? "drop" : "mote", Math.random() < 0.6 ? HULK.steam : "#8fc9e8", from.x < chest.x, { from, to: chest, life: 0.4, size: [0.3, 0.15], spin: 0, fade: false, arc: 0.4 });
+      }, s);
+      stage.later(() => figure.setGlow(1 + (s / peak) * 2), s);
+    }
+    stage.later(() => {
+      figure.setGlow(1);
+      const chest = upFigure(figure, 0.55);
+      stage.spawnFx("burst", crit ? CRIT_GLINT : HULK.light, false, { from: chest, to: chest, life: 0.3, size: [0.8, 2.4], spin: 0.5, fade: true });
+      // The dry wave going out from its feet: dust, heat and cracks.
+      stage.wave({ at: ground, radius: reach, life, color: HULK.heat, width: 0.22 });
+      stage.later(() => stage.wave({ at: ground, radius: reach * 0.92, life, color: HULK.dust, width: 0.14 }), 0.08);
+      stage.lay(groundCracks(ground, { count: cracks, reach, width, step: 0.3, wander: 0.45, fork: 0.35, start: 0.4, grow: life, hold: 0.9, fade: 0.7 }));
+      for (let i = 0; i < 18; i++) {
+        const a = (i / 18) * Math.PI * 2 + Math.random() * 0.3;
+        const far = reach * (0.5 + Math.random() * 0.45);
+        const to = offset(ground, Math.cos(a) * far, 0.2 + Math.random() * 0.4, Math.sin(a) * far);
+        stage.spawnFx("dust", i % 3 ? HULK.dust : HULK.heat, Math.cos(a) < 0, { from: offset(ground, Math.cos(a) * 0.5, 0.15, Math.sin(a) * 0.5), to, life: life + 0.2, size: [0.45, 1], spin: 0, fade: true });
+      }
+      stage.shake?.(0.04, life);
+    }, peak);
+  }
+  if (alone) return stage.later(onImpact, peak + life * 0.8);
+  // Everyone in it struck together as the wave reaches its edge: dust flung up round them and the wet drawn off them in steam.
+  stage.later(() => {
+    stage.spawnFx("burst", crit ? CRIT_GLINT : HULK.heat, false, { from: hitAt, to: hitAt, life: 0.25, size: [0.5, 1.5], spin: 0.4, fade: true });
+    for (let i = 0; i < 5; i++) {
+      const base = offset(hitAt, (Math.random() - 0.5) * 0.6, -0.2, (Math.random() - 0.5) * 0.3);
+      stage.spawnFx("mote", HULK.steam, i % 2 > 0, { from: base, to: offset(base, 0, 0.9, 0), life: 0.6, size: [0.35, 0.2], spin: 0.5, fade: true });
+    }
+    stage.jolt();
+    onImpact();
+  }, peak + life * 0.8);
+}
+
+// ---------- a Specter's ----------
+
+/**
+ * What a Specter's moves are made of: the sallow corpse-candle light in it and its pale core, the ash-violet smoke of it and the
+ * dark deep in it, the sea-green of the life a Vitality Drain draws out, the rust of the strength a Strength Drain does, and
+ * the pale lilac of the face it shows (content.ts EFFECT_INFO's colours for the last three).
+ */
+const SPECTRAL = { candle: "#ffe27a", soul: "#fff3c4", smoke: "#6c6585", deep: "#2b2638", life: "#8fd1b8", strength: "#d1a98f", rust: "#8a4b2f", visage: "#b9a6e0" };
+/**
+ * A Specter's moves: how long the life drawn out by Ghastly Touch streams back to it; how big the Enfeebling Curse's sigil
+ * is between its hands and how long the curse takes to fly; and how far Terrifying Visage's face rushes down its cone (as
+ * long as the ability's), how wide the cone opens, and how long the face takes to go the whole way.
+ */
+export const SPECTER_MOVES = {
+  touch: { draw: 0.55 },
+  curse: { sigil: 0.45, fly: 0.42, turns: 2.5 },
+  visage: { reach: HEX * ((coneRows(ENEMY_ABILITIES.terrifying_visage) ?? 5) - 0.05), spread: Math.PI / 3, rush: 0.55 },
+};
+
+/**
+ * A Specter's Ghastly Touch: drawn up, then surging in with one clawed hand thrust out long to the target's heart (figures/specter.ts,
+ * a grasp). Where it lands: a dark burst of its smoke, four black claw rents torn down across them, and their life drawn out of them,
+ * a stream of sea-green motes running back along the arm into the candle-light in the Specter's chest, which flares as it drinks.
+ */
+function ghastlyTouch(stage: MoveStage, { figure, hitAt, dir, crit, onImpact }: MoveCtx) {
+  const { draw } = SPECTER_MOVES.touch;
+  const wait = figure.strike("grasp");
+  if (wait <= 0) stage.lunge();
+  const lands = Math.max(0, wait);
+  const flip = dir < 0;
+  const life = crit ? CRIT_GLINT : SPECTRAL.life;
+  // Its smoke trailing off it as it surges in.
+  for (let t = 0; t < lands; t += 0.04) {
+    stage.later(() => {
+      const from = upFigure(figure, 0.25 + Math.random() * 0.2);
+      stage.spawnFx("dust", Math.random() < 0.5 ? SPECTRAL.smoke : SPECTRAL.deep, flip, { from, to: offset(from, -dir * (0.4 + Math.random() * 0.3), -0.2, 0), life: 0.4, size: [0.5, 0.8], spin: 0, fade: true });
+    }, t);
+  }
+  stage.later(() => {
+    stage.spawnFx("dust", SPECTRAL.deep, false, { from: hitAt, to: offset(hitAt, 0, 0.15, 0), life: 0.35, size: [0.9, 1.9], spin: 0.3, fade: true });
+    stage.later(() => stage.spawnFx("burst", crit ? CRIT_GLINT : SPECTRAL.candle, true, { from: hitAt, to: hitAt, life: 0.2, size: [0.5, 1.4], spin: -0.4, fade: true }), 0.04);
+    // Four claw rents torn down across them, black with a candle-yellow edge, one after another.
+    [-1.5, -0.5, 0.5, 1.5].forEach((i, n) =>
+      stage.later(() => {
+        const top = offset(hitAt, i * 0.12 * dir, 0.38 - Math.abs(i) * 0.04, 0.03);
+        const end = offset(top, i * 0.06 * dir - 0.12 * dir, -0.65, 0);
+        stage.spawnFx("streak", SPECTRAL.deep, flip, { from: top, to: end, life: 0.4, size: [0.3, 1.3], turn: Math.PI / 2 + 0.25 * dir, spin: 0, fade: true });
+        stage.spawnFx("streak", crit ? CRIT_GLINT : SPECTRAL.candle, flip, { from: offset(top, 0.03, 0, 0.01), to: offset(end, 0.03, 0, 0.01), life: 0.22, size: [0.12, 1.1], turn: Math.PI / 2 + 0.25 * dir, spin: 0, fade: true });
+      }, n * 0.035),
+    );
+    // Their life drawn out: a stream of sea-green motes running from them back into its chest, the candle in it flaring as it drinks.
+    for (let t = 0; t < draw; t += 0.03) {
+      stage.later(() => {
+        const from = offset(hitAt, (Math.random() - 0.5) * 0.35, (Math.random() - 0.4) * 0.4, 0);
+        const chest = upFigure(figure, 0.55);
+        stage.spawnFx(Math.random() < 0.7 ? "mote" : "spark", Math.random() < 0.65 ? life : SPECTRAL.soul, from.x > chest.x, { from, to: chest, life: 0.32, size: [0.3, 0.13], spin: 0, fade: false, arc: 0.15 + Math.random() * 0.2 });
+      }, 0.05 + t);
+      stage.later(() => figure.setGlow(1 + Math.sin((t / draw) * Math.PI) * 1.6), 0.05 + t);
+    }
+    stage.later(() => {
+      figure.setGlow(1);
+      const chest = upFigure(figure, 0.55);
+      stage.spawnFx("burst", life, false, { from: chest, to: chest, life: 0.22, size: [0.4, 1.1], spin: 0.4, fade: true });
+    }, draw + 0.4);
+    stage.jolt();
+    stage.later(() => stage.jolt(), 0.12);
+    onImpact();
+  }, lands);
+}
+
+/**
+ * A Specter's Enfeebling Curse: it rises with its clawed hands drawn up before its face and mutters over them (figures/specter.ts,
+ * a hurl), a turning sigil of candle-light sparks gathering between its claws; then it thrusts them out and the curse flies at the
+ * target, a writhing bolt of dark smoke, a pale candle core in it and two strands of rust twisting round it. Where it lands
+ * it clings: dark tendrils wind up round the target and their strength runs down off them, rust streaks falling off their
+ * shoulders, dust sinking, and a sigil ring of rust spreads on the ground at their feet.
+ */
+function enfeeblingCurse(stage: MoveStage, { figure, hitAt, dir, crit, onImpact }: MoveCtx) {
+  const { sigil, fly, turns } = SPECTER_MOVES.curse;
+  const wait = Math.max(0.3, figure.strike("hurl") || figure.cast());
+  const flip = dir < 0;
+  const core = crit ? CRIT_GLINT : SPECTRAL.soul;
+  const rust = crit ? CRIT_GLINT : SPECTRAL.strength;
+  // Between its claws, before its face: a turning ring of candle-light sparks, thickening as it mutters.
+  const hands = () => upFigure(figure, 0.72).addScaledVector(aheadOf(figure, hitAt).ahead, 0.45);
+  for (let t = 0; t < wait; t += 0.03) {
+    stage.later(() => {
+      const at = hands();
+      const a = (t / wait) * Math.PI * 4 + Math.random() * 0.3;
+      const r = sigil * (0.6 + (t / wait) * 0.4);
+      const on = offset(at, Math.cos(a) * r, Math.sin(a) * r, 0);
+      stage.spawnFx("spark", Math.random() < 0.6 ? SPECTRAL.candle : rust, Math.cos(a) < 0, { from: on, to: offset(on, -Math.sin(a) * 0.12, Math.cos(a) * 0.12, 0), life: 0.22, size: [0.28, 0.12], spin: 2, fade: true });
+      if (Math.random() < 0.4) stage.spawnFx("mote", SPECTRAL.deep, false, { from: offset(at, (Math.random() - 0.5) * 0.8, (Math.random() - 0.5) * 0.8, 0), to: at, life: 0.25, size: [0.3, 0.12], spin: 0, fade: true });
+    }, t);
+  }
+  // The curse in flight: a writhing smoke bolt, its candle core, two rust strands twisting round it.
+  stage.later(() => {
+    const from = hands();
+    const run = hitAt.clone().sub(from);
+    const side = new THREE.Vector3(-run.z, 0, run.x).normalize();
+    stage.spawnFx("burst", SPECTRAL.candle, false, { from, to: from, life: 0.18, size: [0.4, 1.2], spin: 0.5, fade: true });
+    for (let t = 0; t < fly; t += 0.018) {
+      stage.later(() => {
+        const k = t / fly;
+        const at = from.clone().lerp(hitAt, k);
+        at.y += Math.sin(k * Math.PI) * 0.35;
+        stage.spawnFx("dust", Math.random() < 0.6 ? SPECTRAL.deep : SPECTRAL.smoke, flip, { from: at, to: offset(at, (Math.random() - 0.5) * 0.2, 0.1, (Math.random() - 0.5) * 0.2), life: 0.3, size: [0.45, 0.75], spin: 0.5, fade: true });
+        stage.spawnFx("mote", core, flip, { from: at, to: at, life: 0.12, size: [0.3, 0.16], spin: 0, fade: true });
+        for (const s of [-1, 1]) {
+          const twist = s * Math.sin(k * Math.PI * 2 * turns) * 0.28;
+          const twistUp = s * Math.cos(k * Math.PI * 2 * turns) * 0.28;
+          const strand = at.clone().addScaledVector(side, twist).setY(at.y + twistUp);
+          stage.spawnFx("mote", rust, flip, { from: strand, to: strand, life: 0.22, size: [0.2, 0.1], spin: 0, fade: true });
+        }
+      }, t);
+    }
+  }, wait);
+  // It clings: tendrils winding up round them, their strength running down off them, a rust sigil at their feet.
+  stage.later(() => {
+    const feet = figure.root.getWorldPosition(new THREE.Vector3());
+    const floor = hitAt.clone().setY(feet.y + 0.06);
+    stage.spawnFx("burst", SPECTRAL.deep, false, { from: hitAt, to: hitAt, life: 0.3, size: [0.8, 2], spin: 0.5, fade: true });
+    stage.later(() => stage.spawnFx("burst", rust, true, { from: hitAt, to: hitAt, life: 0.22, size: [0.5, 1.4], spin: -0.5, fade: true }), 0.05);
+    stage.wave({ at: floor, radius: HEX * 0.7, life: 0.55, color: rust, width: 0.1 });
+    stage.later(() => stage.wave({ at: floor, radius: HEX * 0.5, life: 0.5, color: SPECTRAL.rust, width: 0.16 }), 0.1);
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2;
+      const base = offset(floor, Math.cos(a) * 0.35, 0.1, Math.sin(a) * 0.25);
+      wisp(stage, base, offset(hitAt, Math.cos(a + 1.2) * 0.2, 0.35, Math.sin(a + 1.2) * 0.15), (i % 2 ? 1 : -1) * 0.3, SPECTRAL.deep, 0.5, [0.4, 0.18]);
+    }
+    for (let i = 0; i < 8; i++) {
+      stage.later(() => {
+        const top = offset(hitAt, (Math.random() - 0.5) * 0.6, 0.3 + Math.random() * 0.2, 0.02);
+        stage.spawnFx(i % 2 ? "streak" : "drop", i % 3 ? rust : SPECTRAL.rust, Math.random() < 0.5, { from: top, to: offset(top, 0, -0.9 - Math.random() * 0.3, 0), life: 0.45, size: [0.2, 0.8], turn: Math.PI / 2, spin: 0, fade: true });
+        stage.spawnFx("dust", SPECTRAL.rust, Math.random() < 0.5, { from: offset(top, 0, -0.4, 0), to: offset(floor, (Math.random() - 0.5) * 0.6, 0.05, 0), life: 0.6, size: [0.35, 0.7], spin: 0, fade: true });
+      }, 0.08 + i * 0.04);
+    }
+    stage.jolt();
+    onImpact();
+  }, wait + fly);
+}
+
+/**
+ * A Specter's Terrifying Visage: it shrinks back, its eyes flaring as the dark is drawn in round its head, then thrusts its face
+ * at them, the skull swelling and the jaw dropping wide (figures/specter.ts VISAGE_ACT). A great pale face rushes out down the
+ * whole cone from its own: two candle-yellow eyes and a dark gaping mouth in a lilac glare, growing as it comes; shrieking
+ * apparitions stream out round it, curling, dark smoke pouring through the cone and rings of lilac rolling over the ground.
+ * Everyone in it is struck together as the face reaches the far row: a lilac flare at each head, and a pair of candle-yellow
+ * eyes left hanging over them, watching, as they fade.
+ */
+function terrifyingVisage(stage: MoveStage, { figure, hitAt, head, heads, crit, onImpact, alone }: MoveCtx) {
+  const { reach, spread, rush } = SPECTER_MOVES.visage;
+  const peak = Math.max(0.3, figure.strike("wail") || figure.cast());
+  const { feet, ahead } = aheadOf(figure, hitAt);
+  const ground = feet.clone().setY(feet.y + 0.07);
+  const across = new THREE.Vector3(-ahead.z, 0, ahead.x);
+  const glare = crit ? CRIT_GLINT : SPECTRAL.visage;
+  const eyes = crit ? CRIT_GLINT : SPECTRAL.candle;
+  const inCone = (d: number, side: number, up: number) => ground.clone().addScaledVector(ahead, d).addScaledVector(across, Math.tan(spread / 2) * d * side).setY(ground.y + up);
+  const face = () => upFigure(figure, 0.85).addScaledVector(ahead, 0.3);
+  // The dark drawn in round its head, its eyes flaring as it draws back.
+  for (let t = 0; t < peak; t += 0.035) {
+    stage.later(() => {
+      const at = face();
+      const a = Math.random() * Math.PI * 2;
+      const from = offset(at, Math.cos(a) * 1.3, Math.sin(a) * 0.9, (Math.random() - 0.5) * 0.6);
+      stage.spawnFx("mote", Math.random() < 0.7 ? SPECTRAL.deep : SPECTRAL.smoke, Math.cos(a) < 0, { from, to: at, life: 0.28, size: [0.4, 0.15], spin: 0, fade: true });
+      figure.setGlow(1 + (t / peak) * 2.2);
+    }, t);
+  }
+  stage.later(() => figure.setGlow(1), peak + rush + 0.4);
+  stage.later(() => {
+    const from = face();
+    stage.spawnFx("burst", glare, false, { from, to: from, life: 0.3, size: [1, 2.8], spin: 0.4, fade: true });
+    // The face rushing down the cone, growing as it comes: a lilac glare, two candle eyes, a dark gaping mouth.
+    for (let t = 0; t < rush; t += 0.03) {
+      stage.later(() => {
+        const k = t / rush;
+        const at = from.clone().lerp(inCone(reach * 0.95, 0, 0.9), k);
+        const big = 0.6 + k * 1.6;
+        stage.spawnFx("mote", glare, false, { from: at, to: at.clone().addScaledVector(ahead, 0.2), life: 0.12, size: [big * 1.2, big * 1.3], spin: 0, fade: true });
+        for (const s of [-1, 1]) {
+          const eye = at.clone().addScaledVector(across, s * big * 0.28).setY(at.y + big * 0.18);
+          stage.spawnFx("spark", eyes, s < 0, { from: eye, to: eye, life: 0.1, size: [big * 0.35, big * 0.2], spin: 0, fade: true });
+        }
+        const mouth = at.clone().setY(at.y - big * 0.3);
+        stage.spawnFx("mote", SPECTRAL.deep, false, { from: mouth, to: mouth, life: 0.1, size: [big * 0.35, big * 0.6], spin: 0, fade: true });
+      }, t);
+    }
+    // Shrieking apparitions streaming out round it, curling; dark smoke pouring through the cone.
+    for (let i = 0; i < 9; i++) {
+      stage.later(() => {
+        const side = (Math.random() * 2 - 1) * 0.85;
+        const to = inCone(reach * (0.7 + Math.random() * 0.3), side, 0.5 + Math.random() * 0.9);
+        wisp(stage, from.clone(), to, (i % 2 ? 1 : -1) * (0.15 + Math.random() * 0.2), i % 3 ? glare : SPECTRAL.soul, rush + 0.2, [0.7, 0.35]);
+      }, Math.random() * 0.15);
+    }
+    for (let t = 0; t < rush; t += 0.025) {
+      stage.later(() => {
+        const side = (Math.random() * 2 - 1) * 0.9;
+        const to = inCone(reach * (0.5 + Math.random() * 0.5), side, 0.15 + Math.random() * 0.5);
+        stage.spawnFx("dust", Math.random() < 0.6 ? SPECTRAL.deep : SPECTRAL.smoke, to.x < from.x, { from: offset(from, 0, -0.3, 0), to, life: 0.55, size: [0.5, 1.3], spin: 0, fade: true });
+      }, t);
+    }
+    // Rings of lilac rolling out over the ground down the cone.
+    for (let n = 0; n < 4; n++) {
+      const at = ground.clone().addScaledVector(ahead, (reach * (n + 1)) / 4.5);
+      stage.later(() => stage.wave({ at, radius: HEX * (0.45 + n * 0.22), life: 0.45, color: n % 2 ? SPECTRAL.smoke : glare, width: 0.1 }), (rush * n) / 4);
+    }
+    stage.shake?.(0.04, rush + 0.2);
+  }, peak);
+  // Everyone in it struck together as the face reaches the far row: a lilac flare, and a pair of candle eyes left watching over them.
+  stage.later(() => {
+    for (const h of heads ?? (!alone && head ? [head] : [])) {
+      stage.spawnFx("burst", glare, false, { from: h, to: h, life: 0.25, size: [0.5, 1.5], spin: 0.5, fade: true });
+      const over = offset(h, 0, 0.45, 0);
+      for (const s of [-1, 1]) {
+        const eye = over.clone().addScaledVector(across, s * 0.16);
+        stage.spawnFx("spark", eyes, s < 0, { from: eye, to: offset(eye, 0, 0.08, 0), life: 0.9, size: [0.22, 0.12], spin: 0, fade: true });
+      }
+      for (let i = 0; i < 4; i++) {
+        const a = (i / 4) * Math.PI * 2;
+        stage.spawnFx("mote", SPECTRAL.deep, Math.cos(a) < 0, { from: offset(h, Math.cos(a) * 0.5, 0, Math.sin(a) * 0.3), to: h, life: 0.35, size: [0.35, 0.14], spin: 0, fade: true });
+      }
+    }
+    stage.jolt(2);
+    onImpact();
+  }, peak + rush * 0.85);
+}
+
+/** What a Shambler is made of, as its moves draw it: dark wood, torn earth, moss, leaves, the pale green light in it, and thorns. */
+export const SHAMBLER = { bark: "#4d3822", earth: "#5a4632", moss: "#4f6f2c", leaf: "#7fae45", sap: "#c9ffb0", thorn: "#d6c98f" };
+
+/** Leaves and flecks of bark flung up off `at`, all round, in arcs. */
+function leavesFlung(stage: MoveStage, at: THREE.Vector3, n: number, far: number, crit = false) {
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + Math.random() * 0.6;
+    const to = offset(at, Math.cos(a) * far * (0.5 + Math.random() * 0.6), 0.05, Math.sin(a) * far * 0.6 * (0.5 + Math.random() * 0.6));
+    stage.spawnFx("fleck", crit ? CRIT_GLINT : i % 3 === 0 ? SHAMBLER.bark : i % 3 === 1 ? SHAMBLER.leaf : SHAMBLER.moss, Math.cos(a) < 0, { from: at, to, life: 0.55 + Math.random() * 0.3, size: [0.4, 0.25], spin: (Math.random() - 0.5) * 8, fade: true, arc: 0.7 + Math.random() * 0.7 });
+  }
+}
+
+/**
+ * A Shambler's Root Slam: it heaves both root-club arms up overhead and brings them straight down on the target (figures.ts
+ * SLAM, both arms thrown up with it). Where they land the ground bursts: a pale green-white flash, two heavy rings of earth and moss
+ * rolling out over the ground, shock lines bursting out, a ring of dust thrown out and billowing up, clods of earth and splinters of
+ * root flung every way in arcs, and leaves thrown up and drifting down. The target is jolted twice, and the blow is told as the clubs land.
+ */
+function rootSlam(stage: MoveStage, { figure, hitAt, crit, onImpact }: MoveCtx) {
+  const wait = figure.strike("slam");
+  // A creature has no slam of its own: it springs at the target, and the ground bursts as it lands.
+  if (wait <= 0) stage.lunge();
+  stage.later(() => {
+    const ground = hitAt.clone().setY(hitAt.y - 0.45);
+    const flash = crit ? CRIT_GLINT : SHAMBLER.sap;
+    stage.spawnFx("burst", flash, false, { from: ground, to: ground, life: 0.26, size: [1.1, 3.2], spin: 0.6, fade: true });
+    const floor = ground.clone().setY(ground.y + 0.05);
+    stage.wave({ at: floor, radius: SMASH_PULSE.radius * 1.1, life: SMASH_PULSE.life * 1.2, color: crit ? CRIT_GLINT : SHAMBLER.earth, width: 0.14 });
+    stage.later(() => stage.wave({ at: floor, radius: SMASH_PULSE.radius * 0.9, life: SMASH_PULSE.life * 1.3, color: SHAMBLER.moss, width: 0.3 }), 0.06);
+    for (const side of [false, true]) for (const turn of [-0.7, -0.3, 0.1, 0.5]) stage.spawnFx("streak", turn > 0 ? flash : SHAMBLER.leaf, side, { from: ground, to: ground, life: 0.2, size: [0.7, 2.2], turn: side ? -turn : turn, spin: 0, fade: true });
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2 + Math.random() * 0.3;
+      const far = 0.7 + Math.random() * 0.35;
+      stage.spawnFx("dust", DUST, Math.cos(a) < 0, { from: ground, to: offset(ground, Math.cos(a) * far, 0.15 + Math.random() * 0.35, Math.sin(a) * far * 0.6), life: 0.45 + Math.random() * 0.2, size: [0.7, 1.6], spin: 0, fade: true });
+    }
+    // Clods of earth and splinters of root flung out every way in arcs, tumbling.
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * Math.PI * 2 + Math.random() * 0.5;
+      const far = 0.8 + Math.random() * 0.7;
+      const big = 0.3 + Math.random() * 0.25;
+      stage.spawnFx("rock", i % 2 ? SHAMBLER.earth : SHAMBLER.bark, Math.cos(a) < 0, { from: ground, to: offset(ground, Math.cos(a) * far, -0.05, Math.sin(a) * far * 0.6), life: 0.4 + Math.random() * 0.2, size: [big, big * 0.8], spin: (Math.random() - 0.5) * 16, fade: false, arc: 0.4 + Math.random() * 0.5 });
+    }
+    leavesFlung(stage, ground, 12, 1.3, crit);
+    stage.jolt();
+    stage.later(() => stage.jolt(), 0.06);
+    onImpact();
+  }, Math.max(0, wait));
+}
+
+/** Wall of Vines: seconds the vine is in the air, held on the target, and drawn back; and how long the roots it raises stand in the move before the lasting wall is the picture's. */
+export const WALL_OF_VINES = { fly: 0.22, hold: 0.2, back: 0.4, rootsHold: 1.1 };
+
+/** The six ways a hex step goes, as fight rules order them (geometry.ts HEX_DIRS), for working out which way a move is aimed. */
+const HEX_WAYS = [{ q: 1, r: -1 }, { q: 1, r: 0 }, { q: 0, r: 1 }, { q: -1, r: 1 }, { q: -1, r: 0 }, { q: 0, r: -1 }];
+
+/** The hex a world point is over (cube-rounded), the inverse of hexToWorld. */
+function hexAt(p: THREE.Vector3): { q: number; r: number } {
+  const r = p.z / 1.5;
+  const q = p.x / Math.sqrt(3) - r / 2;
+  let rq = Math.round(q);
+  let rr = Math.round(r);
+  const rs = Math.round(-q - r);
+  const dq = Math.abs(rq - q);
+  const dr = Math.abs(rr - r);
+  const ds = Math.abs(rs + q + r);
+  if (dq > dr && dq > ds) rq = -rr - rs;
+  else if (dr > ds) rr = -rq - rs;
+  return { q: rq, r: rr };
+}
+
+/**
+ * A Shambler's Wall of Vines: a vine arm lashes out of it at the target (fx/vineLash.ts), wrapped round them a moment and
+ * drawn back. It bites in a pale green flash and a scatter of thorns, the target jolted, and the blow is told as it bites.
+ * Then, if it landed (a miss raises no wall), roots burst up out of the ground in an arc behind them, three hexes of it on the far side from the Shambler (the
+ * hex straight behind and the one either side, as the rules lay it: combat.ts behindArc), one after another: each a flash
+ * of earth thrown up, clods, leaves and dust, and a tangle of roots grown up out of it (fx/vineWall.ts, the same wall the map then keeps standing).
+ * Whoever stood there is shoved clear by the fight's own forced move.
+ */
+function wallOfVines(stage: MoveStage, { figure, hitAt, crit, onImpact, missed, lays, revealImage }: MoveCtx) {
+  const { fly, hold, back, rootsHold } = WALL_OF_VINES;
+  const wait = Math.max(0, figure.strike("stab"));
+  if (wait <= 0) stage.lunge();
+  const catchAt = hitAt.clone().setY(hitAt.y + 0.05);
+  const strikes = Math.max(wait, fly);
+  const green = crit ? CRIT_GLINT : SHAMBLER.sap;
+  stage.lay(vineLash({ hand: () => upFigure(figure, 0.5), to: catchAt, after: strikes - fly, fly, hold, back, bark: SHAMBLER.bark, thorn: SHAMBLER.thorn }));
+  stage.later(() => {
+    stage.sound();
+    stage.spawnFx("burst", green, false, { from: catchAt, to: catchAt, life: 0.24, size: [0.8, 2], spin: 0.6, fade: true });
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + Math.random() * 0.4;
+      stage.spawnFx("fleck", SHAMBLER.thorn, Math.cos(a) < 0, { from: catchAt, to: offset(catchAt, Math.cos(a) * 0.5, Math.sin(a) * 0.4, 0.05), life: 0.3, size: [0.3, 0.15], spin: 3, fade: true });
+    }
+    stage.wave({ at: hitAt.clone().setY(hitAt.y - 0.4), radius: 0.9, life: 0.35, color: SHAMBLER.moss, width: 0.1 });
+    stage.jolt();
+    onImpact();
+  }, strikes);
+  // A lash that missed raises no wall (combat.ts: only one that lands does), so no roots come up.
+  if (missed) return;
+  // The arc behind them, away from the Shambler, snapped to the way the hexes run.
+  const feet = figure.root.getWorldPosition(new THREE.Vector3());
+  const toward = hitAt.clone().sub(feet).setY(0);
+  const world = (d: { q: number; r: number }) => ({ x: Math.sqrt(3) * (d.q + d.r / 2), z: 1.5 * d.r });
+  let way = 0;
+  HEX_WAYS.forEach((d, i) => {
+    const w = world(d);
+    const best = world(HEX_WAYS[way]);
+    if (w.x * toward.x + w.z * toward.z > best.x * toward.x + best.z * toward.z) way = i;
+  });
+  const target = hexAt(hitAt);
+  // Where the fight raised it, if it says (a hex that could not hold it gets none); else the whole arc, as the lab plays it.
+  const arc = lays ?? [-1, 0, 1].map((k) => {
+    const d = HEX_WAYS[(way + k + 6) % 6];
+    return { q: target.q + d.q, r: target.r + d.r };
+  });
+  const groundY = hitAt.y - 0.45;
+  const at = (p: { q: number; r: number }) => {
+    const w = hexToWorld(p);
+    return new THREE.Vector3(w.x, groundY, w.z);
+  };
+  const erupt = strikes + 0.12;
+  // In a fight the lasting wall takes over once these are fully up (it is the same wall, root for root); in the lab they stand a while and sink.
+  stage.lay(layVineWall(arc, at, { after: erupt, hold: revealImage ? 0 : rootsHold, ...(revealImage ? { handOver: revealImage } : {}) }));
+  arc.forEach((hex, i) => {
+    stage.later(() => {
+      const spot = at(hex);
+      stage.spawnFx("burst", SHAMBLER.earth, false, { from: spot, to: spot, life: 0.3, size: [0.8, 2.2], spin: 0.4, fade: true });
+      stage.wave({ at: spot.clone().setY(spot.y + 0.05), radius: 1.1, life: 0.4, color: SHAMBLER.moss, width: 0.2 });
+      for (let j = 0; j < 5; j++) {
+        const a = (j / 5) * Math.PI * 2 + Math.random() * 0.5;
+        stage.spawnFx("dust", DUST, Math.cos(a) < 0, { from: spot, to: offset(spot, Math.cos(a) * 0.6, 0.25 + Math.random() * 0.3, Math.sin(a) * 0.4), life: 0.5, size: [0.6, 1.3], spin: 0, fade: true });
+        stage.spawnFx("rock", j % 2 ? SHAMBLER.earth : SHAMBLER.bark, Math.cos(a) < 0, { from: spot, to: offset(spot, Math.cos(a) * 0.7, -0.05, Math.sin(a) * 0.5), life: 0.4 + Math.random() * 0.15, size: [0.3, 0.24], spin: (Math.random() - 0.5) * 12, fade: false, arc: 0.5 + Math.random() * 0.4 });
+      }
+      leavesFlung(stage, spot, 6, 0.9);
+      stage.jolt(0.5);
+    }, erupt + i * 0.08);
+  });
+}
+
+/** Lashing Tendrils: how far the tendrils reach out as they whip, the seconds each lashes out, holds and draws back, and how many there are. */
+export const TENDRIL_WHIP = { reach: HEX * 1.25, fly: 0.16, hold: 0.12, back: 0.3, count: 10 };
+
+/**
+ * A Shambler's Lashing Tendrils: it shudders, arms opened wide and trembling as it gathers itself (figures.ts CHANNEL) while
+ * leaves and motes of pale green light are drawn in to it, and the light in the tangle where its eyes are burns brighter.
+ * Then tendrils whip out of the ground all round its feet in a ring, each a thorny strand lashing out along the ground and drawing
+ * back (fx/vineLash.ts), a ring of earth and a ring of moss rolling out over the ground a hex past it, and leaves flung up. (What
+ * stays round it while it lasts is the map's, ZoneView, SpellFx.tendrils; and each foe it lashes is drawn a whip of its own, SpellFx.whip.)
+ */
+function lashingTendrils(stage: MoveStage, { figure, crit, onImpact }: MoveCtx) {
+  const feet = figure.root.getWorldPosition(new THREE.Vector3());
+  const ground = feet.clone().setY(feet.y + 0.07);
+  const wait = figure.strike("channel") || Math.max(0.35, figure.cast());
+  const green = crit ? CRIT_GLINT : SHAMBLER.sap;
+  const { reach, fly, hold, back, count } = TENDRIL_WHIP;
+  // Drawn in as it gathers: leaves and motes of light from all round, and its eyes burning brighter.
+  for (let s = 0; s <= wait; s += 0.03) {
+    const k = s / wait;
+    stage.later(() => figure.setGlow(1 + 1.6 * k * k * (3 - 2 * k) * (1 + 0.18 * Math.sin(s * 22))), s);
+  }
+  for (let s = 0; s < wait; s += 0.06) {
+    stage.later(() => {
+      const a = Math.random() * Math.PI * 2;
+      const to = upFigure(figure, 0.55);
+      const from = offset(to, Math.cos(a) * 2, -0.5 + Math.random() * 1.2, Math.sin(a) * 2);
+      stage.spawnFx(Math.random() < 0.5 ? "mote" : "fleck", Math.random() < 0.5 ? green : SHAMBLER.leaf, Math.cos(a) < 0, { from, to, life: 0.4, size: [0.3, 0.12], spin: 2, fade: true });
+    }, s);
+  }
+  // Let go: a ring of tendrils lashing out along the ground, one after another round the ring.
+  for (let i = 0; i < count; i++) {
+    const a = (i / count) * Math.PI * 2 + 0.2;
+    const to = offset(ground, Math.cos(a) * reach, 0.08, Math.sin(a) * reach);
+    stage.lay(vineLash({ hand: () => offset(feet, Math.cos(a) * 0.3, 0.1, Math.sin(a) * 0.3), to, after: wait + (i % 2) * 0.05, fly, hold, back, bark: SHAMBLER.bark, thorn: SHAMBLER.thorn, thick: 0.07 }));
+  }
+  stage.later(() => {
+    stage.sound();
+    stage.spawnFx("burst", green, false, { from: ground, to: ground, life: 0.3, size: [1.2, 3.2], spin: 0.5, fade: true });
+    stage.wave({ at: ground, radius: reach * 1.05, life: 0.5, color: SHAMBLER.earth, width: 0.16 });
+    stage.later(() => stage.wave({ at: ground, radius: reach, life: 0.55, color: SHAMBLER.moss, width: 0.3 }), 0.08);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + Math.random() * 0.4;
+      stage.spawnFx("streak", i % 2 ? green : SHAMBLER.leaf, Math.cos(a) < 0, { from: ground, to: offset(ground, Math.cos(a) * reach * 0.8, 0.1, Math.sin(a) * reach * 0.8), life: 0.25, size: [0.5, 1.3], turn: a, spin: 0, fade: true });
+    }
+    leavesFlung(stage, ground, 10, reach, crit);
+    stage.shake?.(0.04, 0.4);
+    onImpact();
+  }, wait);
+  // Its eyes settle back to their own light.
+  stage.later(() => figure.setGlow(1), wait + 0.9);
+}
+
 export const SIGNATURE_MOVES: Record<string, SignatureMove> = {
   weakening_hex: { who: "witch", blurb: "Green and violet motes curl in round its hand as it swings its staff round and points, then a spinning bolt of the hex flies straight at the target, dark motes falling off it: a violet flash, a sigil of six green strokes drawn tight round them, the strength sinking out of them in pale motes to the ground, and a dark ring closing in at their feet.", play: weakeningHex },
   witches_brew: { who: "witch", blurb: "Bubbles rise and pop round its hand as it swings round and points, then a flask of green brew goes up in a high arc, dripping and steaming, and breaks over the 3 hexes where it lands: a soft green glow and a splash, rings rolling out, drops flung every way, then green and pale gold motes and sweet steam rising off all of it as its own are mended.", play: witchesBrew },
@@ -3635,10 +5844,37 @@ export const SIGNATURE_MOVES: Record<string, SignatureMove> = {
   ice_spear: { who: "haunt", blurb: "Rises with its arms raised high and a spear of ice grows over its head, cold motes drawn in to it; then it flings it straight and low down the whole line, a pale streak and frost trailing it and frost laid on the ground under it, and it shatters at the end in a cold flash and a spray of shards.", play: iceSpear },
   frost_breath: { who: "frost_wolf", blurb: "Draws breath with its front lifted and head thrown back, cold motes pulled in to its jaws, then thrusts its head out low and breathes: a pale flash at its mouth, freezing mist billowing out over the whole cone with frost motes, glints and shards of ice streaming through it, frost running out over the ground to the far row and lying there glinting, and a ring of frost where it ends.", play: frostBreath },
   ember_burst: { who: "ember_hound", blurb: "Hunkers down, legs splayed and head low, trembling harder and harder as embers are drawn in to it and the glow in it burns brighter, then springs up stiff-legged and the fire in it bursts out: a white-hot flash, three rings of flame rolling out over the ground, flames licking up as they pass, embers flung every way, a glowing scorch left under it and smoke rising after; each hero is jolted, flame bursting up at their feet, as the first ring reaches them.", play: emberBurst },
+  ritual_cut: { who: "fanatic", blurb: "The ceremonial dagger comes round in a quick stab, and where it lands a red cut is drawn and a second crossed over it, a dark red ring pulsing out of the ground under the target and red streaks off the cross; the target is jolted.", play: ritualCut },
+  blood_rite: { who: "fanatic", blurb: "Draws the dagger across its own palm: a bright red line and a few red drops falling, then dark red power drawn in to it from all round as it glows brighter and its arm lifts; at its height it lets go, a red flash at its chest, three dark red rings rolling out over the ground and red streaks bursting off it every way, and every hero beside it is caught together as the first ring reaches them, a red burst at their feet, and jolted. It is hurt by its own cut, shown as the damage on it.", play: bloodRite },
+  spiked_blow: { who: "dark_knight", blurb: "The sword comes down in a heavy swing, and where it lands a black cut is drawn through a red one, a black ring and a red one rolling out over the ground, red and black streaks bursting off the point and flecks of steel flung off; the target is jolted hard.", play: spikedBlow },
+  serrated_shield: { who: "dark_knight", blurb: "Braces behind its shield, the serrated rim flashing white and a pale steel shimmer settling on it as steel motes are drawn in; then a toothed ring of long and short steel and red streaks bursts out of it, a black ring and a red one rolling out over the ground, and every hero beside it is caught together as the first ring reaches them, a red burst and jagged streaks at their feet, and jolted. The shield it gains shows on its bar.", play: serratedShield },
+  binding_chains: { who: "dark_knight", blurb: "Hurls a hooked chain at the target with its arm thrown up, link after link paying out through the air to the hook; it bites in a red flash and a scatter of steel, the chain drawn taut and the target jolted, and the chain reels back into its hand as the target is hauled in along it.", play: bindingChains },
   searing_bite: { who: "ember_hound", blurb: "A snap forward, smoke and embers trailing from its jaws, jaws of glowing embers closing on the target as two orange arches: a white-hot flash and a burst of fire, heat streaks either side, flames licking up off the target, embers flung off, smoke curling up and a ring of fire at their feet.", play: searingBite },
+  wolverine_maul: { who: "giant_wolverine", blurb: "A heavy snap forward, its broad jaws crushing shut on the target: a hard white flash, shock lines either side and a second, harder grind of the jaws. A cold blue-white shimmer ring rolls out at the target's feet with pale motes drifting up off it, the slow it leaves; the target is jolted twice.", play: crushingMaul },
+  deep_cuts: { who: "giant_wolverine", blurb: "A fast double rake of both forepaws, one down the target and one crossing it the other way, each tearing three red claw marks that stay lying on the target and fade slowly, dark red flecks flicking off. The target is jolted by each rake.", play: deepCutsRake },
+  barrel_through: { who: "giant_wolverine", blurb: "It charges the whole way at a gallop, dust kicked up behind it and speed lines streaming back along the ground. Everyone in the band it sweeps, its line and a hex either side, is struck together as it passes: a white flash, red slashes, a burst of dust and a jolt. It skids to rest in a wide ring of dust with lines flung out round it.", play: barrelThrough },
+  festering_bite: { who: "scarred_wolf", blurb: "A snap forward heavier than a plain bite, dark red jaws closing on the target and then worrying it, a second tighter shut after the first: a dark red flash with a sickly green swell behind it, streaks either side and a ring rolling out over the ground. The bite is left as a festering wound, two dark arches that linger and fade slowly, green motes lifting off them and dark drops sinking; the target is jolted twice.", play: festeringBite },
   rime_bite: { who: "frost_wolf", blurb: "A snap forward, cold breath trailing from its jaws, jaws of ice closing on the target as two pale blue arches: a cold flash and a deeper blue one, frost streaks either side, shards of ice flung off, frost drifting down and a ring of frost at their feet.", play: rimeBite },
   ghastly_fetter: { who: "haunt", blurb: "Rises with its arms raised overhead as violet motes gather to its hands, then flings a chain of grave-iron at the target, link after link: a stake comes down into the ground at their feet with a violet flash and a ring, a loop of chain pulls tight round them, and the thrown chain fades from the Haunt's end.", play: ghastlyFetter },
   venomous_bite: { who: "spider", blurb: "Rears up, front legs thrown up wide and fangs spread, venom dripping off them, then plunges and drives its fangs in: two pale fang streaks stab down, a green flash, venom splashes out either side, green bubbles rise off the target and drops run down to a green ring at their feet.", play: venomousBite },
+  huntsman_bite: { who: "huntsman_spider", blurb: "Rears up, front legs thrown up wide and fangs spread, sickly violet-green venom dripping off them, then plunges and drives its fangs in: two pale fang streaks stab down, a violet-and-green flash, venom splashes out either side and thin veins of it creep out over the target. A shimmer of green and violet rolls out at the target's feet, slow violet motes drifting up off it, the slow it leaves.", play: huntsmanBite },
+  skitter: { who: "huntsman_spider", blurb: "Flattens to the ground and kicks up a ring of dust with low streaks flung out along the ground, then runs its whole path at once: a quick, low, jittery scuttle that leaves faint afterimage streaks and little puffs of dust behind it, past or between anyone in the way.", play: skitter, gait: { hurry: 3.4 } },
+  venom_spit: { who: "spitting_spider", blurb: "Rears its swollen head-and-chest, venom beading at its fangs, then spits a glistening glob of venom-gum at the target that flies a zig-zag strand through the air, trailing drops: a violet-and-green splash where it lands, venom flung out either side and rings of green and violet rolling out over the ground.", play: gumSpit },
+  spring_back: { who: "spitting_spider", blurb: "Crouches low and kicks up a ring of dust, then springs backward through the air, pale silk threads streaming from it as it goes and drifting down; the web it leaves settles on the hexes it passed over.", play: springBack },
+  tarantula_bite: { who: "giant_tarantula", blurb: "Rears up, front legs flung wide and fangs spread, then plunges and drives its fangs in: two pale fang streaks stab down, a hard white flash and a deep orange one, dust blown out either side, two heavy rings rolling out at the target's feet and a double jolt. Nothing is left in the wound.", play: tarantulaBite },
+  irritating_hairs: { who: "giant_tarantula", blurb: "Turns and sinks, arching its abdomen up as its hind legs rub over it and loose hairs lift off it; then a glinting cloud of barbed hairs is flicked out over the whole cone, haze and fine streaks pouring through it and settling glinting on the ground. Everyone in it is struck together as it reaches the far row, a ring spreading there, an itchy red sparkle prickling at their heads and eyes.", play: irritatingHairs },
+  arcane_bolt: { who: "orbweaver", blurb: "Rears with arcane light gathering at its fangs and forelegs, swelling to a bright ball; then a bolt of magic flies quick and straight to the middle of the three hexes and bursts there in a flash of violet-blue light, rings of light rolling out over all three one after another and sparks flung every way. Everyone caught is struck together, a flare of light at each head.", play: arcaneBolt },
+  venom_orb: { who: "orbweaver", blurb: "Rears with green-violet light gathering at its fangs into an orb, then lobs it high over the field: it bursts over the blast's hexes in a flash of green and violet, rings rolling out over every hex of it, a pool of poison spreading over the ground with bubbles rising off it. Everyone caught is struck together.", play: venomOrb },
+  bone_arrow: { who: "skeleton_archer", blurb: "Draws and looses a bone arrow in a faint halo of pale green grave-light that flies at the target in a low arc, green motes falling off it; where it lands bone splinters burst off it and a curl of green wisps rises off the target and is gone.", play: boneShot },
+  grave_slam: { who: "grave_hulk", blurb: "Heaves both fists up overhead and drives them down on the target: grave-dirt and chips of bone thrown up, cracks running out a little way, a dull ring of dust and a pale green flicker of grave-light, and the view shaken.", play: graveSlam },
+  grave_roar: { who: "grave_hulk", blurb: "Rears back with its arms flung wide, grave-light flaring in its chest and sockets, and roars: a ring of bone-dust and green shock bursts out over the hexes all round it while the blast drives on down the line it faces in rolling rings, streaks and dust. Everyone it catches is struck together, rings of pale green round their heads and flecks of bone shaken off them.", play: graveRoar },
+  ghastly_touch: { who: "specter", blurb: "Draws up, then surges in with one clawed hand thrust out long to the target's heart: a dark burst of smoke, four black claw rents torn down across them, and their life drawn out in a stream of sea-green motes running back into the candle-light in its chest, which flares as it drinks.", play: ghastlyTouch },
+  enfeebling_curse: { who: "specter", blurb: "Rises with its claws drawn up before its face, muttering, a turning sigil of candle-light sparks gathering between them; then it thrusts them out and a writhing bolt of dark smoke flies at the target, a pale core in it and two strands of rust twisting round it. It clings where it lands: dark tendrils wind up round them, their strength runs down off them in rust, and a rust sigil spreads at their feet.", play: enfeeblingCurse },
+  terrifying_visage: { who: "specter", blurb: "Shrinks back, its eyes flaring as the dark is drawn in round its head, then thrusts its face at them, the skull swelling and the jaw dropping wide: a great pale face rushes down the whole cone, candle eyes and a gaping mouth in a lilac glare, shrieking apparitions and dark smoke streaming round it and lilac rings rolling over the ground. Everyone in it is struck together, a pair of candle-yellow eyes left watching over each of them.", play: terrifyingVisage },
+  desiccation: { who: "grave_hulk", blurb: "Spreads its arms and draws: the water all round is pulled up off the ground in steam and drops and streams into its chest, the grave-light burning brighter as it drinks. Then a dry wave goes out two hexes all round, hot dust thrown up and the ground cracking dry as it passes; everyone in it is struck together, dust round them and the wet drawn off them in steam.", play: desiccation },
+  piercing_arrow: { who: "skeleton_archer", blurb: "Draws and looses a bone arrow wreathed in pale green grave-light that flies flat and fast down the whole line, green streaks and motes trailing it. Everyone along it is struck together as it passes the middle, a pale flare at each and green motes sinking off them as their strength drains away; it buries itself in the ground at the far end in a puff of dust and a dim ring, and stands there a moment before it fades.", play: piercingArrow },
+  star_lance: { who: "orbweaver", blurb: "Rears as a long lance of white-violet light forms over its fangs, then fires it straight down the whole line, streaking through all six hexes with a trail of speed-lines and a ribbon of light laid along the ground. Everyone along it is struck together as it passes the middle, a flare at each head and slow, heavy motes dragging at their feet; it spends itself at the far end in a burst of light and a ring.", play: starLance },
+  tarantula_drag: { who: "giant_tarantula", blurb: "Sinks its fangs in with a heavy plunge and does not let go: dust is thrown up at the target's feet and streaks of it pulled back along the way they go, then it scrabbles backward on its hurried legs with the target hauled along beside it, their heels dug in, the two of them moving as one.", play: tarantulaDrag, gait: { hurry: 2.2 } },
   spider_web_spit: { who: "spider", blurb: "Sinks on braced legs and arches its abdomen up over its back, then throws a spinning ball of silk in a high arc, a thread trailing behind it: it bursts where it lands into a web thrown out flat over the hexes, a pale ring rolling out under it, threads flung out round the edge and wisps of silk drifting down.", play: throwWeb(WEB_SPIT) },
   impaling_fang: { who: "broodmother", blurb: "Rears up high, front legs thrown wide and fangs spread, red glints running down them, then plunges and drives both fangs down into the target and through: long red and violet streaks, a dark flash, the points coming out behind them, grey chips and sparks off their dented armour and a ring crumpling in over them.", play: impalingFang },
   spin_web: { who: "broodmother", blurb: "Rears and arches its abdomen high, silk gathering at its tip, then shoots a fan of lines out to the far edge of where it is aimed; between them a great web opens out high over the middle and comes down flat over all of it, a ring of silk and dust rolling out as it settles and wisps drifting down.", play: spinWeb },
@@ -3669,17 +5905,32 @@ export const SIGNATURE_MOVES: Record<string, SignatureMove> = {
   rain_of_arrows: { who: "archer", blurb: "Draws and looses a sheaf of arrows straight up, then they come down slanting on the hex and all round it, one after another, each landing with a puff of dust and standing in the ground a moment, a pale ring pulsing out as the first hit.", play: rainOfArrows },
   rending_cleave: { who: "great_bear", blurb: "Rears a little and sweeps a forepaw flat across its whole front, a red swoosh behind its claws: one great red slash is cut into the ground through the three hexes before it, dust kicked up along it and red flecks thrown off its far end.", play: rendingCleave },
   thunderous_roar: { who: "great_bear", blurb: "Rears right up, throws its head back and bellows: rings roll out over the ground from its feet, pale then purple, sound lines burst from its mouth every way and dust is blown out all round; each hero is jolted as the first ring reaches them.", play: thunderousRoar },
+  sundering_curse: { who: "acolyte", blurb: "Mutters a chant as cold sea-light curls in to its hand, then flings a curse bolt of dark brine-teal at the target, motes dripping off it: a ring of teal arcs is drawn round them like a guard, pale cracks run across it and it bursts, its shards flung out and falling, with cracks running over the ground at their feet and rings rolling out.", play: sunderingCurse },
+  call_sea_imp: { who: "acolyte", blurb: "Raises its arms and chants, sea-light and drops drawn up round it, then a ritual circle is drawn on the ground where the imp will stand, a ring of rune strokes standing round it and a second ring turning inside. Brine swirls up out of it in two spirals, and the Sea Imp comes up out of it in a burst of spray with a splash and a ring rolling out over the ground.", holds: CALL_SEA_IMP.chant + CALL_SEA_IMP.draw * 0.5 + CALL_SEA_IMP.spiral, play: callSeaImp },
+  withering_curse: { who: "hag", blurb: "Points its crooked staff and mutters, green and violet motes drawn in to its tip, then a twisting wisp of curse drifts to the target, two trails winding round each other, and wraps round them: a sigil of green and violet strokes drawn round their middle and sinking down them, rings of the curse closing in at their feet one after another, and pale motes dropping off them as their guard sags.", play: witheringCurse },
+  evil_eye: { who: "hag", blurb: "Fixes the target with a stare, a green glow gathering at its eyes, then a sharp beam of light lashes from its eye to them and strikes with a flash and rings rolling out at their feet; a glowing eye is left hanging over their head, two lids and a bright pupil in a halo of short rays, blinking once and watching them.", play: evilEye },
+  imp_claw: { who: "sea_imp", blurb: "A quick swipe of a webbed claw, leaving three thin teal scratches across the target.", play: impClaw },
   immolate: { who: "cultist", blurb: "Sparks swirl round its staff as it winds up, then a fireball goes up in a high arc trailing embers and bursts where it lands: a ring of flame rolling out over the hexes round it, flames licking up, embers flung out and smoke rising.", play: immolate },
+  root_slam: { who: "shambler", blurb: "Heaves both root-club arms up overhead and brings them straight down on the target: the ground bursts where they land, a pale green flash, two heavy rings of earth and moss rolling out over the ground, shock lines and dust thrown out, clods of earth and splinters of root flung every way and leaves thrown up and drifting down; the target is jolted twice.", play: rootSlam },
+  wall_of_vines: { who: "shambler", laysImage: true, blurb: "A vine arm lashes out at the target, thorny and writhing, and wraps round them for a moment before it draws back: a pale green flash and a scatter of thorns, the target jolted. Then roots burst up out of the ground in an arc behind them, three hexes of it one after another, each an eruption of earth, dust, clods and leaves with a tangle of roots and vines growing up out of it; anyone who stood there is shoved clear.", play: wallOfVines },
+  lashing_tendrils: { who: "shambler", blurb: "Shudders, arms opened wide and trembling, leaves and motes of pale green light drawn in to it and the light in its tangle burning brighter; then tendrils whip out of the ground all round its feet in a ring, each lashing out along the ground and drawing back, rings of earth and moss rolling out a hex past it and leaves flung up. While it lasts, tendrils writhe over the ground round its feet; each foe it lashes is whipped by a vine from it.", play: lashingTendrils },
   slam: { who: "ogre", blurb: "Crouches, springs up into the air and lands on its backside: a wave pulses out over the ground from its feet, clouds of dust rolling out after it, and each hero is jolted as it reaches them.", play: seatSlam },
   club_smash: { who: "ogre", blurb: "Heaves its club right up over its head and brings it straight down: the ground bursts where it lands, a pulse rolling out to the hexes round it, dust thrown out all round and chunks of rock flung every way.", play: clubSmash },
   bear_maul: { who: "bear", only: BEARS, blurb: "Rears right up on its hind legs and tears into the target with both forepaws by turns, white swooshes behind its claws, every blow tearing three black claw marks across it with white slashes flung off all round.", play: bearMaul },
-  mauling_swipe: { who: "bear", only: BEARS, blurb: "Rears back on its hind legs and rakes a forepaw down across the target, its claws leaving a red swoosh, and three red claw marks torn across it.", play: rendingSwipe },
+  rending_swipe: { who: "bear", only: BEARS, blurb: "Rears back on its hind legs and rakes a forepaw down across the target, its claws leaving a red swoosh, and three red claw marks torn across it.", play: rendingSwipe },
   chomp: { who: "troll", blurb: "A snap forward, jaws closing on the target as two red arches.", play: trollChomp },
   rake: { who: "troll", blurb: "A swing of a long clawed arm, leaving a red swoosh across the target.", play: trollRake },
-  wolf_bite: { who: "wolf", blurb: "A snap forward, jaws closing on the target as two white arches.", play: wolfBite },
+  wolf_bite: { who: "wolf", only: ["wolf", "scarred_wolf"], blurb: "A snap forward, jaws closing on the target as two white arches.", play: wolfBite },
+  pistol_shot: { who: "gunner", ownSound: true, blurb: "Levels its pistol at arm's length and fires: the pistol kicks and its smoke hangs, a flare of fire at the muzzle, a pale tracer streaking at the target with sparks thrown off it, and a flash with sparks and dust flung back where it lands; the target is jolted.", play: pistolShot },
+  headshot: { who: "gunner", ownSound: true, blurb: "Steadies first: a glint comes up on the target's head, then it raises the pistol and a dotted line of light is laid from the muzzle to the head. Then a heavy shot: a big flare, a fat tracer, a hard burst at the head, the target jolted hard, and a dizzy swirl of pale motes turning round its head.", play: headshot },
   cheap_shot: { who: "bandit", blurb: "Two quick side slashes, a forehand then a backhand: the sword leaves a red trail, and each cut a flat red swipe across the target.", play: cheapShot },
-  howl: { who: "alpha", blurb: "Sits back on its haunches and throws its head up at the sky: red sound waves pulse out one after another, rings spreading over the ground round it, a red flare at its mouth and lines bursting off its head with each wave.", play: howlMove },
-  savage_bite: { who: "alpha", blurb: "A snap forward, wide red jaws closing hard on the target: a red flash and a deeper one after it, red lines bursting out, and the target jolted twice.", play: savageBite },
-  great_lunge: { who: "alpha", blurb: "A Lunge with more weight behind it: thicker speed lines, red among them, and where it lands a shock rolling over the ground, dust and grit thrown up all round, and a second, bigger red flash.", play: greatLunge },
-  wolf_lunge: { who: "wolf", blurb: "A crouch and a leap through the air (from up to 3 hexes off, taking the hex beside its target), dust kicked back and speed lines streaming off it the whole way, jaws snapping shut on the target with a flash as it lands.", play: wolfLunge },
+  stab: { who: "cutthroat", blurb: "A quick straight thrust of the knife, a step in and the arm shot out: a thin line of steel driven in at their chest, a small white flash and a crossed glint at the point, and sparks off it.", play: cutthroatStab },
+  shadowstep: { who: "cutthroat", blurb: "Out of the shadow beside them (it melts into black smoke where it stood and comes out of it beside its target), the same thrust, darker: black smoke shed off it as it draws back, the blade dragging a thick black smear, a dim violet flash and crossed glint at the point, a ring of shadow at their feet and wisps of it curling up off them.", play: shadowstepStrike },
+  howl: { who: "pack_leader", blurb: "Sits back on its haunches and throws its head up at the sky: red sound waves pulse out one after another, rings spreading over the ground round it, a red flare at its mouth and lines bursting off its head with each wave.", play: howlMove },
+  savage_bite: { who: "pack_leader", blurb: "A snap forward, wide red jaws closing hard on the target: a red flash and a deeper one after it, red lines bursting out, and the target jolted twice.", play: savageBite },
+  great_lunge: { who: "pack_leader", blurb: "A Lunge with more weight behind it: thicker speed lines, red among them, and where it lands a shock rolling over the ground, dust and grit thrown up all round, and a second, bigger red flash.", carries: true, play: greatLunge },
+  wolf_lunge: { who: "wolf", blurb: "A crouch and a leap through the air (from up to 3 hexes off, taking the hex beside its target), dust kicked back and speed lines streaming off it the whole way, jaws snapping shut on the target with a flash as it lands.", carries: true, play: wolfLunge },
 };
+
+/** How the walk an ability gives its user (a `scuttle`, told as moved `via` it) is gaited, if its move says (SignatureMove `gait`). */
+export const gaitOf = (via: string | undefined): { hurry: number } | undefined => (via ? SIGNATURE_MOVES[via]?.gait : undefined);

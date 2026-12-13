@@ -71,18 +71,26 @@
 .book-totals div { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px dotted #8a744a; }
 .book-totals dt { font-family: var(--font-head); }
 .book-totals dd { margin: 0; font-size: 20px; color: #1f4f86; }
+.book-tier { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 16px 0 6px; }
+.book-tier-name { font-family: var(--font-title); font-size: 28px; color: #2a1810; }
+/* The tier in a medallion, as the skills' numbers are, larger. */
+.book-tier-n { width: 46px; height: 46px; display: grid; place-items: center; border-radius: 50%; font-family: var(--font-title); font-size: 28px; color: #fbeab4; background: radial-gradient(circle at 40% 30%, #4f8bc8, #1c4576); border: 2px solid #c29a4c; box-shadow: 0 1px 3px rgba(60, 38, 10, 0.6); }
+.book .book-tier-note { text-align: center; font-style: italic; font-size: 16px; line-height: 1.4; margin-top: 8px; }
 .book-error { color: #9c2a1c; }
-.book-foot { display: flex; gap: 18px; justify-content: center; margin-top: 16px; }
+.book-foot { display: flex; gap: 18px; justify-content: center; margin-top: 10px; }
+/* The left page is a column, its foot (the class, Retire hero, Leave crew) kept to the bottom of it, under a rule. */
+.book-page.left { display: flex; flex-direction: column; }
+.book-page-foot { margin-top: auto; padding-top: 10px; border-top: 3px double #9a7a3a; text-align: center; }
+.book-page-foot .book-note { margin: 0; }
 .book button { font-family: inherit; text-shadow: none; }
 .book .book-link { background: none; border: none; box-shadow: none; border-radius: 0; padding: 0; color: #8a3a2a; text-decoration: underline; text-underline-offset: 3px; font-size: 14px; }
 .book .book-link:hover:not(:disabled) { background: none; box-shadow: none; color: #b0402a; }
 .book-close { position: absolute; top: -14px; right: -14px; z-index: 5; width: 30px; height: 30px; padding: 0; font-size: 20px; line-height: 1; color: var(--brass-hi); border-radius: 50%; }
 .book-new { font-family: var(--font-book); font-size: 14px; font-style: italic; color: #1f6a4a; }
 
-.book-stat { display: grid; grid-template-columns: 1fr auto auto auto; gap: 0 10px; align-items: baseline; padding: 7px 0; border-bottom: 1px dotted #8a744a; }
+.book-stat { display: grid; grid-template-columns: 1fr auto auto; gap: 0 10px; align-items: baseline; padding: 7px 0; border-bottom: 1px dotted #8a744a; }
 .book-stat strong { font-family: var(--font-head); font-size: 18px; font-weight: normal; }
 .book-stat-n { font-size: 22px; color: #1f4f86; }
-.book-stat-pct { font-size: 13px; color: #6a5a40; }
 .book-stat p { grid-column: 1 / -1; font-size: 13px; color: #5a4a30; font-style: italic; }
 .book .book-plus { width: 26px; height: 26px; padding: 0; font-size: 18px; line-height: 1; color: #fff8e2; background: linear-gradient(180deg, #4f8bc8, #25558f); border: 1px solid #c29a4c; border-radius: 50%; box-shadow: 0 1px 2px rgba(60, 38, 10, 0.6); }
 .book .book-plus:hover:not(:disabled) { background: linear-gradient(180deg, #6aa3dc, #2f66a6); border-color: #f3dfa0; }
@@ -114,6 +122,42 @@
   .book .ribbon { clip-path: none; padding: 5px 12px; }
   .book .ribbon.catch { margin-top: 0; }
   .book-marker, .book-corner { display: none; }
+  /* The book scrolls here, so a close button hanging off its corner would scroll it sideways: tuck it in, beside the ribbons. */
+  .book-close { top: 6px; right: 6px; }
+  .book-ribbons { padding-right: 32px; }
+}
+
+/* A phone: one long sheet of paper, not a book. The cover is only a thin blue edge, the pages run on as one column
+   (a rule where the right page began), and the bookmarks are a row of flat tabs held at the top as it scrolls. */
+@media (max-width: 760px), (max-height: 520px) {
+  .book {
+    display: flex; flex-direction: column; padding: 0; overflow-y: auto; overscroll-behavior: contain; border-radius: 8px;
+    max-height: calc(100dvh / var(--ui-z, 1) - 24px);
+    background: linear-gradient(180deg, rgba(255, 250, 232, 0.22), rgba(150, 110, 50, 0.08)), var(--tex-paper, none) 0 0 / 512px 512px, var(--paper);
+    box-shadow: inset 0 0 0 3px #24476b, inset 0 0 0 4px rgba(227, 183, 87, 0.85), 0 10px 24px 2px rgba(0, 0, 0, 0.6);
+  }
+  .book-page, .book-page.left, .book-page.right { flex: none; min-height: 0; max-height: none; overflow: visible; background: none; box-shadow: none; border-radius: 0; padding: 14px 16px 16px; }
+  .book-page.right { border-top: 2px solid #9a7a3a; margin: 0 12px; padding-inline: 4px; scroll-margin-top: 44px; }
+  .book-page-foot { border-top-style: solid; border-top-width: 1px; }
+  .book h2 { font-size: 30px; }
+  .book h3 { font-size: 24px; border-bottom: 1px solid #9a7a3a; }
+  .book-portrait { width: 120px; height: 120px; }
+  .book-portrait img { width: 84px; height: 102px; }
+
+  .book-ribbons {
+    order: -1; position: sticky; top: 0; z-index: 4; flex-direction: row; flex-wrap: nowrap; gap: 0; margin: 0; padding: 4px 48px 0 4px;
+    background: #1c3a59; box-shadow: inset 0 -1px 0 rgba(227, 183, 87, 0.7), 0 2px 4px rgba(0, 0, 0, 0.35);
+  }
+  .book .ribbon, .book .ribbon.catch {
+    flex: 1 1 0; min-width: 0; margin: 0; padding: 10px 4px 9px; clip-path: none; filter: none; text-align: center; font-size: 13px;
+    overflow: hidden; text-overflow: ellipsis; color: #c9d6e6; background: none; box-shadow: none;
+  }
+  .book .ribbon:hover:not(:disabled) { background: rgba(255, 255, 255, 0.06); box-shadow: none; }
+  .book .ribbon.on, .book .ribbon.on:hover:not(:disabled) { padding-left: 4px; color: #fbeab4; background: none; box-shadow: inset 0 -3px 0 #e3b757; }
+  .ribbon i { margin-left: 4px; width: 6px; height: 6px; }
+  /* Held at the top with the tabs, at their right end. */
+  .book-close { order: -2; position: sticky; top: 5px; align-self: flex-end; flex: none; margin: 5px 6px -35px 0; }
+  .book-marker, .book-corner { display: none; }
 }
 
 /* Class ability slots (Skills page): three slots, and the class's pool to fill the one being changed. */
@@ -125,6 +169,15 @@
 .ability-slot.on { border-color: #1c4576; box-shadow: 0 0 0 1px #1c4576; }
 .ability-slot:disabled, .book-pool-item:disabled { opacity: 0.55; cursor: default; }
 .ability-slot small, .book-pool-item small { flex-basis: 100%; font-size: 13px; color: #5a4a30; }
+/* Class passives: a row a level, its options side by side, the one held marked as a picked slot is. */
+.book-passives { display: grid; gap: 8px; margin: 6px 0; }
+.book-passive-row { display: grid; gap: 4px; }
+.book-passive-level { font-weight: bold; font-size: 13px; color: #5a4a30; }
+.book-passive-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 6px; }
+.book-passive { align-content: flex-start; }
+.book-passive.on { border-color: #1c4576; box-shadow: 0 0 0 1px #1c4576; opacity: 1; }
+.book-passive-row.locked .book-passive { opacity: 0.55; }
+.book-passive-lock { font-size: 12px; font-style: italic; color: #5a4a30; }
 .book-pool { display: grid; gap: 4px; margin: 4px 0 8px; padding-left: 12px; border-left: 2px solid #c29a4c; }
 
 /* The way into the logbook from the sea bag and your own hero sheet, with a diamond when something waits there. */

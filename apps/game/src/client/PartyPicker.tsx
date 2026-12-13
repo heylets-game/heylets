@@ -2,16 +2,18 @@
 //
 // The party is shown in the crew roster (CrewRoster's `party`): the heroes you
 // play first, outlined as yours. In town a "+" under the roster opens
-// PartyPicker, the account's heroes to add to the party or take out of it, and a way to make a new one.
+// PartyPicker, the account's heroes to add to the party or take out of it, and a way to make a new one. The hero this
+// device plays is listed first and can be taken out too: the lead then passes to another of the party (party.ts passLead).
 // Out on a map the party is as it set out (the server refuses a change there).
 
 import { useEffect, useState } from "react";
-import { PARTY_MOST } from "@gantt-quest/world";
+import { PARTY_MOST } from "@heylets/world";
 import { api, type HeroSlot } from "./api";
 import { label } from "./labels";
 import { NEW_HERO_HASH } from "./OptionsMenu";
-import { actAs, useActingHero } from "./party";
+import { actAs, actingHero, useActingHero } from "./party";
 import { spriteDataUrl } from "./render/sprites";
+import { WoodWindow } from "./ui/WoodWindow";
 import "./party.css";
 
 /** The account's heroes, to add to the party of `leader` (the hero this device plays) or take out of it. */
@@ -36,7 +38,29 @@ export function PartyPicker({ leader, onClose, onChanged }: { leader: string; on
   }, []);
   const world = heroes?.find((h) => h.id === leader)?.crew ?? null;
   const others = (heroes ?? []).filter((h) => h.id !== leader);
-  const full = 1 + others.filter((h) => h.party && h.crew?.id === world?.id).length >= PARTY_MOST;
+  const members = others.filter((h) => h.party && h.crew?.id === world?.id);
+  const full = 1 + members.length >= PARTY_MOST;
+  const lead = heroes?.find((h) => h.id === leader) ?? null;
+  // Who takes the lead when the hero this device plays leaves the party: the one being acted as, else the first of the rest.
+  const heir = members.find((h) => h.id === actingHero()) ?? members[0] ?? null;
+
+  /**
+   * The hero this device plays out of the party: the heir leads it, and is played here from now on. The page loads
+   * again as them, as switching heroes from the main menu does: the town is joined as the hero this device plays, and
+   * its connection is made once, as that hero.
+   */
+  const passLead = async () => {
+    if (!heir) return;
+    setBusy(leader);
+    setError(null);
+    try {
+      await api.passLead(leader, heir.id);
+      location.reload();
+    } catch (e) {
+      setError((e as Error).message);
+      setBusy(null);
+    }
+  };
 
   const change = async (hero: HeroSlot) => {
     setBusy(hero.id);
@@ -54,48 +78,65 @@ export function PartyPicker({ leader, onClose, onChanged }: { leader: string; on
 
   return (
     <div className="party-ask" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="panel party-picker" role="dialog" aria-label="Your party">
-        <div className="party-picker-head">
-          <h3>Your party</h3>
-          <button className="link" onClick={onClose}>Close</button>
-        </div>
-        <p className="muted">Heroes in your party come onto a map with you, and you play each of them: up to {PARTY_MOST}, you among them. Each keeps their own sheet, pack and XP; the party takes one share of a place's spoils.</p>
-        {!heroes && !error && <p className="muted">Looking for your heroes…</p>}
-        {heroes && others.length === 0 && <p className="muted">You have no other heroes yet. Make one, then add them here.</p>}
-        <ul className="party-list">
-          {others.map((h) => {
-            const elsewhere = !h.party && h.crew?.id !== world?.id;
-            return (
-              <li key={h.id}>
-                <img className="party-face" src={spriteDataUrl(h.classId)} alt="" />
+      <WoodWindow className="party-picker" plate="Your party" onClose={onClose}>
+        <header className="wood-head timber-head">
+          <p>Heroes in your party come onto a map with you, and you play each of them: up to {PARTY_MOST}, you among them. Each keeps their own sheet, pack and XP; the party takes one share of a place's spoils.</p>
+        </header>
+        <div className="wood-body">
+          {!heroes && !error && <p className="muted">Looking for your heroes…</p>}
+          {heroes && others.length === 0 && <p className="muted">You have no other heroes yet. Make one, then add them here.</p>}
+          <ul className="party-list">
+            {lead && (
+              <li key={lead.id}>
+                <img className="party-face" src={spriteDataUrl(lead.classId)} alt="" />
                 <span className="party-who">
-                  <span className="party-name">{h.name}</span>
-                  <span className="party-sub muted">
-                    Lv {h.level} {label("class", h.classId)}
-                    {elsewhere ? (h.crew ? ` · in ${h.crew.name}: comes into this world` : " · comes into this world") : ""}
-                  </span>
+                  <span className="party-name">{lead.name} <span className="muted">(you)</span></span>
+                  <span className="party-sub muted">Lv {lead.level} {label("class", lead.classId)}</span>
                 </span>
-                <button className={`small ${h.party ? "" : "primary"}`} disabled={busy !== null || (full && !h.party)} title={full && !h.party ? `Your party is full: ${PARTY_MOST} heroes` : undefined} onClick={() => void change(h)}>
-                  {busy === h.id ? "…" : h.party ? "Remove" : "Add"}
+                <button
+                  className="small"
+                  disabled={busy !== null || !heir}
+                  title={heir ? `Take ${lead.name} out of the party: you play ${heir.name} from now on` : "Add another hero first: someone has to lead the party"}
+                  onClick={() => void passLead()}
+                >
+                  {busy === leader ? "…" : "Remove"}
                 </button>
               </li>
-            );
-          })}
-        </ul>
-        {error && <p className="party-error">{error}</p>}
-        {heroes && (
-          <div className="party-new">
-            <button
-              className="small"
-              disabled={busy !== null || (max > 0 && heroes.length >= max)}
-              title={max > 0 && heroes.length >= max ? `You have ${max} heroes, the most an account can have` : "Make another hero. You play them once they are made; switch back from the main menu"}
-              onClick={() => (location.hash = NEW_HERO_HASH)}
-            >
-              Make a new hero ▸
-            </button>
-          </div>
-        )}
-      </div>
+            )}
+            {others.map((h) => {
+              const elsewhere = !h.party && h.crew?.id !== world?.id;
+              return (
+                <li key={h.id}>
+                  <img className="party-face" src={spriteDataUrl(h.classId)} alt="" />
+                  <span className="party-who">
+                    <span className="party-name">{h.name}</span>
+                    <span className="party-sub muted">
+                      Lv {h.level} {label("class", h.classId)}
+                      {elsewhere ? (h.crew ? ` · in ${h.crew.name}: comes into this world` : " · comes into this world") : ""}
+                    </span>
+                  </span>
+                  <button className={`small ${h.party ? "" : "primary"}`} disabled={busy !== null || (full && !h.party)} title={full && !h.party ? `Your party is full: ${PARTY_MOST} heroes` : undefined} onClick={() => void change(h)}>
+                    {busy === h.id ? "…" : h.party ? "Remove" : "Add"}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          {error && <p className="party-error">{error}</p>}
+          {heroes && (
+            <div className="party-new">
+              <button
+                className="small"
+                disabled={busy !== null || (max > 0 && heroes.length >= max)}
+                title={max > 0 && heroes.length >= max ? `You have ${max} heroes, the most an account can have` : "Make another hero. You play them once they are made; switch back from the main menu"}
+                onClick={() => (location.hash = NEW_HERO_HASH)}
+              >
+                Make a new hero ▸
+              </button>
+            </div>
+          )}
+        </div>
+      </WoodWindow>
     </div>
   );
 }

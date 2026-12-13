@@ -9,7 +9,7 @@
 // here a further third of a turn round, as the town's dressing laid the patch out before it was a place.
 
 import * as THREE from "three";
-import type { BedLook } from "@gantt-quest/world";
+import type { BedLook } from "@heylets/world";
 import { foldByLook, type PlaceModel } from "./kit";
 
 const SOIL = "#5a4430";

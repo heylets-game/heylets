@@ -8,7 +8,7 @@
 // one he has too much of a "Cheap" one.
 
 import { useCallback, useEffect, useState } from "react";
-import { DEALER_BUY_DAILY, DEALER_KINDS, DEALER_SELL_DAILY, CONTRACTS_PER_DAY, DEALER, dueIn, type DealerKind } from "@gantt-quest/world";
+import { DEALER_BUY_DAILY, DEALER_KINDS, DEALER_SELL_DAILY, CONTRACTS_PER_DAY, DEALER, dueIn, type DealerKind } from "@heylets/world";
 import { api, type DealerView } from "../api";
 import { RewardChips } from "../hutDrops";
 import { label } from "../labels";
@@ -163,7 +163,7 @@ export function DealerPanel({ tab, refresh, onClose }: { tab: DealerTab; refresh
 
   const shelves: Shelf[] = view
     ? [
-        { id: "buys", title: "He buys", sub: `Up to ${DEALER_BUY_DAILY} of each a day · prices change ${dueIn(view.board.endsAt - now)}`, wares: DEALER_KINDS.map((k) => ware("sell", k)) },
+        { id: "buys", title: "Sell materials", sub: `Up to ${DEALER_BUY_DAILY} of each a day · prices change ${dueIn(view.board.endsAt - now)}`, wares: DEALER_KINDS.map((k) => ware("sell", k)) },
         { id: "sells", title: "He sells", sub: `Up to ${DEALER_SELL_DAILY} of each a day`, wares: DEALER_KINDS.map((k) => ware("buy", k)) },
         { id: "contracts", title: `Contracts${view.contract ? " · 1 held" : ""}`, sub: "On his slate today", wares: [], body: slate },
       ]

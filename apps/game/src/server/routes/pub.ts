@@ -2,7 +2,7 @@
 // traveling salesman, the regulars and their errands, and a word with the
 // barkeep.
 
-import { TALK_PER_DAY } from "@gantt-quest/world";
+import { TALK_PER_DAY } from "@heylets/world";
 import { orderAtPub, refreshHut } from "../db";
 import { dropErrand, handInErrand, regularsView, takeErrand, tradeWithRegular } from "../errands";
 import { announceXp } from "../harbor-xp";

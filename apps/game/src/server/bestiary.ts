@@ -5,7 +5,7 @@
 // (players.user_id; a hero with no account is a book of their own), so every hero of an account reads the same book,
 // and it goes with the heroes when a guest's are moved into an account (auth.ts onLinkAccount).
 
-import { ENEMIES, type BestiaryMark, type BestiaryRecord } from "@gantt-quest/world";
+import { ENEMIES, type BestiaryMark, type BestiaryRecord } from "@heylets/world";
 
 /** The statements that write a step's marks down: one a mark, under the hero it names. A hero the players table does not have writes nothing. */
 export function bestiaryStatements(db: D1Database, marks: readonly BestiaryMark[], now = Date.now()): D1PreparedStatement[] {
@@ -16,7 +16,8 @@ export function bestiaryStatements(db: D1Database, marks: readonly BestiaryMark[
          SELECT id, ?2, ?3, ?4, ?5, ?6 FROM players WHERE id = ?1
          ON CONFLICT(player_id, kind) DO UPDATE SET faced = faced + excluded.faced, kills = kills + excluded.kills, top_level = MAX(top_level, excluded.top_level)`,
       )
-      .bind(m.hero, m.kind, m.faced, m.kills, m.level, now),
+      // `top_level` holds the highest tier met (enemies went by level before they went by tier, and a level then is the same tier now).
+      .bind(m.hero, m.kind, m.faced, m.kills, m.tier, now),
   );
 }
 
@@ -44,7 +45,7 @@ export async function onePerAccount(db: D1Database, marks: readonly BestiaryMark
 export async function bestiaryOf(db: D1Database, playerId: string): Promise<{ records: BestiaryRecord[] }> {
   const rows = await db
     .prepare(
-      `SELECT b.kind, SUM(b.faced) AS faced, SUM(b.kills) AS kills, MAX(b.top_level) AS topLevel, MIN(b.first_at) AS firstAt
+      `SELECT b.kind, SUM(b.faced) AS faced, SUM(b.kills) AS kills, MAX(b.top_level) AS topTier, MIN(b.first_at) AS firstAt
        FROM bestiary b JOIN players p ON p.id = b.player_id
        WHERE COALESCE(p.user_id, p.id) = (SELECT COALESCE(user_id, id) FROM players WHERE id = ?)
        GROUP BY b.kind ORDER BY firstAt, b.kind`,

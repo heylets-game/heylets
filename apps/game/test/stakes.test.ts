@@ -5,7 +5,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
-import { STAKE_MAX, diceSplit, type DiceRequest, type HarborPlayer } from "@gantt-quest/world";
+import { STAKE_MAX, diceSplit, type DiceRequest, type HarborPlayer } from "@heylets/world";
 import type { Env } from "../src/server/db";
 import { DICE_RULES, StakeTable } from "../src/server/stake-table";
 import { addHero, openDb } from "./d1";

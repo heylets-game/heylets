@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { pieceMaker } from "./test/furnishings";
-import { hexNeighbors } from "@gantt-quest/core";
+import { hexNeighbors } from "@heylets/core";
 import { CHEST_COLS, CHEST_MAX_ROWS, FURNISHINGS, HOME_FREEBIES, HUT_TIERS, SMALL_PER_SPOT, STORAGE_CHEST, WARDROBE, displacedFurnishings, freeSpot, hutDoor, hutFloor, hutPath, hutRoom, hutTier, HEX_DIRS, besideHexes, isBeside, lieDownProblem, useOf, useProblem, placeProblem, poiAt, putInProblem, seatHexes, smallPlaceProblem, tileAt, validFacing } from "./index";
 
 const at = (q: number, r: number) => ({ q, r });

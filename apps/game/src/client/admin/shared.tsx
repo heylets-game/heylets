@@ -2,7 +2,7 @@
 // the busy/error wrapper every save and revert goes through.
 
 import { useEffect, useState } from "react";
-import { CATALOGUE } from "@gantt-quest/world";
+import { CATALOGUE } from "@heylets/world";
 import type { HistoryRow, OverrideKind, OverrideValue } from "../../server/content";
 import { label } from "../labels";
 import { LOOKS } from "../render/looks";

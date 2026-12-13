@@ -19,13 +19,14 @@
 // reports what was asked for, and the view (and the server) do the taking.
 
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { FURNISHINGS, RARITY_COLOR, SLOT_LABEL, THROWABLES, armorBlock, modEffect, modName, modSide, stoneName, type ItemDef, type LootItem, type Slot } from "@gantt-quest/world";
-import { Icon, ItemDetail, PerkLine, bonusSummary, powerLabel } from "../items";
+import { FURNISHINGS, RARITY_COLOR, comparedWith, SLOT_LABEL, THROWABLES, modEffect, modName, modSide, charterName, type ItemDef, type LootItem, type Slot } from "@heylets/world";
+import { Icon, ItemBonuses, ItemDetail, TraitLines } from "../items";
 import { blurb, itemName, label } from "../labels";
 import { BlueprintIcon, GOLD_ICON, ThingIcon, furnishingIcon, resourceIcon } from "../thingIcons";
-import { ITEM_ICON, STONE_ICON } from "./actionIcons";
+import { ITEM_ICON, CHARTER_ICON } from "./actionIcons";
 import { dragSource } from "../dragDrop";
 import { touchScreen } from "../holdTap";
+import { frozenClass, keepWheel, useAltFrozen } from "../ui/altFreeze";
 import "../ui/slots.css";
 import "./fight.css";
 
@@ -35,7 +36,7 @@ export interface LootPanelProps {
   /** Whose, or what: "Dire Wolf", "Iron-bound chest", "Spoils of Gull Rock". */
   title: string;
   subtitle?: string;
-  kind: "body" | "chest" | "spoils";
+  kind: "body" | "chest" | "spoils" | "crate";
   items: LootItem[];
   /** Which lot each of `items` is from, where several are shown at once (a heap of the fallen): its things keep their own squares apart. */
   sources?: string[];
@@ -63,7 +64,7 @@ export function lootName(item: LootItem): string {
     case "res": return label("resource", item.kind);
     case "use": return THROWABLES[item.kind].name;
     case "gear": return itemName(item.item);
-    case "stone": return stoneName(item.stone);
+    case "stone": return charterName(item.stone);
     case "blueprint": return `Blueprint: ${label("furnishing", item.id)}`;
     case "furnishing": return item.grant.label;
   }
@@ -79,7 +80,7 @@ export function LootIcon({ item, size }: { item: LootItem; size: number }) {
     case "res": return <ThingIcon icon={resourceIcon(item.kind)} size={size} />;
     case "use": return <Icon name={ITEM_ICON[item.kind].name} color={ITEM_ICON[item.kind].color} size={size} />;
     case "gear": return <Icon name={item.item.icon} color={RARITY_COLOR[item.item.rarity]} size={size} />;
-    case "stone": return <Icon name={STONE_ICON(item.stone.length).name} color={STONE_ICON(item.stone.length).color} size={size} />;
+    case "stone": return <Icon name={CHARTER_ICON(item.stone.length).name} color={CHARTER_ICON(item.stone.length).color} size={size} />;
     case "blueprint": return <BlueprintIcon defId={item.id} size={Math.round(size * 0.86)} />;
     case "furnishing": return <ThingIcon icon={furnishingIcon(item.grant.defId)} size={size} />;
   }
@@ -90,7 +91,7 @@ function tintOf(item: LootItem): string | undefined {
   switch (item.t) {
     case "gear": return RARITY_COLOR[item.item.rarity];
     case "gold": return "#f4c64e";
-    case "stone": return STONE_ICON(item.stone.length).color;
+    case "stone": return CHARTER_ICON(item.stone.length).color;
     case "blueprint": return "#6b9bd0";
     case "furnishing": return "#c084fc";
     default: return undefined;
@@ -111,25 +112,22 @@ function Head({ item, tag, color }: { item: LootItem; tag: string; color?: strin
 }
 
 /** The card for the thing pointed at: what it is, what it does, and how to take it. */
-function LootCard({ item, viewer, how }: { item: LootItem; viewer?: LootPanelProps["viewer"]; how: string }) {
+function LootCard({ item, viewer, how, frozen }: { item: LootItem; viewer?: LootPanelProps["viewer"]; how: string; frozen: boolean }) {
   let body: ReactNode;
   switch (item.t) {
     case "gear": {
       const g = item.item;
       const color = RARITY_COLOR[g.rarity];
       body = viewer ? (
-        <ItemDetail item={g} current={viewer.worn ? (viewer.worn(g.slot) ?? null) : undefined} classId={viewer.classId} level={viewer.level} />
+        <ItemDetail item={g} current={viewer.worn ? comparedWith(g, viewer.worn) : undefined} classId={viewer.classId} level={viewer.level} />
       ) : (
         <div className="detail">
           <Head item={item} tag={g.rarity} color={color} />
           <p className="muted">
-            {SLOT_LABEL[g.slot]}
-            {g.power > 0 && ` · +${g.power} ${powerLabel(g).toLowerCase()}`}
-            {g.kind === "armor" && ` (blocks ${armorBlock(g.power)} on its own)`}
+            {SLOT_LABEL[g.slot]} · Tier {g.tier}
           </p>
-          {bonusSummary(g) && <p className="good">{bonusSummary(g)}</p>}
-          <PerkLine item={g} />
-          {g.levelReq > 1 && <p className="muted">Requires level {g.levelReq}</p>}
+          <ItemBonuses item={g} />
+          <TraitLines item={g} />
         </div>
       );
       break;
@@ -198,14 +196,14 @@ function LootCard({ item, viewer, how }: { item: LootItem; viewer?: LootPanelPro
       break;
   }
   return (
-    <aside className="loot-card panel" role="tooltip">
+    <aside className={`loot-card panel ${frozenClass(frozen)}`} role="tooltip" onWheel={keepWheel}>
       {body}
       <p className="loot-how">{how}</p>
     </aside>
   );
 }
 
-const WORD: Record<LootPanelProps["kind"], string> = { body: "Fallen", chest: "Chest", spoils: "Spoils" };
+const WORD: Record<LootPanelProps["kind"], string> = { body: "Fallen", chest: "Chest", spoils: "Spoils", crate: "Crate" };
 const typing = (e: KeyboardEvent) => !!(e.target as HTMLElement | null)?.closest?.("input, textarea, select, [contenteditable]");
 
 /** Whose it is, in a short line. */
@@ -239,7 +237,9 @@ export function LootPanel({ title, subtitle, kind, items, sources, share, blocke
   }, []);
 
   // What the pointer was over may be gone once something is taken.
-  const shown = hover !== null && hover < items.length && dragging === null ? items[hover] : null;
+  // Holding Alt keeps the card that was up, to scroll it (altFreeze.ts).
+  const frozenHover = useAltFrozen(hover);
+  const shown = frozenHover.value !== null && frozenHover.value < items.length && dragging === null ? items[frozenHover.value] : null;
 
   // A key for each square that stays with its thing as others are taken from before it (by you, or by someone
   // else from a body or a chest): its own number where it has one.
@@ -297,7 +297,6 @@ export function LootPanel({ title, subtitle, kind, items, sources, share, blocke
                 >
                   <LootIcon item={item} size={46} />
                   {n !== undefined && <span className="badge br qty">{n}</span>}
-                  {item.t === "gear" && item.item.power > 0 && <span className="badge br">+{item.item.power}</span>}
                 </button>
               );
             })}
@@ -312,7 +311,7 @@ export function LootPanel({ title, subtitle, kind, items, sources, share, blocke
         </button>
       </footer>
 
-      {shown && <LootCard item={shown} viewer={viewer} how={blocked ?? (touch ? "Tap to take it, or hold it and drag it to your bag." : "Click to take it, or drag it to your bag.")} />}
+      {shown && <LootCard item={shown} viewer={viewer} frozen={frozenHover.frozen} how={blocked ?? (touch ? "Tap to take it, or hold it and drag it to your bag." : "Click to take it, or drag it to your bag.")} />}
     </div>
   );
 }

@@ -1,10 +1,10 @@
-// The Harbor's places of trade: the pub, the market stall and the Lapidary (whose model is lapidary.ts).
+// The Harbor's places of trade: the pub, the market stall and the Chartmaker (whose model is chartmaker.ts).
 
 import * as THREE from "three";
 import { pixelTexture, stamp, type BuildingGlow } from "../ambience";
-import { buildLapidary } from "../lapidary";
+import { buildChartmaker } from "../chartmaker";
 import { foldByLook, warmPane, type PlaceModel } from "./kit";
-import { finishDay, finishStock, finishesOf } from "@gantt-quest/world";
+import { finishDay, finishStock, finishesOf } from "@heylets/world";
 
 /** The pub's painted sign: a foaming tankard on an oxblood board with a gold edge. Made once and shared. */
 let pubSignTexture: THREE.CanvasTexture | null = null;
@@ -263,12 +263,12 @@ export const shop: PlaceModel = (_poi, kit) => {
   foldByLook(g);
 };
 
-/** The Lapidary. */
-export const lapidary: PlaceModel = (_poi, kit) => {
+/** The Chartmaker. */
+export const chartmaker: PlaceModel = (_poi, kit) => {
   const { g } = kit;
-  // The Lapidary, where lodestones are cut and worked and gems are bought: a narrow shop with a bow window of
-  // cut stones and a sign like a faceted gem (lapidary.ts).
-  buildLapidary(g, warmPane);
+  // The Chartmaker, where charters are cut and worked and gems are bought: a narrow shop with a bow window of
+  // cut stones and a sign like a faceted gem (chartmaker.ts).
+  buildChartmaker(g, warmPane);
   foldByLook(g);
 };
 

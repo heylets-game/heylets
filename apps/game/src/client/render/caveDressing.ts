@@ -14,8 +14,8 @@
 
 import * as THREE from "three";
 import { torchFlame } from "./torchFlame";
-import { posKey, type HexPos } from "@gantt-quest/core";
-import type { Tile } from "@gantt-quest/world";
+import { posKey, type HexPos } from "@heylets/core";
+import type { Tile } from "@heylets/world";
 
 /** How tall the shaft of daylight at the cave mouth is drawn: the rope hangs down its height. */
 export const SHAFT_HEIGHT = 3.6;

@@ -17,6 +17,7 @@
 
 import { DurableObject } from "cloudflare:workers";
 import {
+  renameOldIds,
   HARBOR_BUILDINGS,
   HARBOR_PLOTS,
   HARBOR_PUB,
@@ -41,8 +42,8 @@ import {
   settleMuster,
   type Muster,
   type MusterAnswer,
-  type MusterMember, } from "@gantt-quest/world";
-import type { HexPos } from "@gantt-quest/core";
+  type MusterMember, } from "@heylets/world";
+import type { HexPos } from "@heylets/core";
 import { getCrew, harborBoard, heroInitFor, type Env } from "./db";
 import { gildedRod, partyVessel } from "./fishmarket";
 import { clearPresence } from "./zones";
@@ -60,7 +61,7 @@ function memberFrom(m: MusterMember): MusterMember {
   return { id: m.id, name: m.name, ...(typeof m.heroes === "number" && Number.isInteger(m.heroes) && m.heroes > 1 ? { heroes: m.heroes } : {}) };
 }
 
-/** A muster as it is kept: with the crew it is for, the lodestone set into the place and whether the trip is by ferry (its fare is the caller's), none of which is sent to anyone. */
+/** A muster as it is kept: with the crew it is for, the charter set into the place and whether the trip is by ferry (its fare is the caller's), none of which is sent to anyone. */
 interface KeptMuster {
   crewId: string;
   stone?: unknown;
@@ -148,7 +149,7 @@ export class HarborRoom extends DurableObject<Env> {
     if (pathname === "/muster/call") {
       const body = (await request.json().catch(() => null)) as { by?: MusterMember; to?: { node: string; place: string; site?: string; level?: number; most?: number; ferry?: boolean }; stone?: unknown; ferry?: unknown } | null;
       if (!body?.by?.id || !body.to?.node) return Response.json({ error: "Nothing to muster for." }, { status: 400 });
-      const kept = await this.ctx.storage.get<KeptMuster>("muster");
+      const kept = renameOldIds(await this.ctx.storage.get<KeptMuster>("muster"));
       if (kept && musterOpen(kept.muster)) {
         return Response.json({ error: kept.muster.by.id === body.by.id ? "You are mustering already." : `${kept.muster.by.name} is mustering for ${kept.muster.place}: answer that first.` }, { status: 409 });
       }
@@ -164,7 +165,7 @@ export class HarborRoom extends DurableObject<Env> {
     }
     if (pathname === "/muster/answer") {
       const body = (await request.json().catch(() => null)) as { who?: MusterMember; answer?: MusterAnswer; left?: unknown } | null;
-      const kept = await this.ctx.storage.get<KeptMuster>("muster");
+      const kept = renameOldIds(await this.ctx.storage.get<KeptMuster>("muster"));
       if (!body?.who?.id || !body.answer || !MUSTER_ANSWERS.includes(body.answer)) return Response.json({ error: "That is no answer." }, { status: 400 });
       if (!kept || !musterOpen(kept.muster)) return Response.json({ error: "There is no muster to answer." }, { status: 409 });
       if (kept.starting || this.startingMuster === kept.muster.id) return Response.json({ error: "They are setting out this moment." }, { status: 409 });
@@ -230,7 +231,7 @@ export class HarborRoom extends DurableObject<Env> {
 
   /** The muster worth telling anyone about: one waiting for answers, or one that ended a moment ago. */
   private async musterNow(): Promise<Muster | null> {
-    const kept = await this.ctx.storage.get<KeptMuster>("muster");
+    const kept = renameOldIds(await this.ctx.storage.get<KeptMuster>("muster"));
     if (!kept) return null;
     if (musterShown(kept.muster, Date.now())) return kept.muster;
     await this.dropMuster();
@@ -245,7 +246,7 @@ export class HarborRoom extends DurableObject<Env> {
 
   /** Someone a muster was waiting on has left town without answering: it stops waiting for them, and starts if they were the last. */
   private async musterLeft(id: string): Promise<void> {
-    const kept = await this.ctx.storage.get<KeptMuster>("muster");
+    const kept = renameOldIds(await this.ctx.storage.get<KeptMuster>("muster"));
     if (!kept || kept.starting || this.startingMuster === kept.muster.id || !musterOpen(kept.muster)) return;
     const { muster } = kept;
     if (!muster.asked.some((a) => a.id === id) || muster.ready.some((r) => r.id === id) || muster.declined.includes(id)) return;
@@ -266,7 +267,7 @@ export class HarborRoom extends DurableObject<Env> {
 
   /**
    * They set out: the map is made for as many heroes as the ready bring (their parties too), with the caller's
-   * lodestone, and everyone is told its code. Unless that is more than the crew's ship carries (the muster's `most`): then the caller is given time to
+   * charter, and everyone is told its code. Unless that is more than the crew's ship carries (the muster's `most`): then the caller is given time to
    * choose who stays behind (`left`: who they chose, with their "start"), and it sets out once they have, or once
    * their time is up.
    */
@@ -275,7 +276,7 @@ export class HarborRoom extends DurableObject<Env> {
     // caller's "start"): it is marked as starting first, in the room's own storage, so none of them starts it again.
     if (this.startingMuster === kept.muster.id) return kept.muster;
     this.startingMuster = kept.muster.id;
-    const now = await this.ctx.storage.get<KeptMuster>("muster");
+    const now = renameOldIds(await this.ctx.storage.get<KeptMuster>("muster"));
     if (now && now.muster.id === kept.muster.id && (now.starting || !musterOpen(now.muster))) return now.muster;
     // Each party as it is now, not as it was when its hero answered: it may have changed since.
     const fresh: Muster = { ...kept.muster, ready: await Promise.all(kept.muster.ready.map(async (r) => this.withParty(r))) };
@@ -318,7 +319,7 @@ export class HarborRoom extends DurableObject<Env> {
 
   /** The muster's time is up (it starts with whoever is ready), or one that ended has been told long enough. */
   async alarm(): Promise<void> {
-    const kept = await this.ctx.storage.get<KeptMuster>("muster");
+    const kept = renameOldIds(await this.ctx.storage.get<KeptMuster>("muster"));
     if (!kept) return;
     const now = Date.now();
     if (kept.starting) return;

@@ -7,18 +7,22 @@
 
 import { describe, expect, it } from "vitest";
 import { GRID, at, fails, flatBoard, has, must, standEnemy, standHero, unit } from "../test/zoneBoard";
-import { hexDistance, hexNeighbors, posKey, type HexPos } from "@gantt-quest/core";
+import { hexDistance, hexNeighbors, posKey, type HexPos } from "@heylets/core";
 import { ENEMIES } from "../content";
 import type { Biome, Tile } from "../map";
 import { makeRng } from "../rng";
-import { abilityArea, checkAbility, checkCommon, edgeDc, leavesReach, moveLeft, push, shiftInto, shoveBonus, shoveDest } from "./combat";
+import { FALL_DAMAGE, KNOCK_DAMAGE, edgeDc, forceDamage, leavesReach, moveLeft, push, shiftInto, shoveDest, slipsAway, strikesAsLeaving } from "./movement";
+import { abilityArea, checkAbility, checkCommon } from "./aim";
+import { shoveBonus } from "./combat";
 import { strikeReaches } from "./ai";
-import { ENEMY_ABILITIES } from "./enemyabilities";
-import { attackContext, defenceOf, type Ctx } from "./engine";
+import { BY_HAND, ENEMY_ABILITIES, HIT } from "./enemyabilities";
+import { attackContext, defenceOf } from "./unitstate";
+import { type Ctx } from "./engine";
 import { ALERT_RANGE } from "./gen";
-import { HEX_DIRS, HEX_ROOM, HIGH_REACH, MAX_ELEV, elevOf, heldAgainst, isDead, ladderBetween, pitAt, reachFrom, roomAt, sees, stepCost, strikes, unitsAt, solid, zoneReach } from "./geometry";
-import { ACTION_AP, AP_MAX, AP_TURN, SUMMON_AP_TURN, COMMON_ACTIONS, ENEMY_KIT, ENEMY_MOVE_AP, JUMP_DOWN, JUMP_UP, enemyMove, enemyStrikes, tacticOf } from "./kit";
-import { mod, proficiency, rollShown } from "./rules";
+import { HEX_DIRS, HEX_ROOM, MAX_ELEV, elevOf, heldAgainst, isDead, ladderBetween, pitAt, roomAt, sees, stepCost, strikes, unitsAt, solid, zoneReach } from "./geometry";
+import { ACTION_AP, AP_MAX, AP_TURN, POTION_DRINK_PCT, SUMMON_AP_TURN, COMMON_ACTIONS, JUMP_DOWN, JUMP_UP, tacticOf } from "./kit";
+import { ENEMY_MOVE_AP, enemyMove, enemyStrikes } from "./enemystats";
+import { CRIT_BASE, HERO_ROLLS, rangeFor, rollShown } from "./rules";
 import { SITE_IDS, siteInside, siteOpen } from "./sites";
 import { stepZone } from "./zone";
 import { pickBellGoer } from "./bell";
@@ -41,7 +45,7 @@ const both = (...edits: Edit[]): Edit => (t) => edits.forEach((e) => e(t));
 const board = (edit: Edit = () => {}, gone: HexPos[] = []): ZoneState => flatBoard({ rng: 12345, start: at(1, 1), options: { party: 1 }, flags: { aiOff: true }, edit, gone });
 
 const hero = (state: ZoneState, id: string, classId: string, pos: HexPos, abilities: string[] = ["bash"]): Unit =>
-  standHero(state, id, pos, { classId, level: 1, armor: 2, power: 1, abilities, items: { healing: 2, fire: 2 } });
+  standHero(state, id, pos, { classId, level: 1, abilities, items: { healing: 2, fire: 2 } });
 
 const enemy = (state: ZoneState, kind: string, pos: HexPos, group = "g1", hp = ENEMIES[kind].hp): Unit => standEnemy(state, kind, pos, group, { hp, maxHp: hp });
 const endTurn = (id: string, by = id): ZoneAction => ({ type: "end_turn", by, unit: id });
@@ -84,13 +88,11 @@ const wentOver = (o: Outcome) => rolls(o.events, "Catch the edge").some((r) => !
 
 /** What was rolled for a blow, a fall or a heal adds up, and is what was told. */
 function checkDice(dice: Rolled, where: string): void {
-  expect(dice.faces.length, where).toBeGreaterThan(0);
-  for (const f of dice.faces) {
-    expect(Number.isInteger(f), where).toBe(true);
-    expect(f, where).toBeGreaterThanOrEqual(1);
-    expect(f, where).toBeLessThanOrEqual(dice.d);
-  }
-  expect(dice.total, where).toBe(Math.max(0, dice.faces.reduce((n, f) => n + f, 0) + dice.plus));
+  expect(Number.isInteger(dice.n), where).toBe(true);
+  expect(dice.min, where).toBeGreaterThanOrEqual(1);
+  expect(dice.n, where).toBeGreaterThanOrEqual(dice.min);
+  expect(dice.n, where).toBeLessThanOrEqual(dice.max);
+  expect(dice.total, where).toBe(Math.max(0, dice.n + dice.plus));
 }
 
 // ---------- turns ----------
@@ -100,7 +102,7 @@ describe("a turn is one fighter's alone", () => {
     let neighbours = 0;
     for (let seed = 1; seed <= 12; seed++) {
       let state = board();
-      for (const [i, id] of ["ann", "bo", "cy"].entries()) hero(state, id, "qa_paladin", at(3, 5 + i));
+      for (const [i, id] of ["ann", "bo", "cy"].entries()) hero(state, id, "paladin", at(3, 5 + i));
       const foes = [enemy(state, "bandit", at(8, 5)), enemy(state, "bandit", at(8, 7))];
       state.rng = seed;
       const events: ZoneEvent[] = [];
@@ -138,8 +140,8 @@ describe("a turn is one fighter's alone", () => {
     let untied = 0;
     for (let seed = 1; seed <= 40; seed++) {
       let state = board();
-      for (const [i, id] of ["ann", "bo", "cy"].entries()) hero(state, id, i === 1 ? "refactor_rogue" : "qa_paladin", at(3, 5 + i));
-      hero(state, "di", "devops_mage", at(15, 11));
+      for (const [i, id] of ["ann", "bo", "cy"].entries()) hero(state, id, i === 1 ? "rogue" : "paladin", at(3, 5 + i));
+      hero(state, "di", "mage", at(15, 11));
       for (let row = 4; row <= 7; row++) enemy(state, row % 2 ? "wolf" : "bandit", at(8, row));
       state.rng = seed * 31;
       const events: ZoneEvent[] = [];
@@ -186,8 +188,8 @@ describe("a turn is one fighter's alone", () => {
     /** Ann, who can call a sea turtle, and Bo, in a fight with a dummy, on Ann's turn. */
     function calling(more: (state: ZoneState) => void = () => {}, seed = 12345) {
       let state = board();
-      hero(state, "ann", "backend_druid", at(3, 6), ["summon_sea_turtle"]);
-      hero(state, "bo", "qa_paladin", at(3, 8));
+      hero(state, "ann", "druid", at(3, 6), ["summon_sea_turtle"]);
+      hero(state, "bo", "paladin", at(3, 8));
       enemy(state, "dummy", at(9, 6));
       more(state);
       state.rng = seed;
@@ -267,9 +269,9 @@ describe("a hex is one side's or the other's", () => {
 
   it("has room for two of a side and no more; one the other side holds is not stepped onto, stopped on or leapt onto", () => {
     let state = board();
-    hero(state, "ann", "qa_paladin", at(3, 6));
-    hero(state, "bo", "qa_paladin", at(5, 6));
-    hero(state, "cy", "qa_paladin", at(3, 7));
+    hero(state, "ann", "paladin", at(3, 6));
+    hero(state, "bo", "paladin", at(5, 6));
+    hero(state, "cy", "paladin", at(3, 7));
     const foe = enemy(state, "bandit", at(7, 6));
     state = fight(state);
     const ann = unit(state, "ann");
@@ -321,9 +323,9 @@ describe("a hex is one side's or the other's", () => {
   it("is walked through when it is full of one's own side, where there is no other way", () => {
     // A lane one hex wide, rock on either side of it, with two friends standing in the middle of it.
     let state = board(on([...run(3, 11, 5), ...run(3, 11, 7)], { biome: "rock" }));
-    hero(state, "ann", "qa_paladin", at(5, 6));
-    hero(state, "bo", "qa_paladin", at(7, 6));
-    hero(state, "cy", "qa_paladin", at(7, 6));
+    hero(state, "ann", "paladin", at(5, 6));
+    hero(state, "bo", "paladin", at(7, 6));
+    hero(state, "cy", "paladin", at(7, 6));
     expect(fails(state, { type: "move", by: "ann", unit: "ann", to: at(7, 6) })).toMatch(/standing there/);
     const events: ZoneEvent[] = [];
     state = must(state, { type: "move", by: "ann", unit: "ann", to: at(9, 6) }, events);
@@ -335,7 +337,7 @@ describe("a hex is one side's or the other's", () => {
     for (const biome of ["rock", "water"] as const) {
       // Ann on one side of the wall (or the water), a bandit standing in the only way through it.
       const state = board(gap(biome));
-      const ann = hero(state, "ann", "qa_paladin", at(4, 6));
+      const ann = hero(state, "ann", "paladin", at(4, 6));
       const foe = enemy(state, "bandit", at(7, 6));
       const beyond = (reach: Map<string, unknown>) => [...reach.keys()].some((key) => col({ q: Number(key.split(",")[0]), r: Number(key.split(",")[1]) }) > 7);
       expect(beyond(zoneReach(state, ann, 400)), biome).toBe(false);
@@ -350,7 +352,7 @@ describe("a hex is one side's or the other's", () => {
       expect(beyond(zoneReach(state, ann, 400)), biome).toBe(true);
       // The other way about: a hero in the gap shuts it to the enemy, and still does lying there down.
       const held = board(gap(biome));
-      const bo = hero(held, "bo", "qa_paladin", at(7, 6));
+      const bo = hero(held, "bo", "paladin", at(7, 6));
       const wolf = enemy(held, "wolf", at(10, 6));
       const near = (reach: Map<string, unknown>) => [...reach.keys()].some((key) => col({ q: Number(key.split(",")[0]), r: Number(key.split(",")[1]) }) < 7);
       expect(near(zoneReach(held, wolf, 400)), biome).toBe(false);
@@ -369,8 +371,8 @@ describe("a hex is one side's or the other's", () => {
       // Ann stands in the only way through, Bo well behind her; five bandits on the far side.
       let state = board(gap(biome, wide));
       state.aiOff = false;
-      hero(state, "ann", "qa_paladin", at(7, 6));
-      hero(state, "bo", "qa_paladin", at(3, 6));
+      hero(state, "ann", "paladin", at(7, 6));
+      hero(state, "bo", "paladin", at(3, 6));
       for (const id of ["ann", "bo"]) Object.assign(unit(state, id), { hp: 5000, maxHp: 5000 });
       const band = [at(12, 5), at(12, 6), at(12, 7), at(13, 5), at(13, 6)].map((p) => enemy(state, "bandit", p, "g1", 200).id);
       const events: ZoneEvent[] = [];
@@ -392,7 +394,7 @@ describe("a hex is one side's or the other's", () => {
       let n = 1;
       for (const e of events) {
         if (e.t === "round") n = e.n;
-        else if (e.t === "used" && band.includes(e.id) && e.what === "attack") blows[n] = (blows[n] ?? 0) + 1;
+        else if (e.t === "used" && band.includes(e.id) && !!ENEMY_ABILITIES[e.what]) blows[n] = (blows[n] ?? 0) + 1;
       }
       for (let round = 4; round <= 9; round++) expect(blows[round] ?? 0, `${biome}, round ${round}`).toBeGreaterThanOrEqual(1);
       expect(unit(state, "ann").hp, biome).toBeLessThan(5000);
@@ -408,8 +410,8 @@ describe("a hex is one side's or the other's", () => {
     // Ann has fallen in the doorway; Bo stands well back from it. Three bandits on the far side.
     let state = board(gap("rock"));
     state.aiOff = false;
-    hero(state, "ann", "qa_paladin", at(7, 6));
-    Object.assign(hero(state, "bo", "qa_paladin", at(4, 6)), { hp: 40, maxHp: 40 });
+    hero(state, "ann", "paladin", at(7, 6));
+    Object.assign(hero(state, "bo", "paladin", at(4, 6)), { hp: 40, maxHp: 40 });
     const band = [at(9, 6), at(10, 6), at(10, 5)].map((p) => enemy(state, "bandit", p, "g1", 200).id);
     const events: ZoneEvent[] = [];
     state = must(state, { type: "dev", by: "ann", dev: { op: "start_fight" } }, events);
@@ -432,9 +434,9 @@ describe("a hex is one side's or the other's", () => {
   it("is shuffled off by a walker who is stopped on one that is full", () => {
     // Bo and Cy stand together on the straight way; a wolf further along it notices Ann the moment she steps onto their hex.
     let state = board();
-    hero(state, "ann", "qa_paladin", at(2, 6));
-    hero(state, "bo", "qa_paladin", at(4, 6));
-    hero(state, "cy", "qa_paladin", at(4, 6));
+    hero(state, "ann", "paladin", at(2, 6));
+    hero(state, "bo", "paladin", at(4, 6));
+    hero(state, "cy", "paladin", at(4, 6));
     const wolf = enemy(state, "wolf", at(4 + ALERT_RANGE, 6));
     expect(hexDistance(wolf.pos, at(3, 6))).toBeGreaterThan(ALERT_RANGE);
     expect(hexDistance(wolf.pos, at(4, 6))).toBe(ALERT_RANGE);
@@ -453,7 +455,7 @@ describe("a hex is one side's or the other's", () => {
 
   it("draws a blow only by leaving a reach: round an enemy from one hex beside it to another, nothing; away from it, the blow", () => {
     const beside = board();
-    hero(beside, "ann", "qa_paladin", at(5, 6));
+    hero(beside, "ann", "paladin", at(5, 6));
     const foe = enemy(beside, "bandit", at(6, 6));
     const round: ZoneEvent[] = [];
     expect(leavesReach(beside, foe, unit(beside, "ann"), at(5, 6), at(5, 5))).toBe(false);
@@ -470,18 +472,35 @@ describe("a hex is one side's or the other's", () => {
     expect(got(quiet, "reaction")).toEqual([]);
     // Friends sharing a hex are in each other's reach, and nobody strikes at a friend for leaving it.
     const pair = board();
-    hero(pair, "ann", "qa_paladin", at(5, 6));
-    hero(pair, "bo", "qa_paladin", at(5, 6));
+    hero(pair, "ann", "paladin", at(5, 6));
+    hero(pair, "bo", "paladin", at(5, 6));
     enemy(pair, "dummy", at(12, 2));
     const off: ZoneEvent[] = [];
     must(fight(pair), { type: "move", by: "ann", unit: "ann", to: at(3, 6) }, off);
     expect(got(off, "reaction")).toEqual([]);
   });
 
+  it("is foretold by strikesAsLeaving, which the move preview reads: an enemy with no blow by hand ready draws none", () => {
+    const beside = board();
+    hero(beside, "ann", "paladin", at(5, 6));
+    const foe = enemy(beside, "bandit", at(6, 6));
+    const ready = fight(beside);
+    expect(slipsAway(unit(ready, "ann"), ready.encounter!.budgets.ann)).toBe(false);
+    expect(strikesAsLeaving(ready, unit(ready, foe.id), unit(ready, "ann"), at(5, 6), at(4, 6))).toBe(true);
+    // Every blow by hand it has is waiting: it lets her go, and the preview says so.
+    const waiting = fight(beside);
+    const bandit = unit(waiting, foe.id);
+    for (const s of enemyStrikes(bandit.kind, 1)) if (s.range === 1) bandit.cooldowns[s.id] = 3;
+    expect(strikesAsLeaving(waiting, bandit, unit(waiting, "ann"), at(5, 6), at(4, 6))).toBe(false);
+    const away: ZoneEvent[] = [];
+    must(waiting, { type: "move", by: "ann", unit: "ann", to: at(3, 6) }, away);
+    expect(got(away, "reaction")).toEqual([]);
+  });
+
   it("is within reach of itself only for a friend: a helping hand reaches whoever shares it, and no swing or blast takes in the user's own hex", () => {
     let state = board();
-    const ann = hero(state, "ann", "qa_paladin", at(5, 6), ["bash", "cleave"]);
-    hero(state, "bo", "frontend_bard", at(5, 6), ["bellows_blast"]);
+    const ann = hero(state, "ann", "paladin", at(5, 6), ["bash", "cleave"]);
+    hero(state, "bo", "bard", at(5, 6), ["bellows_blast"]);
     const foe = enemy(state, "bandit", at(6, 6), "g1", 200);
     state = fight(state);
     // A blow by hand reaches the hex beside, where an enemy is; the same hex is in reach too, but only a friend is ever on it.
@@ -524,21 +543,22 @@ describe("a hex is one side's or the other's", () => {
     for (const d of HEX_DIRS) expect(shoveDest({ q: here.q - d.q, r: here.r - d.r }, here)).toEqual({ q: here.q + d.q, r: here.r + d.r });
     // Ann shoves a bandit that has Bo right behind it: there is no going there, so it takes the knock and falls flat, as against a wall.
     let pinned = board();
-    hero(pinned, "ann", "qa_paladin", at(5, 6));
-    hero(pinned, "bo", "qa_paladin", at(7, 6));
+    hero(pinned, "ann", "paladin", at(5, 6));
+    hero(pinned, "bo", "paladin", at(7, 6));
     const foe = enemy(pinned, "bandit", at(6, 6), "g1", 80);
     pinned = fight(pinned);
     expect(shiftInto(pinned, at(6, 6), at(7, 6), unit(pinned, foe.id))).toBeNull();
     const knocked = seek(pinned, shove(foe.id), (o) => won(o.events));
     expect(knocked.events).toContainEqual({ t: "shoved", id: "ann", target: foe.id, from: at(6, 6), to: null });
     const hit = got(knocked.events, "hit").find((e) => e.what === "shove")!;
-    expect(hit.dice).toMatchObject({ d: 4, plus: 0 });
+    // A knock, 5% more for each point of Ann's Strength.
+    expect(hit.dice).toMatchObject({ ...rangeFor(forceDamage(pinned, KNOCK_DAMAGE, "ann")), plus: 0 });
     expect(unit(knocked.state, foe.id)).toMatchObject({ pos: at(6, 6), hp: 80 - hit.dice!.total });
     expect(has(knocked.state, foe.id, "prone")).toBe(true);
     apart(knocked.state);
     // With one of its own behind it instead, there is room: it is shoved onto that hex, and the two of them stand there.
     let backed = board();
-    hero(backed, "ann", "qa_paladin", at(5, 6));
+    hero(backed, "ann", "paladin", at(5, 6));
     const front = enemy(backed, "bandit", at(6, 6), "g1", 80);
     const behind = enemy(backed, "dummy", at(7, 6));
     backed = fight(backed);
@@ -549,7 +569,7 @@ describe("a hex is one side's or the other's", () => {
     expect(has(sent.state, front.id, "prone")).toBe(false);
     // And the enemy's shove is stopped the same way by one of its own standing behind the hero.
     let hemmed = board();
-    hero(hemmed, "ann", "qa_paladin", at(5, 6));
+    hero(hemmed, "ann", "paladin", at(5, 6));
     const shover = enemy(hemmed, "bandit", at(6, 6));
     enemy(hemmed, "dummy", at(4, 6));
     hemmed = fight(hemmed);
@@ -567,7 +587,7 @@ describe("cliffs and ladders", () => {
 
   it("cost a step for level ground, one more to climb a level, and are not walked at all where the step is two levels or more", () => {
     const state = board(both(mesa(), on([at(3, 6)], { elev: 1 })));
-    const ann = hero(state, "ann", "qa_paladin", at(2, 6));
+    const ann = hero(state, "ann", "paladin", at(2, 6));
     expect(stepCost(state, ann, at(1, 6), at(2, 6)).cost).toBe(1);
     expect(stepCost(state, ann, at(2, 6), at(3, 6)).cost).toBe(2);
     expect(stepCost(state, ann, at(3, 6), at(4, 6)).cost).toBe(1);
@@ -580,7 +600,7 @@ describe("cliffs and ladders", () => {
 
   it("are crossed on foot by a ladder: a step and one more for each level up it, two steps down it", () => {
     let state = board(both(mesa(), on([at(11, 6)], { elev: 0 }), ladder(at(11, 6), at(10, 6))));
-    const ann = hero(state, "ann", "qa_paladin", at(5, 6));
+    const ann = hero(state, "ann", "paladin", at(5, 6));
     expect(ladderBetween(state.map, at(7, 6), at(8, 6))).toBe(true);
     expect(ladderBetween(state.map, at(8, 6), at(7, 6))).toBe(true);
     // It joins the two hexes it stands between, and no others.
@@ -598,8 +618,8 @@ describe("cliffs and ladders", () => {
     expect(elevOf(state.map, unit(state, "ann").pos)).toBe(2);
     // With no ladder there is no walking up it, or down off it, at all.
     const bare = board(mesa(false));
-    hero(bare, "ann", "qa_paladin", at(5, 6));
-    hero(bare, "bo", "qa_paladin", at(9, 6));
+    hero(bare, "ann", "paladin", at(5, 6));
+    hero(bare, "bo", "paladin", at(9, 6));
     expect(fails(bare, { type: "move", by: "ann", unit: "ann", to: at(9, 6) })).toMatch(/cannot get there/);
     expect(fails(bare, { type: "move", by: "bo", unit: "bo", to: at(5, 6) })).toMatch(/cannot get there/);
     expect([...zoneReach(bare, unit(bare, "bo"), 500).keys()].sort()).toEqual(top.map(posKey).sort());
@@ -607,7 +627,7 @@ describe("cliffs and ladders", () => {
 
   it("in a fight a ladder is paid for out of the turn's movement like any ground", () => {
     let state = board(mesa());
-    hero(state, "ann", "qa_paladin", at(6, 6));
+    hero(state, "ann", "paladin", at(6, 6));
     enemy(state, "dummy", at(6, 9));
     state = fight(state);
     const left = moveLeft(state.encounter!.budgets.ann);
@@ -635,8 +655,8 @@ describe("cliffs and ladders", () => {
 
   it("so nothing done by hand crosses a cliff: no blow, no swing, no shove, no helping hand, and no blow drawn by walking away", () => {
     let state = board(mesa());
-    hero(state, "ann", "qa_paladin", at(7, 5), ["bash", "cleave"]);
-    hero(state, "bo", "qa_paladin", at(8, 5));
+    hero(state, "ann", "paladin", at(7, 5), ["bash", "cleave"]);
+    hero(state, "bo", "paladin", at(8, 5));
     const above = enemy(state, "bandit", at(8, 5));
     state = fight(state);
     const ann = unit(state, "ann");
@@ -667,8 +687,8 @@ describe("cliffs and ladders", () => {
 
   it("but a fight goes on up and down a ladder: the one at the top strikes at +2, the one at the foot at -2, and leaving it draws the blow", () => {
     let state = board(mesa());
-    hero(state, "ann", "qa_paladin", at(7, 6));
-    hero(state, "bo", "qa_paladin", at(8, 5));
+    hero(state, "ann", "paladin", at(7, 6));
+    hero(state, "bo", "paladin", at(8, 5));
     const foe = enemy(state, "bandit", at(8, 6), "g1", 200);
     state = fight(state);
     const [ann, bandit, bo] = [unit(state, "ann"), unit(state, foe.id), unit(state, "bo")];
@@ -685,7 +705,7 @@ describe("cliffs and ladders", () => {
     const events: ZoneEvent[] = [];
     must(state, { type: "use", by: "ann", unit: "ann", ability: "bash", target: foe.id }, events);
     const roll = events.flatMap((e) => (e.t === "roll" && e.roll.kind === "attack" ? [e.roll] : []))[0];
-    expect(roll.bonus).toBe(proficiency(1) + mod(ann.stats!.str) - 2);
+    expect(roll.bonus).toBe(HERO_ROLLS.toHit - 2);
     // Stepping back from the foot of the ladder takes her out of its reach: it strikes.
     const away: ZoneEvent[] = [];
     must(state, { type: "move", by: "ann", unit: "ann", to: at(6, 6) }, away);
@@ -707,36 +727,28 @@ describe("high ground", () => {
     expect(sees(board(both(on([at(5, 6)], { elev: 3 }), on([at(3, 6)], { elev: 2 }))).map, at(3, 6), at(7, 6))).toBe(false);
     expect(sees(board().map, at(3, 6), at(7, 6))).toBe(true);
     // So no shot is had across it.
-    hero(ridge, "ann", "refactor_rogue", at(3, 6), ["bow_shot"]);
+    hero(ridge, "ann", "rogue", at(3, 6), ["bow_shot"]);
     const foe = enemy(ridge, "dummy", at(7, 6));
     expect(checkAbility(ridge, unit(ridge, "ann"), "bow_shot", { target: foe.id })).toMatch(/no clear line/);
   });
 
-  it("lets a shot or a spell reach a hex further for each level it looks down, two at the most, and no further for looking up", () => {
+  it("lets a shot or a spell reach no further from above, but land better for it", () => {
     const range = tacticOf("bow_shot").range;
-    const map = board(both(on([at(1, 6)], { elev: 1 }), on([at(1, 7)], { elev: 2 }), on([at(1, 8)], { elev: MAX_ELEV }))).map;
-    expect(reachFrom(map, at(1, 5), at(9, 5), range)).toBe(range);
-    expect(reachFrom(map, at(1, 6), at(9, 5), range)).toBe(range + 1);
-    expect(reachFrom(map, at(1, 7), at(9, 5), range)).toBe(range + 2);
-    expect(reachFrom(map, at(1, 8), at(9, 5), range)).toBe(range + HIGH_REACH);
-    expect(reachFrom(map, at(9, 5), at(1, 8), range)).toBe(range);
-    // An archer three levels up a tower reaches two hexes past her bow's range; from the ground she does not.
+    // An archer three levels up a tower reaches as far as her bow does, and no further.
     const tower = board(on([at(1, 6)], { elev: 3 }));
-    const ann = hero(tower, "ann", "refactor_rogue", at(1, 6), ["bow_shot"]);
-    const far = enemy(tower, "dummy", at(1 + range + HIGH_REACH, 6));
-    const further = enemy(tower, "dummy", at(2 + range + HIGH_REACH, 6));
+    const ann = hero(tower, "ann", "rogue", at(1, 6), ["bow_shot"]);
+    const far = enemy(tower, "dummy", at(1 + range, 6));
+    const further = enemy(tower, "dummy", at(2 + range, 6));
     expect(checkAbility(tower, ann, "bow_shot", { target: far.id })).toBeNull();
     expect(checkAbility(tower, ann, "bow_shot", { target: further.id })).toMatch(/Out of range/);
-    expect(checkAbility(tower, { ...ann, pos: at(1, 7) }, "bow_shot", { target: unit(tower, far.id).id })).toMatch(/Out of range/);
-    // And lands better for it: +2 from above, -2 shooting up.
+    // But lands better for it: +2 from above, -2 shooting up.
     expect(attackContext(tower, ann, unit(tower, far.id), { melee: false }).notes).toContain("+2 high ground");
     expect(attackContext(tower, { ...ann, pos: at(5, 6) }, { ...unit(tower, far.id), pos: at(1, 6) }, { melee: false }).notes).toContain("-2 shooting uphill");
     // The enemy's archers reckon it the same way.
     const volley = enemyStrikes("archer", 1).find((s) => s.range > 1)!;
     const archer = enemy(tower, "archer", at(1, 6), "g2");
-    const mark = { ...ann, pos: at(1 + volley.range + HIGH_REACH, 6) };
-    expect(strikeReaches(tower, archer, at(1, 6), volley, mark)).toBe(true);
-    expect(strikeReaches(tower, archer, at(1, 7), volley, mark)).toBe(false);
+    expect(strikeReaches(tower, archer, at(1, 6), volley, { ...ann, pos: at(1 + volley.range, 6) })).toBe(true);
+    expect(strikeReaches(tower, archer, at(1, 6), volley, { ...ann, pos: at(2 + volley.range, 6) })).toBe(false);
   });
 });
 
@@ -745,7 +757,7 @@ describe("a jump", () => {
   /** Ann on a hex `from` levels up, with a hex `to` levels up beside her. */
   const ledge = (from: number, to: number) => {
     const state = board(both(on([at(5, 6)], { elev: from }), on([at(6, 6)], { elev: to })));
-    hero(state, "ann", "qa_paladin", at(5, 6));
+    hero(state, "ann", "paladin", at(5, 6));
     return state;
   };
 
@@ -773,8 +785,7 @@ describe("a jump", () => {
       const hit = got(events, "hit").find((e) => e.what === "fall")!;
       // Her own leap: nobody did it to her.
       expect(hit).toMatchObject({ actor: null, target: "ann", crit: false });
-      expect(hit.dice).toMatchObject({ d: 4, plus: 0 });
-      expect(hit.dice!.faces).toHaveLength(levels - JUMP_DOWN);
+      expect(hit.dice).toMatchObject({ ...rangeFor(2.5 * (levels - JUMP_DOWN)), plus: 0 });
       checkDice(hit.dice!, `${levels} levels`);
       expect(hit.amount).toBe(hit.dice!.total);
       expect(unit(state, "ann").hp).toBe(unit(state, "ann").maxHp - hit.amount);
@@ -800,7 +811,7 @@ describe("a jump", () => {
 
 describe("knocked toward a drop", () => {
   /** Ann beside a bandit on high ground, with a drop of `levels` right behind it. In a fight, on her turn. */
-  function atTheEdge(levels: number, kind = "bandit", classId = "qa_paladin") {
+  function atTheEdge(levels: number, kind = "bandit", classId = "paladin") {
     let state = board(on(run(3, 6), { elev: levels }));
     hero(state, "ann", classId, at(5, 6));
     const foe = enemy(state, kind, at(6, 6), "g1", 80);
@@ -812,7 +823,7 @@ describe("knocked toward a drop", () => {
   it("a shove is an attack that does no harm: a blow with Strength against the target's Defence, and on a hit it pushes a hex", () => {
     const { state, foe } = atTheEdge(1);
     const ann = unit(state, "ann");
-    expect(shoveBonus(state, ann)).toBe(proficiency(1) + mod(ann.stats!.str));
+    expect(shoveBonus(state, ann)).toBe(HERO_ROLLS.toHit);
     const hit = seek(state, shove(foe), (o) => won(o.events));
     const [roll] = rolls(hit.events, "Shove");
     expect(roll).toMatchObject({ kind: "attack", id: "ann", target: foe, bonus: shoveBonus(state, ann), vs: defenceOf(unit(state, foe), state) });
@@ -835,7 +846,7 @@ describe("knocked toward a drop", () => {
     // Won: the save, against 10, her Strength and half her practice.
     const any = seek(state, shove(foe), (o) => won(o.events));
     const [save] = rolls(any.events, "Catch the edge");
-    expect(save).toMatchObject({ kind: "save", id: foe, vs: 10 + mod(ann.stats!.str) + Math.floor(proficiency(1) / 2), adv: 0 });
+    expect(save).toMatchObject({ kind: "save", id: foe, vs: HERO_ROLLS.saveDc, adv: 0 });
     expect(save.vs).toBe(edgeDc(ann));
     expect(state.encounter!.budgets.ann.ap - any.state.encounter!.budgets.ann.ap).toBe(COMMON_ACTIONS.shove.cost);
   });
@@ -857,8 +868,8 @@ describe("knocked toward a drop", () => {
       expect(over.events).toContainEqual({ t: "fell", id: foe, levels });
       const hit = got(over.events, "hit").find((e) => e.what === "fall")!;
       expect(hit).toMatchObject({ actor: "ann", target: foe });
-      expect(hit.dice).toMatchObject({ d: 4, plus: 0 });
-      expect(hit.dice!.faces).toHaveLength(levels - 1);
+      // A fall's damage for each level past the first, 5% more for each point of the shover's Strength.
+      expect(hit.dice).toMatchObject({ ...rangeFor(forceDamage(state, FALL_DAMAGE * (levels - 1), "ann")), plus: 0 });
       checkDice(hit.dice!, `${levels} levels`);
       expect(unit(over.state, foe)).toMatchObject({ pos: at(7, 6), hp: 80 - hit.dice!.total });
       expect(has(over.state, foe, "prone")).toBe(true);
@@ -877,8 +888,8 @@ describe("knocked toward a drop", () => {
   });
 
   it("a boss catches at the edge with advantage, and anyone lying flat with disadvantage", () => {
-    const boss = atTheEdge(2, "alpha");
-    expect(ENEMIES.alpha.boss).toBe(true);
+    const boss = atTheEdge(2, "pack_leader");
+    expect(ENEMIES.pack_leader.boss).toBe(true);
     const tried = seek(boss.state, shove(boss.foe), (o) => won(o.events));
     expect(rolls(tried.events, "Catch the edge")[0]).toMatchObject({ adv: 1 });
     expect(rolls(tried.events, "Catch the edge")[0].d20).toHaveLength(2);
@@ -892,10 +903,10 @@ describe("knocked toward a drop", () => {
     const blocked: [string, ZoneState, string][] = [];
     const make = (why: string, edit: Edit, crowd: "own" | "other" | null = null) => {
       let state = board(edit);
-      hero(state, "ann", "qa_paladin", at(5, 6));
+      hero(state, "ann", "paladin", at(5, 6));
       const foe = enemy(state, "bandit", at(6, 6), "g1", 80);
       if (crowd === "own") for (let i = 0; i < HEX_ROOM; i++) enemy(state, "dummy", at(7, 6));
-      if (crowd === "other") hero(state, "bo", "qa_paladin", at(7, 6));
+      if (crowd === "other") hero(state, "bo", "paladin", at(7, 6));
       state = fight(state);
       blocked.push([why, state, foe.id]);
     };
@@ -910,8 +921,7 @@ describe("knocked toward a drop", () => {
       expect(events, why).toContainEqual({ t: "shoved", id: "ann", target: foe, from: at(6, 6), to: null });
       expect(rolls(events, "Catch the edge"), why).toEqual([]);
       const hit = got(events, "hit").find((e) => e.what === "shove")!;
-      expect(hit.dice, why).toMatchObject({ d: 4, plus: 0 });
-      expect(hit.dice!.faces, why).toHaveLength(1);
+      expect(hit.dice, why).toMatchObject({ ...rangeFor(2.5 + Math.floor(unit(state, "ann").stats!.str / 5)), plus: 0 });
       expect(unit(after, foe), why).toMatchObject({ pos: at(6, 6), hp: 80 - hit.dice!.total });
       expect(has(after, foe, "prone"), why).toBe(true);
     }
@@ -923,7 +933,7 @@ describe("knocked into a pit", () => {
   function atThePit(what: "water" | "lava" | "void", kind = "bandit") {
     const pit = at(7, 6);
     let state = what === "void" ? board(() => {}, [pit]) : board(on([pit], { biome: "water", ...(what === "lava" ? { clime: "ash" as const } : {}) }));
-    hero(state, "ann", "qa_paladin", at(5, 6));
+    hero(state, "ann", "paladin", at(5, 6));
     const foe = enemy(state, kind, at(6, 6));
     const other = enemy(state, "bandit", at(12, 2));
     state = fight(state);
@@ -1032,29 +1042,29 @@ describe("abilities that move someone", () => {
 
   it("Overwhelm: driven to an edge, it catches it or goes over, and either way the drive ends there with no stun", () => {
     // High ground as far as at(7, 6), and a drop of two beyond.
-    const { state, foe } = versus("sre_warden", "overwhelm", at(5, 6), at(6, 6), on(run(3, 7), { elev: 2 }));
+    const { state, foe } = versus("warden", "overwhelm", at(5, 6), at(6, 6), on(run(3, 7), { elev: 2 }));
     const over = seek(state, use("overwhelm", { target: foe }), wentOver);
-    expect(over.events).toContainEqual({ t: "shoved", id: "ann", target: foe, from: at(6, 6), to: at(7, 6) });
-    expect(over.events).toContainEqual({ t: "shoved", id: "ann", target: foe, from: at(7, 6), to: at(8, 6) });
+    // One slide, the edge save on the way; the fall ends it.
+    expect(got(over.events, "shoved")).toEqual([{ t: "shoved", id: "ann", target: foe, from: at(6, 6), to: at(8, 6), path: [at(7, 6), at(8, 6)] }]);
     expect(over.events).toContainEqual({ t: "fell", id: foe, levels: 2 });
     expect(unit(over.state, foe).pos).toEqual(at(8, 6));
     expect(has(over.state, foe, "prone")).toBe(true);
     expect(has(over.state, foe, "stunned")).toBe(false);
     const held = seek(state, use("overwhelm", { target: foe }), (o) => caught(o.events));
-    expect(held.events).toContainEqual({ t: "held", id: foe, at: at(8, 6) });
+    expect(held.events).toContainEqual({ t: "held", id: foe, at: at(8, 6), along: { target: foe, at: 0 } });
     expect(unit(held.state, foe).pos).toEqual(at(7, 6));
     expect(has(held.state, foe, "stunned")).toBe(false);
     // With the edge right behind it, it is the first hex of the drive that goes over.
-    const brink = versus("sre_warden", "overwhelm", at(6, 6), at(7, 6), on(run(3, 7), { elev: 2 }));
+    const brink = versus("warden", "overwhelm", at(6, 6), at(7, 6), on(run(3, 7), { elev: 2 }));
     const first = seek(brink.state, use("overwhelm", { target: brink.foe }), wentOver);
     expect(got(first.events, "shoved")).toHaveLength(1);
     expect(unit(first.state, brink.foe).pos).toEqual(at(8, 6));
   });
 
   it("Overwhelm: driven into water, it is lost", () => {
-    const { state, foe } = versus("sre_warden", "overwhelm", at(5, 6), at(6, 6), on([at(8, 6)], { biome: "water" }));
+    const { state, foe } = versus("warden", "overwhelm", at(5, 6), at(6, 6), on([at(8, 6)], { biome: "water" }));
     const sunk = seek(state, use("overwhelm", { target: foe }), wentOver);
-    expect(sunk.events).toContainEqual({ t: "sunk", id: foe, by: "ann", from: at(7, 6), into: at(8, 6), pit: "water" });
+    expect(sunk.events).toContainEqual({ t: "sunk", id: foe, by: "ann", from: at(7, 6), into: at(8, 6), pit: "water", along: { target: foe, at: 0 } });
     // The only enemy there was: the fight is won, and there is no body.
     expect(sunk.state.encounter).toBeNull();
     expect(sunk.state.units.some((u) => u.id === foe)).toBe(false);
@@ -1063,59 +1073,54 @@ describe("abilities that move someone", () => {
 
   it("Tidal Wave: sweeps whoever fails to brace along the line as far as it is level, and then over the edge it runs off", () => {
     // The wave runs from at(4, 6) to at(8, 6); the high ground ends at at(6, 6).
-    const { state, foe } = versus("devops_mage", "tidal_wave", at(3, 6), at(5, 6), on(run(1, 6), { elev: 2 }));
+    const { state, foe } = versus("mage", "tidal_wave", at(3, 6), at(5, 6), on(run(1, 6), { elev: 2 }));
     const swept = (o: Outcome) => rolls(o.events, "Tidal Wave").some((r) => !r.ok);
     const over = seek(state, use("tidal_wave", { at: at(4, 6) }), (o) => swept(o) && wentOver(o));
-    expect(got(over.events, "shoved")).toEqual([
-      { t: "shoved", id: "ann", target: foe, from: at(5, 6), to: at(6, 6) },
-      { t: "shoved", id: "ann", target: foe, from: at(6, 6), to: at(7, 6) },
-    ]);
+    expect(got(over.events, "shoved")).toEqual([{ t: "shoved", id: "ann", target: foe, from: at(5, 6), to: at(7, 6), path: [at(6, 6), at(7, 6)] }]);
     expect(over.events).toContainEqual({ t: "fell", id: foe, levels: 2 });
     expect(unit(over.state, foe).pos).toEqual(at(7, 6));
     expect(has(over.state, foe, "prone")).toBe(true);
     // Caught at the edge, it is left standing on the last of the high ground.
     const held = seek(state, use("tidal_wave", { at: at(4, 6) }), (o) => swept(o) && caught(o.events));
     expect(unit(held.state, foe).pos).toEqual(at(6, 6));
-    // Braced against the wave itself, it does not move at all, and takes half.
-    const braced = seek(state, use("tidal_wave", { at: at(4, 6) }), (o) => !swept(o));
+    // Braced against the wave itself, it does not move at all, and takes a weak hit.
+    const braced = seek(state, use("tidal_wave", { at: at(4, 6) }), (o) => !swept(o) && got(o.events, "hit").length > 0);
     expect(unit(braced.state, foe).pos).toEqual(at(5, 6));
-    expect(got(braced.events, "hit")[0].dice).toMatchObject({ halved: true });
+    expect(got(braced.events, "hit")[0].dice).toMatchObject({ weak: "save" });
     expect(rolls(braced.events, "Catch the edge")).toEqual([]);
   });
 
   it("Tidal Wave: a line that ends at the water's edge, or runs out over the edge of the land, carries them in", () => {
     const swept = (o: Outcome) => rolls(o.events, "Tidal Wave").some((r) => !r.ok);
     // Water just past the far end of the line.
-    const shore = versus("devops_mage", "tidal_wave", at(3, 6), at(5, 6), on([at(9, 6)], { biome: "water" }));
+    const shore = versus("mage", "tidal_wave", at(3, 6), at(5, 6), on([at(9, 6)], { biome: "water" }));
     const drowned = seek(shore.state, use("tidal_wave", { at: at(4, 6) }), (o) => swept(o) && wentOver(o));
-    expect(drowned.events).toContainEqual({ t: "shoved", id: "ann", target: shore.foe, from: at(5, 6), to: at(8, 6) });
-    expect(drowned.events).toContainEqual({ t: "sunk", id: shore.foe, by: "ann", from: at(8, 6), into: at(9, 6), pit: "water" });
+    expect(drowned.events).toContainEqual({ t: "shoved", id: "ann", target: shore.foe, from: at(5, 6), to: at(8, 6), path: [at(6, 6), at(7, 6), at(8, 6)] });
+    expect(drowned.events).toContainEqual({ t: "sunk", id: shore.foe, by: "ann", from: at(8, 6), into: at(9, 6), pit: "water", along: { target: shore.foe, at: 2 } });
     // No ground at all two hexes on: the land ends in the middle of the line.
-    const brink = versus("devops_mage", "tidal_wave", at(3, 6), at(5, 6), () => {}, [at(7, 6), at(8, 6)]);
+    const brink = versus("mage", "tidal_wave", at(3, 6), at(5, 6), () => {}, [at(7, 6), at(8, 6)]);
     const gone = seek(brink.state, use("tidal_wave", { at: at(4, 6) }), (o) => swept(o) && wentOver(o));
-    expect(gone.events).toContainEqual({ t: "sunk", id: brink.foe, by: "ann", from: at(6, 6), into: at(7, 6), pit: "void" });
+    expect(gone.events).toContainEqual({ t: "sunk", id: brink.foe, by: "ann", from: at(6, 6), into: at(7, 6), pit: "void", along: { target: brink.foe, at: 0 } });
     // The water the wave leaves lies on the land only.
     expect(Object.keys(gone.state.surfaces).sort()).toEqual([at(4, 6), at(5, 6), at(6, 6)].map(posKey).sort());
   });
 
   it("Throw Pike: dragged off a height toward the thrower, it falls; dragged into water, it is lost", () => {
     // The bandit stands two hexes back on a ledge; the Warden is on the ground below it.
-    const high = versus("sre_warden", "throw_pike", at(5, 6), at(8, 6), on(run(7, 9), { elev: 2 }));
+    const high = versus("warden", "throw_pike", at(5, 6), at(8, 6), on(run(7, 9), { elev: 2 }));
     const hit = (o: Outcome) => o.events.some((e) => e.t === "roll" && e.roll.kind === "attack" && e.roll.ok);
     const fell = seek(high.state, use("throw_pike", { target: high.foe }), (o) => hit(o) && wentOver(o));
-    expect(got(fell.events, "shoved")).toEqual([
-      { t: "shoved", id: "ann", target: high.foe, from: at(8, 6), to: at(7, 6), pulled: 1 },
-      { t: "shoved", id: "ann", target: high.foe, from: at(7, 6), to: at(6, 6), pulled: 2 },
-    ]);
+    // One haul: its edge save comes on the way, at the first hex, and does not break the slide.
+    expect(got(fell.events, "shoved")).toEqual([{ t: "shoved", id: "ann", target: high.foe, from: at(8, 6), to: at(6, 6), path: [at(7, 6), at(6, 6)], pulled: true }]);
     expect(fell.events).toContainEqual({ t: "fell", id: high.foe, levels: 2 });
     expect(unit(fell.state, high.foe).pos).toEqual(at(6, 6));
     expect(has(fell.state, high.foe, "prone")).toBe(true);
     const held = seek(high.state, use("throw_pike", { target: high.foe }), (o) => hit(o) && caught(o.events));
     expect(unit(held.state, high.foe).pos).toEqual(at(7, 6));
     // A pool between them.
-    const pool = versus("sre_warden", "throw_pike", at(5, 6), at(8, 6), on([at(6, 6)], { biome: "water" }));
+    const pool = versus("warden", "throw_pike", at(5, 6), at(8, 6), on([at(6, 6)], { biome: "water" }));
     const sunk = seek(pool.state, use("throw_pike", { target: pool.foe }), (o) => hit(o) && wentOver(o));
-    expect(sunk.events).toContainEqual({ t: "sunk", id: pool.foe, by: "ann", from: at(7, 6), into: at(6, 6), pit: "water" });
+    expect(sunk.events).toContainEqual({ t: "sunk", id: pool.foe, by: "ann", from: at(7, 6), into: at(6, 6), pit: "water", along: { target: pool.foe, at: 0 } });
   });
 });
 
@@ -1125,7 +1130,7 @@ describe("a fight is heard", () => {
   /** Ann and a bandit beside her; a second band ALERT_RANGE off, and a third a hex beyond that from anyone. */
   function threeBands() {
     const state = board();
-    hero(state, "ann", "qa_paladin", at(2, 6));
+    hero(state, "ann", "paladin", at(2, 6));
     const first = enemy(state, "bandit", at(3, 6), "g1", 200);
     const near = [enemy(state, "bandit", at(2 + ALERT_RANGE, 6), "g2", 200), enemy(state, "bandit", at(2 + ALERT_RANGE, 7), "g2", 200)];
     const far = enemy(state, "bandit", at(2 + 2 * ALERT_RANGE + 1, 6), "g3", 200);
@@ -1186,7 +1191,7 @@ describe("a fight is heard", () => {
     for (let i = 0; i < 12 && state.encounter && state.encounter.round < 4; i++) state = must(state, { type: "timeout" }, events);
     for (const id of made.near) {
       expect(got(events, "moved").some((e) => e.id === id)).toBe(true);
-      expect(events.some((e) => e.t === "used" && e.id === id && e.what === "attack" && e.target === "ann")).toBe(true);
+      expect(events.some((e) => e.t === "used" && e.id === id && !!ENEMY_ABILITIES[e.what] && e.target === "ann")).toBe(true);
     }
   });
 });
@@ -1194,30 +1199,29 @@ describe("a fight is heard", () => {
 // ---------- the dice, as they are told ----------
 
 describe("dice told with a blow or a heal", () => {
-  it("keeps what each die showed: a critical hit rolls twice as many, and the flat part is added once", () => {
+  it("keeps the range, the number that came up and what was added: a critical hit multiplies the lot", () => {
     for (let seed = 1; seed <= 30; seed++) {
-      const plain = rollShown(makeRng(seed), { n: 2, d: 6, plus: 3 }, 2);
-      expect(plain).toEqual({ d: 6, faces: plain.faces, plus: 5, total: plain.faces[0] + plain.faces[1] + 5 });
-      expect(plain.faces).toHaveLength(2);
-      const crit = rollShown(makeRng(seed), { n: 2, d: 6, plus: 3 }, 2, true);
-      expect(crit.faces).toHaveLength(4);
-      expect(crit.crit).toBe(true);
-      // The same dice as far as they go: a critical hit is two more of them.
-      expect(crit.faces.slice(0, 2)).toEqual(plain.faces);
+      const plain = rollShown(makeRng(seed), { min: 9, max: 15 }, 2);
+      expect(plain).toEqual({ min: 9, max: 15, n: plain.n, plus: 2, total: plain.n + 2 });
+      const crit = rollShown(makeRng(seed), { min: 9, max: 15 }, 2, true);
+      // The same number comes up, and the whole of it with what was added is worth CRIT_BASE times as much.
+      expect(crit.n).toBe(plain.n);
+      expect(crit.crit).toBe(Math.round(plain.total * (CRIT_BASE - 1)));
+      expect(crit.total).toBe(plain.total + crit.crit!);
       checkDice(plain, `seed ${seed}`);
       checkDice(crit, `seed ${seed}`);
     }
     // What comes to less than nothing is nothing.
-    expect(rollShown(makeRng(1), { n: 1, d: 4, plus: -9 }).total).toBe(0);
+    expect(rollShown(makeRng(1), { min: 1, max: 4 }, -9).total).toBe(0);
   });
 
   it("is carried on every blow, blast and heal that was rolled, and adds up to what was dealt", () => {
-    const seen = { crit: 0, halved: 0, whole: 0, heal: 0, enemy: 0, blocked: 0 };
+    const seen = { crit: 0, saved: 0, weak: 0, whole: 0, heal: 0, enemy: 0, blocked: 0 };
     for (let seed = 1; seed <= 60; seed++) {
       // Ann and a bandit that hits back, toe to toe, for three rounds: a blow, a potion, a bomb at both their feet, more blows.
       let state = board();
       state.aiOff = false;
-      const ann = hero(state, "ann", "qa_paladin", at(5, 6), ["bash", "block"]);
+      const ann = hero(state, "ann", "paladin", at(5, 6), ["bash", "block"]);
       ann.hp = ann.maxHp = 400;
       ann.hp = 200;
       const foe = enemy(state, "bandit", at(6, 6), "g1", 400);
@@ -1239,6 +1243,11 @@ describe("dice told with a blow or a heal", () => {
         if (e.t === "heal" && e.dice) {
           checkDice(e.dice, where);
           expect(e.amount, where).toBeLessThanOrEqual(e.dice.total);
+        }
+        // A potion drunk is no roll: a third of her max HP, no more than she had to gain.
+        if (e.t === "heal" && e.what === "drink:healing") {
+          expect(e.dice, where).toBeUndefined();
+          expect(e.amount, where).toBeLessThanOrEqual(Math.floor((400 * POTION_DRINK_PCT) / 100));
           seen.heal++;
         }
         if (e.t !== "hit") continue;
@@ -1247,20 +1256,20 @@ describe("dice told with a blow or a heal", () => {
         const dice = e.dice!;
         checkDice(dice, where);
         expect(!!dice.crit, where).toBe(e.crit);
-        if (dice.crit) expect(dice.faces.length % 2, where).toBe(0);
-        // What it cost: the dice (half, saved against), never less than 1; a guard up or a shield takes its share of that.
-        const due = Math.max(1, dice.halved ? Math.floor(dice.total / 2) : dice.total);
+        // What it cost: the dice, never less than 1 unless it landed weakly; a guard up or a shield takes its share of that.
+        const due = Math.max(dice.weak ? 0 : 1, dice.total);
         const guarded = e.target === "ann" && e.amount + (e.blocked ?? 0) < due;
         if (guarded) expect(e.amount + (e.blocked ?? 0), where).toBe(Math.ceil(due / 2));
         else expect(e.amount + (e.blocked ?? 0), where).toBe(due);
         if (e.crit) seen.crit++;
-        if (dice.halved) seen.halved++;
+        if (dice.weak === "hit") seen.weak++;
+        if (dice.weak === "save") seen.saved++;
         else if (e.what === "throw:fire") seen.whole++;
         if (e.actor === foe.id) seen.enemy++;
         if (e.blocked) seen.blocked++;
       }
     }
-    // All of it came up: critical hits, saves made and failed against the bomb, a potion drunk, the bandit's blows, a shield spent.
+    // All of it came up: critical hits, weak hits, saves made and failed against the bomb, a potion drunk, the bandit's blows, a shield spent.
     for (const [what, n] of Object.entries(seen)) expect(n, what).toBeGreaterThan(0);
   });
 });
@@ -1284,13 +1293,15 @@ describe("the enemy uses the ground", () => {
   }
   /** What the enemy did, in order: its common actions and attacks by name. */
   // Its Shove is an attack, known by its name.
-  const did = (events: ZoneEvent[], id: string) => got(events, "used").filter((e) => e.id === id).map((e) => (e.name === "Shove" ? "shove" : e.what));
+  // A Shove, or any other ability of its own an attack ("attack"), or what else it did (a jump).
+  const doing = (e: { what: string; name: string }) => (e.name === "Shove" ? "shove" : ENEMY_ABILITIES[e.what] ? "attack" : e.what);
+  const did = (events: ZoneEvent[], id: string) => got(events, "used").filter((e) => e.id === id).map(doing);
 
   /** A Mage with a drop of `levels` behind her, and one enemy beside her on the high ground. AI on. */
   function backToTheDrop(kind: string, levels: number, pit = false) {
     const state = board(both(on(run(3, 7), { elev: levels }), pit ? on([at(8, 6)], { biome: "water" }) : () => {}));
     state.aiOff = false;
-    const ann = hero(state, "ann", "devops_mage", at(7, 6), ["shock"]);
+    const ann = hero(state, "ann", "mage", at(7, 6), ["shock"]);
     ann.hp = ann.maxHp = 300;
     const foe = enemy(state, kind, at(6, 6), "g1", 200);
     return { state, foe: foe.id };
@@ -1318,7 +1329,7 @@ describe("the enemy uses the ground", () => {
       expect(unit(after, "ann").pos, `seed ${seed}`).toEqual(at(8, 6));
       const hit = got(events, "hit").find((e) => e.what === "fall")!;
       expect(hit).toMatchObject({ actor: foe, target: "ann" });
-      expect(hit.dice!.faces).toHaveLength(2);
+      expect(hit.dice).toMatchObject(rangeFor(2.5 * 2));
       expect(has(after, "ann", "prone") || unit(after, "ann").conditions.length === 0, `seed ${seed}`).toBe(true);
       // She is out of its reach down there: it has no blow at her for the rest of this turn.
       expect(did(events.slice(over), foe), `seed ${seed}`).toEqual([]);
@@ -1333,7 +1344,7 @@ describe("the enemy uses the ground", () => {
       const out: string[][] = [[]];
       for (const e of events) {
         if (e.t === "turn") out.push([]);
-        else if (e.t === "used" && e.id === foe) out[out.length - 1].push(e.name === "Shove" ? "shove" : e.what);
+        else if (e.t === "used" && e.id === foe) out[out.length - 1].push(doing(e));
       }
       return out.filter((did) => did.length > 0);
     };
@@ -1392,7 +1403,7 @@ describe("the enemy uses the ground", () => {
   function onTheLedge(levels: number, withLadder = false) {
     const state = board(both(on(run(9, 11), { elev: levels }), withLadder ? ladder(at(8, 6), at(9, 6)) : () => {}));
     state.aiOff = false;
-    const ann = hero(state, "ann", "qa_paladin", at(10, 6));
+    const ann = hero(state, "ann", "paladin", at(10, 6));
     ann.hp = ann.maxHp = 300;
     const foe = enemy(state, "bandit", at(8, 6), "g1", 200);
     return { state, foe: foe.id };
@@ -1436,15 +1447,15 @@ describe("the enemy uses the ground", () => {
   function place(ability: string) {
     const state = board();
     state.aiOff = false;
-    const ann = hero(state, "ann", "qa_paladin", at(5, 6));
+    const ann = hero(state, "ann", "paladin", at(5, 6));
     ann.hp = ann.maxHp = 300;
-    const bo = hero(state, "bo", "qa_paladin", at(2, 1));
+    const bo = hero(state, "bo", "paladin", at(2, 1));
     bo.conditions.push({ kind: "sundered", rounds: 99 });
     const foe = enemy(state, "bandit", at(2, 6), "g1", 200);
     foe.abilities = [ability];
     return { state, foe: foe.id };
   }
-  const own = { id: "test_haymaker", name: "Haymaker", damage: 6, potency: 3, weight: 1 };
+  const own = { id: "test_haymaker", name: "Haymaker", reach: BY_HAND, lands: HIT, damage: 6, potency: 3, weight: 1 };
 
   it("plans its walk round what the ability it means to use costs: with a 3 AP blow it walks only as far as leaves 3", () => {
     ENEMY_ABILITIES.test_haymaker = { ...own, cost: 3 };
@@ -1492,7 +1503,7 @@ describe("the alarm bell rouses the place", () => {
     // The enemy plays: it is the bandit that rings the bell.
     state.aiOff = false;
     // Enough to stand a few rounds of the whole place on her.
-    Object.assign(hero(state, "ann", "qa_paladin", at(1, 6)), { hp: 5000, maxHp: 5000 });
+    Object.assign(hero(state, "ann", "paladin", at(1, 6)), { hp: 5000, maxHp: 5000 });
     const first = enemy(state, "bandit", at(2, 6), "g1", 200);
     // Beside the bell and not in reach of Ann: it is the one that goes for it.
     const mate = enemy(state, "bandit", at(3, 6), "g1", 200);
@@ -1650,7 +1661,7 @@ describe("the alarm bell rouses the place", () => {
     for (const holder of ["hero", "enemy"] as const) {
       const made = place(wall);
       made.state.units = made.state.units.filter((u) => !made.den.includes(u.id));
-      if (holder === "hero") hero(made.state, "bo", "qa_paladin", at(10, 6));
+      if (holder === "hero") hero(made.state, "bo", "paladin", at(10, 6));
       else for (let i = 0; i < HEX_ROOM; i++) enemy(made.state, "dummy", at(10, 6), "g5");
       const third = unit(made.state, made.third);
       // As things stand a hero in the gap leaves it nowhere to walk to on the fight's side of the wall; its own would let it through.

@@ -8,7 +8,7 @@
 // first did something. So nothing is made or lost by two of the crew
 // reaching in at once.
 //
-// A stack (materials, lodestones) is a count that moves between the hero's
+// A stack (materials, charters) is a count that moves between the hero's
 // own tables and `town_stacks`. A piece of gear is a row that leaves the
 // hero's `inventory` for `town_gear`, and comes back as a row in the
 // `inventory` of whoever takes it out, under the id it always had.
@@ -32,11 +32,11 @@ import {
   type Slot,
   type TabColor,
   type TabKind,
-} from "@gantt-quest/world";
-import { CELLS_SQL, carryState, packHasRoomSql, spendStatements, type InventoryRow } from "./db";
+} from "@heylets/world";
+import { CELLS_SQL, carryState, packHasRoomSql, payStatements, type InventoryRow } from "./db";
 
 /** A piece of gear in the chest, as an `inventory` row would say it: `id` is the one it had in a pack, and has again in the pack of whoever takes it out. */
-export type TownGear = Pick<InventoryRow, "id" | "kind" | "ref" | "name" | "rarity" | "slot" | "power" | "level_req" | "icon" | "stat_bonus_json" | "upgrades" | "perk_amount">;
+export type TownGear = Pick<InventoryRow, "id" | "kind" | "ref" | "name" | "rarity" | "slot" | "tier" | "icon" | "stat_bonus_json" | "traits_json" | "rarity_raised">;
 export interface TownTab {
   id: number;
   name: string;
@@ -59,12 +59,12 @@ interface TabRow {
   kind: string;
   color: string | null;
 }
-const GEAR_COLS = "kind, ref, name, rarity, slot, power, level_req, icon, stat_bonus_json, upgrades, perk_amount";
+const GEAR_COLS = "kind, ref, name, rarity, slot, tier, icon, stat_bonus_json, traits_json, rarity_raised";
 /** SQL for the squares filled in tab `tab` (a number, written in): its gear by footprint, and a square a stack. */
 const usedSql = (tab: number) =>
   `((SELECT COALESCE(SUM(${CELLS_SQL}), 0) FROM town_gear WHERE tab_id = ${tab}) + (SELECT COALESCE(SUM((qty + ${STACK_MAX - 1}) / ${STACK_MAX}), 0) FROM town_stacks WHERE tab_id = ${tab} AND qty > 0))`;
 /** The table a hero's own stacks of a sort are kept in. Both are (player_id, kind, qty). */
-const PACK_TABLE = { material: "resources", lodestone: "consumables" } as const;
+const PACK_TABLE = { material: "resources", charter: "consumables" } as const;
 const whole = (n: unknown): n is number => typeof n === "number" && Number.isInteger(n);
 
 /** A crew's tabs, in order: made, the first time they are asked for. */
@@ -152,7 +152,7 @@ export async function chestPutGear(db: D1Database, crewId: string, playerId: str
   const res = await db.batch([
     db
       .prepare(
-        `INSERT INTO town_gear (id, tab_id, ${GEAR_COLS}, put_by, put_at) SELECT id, ?1, ${GEAR_COLS}, ?3, ?4 FROM inventory
+        `INSERT INTO town_gear (id, tab_id, ${GEAR_COLS}, reroll, put_by, put_at) SELECT id, ?1, ${GEAR_COLS}, reroll, ?3, ?4 FROM inventory
          WHERE id = ?2 AND player_id = ?3 AND equipped = 0 AND stored_in IS NULL AND ${usedSql(tab.id)} + ${cells} <= ${TOWN_TAB_CELLS}`,
       )
       .bind(tab.id, itemId, playerId, Date.now()),
@@ -173,7 +173,7 @@ export async function chestTakeGear(db: D1Database, crewId: string, playerId: st
   const res = await db.batch([
     db
       .prepare(
-        `INSERT INTO inventory (id, player_id, ${GEAR_COLS}, equipped, created_at) SELECT id, ?1, ${GEAR_COLS}, 0, ?3 FROM town_gear
+        `INSERT INTO inventory (id, player_id, ${GEAR_COLS}, reroll, equipped, created_at) SELECT id, ?1, ${GEAR_COLS}, reroll, 0, ?3 FROM town_gear
          WHERE id = ?2 AND tab_id IN (SELECT id FROM town_tabs WHERE crew_id = ?4) AND ${packHasRoomSql(carry.limit, itemCells(piece))}`,
       )
       .bind(playerId, gearId, Date.now(), crewId),
@@ -218,7 +218,7 @@ export async function chestTakeStack(db: D1Database, crewId: string, playerId: s
 }
 
 /**
- * Buy the chest another general tab, for the whole crew, out of one hero's gold. Returns why not, or null
+ * Buy the chest another general tab, for the whole crew, out of one hero's party's gold (purse.ts). Returns why not, or null
  * once it is there. Two who buy at once buy one tab between them: the second's gold is not taken.
  */
 export async function chestBuyTab(db: D1Database, crewId: string, playerId: string, rawName?: unknown): Promise<string | null> {
@@ -228,7 +228,7 @@ export async function chestBuyTab(db: D1Database, crewId: string, playerId: stri
   if (tabs.length >= TOWN_TABS_MAX) return "The chest has all the tabs it can.";
   const general = tabs.filter((t) => t.kind === "general").length;
   const name = cleanTabName(rawName) ?? `Chest ${general + 1}`;
-  const spend = spendStatements(db, playerId, townTabCost(general), {}, `(SELECT COUNT(*) FROM town_tabs WHERE crew_id = '${crewId}') = ${tabs.length}`);
+  const spend = await payStatements(db, playerId, { gold: townTabCost(general) }, `(SELECT COUNT(*) FROM town_tabs WHERE crew_id = '${crewId}') = ${tabs.length}`);
   const res = await db.batch([
     ...spend,
     db.prepare("INSERT INTO town_tabs (crew_id, name, kind, position, created_at) SELECT ?1, ?2, 'general', ?3, ?4 WHERE changes() > 0").bind(crewId, name, tabs.length, Date.now()),

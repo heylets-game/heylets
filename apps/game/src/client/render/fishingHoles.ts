@@ -7,8 +7,8 @@
 // and in where it now is. Decoration only: where the holes are comes from the rules, and nothing here changes them.
 
 import * as THREE from "three";
-import type { HexPos } from "@gantt-quest/core";
-import type { HoleKind } from "@gantt-quest/world";
+import type { HexPos } from "@heylets/core";
+import type { HoleKind } from "@heylets/world";
 import { addWaterRipple } from "./water";
 import { hexToWorld } from "./places/placing";
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { at, flatBoard, must, standEnemy as enemy, standHero, unit } from "../test/zoneBoard";
 import { makeRng } from "../rng";
 import { enemyAct } from "./combat";
-import { enemyStrikes } from "./kit";
+import { enemyStrikes } from "./enemystats";
 import { ENEMIES } from "../content";
 import { ENEMY_ABILITIES } from "./enemyabilities";
 import type { Ctx } from "./engine";
@@ -12,7 +12,7 @@ import type { ZoneEvent } from "./types";
 // fumbling their next attack.
 
 const strike = (name: string) => enemyStrikes("shade", 1).find((s) => s.name === name)!;
-const hero = { classId: "qa_paladin", level: 1, armor: 0, power: 1, abilities: ["bash"], items: {} };
+const hero = { classId: "paladin", level: 1, abilities: ["bash"], items: {} };
 
 function wail(seed: number) {
   let state = flatBoard({ rng: 12345, start: at(1, 6), options: { party: 3 }, flags: { shareTurns: true } });
@@ -30,7 +30,7 @@ function wail(seed: number) {
 describe("a Shade", () => {
   it("chills and wails", () => {
     expect(ENEMIES.shade.abilities).toEqual(["chill_touch", "wail"]);
-    expect(ENEMY_ABILITIES.wail).toMatchObject({ shape: "burst", cooldown: 3, weight: 3, saveOr: { effect: "fumbling", stacks: 1 } });
+    expect(ENEMY_ABILITIES.wail).toMatchObject({ reach: { kind: "around" }, cooldown: 3, saveOr: { effect: "fumbling", stacks: 1 } });
     expect(strike("Wail")).toMatchObject({ burst: true, range: 2, cooldown: 3 });
   });
 
@@ -39,11 +39,13 @@ describe("a Shade", () => {
     for (let seed = 1; seed <= 12; seed++) {
       const { events, state } = wail(seed);
       const hits = events.filter((e): e is Extract<ZoneEvent, { t: "hit" }> => e.t === "hit");
-      expect(hits.map((h) => h.target).sort(), `seed ${seed}`).toEqual(["ann", "bob"]);
+      const unharmed = events.flatMap((e) => (e.t === "miss" && e.saved ? [e.target] : []));
+      expect([...hits.map((h) => h.target), ...unharmed].sort(), `seed ${seed}`).toEqual(["ann", "bob"]);
       for (const hit of hits) {
         const save = events.find((e): e is Extract<ZoneEvent, { t: "roll" }> => e.t === "roll" && e.roll.id === hit.target && e.roll.kind === "save")!;
         seen.add(save.roll.ok);
-        expect(hit.amount).toBe(Math.max(1, save.roll.ok ? Math.floor(hit.dice!.total / 2) : hit.dice!.total));
+        expect(hit.dice!.weak).toBe(save.roll.ok ? "save" : undefined);
+        expect(hit.amount).toBe(hit.dice!.total);
         expect(unit(state, hit.target).conditions.some((c) => c.kind === "fumbling"), `seed ${seed}: ${hit.target}`).toBe(!save.roll.ok);
       }
       expect(unit(state, "cal").conditions.some((c) => c.kind === "fumbling")).toBe(false);

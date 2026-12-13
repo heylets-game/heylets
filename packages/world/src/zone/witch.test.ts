@@ -1,16 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { at, flatBoard, must, standEnemy as enemy, standHero, unit } from "../test/zoneBoard";
-import type { HexPos } from "@gantt-quest/core";
+import type { HexPos } from "@heylets/core";
 import { makeRng } from "../rng";
 import { ENEMIES } from "../content";
 import { enemyTurn } from "./ai";
-import { HEAL_WORTH, behaviourOf } from "./behaviours";
+import { BEHAVIOURS, HEAL_WORTH, HURT_SHARE, behaviourOf } from "./behaviours";
 import { enemyAct } from "./combat";
-import { clusterHexes } from "./weather";
+import { clusterHexes } from "./aim";
 import { ENEMY_ABILITIES } from "./enemyabilities";
-import { saveBonus, saveRoll, type Ctx } from "./engine";
-import { enemyStrikes, mindOf } from "./kit";
-import { diceAverage } from "./rules";
+import { saveBonus } from "./unitstate";
+import { saveRoll, type Ctx } from "./engine";
+import { enemyStrikes } from "./enemystats";
+import { mindOf } from "./kit";
 import type { ZoneEvent, ZoneState } from "./types";
 
 // A Hedge Witch: a hex from afar that leaves whoever it lands on the worse at saving, and a brew flung over its own to
@@ -20,7 +21,7 @@ const strike = (name: string) => enemyStrikes("witch", 1).find((s) => s.name ===
 const hex = strike("Weakening Hex");
 const brew = strike("Witches' Brew");
 
-const hero = { classId: "qa_paladin", level: 1, armor: 0, power: 1, abilities: ["bash"], items: {} };
+const hero = { classId: "paladin", level: 1, abilities: ["bash"], items: {} };
 
 /** Ann far off, a Hedge Witch at `witchAt` and a Dire Wolf at each of `wolves`, in a fight with the AI off. */
 function setUp(witchAt: HexPos, wolves: HexPos[] = [], annAt = at(5, 6)) {
@@ -57,8 +58,9 @@ const hurt = (state: ZoneState, id: string, by: number) => {
 describe("a Hedge Witch", () => {
   it("has Weakening Hex and Witches' Brew", () => {
     expect(ENEMIES.witch.abilities).toEqual(["weakening_hex", "witches_brew"]);
-    expect(ENEMY_ABILITIES.weakening_hex).toMatchObject({ damage: 6, potency: 4, range: 5, weight: 2, saveOr: { effect: "weakened", turns: 1, amount: 2 } });
-    expect(ENEMY_ABILITIES.witches_brew).toMatchObject({ range: 5, spread: { shape: "cluster", size: 3 }, cooldown: 3, heal: 6, behaviour: "mend" });
+    expect(ENEMY_ABILITIES.weakening_hex).toMatchObject({ damage: 8, potency: 4, reach: { range: 5 }, saveOr: { effect: "weakened", turns: 1, amount: 2 } });
+    expect(ENEMY_ABILITIES.witches_brew).toMatchObject({ reach: { range: 5, spread: { shape: "cluster", size: 3 } }, cooldown: 3, effects: [{ kind: "heal", hp: 6 }] });
+    expect(behaviourOf(brew)).toBe(BEHAVIOURS.mend);
   });
 });
 
@@ -66,15 +68,15 @@ describe("Weakened", () => {
   it("takes its amount off every save, and nothing once it is gone", () => {
     const { state } = setUp(at(5, 1));
     const ann = unit(state, "ann");
-    const before = saveBonus(ann, "agi");
+    const before = saveBonus(ann);
     ann.conditions.push({ kind: "weakened", rounds: 1, amount: 2 });
-    expect(saveBonus(ann, "agi")).toBe(before - 2);
-    expect(saveBonus(ann, "vit")).toBe(saveBonus({ ...ann, conditions: [] }, "vit") - 2);
+    expect(saveBonus(ann)).toBe(before - 2);
+    expect(saveBonus(ann)).toBe(saveBonus({ ...ann, conditions: [] }) - 2);
     ann.conditions[ann.conditions.length - 1].amount = 3;
-    expect(saveBonus(ann, "str")).toBe(saveBonus({ ...ann, conditions: [] }, "str") - 3);
+    expect(saveBonus(ann)).toBe(saveBonus({ ...ann, conditions: [] }) - 3);
     // The roll told carries the lower bonus too.
     const ctx: Ctx = { state, rng: makeRng(1), events: [], effects: [] };
-    const roll = saveRoll(ctx, ann, "agi", 12, "Test");
+    const roll = saveRoll(ctx, ann, 12, "Test");
     expect(roll.bonus).toBe(before - 3);
   });
 
@@ -120,15 +122,18 @@ describe("Witches' Brew", () => {
     expect(unit(self, witch).hp).toBeGreaterThan(unit(state, witch).hp);
   });
 
-  it("is worth HEAL_WORTH for each HP it would give back, and nothing with nobody hurt", () => {
+  it("is worth HEAL_WORTH for each hurt ally it would land on, however hurt, and nothing for a scratch", () => {
     const { state, witch, pack } = setUp(at(5, 1), [at(5, 4)]);
     const look = { state, enemy: unit(state, witch), mind: mindOf("witch") };
     const worth = () => behaviourOf(brew).value(look, at(5, 1), brew, [unit(state, "ann")])?.worth ?? 0;
+    const max = unit(state, pack[0]).maxHp;
     expect(worth()).toBe(0);
-    hurt(state, pack[0], 2);
-    expect(worth()).toBe(2 * HEAL_WORTH);
-    hurt(state, pack[0], 30);
-    expect(worth()).toBe(diceAverage(brew.kit.heal!) * HEAL_WORTH);
+    hurt(state, pack[0], Math.ceil(max * HURT_SHARE) - 1);
+    expect(worth()).toBe(0);
+    hurt(state, pack[0], Math.ceil(max * HURT_SHARE));
+    expect(worth()).toBe(HEAL_WORTH);
+    hurt(state, pack[0], Math.floor(max * 0.9));
+    expect(worth()).toBe(HEAL_WORTH);
   });
 
   it("is worth more than a hex at the same strength: a hurt ally is mended before a hero is struck", () => {

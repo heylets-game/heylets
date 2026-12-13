@@ -6,8 +6,8 @@
 // asks for moves.
 
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
-import { SHOALS_MAX_PLAYERS, SHOALS_MIN_PLAYERS, SHOALS_PASSAGES, SHOALS_START, type Marker, type ShoalsRequest, type ShoalsView } from "@gantt-quest/world";
-import { stakeLabel, stakeText } from "@gantt-quest/world";
+import { SHOALS_MAX_PLAYERS, SHOALS_MIN_PLAYERS, SHOALS_PASSAGES, SHOALS_START, type Marker, type ShoalsRequest, type ShoalsView } from "@heylets/world";
+import { stakeLabel, stakeText } from "@heylets/world";
 import { StakePicker, anteNote } from "./StakePicker";
 import type { SeatInfo } from "./render/TableStage";
 import type { WorldRenderer } from "./render/WorldRenderer";

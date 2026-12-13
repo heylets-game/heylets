@@ -11,8 +11,8 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { hexDistance } from "@gantt-quest/core";
-import { ALERT_RANGE, ATLAS_HOME, EXPLORE_ROUND_MS, atlasNodeById, zoneOptions, type ZoneEvent, type ZoneState, type ZoneView } from "@gantt-quest/world";
+import { hexDistance } from "@heylets/core";
+import { ALERT_RANGE, ATLAS_HOME, EXPLORE_ROUND_MS, atlasNodeById, zoneOptions, type ZoneEvent, type ZoneState, type ZoneView } from "@heylets/world";
 import { atlasSeed, chartFor, openNode } from "../src/server/atlas";
 import { CAVE_IDLE_MS, createZoneRow, crewPlaces, openCave, teleportTo } from "../src/server/zones";
 import { addHero, openDb } from "./d1";
@@ -107,7 +107,7 @@ async function pickFight(zone: InstanceType<typeof ZoneRoom>, ann: FakeSocket) {
 beforeEach(() => {
   ({ sql, db } = openDb());
   const at = Date.now();
-  for (const [id, name] of [["ann", "Ann"], ["bo", "Bo"]]) addHero(sql, { id, name, str: 9, int_stat: 4, vit: 9, agi: 4, dex: 4, at });
+  for (const [id, name] of [["ann", "Ann"], ["bo", "Bo"]]) addHero(sql, { id, name, str: 9, int: 4, vit: 9, agi: 4, dex: 4, at });
   sockets = [];
   storage = new Map();
   alarm = null;
@@ -255,8 +255,8 @@ describe("ZoneRoom", () => {
     sql.prepare("INSERT INTO crews (id, name, created_by, created_at) VALUES ('CREWAA', 'Crew', 'ann', 1)").run();
     for (const id of ["ann", "bo"]) sql.prepare("INSERT INTO crew_members (crew_id, player_id, joined_at) VALUES ('CREWAA', ?, 1)").run(id);
     expect(await crewPlaces(db, "CREWAA")).toEqual([
-      { id: "ann", name: "Ann", classId: "qa_paladin", level: 1, zone: { code, fighting: true } },
-      { id: "bo", name: "Bo", classId: "qa_paladin", level: 1, zone: null },
+      { id: "ann", name: "Ann", classId: "paladin", level: 1, zone: { code, fighting: true } },
+      { id: "bo", name: "Bo", classId: "paladin", level: 1, zone: null },
     ]);
     await act(zone, ann, { type: "dev", dev: { op: "end_fight" } });
     expect(presence("ann")).toEqual({ code, fighting: 0 });
@@ -265,20 +265,24 @@ describe("ZoneRoom", () => {
     expect(presence("ann")).toBeUndefined();
   });
 
-  it("marks a hero whose player has left the map as away, so nothing pulls them into a fight, and not once they are back", async () => {
+  it("takes a hero whose player has left off the map, kept where they stood, and puts them back there when they come back", async () => {
     const { code, zone, ann } = await arrive();
+    const stood = hero(ann.state, "ann").pos;
     expect(hero(saved(code), "ann").away).toBeUndefined();
     ann.close();
     await zone.webSocketClose(ann as unknown as WebSocket, 1000);
-    expect(hero(saved(code), "ann").away).toBe(true);
+    expect(saved(code).units.some((u) => u.id === "ann")).toBe(false);
+    expect(saved(code).parked?.find((u) => u.id === "ann")?.away).toBe(true);
     expect(presence("ann")).toBeUndefined();
     const again = await connect(zone, code, "ann");
     expect(hero(again.state, "ann").away).toBeUndefined();
+    expect(hero(again.state, "ann").pos).toEqual(stood);
     expect(hero(saved(code), "ann").away).toBeUndefined();
+    expect(saved(code).parked).toBeUndefined();
   });
 
   it("sends nobody to a crewmate from the middle of their own fight, or into someone else's", () => {
-    const place = (id: string, zone: { code: string; fighting: boolean } | null) => ({ id, name: id.toUpperCase(), classId: "qa_paladin", level: 1, zone });
+    const place = (id: string, zone: { code: string; fighting: boolean } | null) => ({ id, name: id.toUpperCase(), classId: "paladin", level: 1, zone });
     expect(teleportTo([place("ann", { code: "AAAA", fighting: false }), place("bo", { code: "BBBB", fighting: false })], "ann", "bo")).toEqual({ zone: "BBBB", name: "BO" });
     expect(teleportTo([place("ann", { code: "AAAA", fighting: true }), place("bo", { code: "BBBB", fighting: false })], "ann", "bo")).toMatchObject({ status: 409, error: expect.stringMatching(/flee it first/) });
     expect(teleportTo([place("ann", { code: "AAAA", fighting: true }), place("bo", null)], "ann", "bo")).toMatchObject({ status: 409 });
@@ -293,12 +297,22 @@ describe("ZoneRoom", () => {
     const bo = await connect(zone, code, "bo", "ann");
     expect(hexDistance(hero(bo.state, "bo").pos, hero(bo.state, "ann").pos)).toBe(1);
     // In a fight, a newcomer arrives at the map's start instead.
-    addHero(sql, { id: "cy", name: "Cy", str: 9, int_stat: 4, vit: 9, agi: 4, dex: 4, at: 1 });
+    addHero(sql, { id: "cy", name: "Cy", str: 9, int: 4, vit: 9, agi: 4, dex: 4, at: 1 });
     await act(zone, ann, { type: "dev", dev: { op: "ai", off: true } });
     await act(zone, ann, { type: "dev", dev: { op: "start_fight" } });
     expect(ann.state.encounter?.order).toContain("ann");
     const cy = await connect(zone, code, "cy", "ann");
     expect(hexDistance(hero(cy.state, "cy").pos, cy.state.start)).toBeLessThanOrEqual(1);
+  });
+
+  it("reads a hero on the map again when the server says their sheet changed, and nobody who is not on it", async () => {
+    const { zone, ann } = await arrive();
+    const was = hero(ann.state, "ann").level;
+    sql.prepare("UPDATE characters SET level = level + 5 WHERE player_id = 'ann'").run();
+    const res = await zone.fetch(new Request("https://zone/sheet?hero=ann&hero=bo"));
+    expect(res.status).toBe(204);
+    expect(hero(ann.state, "ann").level).toBe(was + 5);
+    expect(ann.state.units.some((u) => u.id === "bo")).toBe(false);
   });
 
   it("reads a hero again when their gear changes, but leaves them as they were in a fight", async () => {
@@ -353,6 +367,22 @@ describe("ZoneRoom", () => {
     await settled();
     const wolves = ann.state.encounter!.order.filter((id) => hero(ann.state, id).side === "enemy").length;
     expect(sql.prepare("SELECT player_id, kind, faced, kills FROM bestiary").all()).toEqual([{ player_id: "ann", kind: "wolf", faced: wolves, kills: 0 }]);
+  });
+
+  it("keeps each fight that ends for the combat metrics, tagged with the commit, and never sends its tally to a player", async () => {
+    const { code, zone, ann } = await arrive();
+    await pickFight(zone, ann);
+    expect(saved(code).tally).toBeDefined();
+    expect(ann.state).not.toHaveProperty("tally");
+    await act(zone, ann, { type: "dev", dev: { op: "end_fight" } });
+    await settled();
+    const rows = sql.prepare("SELECT zone_code, outcome, heroes, enemies, environment, commit_sha, record FROM combat_fights").all() as { zone_code: string; outcome: string; heroes: number; enemies: number; environment: string; commit_sha: string; record: string }[];
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ zone_code: code, outcome: "victory", heroes: 1, environment: "dev" });
+    expect(rows[0].enemies).toBeGreaterThan(0);
+    expect(rows[0].commit_sha).toMatch(/^([0-9a-f]{40}|nogit)$/);
+    expect((JSON.parse(rows[0].record) as { units: { id: string }[] }).units.map((u) => u.id)).toContain("ann");
+    expect(saved(code).tally).toBeUndefined();
   });
 
   it("pays a won fight's XP and materials to the hero, and marks a map with no enemy left as cleared", async () => {
@@ -579,7 +609,7 @@ describe("ZoneRoom", () => {
     const status = () => (sql.prepare("SELECT status FROM atlas_nodes WHERE crew_id = 'CREWAA' AND node = ?").get(node) as { status: string }).status;
     const zone = room();
     const ann = await connect(zone, went.code, "ann");
-    expect(ann.state.options).toMatchObject({ tier: 1, name: atlasNodeById(atlasSeed("CREWAA"), node)!.name });
+    expect(ann.state.options).toMatchObject({ rings: 1, name: atlasNodeById(atlasSeed("CREWAA"), node)!.name });
     expect(status()).toBe("open");
 
     // Every band on it beaten, one fight at a time.
@@ -618,16 +648,16 @@ describe("ZoneRoom", () => {
     expect(zoneActionFrom({ type: "dev", dev: { op: "sandbox", on: 1 } }, "ann", true)).toEqual({ type: "dev", by: "ann", dev: { op: "sandbox", on: true } });
     expect(zoneActionFrom({ type: "dev", dev: { op: "next_turn", round: true } }, "ann", true)).toEqual({ type: "dev", by: "ann", dev: { op: "next_turn", round: true } });
     expect(zoneActionFrom({ type: "dev", dev: { op: "set_turn", unit: "e1" } }, "ann", true)).toEqual({ type: "dev", by: "ann", dev: { op: "set_turn", unit: "e1" } });
-    expect(zoneActionFrom({ type: "dev", dev: { op: "set_level", unit: "e1", level: 7 } }, "ann", true)).toEqual({ type: "dev", by: "ann", dev: { op: "set_level", unit: "e1", level: 7 } });
+    expect(zoneActionFrom({ type: "dev", dev: { op: "set_tier", unit: "e1", tier: 7 } }, "ann", true)).toEqual({ type: "dev", by: "ann", dev: { op: "set_tier", unit: "e1", tier: 7 } });
     expect(zoneActionFrom({ type: "dev", dev: { op: "hero_levels", level: 9 } }, "ann", true)).toEqual({ type: "dev", by: "ann", dev: { op: "hero_levels", level: 9 } });
-    expect(zoneActionFrom({ type: "dev", dev: { op: "spawn", kinds: ["wolf"], at: { q: 1, r: 1 }, level: 4 } }, "ann", true)).toEqual({ type: "dev", by: "ann", dev: { op: "spawn", kinds: ["wolf"], at: { q: 1, r: 1 }, level: 4 } });
+    expect(zoneActionFrom({ type: "dev", dev: { op: "spawn", kinds: ["wolf"], at: { q: 1, r: 1 }, tier: 4 } }, "ann", true)).toEqual({ type: "dev", by: "ann", dev: { op: "spawn", kinds: ["wolf"], at: { q: 1, r: 1 }, tier: 4 } });
     expect(zoneActionFrom({ type: "dev", dev: { op: "next_turn" } }, "ann", true)).toEqual({ type: "dev", by: "ann", dev: { op: "next_turn" } });
     expect(zoneActionFrom({ type: "dev", dev: { op: "strike", unit: "e1", ability: "slash", at: { q: 2, r: 3 }, anywhere: 1 } }, "ann", true)).toEqual({ type: "dev", by: "ann", dev: { op: "strike", unit: "e1", ability: "slash", at: { q: 2, r: 3 }, anywhere: true } });
     expect(zoneActionFrom({ type: "dev", dev: { op: "place", unit: "e1", at: { q: 2, r: 3 } } }, "ann", true)).toEqual({ type: "dev", by: "ann", dev: { op: "place", unit: "e1", at: { q: 2, r: 3 } } });
-    expect(zoneActionFrom({ type: "dev", dev: { op: "kit", unit: "ann", classId: "devops_mage", weapon: "tome", level: "7", abilities: ["tidal_wave", 3] } }, "ann", true)).toEqual({
-      type: "dev", by: "ann", dev: { op: "kit", unit: "ann", classId: "devops_mage", weapon: "tome", level: 7, abilities: ["tidal_wave"] },
+    expect(zoneActionFrom({ type: "dev", dev: { op: "kit", unit: "ann", classId: "mage", weapon: "logbook", level: "7", abilities: ["tidal_wave", 3] } }, "ann", true)).toEqual({
+      type: "dev", by: "ann", dev: { op: "kit", unit: "ann", classId: "mage", weapon: "logbook", level: 7, abilities: ["tidal_wave"] },
     });
-    expect(zoneActionFrom({ type: "dev", dev: { op: "kit", unit: "ann", classId: "devops_mage", weapon: "tome", level: 7, abilities: [] } }, "ann", false)).toBeNull();
+    expect(zoneActionFrom({ type: "dev", dev: { op: "kit", unit: "ann", classId: "mage", weapon: "logbook", level: 7, abilities: [] } }, "ann", false)).toBeNull();
   });
 
   it("sends an action's number back to whoever sent it, and to nobody else, on the update that answers it", async () => {

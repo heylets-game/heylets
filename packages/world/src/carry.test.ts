@@ -1,6 +1,6 @@
 // The carry limit and where gear goes when the pack is full.
 
-import { STARTING_STATS } from "@gantt-quest/core";
+import { STARTING_STATS } from "@heylets/core";
 import { describe, expect, it } from "vitest";
 import { CARRY_BASE, PACK_CELLS, PACK_COLS, PACK_ROWS, SLOT_SIZE, STACK_MAX, WEAPON_SIZE, itemCells, itemSize, addedSlots, materialSlots, stackSlots, carryLimit, carryProblem, carryRoom, lootPlace, lootPlaceText, storeProblem, takeProblem, sideProblem } from "./index";
 
@@ -8,7 +8,7 @@ describe("the pack", () => {
   it("is the same grid for every hero, whatever their Strength", () => {
     expect(PACK_CELLS).toBe(PACK_COLS * PACK_ROWS);
     expect(carryLimit({ str: 0 })).toBe(PACK_CELLS);
-    expect(carryLimit(STARTING_STATS.qa_paladin)).toBe(carryLimit(STARTING_STATS.staff_sage));
+    expect(carryLimit(STARTING_STATS.paladin)).toBe(carryLimit(STARTING_STATS.sage));
     expect(CARRY_BASE).toBe(PACK_CELLS);
   });
 
@@ -16,8 +16,8 @@ describe("the pack", () => {
     expect(itemSize({ slot: "ring", ref: "ring" })).toEqual({ w: 1, h: 1 });
     expect(itemSize({ slot: "body", ref: "coat" })).toEqual({ w: 2, h: 3 });
     expect(itemSize({ slot: "main_hand", ref: "mace" })).toEqual({ w: 2, h: 3 });
-    expect(itemSize({ slot: "main_hand", ref: "greatsword" })).toEqual({ w: 2, h: 4 });
-    expect(itemSize({ slot: "main_hand", ref: "daggers" })).toEqual({ w: 1, h: 3 });
+    expect(itemSize({ slot: "main_hand", ref: "cutlass" })).toEqual({ w: 2, h: 4 });
+    expect(itemSize({ slot: "main_hand", ref: "gutting_knives" })).toEqual({ w: 1, h: 3 });
     expect(itemCells({ slot: "main_hand", ref: "staff" })).toBe(8);
   });
 

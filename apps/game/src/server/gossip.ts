@@ -3,7 +3,7 @@
 // remark, the crew's newest record catches, and the newest lines on the notice board. Only heroes of the crew are
 // named, and only to the crew.
 
-import { FISH, atlasNodeById, formatWeight, type Gossip } from "@gantt-quest/world";
+import { FISH, atlasNodeById, formatWeight, type Gossip } from "@heylets/world";
 import { RELEASES } from "../releases";
 
 /** How far back a trip or a catch is still talked about. */
@@ -46,7 +46,7 @@ export async function crewGossip(db: D1Database, crewId: string, now = Date.now(
     ),
     // The best weapon in a member's hand, if it is more than common.
     read<{ player_id: string; name: string }>(
-      `SELECT player_id, name FROM inventory WHERE player_id IN (${member}) AND slot = 'main_hand' AND equipped = 1 AND rarity != 'common' ORDER BY power DESC LIMIT ${GOSSIP_EACH}`,
+      `SELECT player_id, name FROM inventory WHERE player_id IN (${member}) AND slot = 'main_hand' AND equipped = 1 AND rarity != 'common' ORDER BY level_req DESC, id DESC LIMIT ${GOSSIP_EACH}`,
       crewId,
     ),
     // The crew's newest records at the bar.

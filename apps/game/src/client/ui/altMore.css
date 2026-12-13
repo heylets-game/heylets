@@ -1,0 +1,26 @@
+/* A tooltip's closer look while Alt is held (AltMore.tsx). */
+
+.alt-hint { display: block; margin-top: 4px; font-size: 11.5px; font-style: italic; color: var(--muted); }
+.alt-hint kbd { font: bold 10.5px ui-monospace, Consolas, monospace; font-style: normal; color: var(--text); padding: 0 4px; border: 1px solid rgba(201, 162, 74, 0.5); border-radius: 3px; background: rgba(0, 0, 0, 0.25); }
+/* A touch screen has no Alt to hold. */
+@media (hover: none) { .alt-hint { display: none; } }
+
+.alt-more { margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(201, 162, 74, 0.3); }
+.alt-lines { display: flex; flex-direction: column; gap: 7px; }
+.alt-line { display: flex; flex-direction: column; gap: 1px; }
+.alt-line-head { display: flex; justify-content: space-between; gap: 14px; font-family: var(--font-head); font-size: 14px; letter-spacing: 0.03em; color: var(--brass-hi); }
+.alt-line-head b { font-weight: normal; color: var(--text); }
+.alt-part { display: grid; grid-template-columns: 1fr auto; gap: 12px; padding-left: 10px; font-size: 12.5px; line-height: 1.3; color: var(--text); }
+.alt-part > span:first-child { color: var(--muted); }
+.alt-change { grid-template-columns: 1fr auto auto; gap: 6px; }
+.alt-from { color: var(--muted); }
+.alt-note { padding-left: 10px; font-size: 11.5px; font-style: italic; color: var(--muted); }
+.alt-none { margin: 0; font-size: 12px; font-style: italic; color: var(--muted); }
+
+/* The bar's tooltips are narrow for a line or two: a closer look gets more room. */
+.hud .hud-tip:has(.alt-more) { max-width: min(400px, calc(100vw - 24px)); }
+
+/* The creatures a summoning ability calls, each under its name. */
+.alt-summon { margin-top: 8px; padding-top: 6px; border-top: 1px dashed rgba(201, 162, 74, 0.3); display: flex; flex-direction: column; gap: 6px; }
+.alt-summon-head { font-family: var(--font-head); font-size: 15px; letter-spacing: 0.04em; color: var(--brass-hi); }
+.alt-summon-sub { font-family: var(--font-head); font-size: 12.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin-bottom: 2px; }

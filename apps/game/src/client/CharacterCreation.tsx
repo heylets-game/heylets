@@ -3,8 +3,8 @@
 // the whole way, so every choice shows on them at once.
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { STARTING_STATS } from "@gantt-quest/core";
-import { DEFAULT_APPEARANCE, HERO_CLASSES, RARITY_COLOR, STAT_BLURB, STAT_KEYS, STAT_LABEL, WEAPON_ICON, statPct, type Appearance } from "@gantt-quest/world";
+import { CREATION_FREE_POINTS, STARTING_STATS } from "@heylets/core";
+import { DEFAULT_APPEARANCE, HERO_CLASSES, RARITY_COLOR, STAT_BLURB, STAT_KEYS, STAT_LABEL, WEAPON_ICON, type Appearance } from "@heylets/world";
 import { api, type Character, type StatKey } from "./api";
 import { Icon } from "./items";
 import { blurb, label } from "./labels";
@@ -12,23 +12,22 @@ import { LookPickers, LookStage, useLookView } from "./LookBuilder";
 import { GRAPHICS_HELP } from "./render/graphics";
 import { isBlankPortrait } from "./render/portraits";
 import { spriteDataUrl } from "./render/sprites";
-import { useAct } from "./useAct";
 import { WoodWindow } from "./ui/WoodWindow";
 
 const STEPS = ["Class", "Look", "Name & stats"] as const;
 
 /** What each class is for in a party, shown as tags. Flavour only: the rules never read it. */
 const ROLES: Record<string, string[]> = {
-  qa_paladin: ["Tank", "Melee"],
-  devops_mage: ["Caster", "Healer"],
-  refactor_rogue: ["Striker", "Fast"],
-  backend_druid: ["Healer", "Control"],
-  frontend_bard: ["Buffer", "Support"],
-  staff_sage: ["Caster", "Burst"],
-  sre_warden: ["Tank", "Guard"],
-  data_warlock: ["Caster", "Curses"],
+  paladin: ["Tank", "Melee"],
+  mage: ["Caster", "Healer"],
+  rogue: ["Striker", "Fast"],
+  druid: ["Healer", "Control"],
+  bard: ["Buffer", "Support"],
+  sage: ["Caster", "Burst"],
+  warden: ["Tank", "Guard"],
+  warlock: ["Caster", "Curses"],
 };
-const STAT_SHORT: Record<StatKey, string> = { str: "STR", int_stat: "INT", vit: "VIT", agi: "AGI", dex: "DEX" };
+const STAT_SHORT: Record<StatKey, string> = { str: "STR", int: "INT", vit: "VIT", agi: "AGI", dex: "DEX", wis: "WIS" };
 /** Cells in a stat bar. Starting stats run 2 to 11. */
 const BAR_CELLS = 12;
 
@@ -51,12 +50,15 @@ function useNarrow() {
   return narrow;
 }
 
-/** A stat as a row of pixel cells, with the class baseline marked. Unrolled, it shows the baseline alone. */
-function StatBar({ stat, value, base, rolled }: { stat: StatKey; value: number; base: number; rolled: boolean }) {
+/**
+ * A stat as a row of pixel cells, with the class baseline marked, and the free points placed on it (`value` over
+ * `base`), with a button each way to place one more (`onAdd`, when there is one left) or take one back (`onTake`).
+ */
+function StatBar({ stat, value, base, onAdd, onTake }: { stat: StatKey; value: number; base: number; onAdd?: () => void; onTake?: () => void }) {
   const delta = value - base;
   const id = `stat-${stat}`;
   return (
-    <div className={`statbar ${rolled ? "rolled" : ""}`}>
+    <div className={`statbar ${delta > 0 ? "rolled" : ""}`}>
       <span className="statbar-name" title={STAT_LABEL[stat]}>
         <abbr title={STAT_LABEL[stat]}>{STAT_SHORT[stat]}</abbr>
         <span className="statbar-long">{STAT_LABEL[stat]}</span>
@@ -67,15 +69,18 @@ function StatBar({ stat, value, base, rolled }: { stat: StatKey; value: number; 
         ))}
       </span>
       <span className="statbar-value" aria-hidden>{value}</span>
-      <span className={`statbar-delta ${delta > 0 ? "good" : delta < 0 ? "bad" : "muted"}`}>{rolled ? (delta > 0 ? `+${delta}` : delta < 0 ? `${delta}` : "±0") : ""}</span>
-      <span className="statbar-pct muted">{statPct(value)}%</span>
+      <span className="statbar-pick">
+        <button type="button" className="statbar-step" disabled={!onTake} onClick={onTake} aria-label={`Take a point back from ${STAT_LABEL[stat]}`}>−</button>
+        <span className={`statbar-delta ${delta > 0 ? "good" : "muted"}`} aria-live="polite">{delta > 0 ? `+${delta}` : ""}</span>
+        <button type="button" className="statbar-step" disabled={!onAdd} onClick={onAdd} aria-label={`Put a point in ${STAT_LABEL[stat]}`}>+</button>
+      </span>
       <span className="statbar-blurb" id={`${id}-blurb`}>{STAT_BLURB[stat]}</span>
     </div>
   );
 }
 
 interface Props {
-  /** The hero as far as they were made (a rolled draft), or null. */
+  /** The hero as far as they were made (a saved draft), or null. */
   draft: Character | null;
   refresh(): Promise<unknown>;
   /** Out of creation, back to the menu it was opened from. */
@@ -86,19 +91,21 @@ interface Props {
   note?: string;
 }
 
-export function CharacterCreation({ draft, refresh, onBack, onDone, note }: Props) {
+export function CharacterCreation({ draft, onBack, onDone, note }: Props) {
   const [step, setStep] = useState(0);
   const [name, setName] = useState(draft?.name ?? "");
   const [classId, setClassId] = useState(draft?.class_id ?? HERO_CLASSES[0].id);
   const [look, setLook] = useState<Appearance>(DEFAULT_APPEARANCE);
   const view = useLookView();
   const narrow = useNarrow();
-  const { busy: rolling, error: rollError, act } = useAct(refresh);
   const [beginning, setBeginning] = useState(false);
   const [beginError, setBeginError] = useState<string | null>(null);
-  const busy = rolling || beginning;
-
-  const rolled = draft && draft.class_id === classId ? draft : null;
+  const busy = beginning;
+  // The free points placed so far, by stat: CREATION_FREE_POINTS at most. Any not placed are theirs to spend later.
+  const [picks, setPicks] = useState<Partial<Record<StatKey, number>>>({});
+  const placed = Object.values(picks).reduce((n, v) => n + (v ?? 0), 0);
+  const left = CREATION_FREE_POINTS - placed;
+  const pick = (k: StatKey, by: 1 | -1) => setPicks((p) => ({ ...p, [k]: Math.max(0, (p[k] ?? 0) + by) }));
   const validName = name.trim().length >= 2;
   const cls = HERO_CLASSES.find((c) => c.id === classId) ?? HERO_CLASSES[0];
   const base = STARTING_STATS[classId];
@@ -135,8 +142,10 @@ export function CharacterCreation({ draft, refresh, onBack, onDone, note }: Prop
     setBeginning(true);
     setBeginError(null);
     try {
+      // The draft as it stands (name and class, on the class's stats), how they look, then the points placed on it.
+      await api.saveDraft(classId, name.trim());
       await api.setAppearance(look);
-      await api.confirm();
+      await api.confirm(picks);
       await onDone();
     } catch (e) {
       setBeginError((e as Error).message);
@@ -151,7 +160,7 @@ export function CharacterCreation({ draft, refresh, onBack, onDone, note }: Prop
     body.current?.scrollTo({ top: 0 });
   }, [step]);
 
-  const error = rollError ?? beginError;
+  const error = beginError;
   const main = mainStat(classId);
   return (
     <div className="mm-layout creation-layout">
@@ -216,10 +225,19 @@ export function CharacterCreation({ draft, refresh, onBack, onDone, note }: Prop
               </p>
               <div className="stat-sheet">
                 <p className="muted stat-sheet-note" aria-live="polite">
-                  {rolled ? "Green cells beat the class baseline; dashed red ones fall short. Re-roll as often as you like." : `${label("class", classId)} baseline. Roll to see where your hero lands.`}
+                  {`${label("class", classId)} starting stats. `}
+                  <strong>{left > 0 ? `${left} free point${left > 1 ? "s" : ""} to place` : "All your free points are placed"}</strong>
+                  {left > 0 ? ": put them where you like, or keep them to spend later." : "."}
                 </p>
                 {STAT_KEYS.map((k) => (
-                  <StatBar key={k} stat={k} value={rolled ? rolled[k] : base[k]} base={base[k]} rolled={!!rolled} />
+                  <StatBar
+                    key={k}
+                    stat={k}
+                    value={base[k] + (picks[k] ?? 0)}
+                    base={base[k]}
+                    onAdd={left > 0 && !busy ? () => pick(k, 1) : undefined}
+                    onTake={(picks[k] ?? 0) > 0 && !busy ? () => pick(k, -1) : undefined}
+                  />
                 ))}
                 <p className="muted small-print">The % is your chance per die when that stat is tested.</p>
               </div>
@@ -234,13 +252,10 @@ export function CharacterCreation({ draft, refresh, onBack, onDone, note }: Prop
             </button>
           ) : (
             <>
-              <button className={`big ${rolled ? "" : "roll"}`} disabled={busy || !validName} onClick={() => act(() => api.roll(classId, name))} aria-describedby={!validName ? "hero-name-hint" : undefined}>
-                <span aria-hidden>🎲</span> {rolled ? "Re-roll" : "Roll stats"}
-              </button>
-              <button className="primary big" disabled={busy || !rolled || !validName} onClick={() => void begin()}>
+              <button className="primary big" disabled={busy || !validName} onClick={() => void begin()} aria-describedby={!validName ? "hero-name-hint" : undefined}>
                 Begin <span aria-hidden>▸</span>
               </button>
-              {!validName ? <span className="muted hint">Name your hero to roll.</span> : !rolled ? <span className="muted hint">Roll once to begin.</span> : null}
+              {!validName ? <span className="muted hint">Name your hero to begin.</span> : null}
             </>
           )}
         </footer>

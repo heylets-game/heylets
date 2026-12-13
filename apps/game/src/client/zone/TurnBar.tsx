@@ -30,6 +30,7 @@
 
 import { useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useCountdown } from "../ui/useCountdown";
+import { useScreenFoot } from "../ui/useScreenFoot";
 import "./fight.css";
 
 export interface TurnBarProps {
@@ -143,6 +144,10 @@ export function TurnBar({ myTurn, actor, waitingFor, round, ap, apMax, apTurn, a
   const apCost = calls.length > 0 && songCost !== null ? songCost : aimed;
   // How long this turn's clock was when it was first seen, for how much of the ring is left.
   const clock = useRef({ key: "", full: 0 });
+  // How much of the screen's foot the turn bar and everything under it take (--turn-all-h): what stands over the view
+  // on a phone (the camera's buttons, the combat log, the roll) keeps above it.
+  const root = useRef<HTMLDivElement>(null);
+  useScreenFoot(root, "turn-all-h");
   const key = `${myTurn}|${actor}|${waitingFor ?? ""}|${round}`;
   if (seconds !== null && (clock.current.key !== key || seconds > clock.current.full)) clock.current = { key, full: seconds };
   const left = seconds === null || clock.current.full <= 0 ? 1 : Math.max(0, Math.min(1, seconds / clock.current.full));
@@ -160,7 +165,7 @@ export function TurnBar({ myTurn, actor, waitingFor, round, ap, apMax, apTurn, a
   const kept = Math.max(0, Math.min(ap, apMax - apTurn));
 
   return (
-    <div className={`fight-ui fight-turn ${myTurn ? "mine" : "waiting"} ${urgent ? "urgent" : ""}`} role="group" aria-label={myTurn ? `Your turn: ${actor}, round ${round}` : `Round ${round}: waiting for ${waitingFor ?? "the others"}`}>
+    <div ref={root} className={`fight-ui fight-turn ${myTurn ? "mine" : "waiting"} ${urgent ? "urgent" : ""}`} role="group" aria-label={myTurn ? `Your turn: ${actor}, round ${round}` : `Round ${round}: waiting for ${waitingFor ?? "the others"}`}>
       {calls.length > 0 && (
         <div className="ft-songs">
           {calls.map((call) => <SongButton key={call.key} call={call} onCost={setSongCost} />)}

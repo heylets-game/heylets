@@ -187,6 +187,10 @@ input:focus, button:focus-visible, select:focus { outline: 2px solid var(--accen
   .harbor-top .top-name { display: flex; }
   .harbor-top .top-tab .top-tab-label { display: inline; }
   .harbor-top .top-drop { width: calc(100vw / var(--ui-z, 1) - 12px); }
+  /* Where the view has the button of more in the top-left corner (render/camera.css), the bar starts beside it. */
+  .run:has(.camera-rotate) .top-bar { left: var(--rail-w, 6px); }
+  .run:has(.camera-rotate) .top-bar.harbor-top { max-width: calc(100% - 82px - var(--rail-w, 0px)); }
+  .run:has(.camera-rotate) .harbor-top .top-drop { width: calc(100vw / var(--ui-z, 1) - 12px - var(--rail-w, 0px)); }
 }
 .ships li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px dashed #37335a; }
 .ships { margin-bottom: 10px; }
@@ -232,7 +236,7 @@ input:focus, button:focus-visible, select:focus { outline: 2px solid var(--accen
 .badge.tl { top: 0; left: 0; color: var(--muted); }
 .badge.br { bottom: 0; right: 0; color: var(--gold); }
 .badge.tr { top: 0; right: 0; color: #f5c46b; }
-.perk-line { color: #f5c46b; margin: 4px 0; }
+.trait-line { color: #f5c46b; margin: 4px 0; }
 
 .inv-overlay { z-index: 50; padding: 12px; }
 .overlay .inv.panel { max-width: 1120px; width: 100%; max-height: 100%; display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
@@ -262,6 +266,10 @@ input:focus, button:focus-visible, select:focus { outline: 2px solid var(--accen
 
 .detail { display: flex; flex-direction: column; gap: 6px; }
 .detail p { margin: 0; }
+/* An item's type bonus: kept apart from its stats, in a brass-edged box and the heading face. */
+.type-bonus { display: flex; flex-direction: column; gap: 1px; padding: 4px 9px 5px; border: 1px solid rgba(212, 170, 92, 0.65); border-radius: 4px; background: linear-gradient(180deg, rgba(212, 170, 92, 0.14), rgba(212, 170, 92, 0.05)); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.35); }
+.type-bonus-label { font-family: var(--font-head); font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: #c9a45c; }
+.type-bonus-text { font-family: var(--font-head); font-size: 15px; letter-spacing: 0.04em; color: #f3dca0; }
 .detail-head { display: flex; gap: 10px; align-items: center; }
 .detail-icon { width: 70px; height: 70px; display: grid; place-items: center; border: 2px solid; background: #26223f; flex: none; }
 .abilities li { padding: 3px 0; font-size: 12px; border-bottom: 1px dashed #37335a; }
@@ -335,7 +343,7 @@ body.drag-carrying, body.drag-carrying * { cursor: grabbing !important; }
 .crew.folded > .panel-title { padding: 3px 56px 3px 8px; }
 /* A minimized modal steps aside so the Harbor behind it can be used. */
 .inv-overlay:has(> .folded) { background: none; pointer-events: none; align-items: flex-start; justify-content: flex-end; padding-top: 48px; }
-.inv-overlay:has(> .folded) > .folded { pointer-events: auto; max-width: 220px; }
+.inv-overlay:has(> .folded) > .folded { pointer-events: auto; max-width: min(100%, 440px); }
 @media (pointer: coarse) {
   .panel-title { width: calc(100% - 68px); padding: 4px 0 6px; font-size: 13px; }
   .draggable.folded { min-height: 34px; padding: 7px 72px 7px 10px; }

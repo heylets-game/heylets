@@ -11,8 +11,8 @@ No Cloudflare resources are needed.
 ```bash
 pnpm install
 cp apps/game/wrangler.example.jsonc apps/game/wrangler.jsonc
-pnpm --filter @gantt-quest/game db:migrate:local
-pnpm --filter @gantt-quest/game dev
+pnpm --filter @heylets/game db:migrate:local
+pnpm --filter @heylets/game dev
 ```
 
 Open http://localhost:5180, create a character and found a crew. To play two players on one machine, open a second tab at http://localhost:5180/?p=2 — the `p` parameter gives that tab its own guest account — and join the crew with its invite code. Background tabs do not animate (browsers pause rendering), so bring a tab to the front to watch it.
@@ -37,9 +37,9 @@ A test copy runs as the `gantt-quest-game-staging` Worker with its own D1 databa
 CI deploys it on every merge to `main` that touches the game, and production from a `game-v*` tag, with no approval step; the root README has the steps. To deploy staging by hand instead (the fallback):
 
 ```bash
-pnpm --filter @gantt-quest/game exec wrangler d1 migrations apply DB --remote --env staging
-CLOUDFLARE_ENV=staging pnpm --filter @gantt-quest/game build
-pnpm --filter @gantt-quest/game exec wrangler deploy
+pnpm --filter @heylets/game exec wrangler d1 migrations apply DB --remote --env staging
+CLOUDFLARE_ENV=staging pnpm --filter @heylets/game build
+pnpm --filter @heylets/game exec wrangler deploy
 ```
 
 Apply the migrations first and confirm they are recorded (`SELECT name FROM d1_migrations ORDER BY id DESC LIMIT 1`) before deploying, so new code never runs against the old schema. A new Durable Object class (as `PubRoom` was) also needs its binding and a migration tag in your local `wrangler.jsonc`, for each environment.
@@ -48,22 +48,18 @@ Build before deploying: `wrangler deploy` ships whatever the last build produced
 
 ## Release notes
 
-Every `game-v*` tag is a release. The build reads its notes out of git (the commits since the tag before it) and the game pins them on the Harbor's notice board, which wears a bouncing "!" until a player has read the newest. Production deploys also write the tag's GitHub release from the same notes. Development and staging builds add a "Coming next" entry for commits not yet tagged.
+Every `game-v*` tag is a release, and the game pins its notes on the Harbor's notice board, which wears a bouncing "!" until a player has read the newest. Production deploys also write the tag's GitHub release from the same notes. Development and staging builds add a "Coming next" entry for what is not yet tagged.
 
-A commit makes a line when it changes code that ships in the game (`src`, `public`, `audio` and `index.html` here, and `packages/world/src` and `packages/core/src`; tests, docs, scripts and CI are left out). The line is its subject, so write subjects for players: `Felling: chops cut a notch` shows as **Felling:** Chops cut a notch. To say something better, or nothing, put trailer lines in the commit message:
+The notes are files in [`release-notes/`](release-notes/README.md), read at build time by `scripts/release-notes.ts`:
 
-```
-Release-note: Fishing pays a little more for a perfect catch.
-Release-note: skip
-```
+- `release-notes/next/<name>.md`: one per PR, written in that PR. A `Summary:` line and a `- Area: text` line per change a player would notice.
+- `release-notes/<tag>.md`: a released version's notes, made by `--cut <tag>` from every `next/` file, read over and committed before the tag is pushed. It can still be corrected after it ships.
 
-Each `Release-note:` line is a line on the board, in place of the subject; `skip` leaves the commit out.
+"Coming next" is every `next/` file, then a line from the subject of each commit since the last tag that changed code that ships (`src`, `public`, `audio` and `index.html` here, and `packages/world/src` and `packages/core/src`; tests left out) and wrote no notes file. That last part is a safety net for a forgotten file, not a way to write notes.
 
-PRs are squash-merged, and this repo builds the squash commit's message from the commit messages on the branch, not from the PR description. So a trailer belongs in a commit message on the branch, every trailer on the branch counts, and a `Release-note: skip` on any one commit hides the whole PR. Keep `skip` for PRs that change nothing a player can notice.
+Releases cut before the files existed have no file, and are still read out of git as before: their commits' subjects and `Release-note:`/`Release-summary:` lines, corrected by hash in `scripts/release-note-overrides.ts`. Nothing new goes in that file.
 
-A commit already merged can't be reworded, so its lines are corrected in `apps/game/scripts/release-note-overrides.ts`, keyed by commit hash.
-
-Before pushing a tag, print what it would say with `node --experimental-strip-types apps/game/scripts/release-notes.ts --unreleased` and read the first entry (`next-<sha>`) as a player would; the root README and [`AGENTS.md`](../../AGENTS.md) have the steps and what a good note looks like.
+The root README and [`AGENTS.md`](../../AGENTS.md) have the steps for a PR and for cutting a release, and what a good note looks like.
 
 A tab left open on an older build is told when a newer one is out (`src/client/NewVersion.tsx`), with a "What's in this release?" link that lists the notes for every release it is behind. The tab names the newest release it knows when it asks `GET /api/version?since=…`, and the Worker answers with the releases after it from its own list, so the link and the board show the same notes. With no notes to show there is no link. In local dev, add `?stale` to the address to see the notice as a tab left open one release back would (`?stale=game-v2026.11.17.7` names the release).
 
@@ -72,15 +68,17 @@ A tab left open on an older build is told when a newer one is out (`src/client/N
 | Path | What |
 |---|---|
 | `packages/world/src/` | All game rules. Pure and deterministic, no I/O. Start here. |
-| `…/zone/` | Fights and walking on a map's tiles. `zone.ts` is the reducer: `stepZone(state, action)` → new state and events. `combat.ts` and `kit.ts` are what units can do, `rules.ts` the dice, `ai.ts` the enemy's turn, `geometry.ts` and `light.ts` where things are and what can be seen, `surfaces.ts` and `weather.ts` the ground and the air, `loot.ts` and `spoils.ts` what there is to take |
+| `…/zone/` | Fights and walking on a map's tiles. `zone.ts` is the reducer: `stepZone(state, action)` → new state and events. what units can do is in layers, each reading the ones before it (one engine for both sides; the same order is in the header of `combat.ts`): the data, `kit.ts` (`TACTICS` the heroes' abilities, tables for everything else a unit can do), `enemyabilities.ts` (the enemies') and `spec.ts` (what an ability does as its reach, how it lands and its effects), with `conditiontext.ts` the words for each condition and `enemystats.ts` an enemy's attacks, Defence, saves and HP at a tier; then `unitstate.ts`, a unit's state read off it (conditions held, Defence, saves, shield, advantage) with no dice and no events; then `engine.ts`, the primitives that change a fight and tell of it (damage, heals, shields, conditions, saves, attack rolls); then `aim.ts`, where an action can be aimed and whether it can be done (the hexes of each shape, the spots a blink or a leap may end on, `checkAbility`, `checkCommon`, `checkThrow`); then `movement.ts`, a unit moved or placed (falls, shoves, pulls, knockbacks, blinks, the AP a walk buys); and last `combat.ts`, which resolves an action (`useAbility` carries out any ability of either side, walking and the blows it draws, common actions, throwing, an enemy's attacks), with `numbers.ts` for how big each side's numbers are. A few cycles stay, functions only with nothing run at load: `unitstate.ts` reads `passivehooks.ts`, whose hooks call the engine, and the engine calls back out to `traitreactions.ts`, `drowning.ts`, `surfaces.ts` and `weather.ts` (a hit can set a unit burning or knock it back); how to add an effect is in [docs/combat-effects-design.md](../../docs/combat-effects-design.md#how-to-add-an-effect)), `abilityscale.ts` how a hero's abilities grow with their stats, level and weapon, `conditions.ts` what each condition does (what it blocks, clears, is kept off by, how it changes a turn's stride, what it takes more or less of, the advantage it gives an attack: one entry per kind in `CONDITION_RULES`, which `engine.ts`, the turn and the AI ask instead of naming kinds), `passivehooks.ts` the same for the passives held in the hand (`PASSIVE_HOOKS`: which engine moments each hooks and what it does there, run by `hooksOf`; class passives are fields of their definition in `classpassives.ts`), `rules.ts` the dice, `ai.ts` the enemy's turn, `geometry.ts` and `light.ts` where things are and what can be seen, `surfaces.ts` and `weather.ts` the ground and the air, `loot.ts` and `spoils.ts` what there is to take |
 | `…/zone/gen.ts`, `lay.ts`, `indoors.ts`, `sites.ts`, `props.ts`, `mods.ts` | Making a map from a seed and options: its site, its ground and what stands on it, the bands that hold it, and a charter's modifiers. `delve.ts` (with `…/caverns.ts`) lays the caverns under the Harbor |
 | `…/atlas.ts`, `atlasMap.ts`, `muster.ts` | The crew's chart of places, how it is drawn as a map of its own, and asking the crew who is coming |
 | `…/voyage/ships.ts` | The crew's ships as data (`SHIPS`): each one's deck, hull, hold, how many heroes she carries and how far out on the atlas she sails; which one a crew sails; mending a hull |
-| `…/lodestone.ts`, `stonecraft.ts`, `lapidary.ts`, `townchest.ts` | Charters (lodestones, in the code and in stored data), working them at Charter & Trade (the Lapidary, in the code), what its keeper pays for gems, and the crew's shared chest |
+| `…/charter.ts`, `chartcraft.ts`, `chartmaker.ts`, `townchest.ts` | Charters (charters, in the code and in stored data), working them at Charter & Trade (the Chartmaker, in the code), what its keeper pays for gems, and the crew's shared chest |
 | `…/map.ts` | Tiles, places (`Poi`) and weighted pathfinding, shared by every map |
 | `…/harbor.ts` | The Harbor map, path check and message types |
+| `…/zone/metrics.ts`, `apps/game/src/server/metrics.ts`, `src/client/metrics/` | The combat metrics: each fight tallied from its events as it goes (`tallyStep`, kept on the state as `tally`, never sent to a client), handed to the server when it ends (`ZoneStep.fights`), kept in D1 (`combat_fights`) with the commit the server was running (`scripts/build-commit.ts`, `virtual:build-commit`), and read on the dev toolbox's Metrics tab (`MetricsPage.tsx`, sums and exports in `aggregate.ts`), or from the command line with no game running: `pnpm --filter @heylets/game metrics --help` (`scripts/metrics.ts`, through wrangler; `--remote` for a deployed database) |
 | `…/hero.ts`, `progression.ts`, `classabilities.ts`, `content.ts` | A hero as a fight sees one, levelling, class abilities, and the tables of weapons, abilities and enemies |
-| `…/gear.ts`, `carry.ts` | Slots, rarities, item generation, armor, gear powers (`PERK_INFO`, `perksOf`), prices and the stall's stock; the pack and what fits in it |
+| `…/carry.ts` | The pack and what fits in it |
+| `…/gear/` | The gear rules, one job to a file, each using only the files above it in this list: `rarity.ts` (the rarities, their colours and odds), `round.ts` (rounding, not exported), `extras.ts` (the numbers a piece adds besides stats, and type bonuses), `tuning.ts` (`GEAR_TUNING`, the numbers gear is made with), `traits.ts` (what each trait is and does, its strength by rarity and tier), `profile.ts` (`GearProfile`, the armor shapes, class builds, trait pools by shape), `roll.ts` (spending a rating on stats, drawing a trait, picking a drop: every RNG draw of a piece's making), `item.ts` (`ItemDef`, slots, kinds, materials, tiers and who can wear what, how a row saves a piece), `outfit.ts` (what a hero is seen wearing), `passives.ts` (what a piece does by being held: `GEAR_PASSIVES`), `weapons.ts` (`WEAPON_GEAR`, every weapon's profile), `bases.ts` (`BASES`, every armor and trinket base), `garb.ts` (starting clothes, the lantern helm), `refs.ts` (a piece looked up by its ref), `make.ts` (`rollItem`, `itemOfRef`, the starting gear), `wear.ts` (what a piece gives its wearer: `loadoutOf`), `compare.ts` (`gearVerdict`), `shop.ts` (prices and the stall's stock), `smithy.ts` (the smith's raises and crafting; the smithy room is `keepers.ts`) and `reroll.ts` (old gear made again from its profile). `…/index.ts` exports each |
 | `…/hut.ts`, `…/hutroom.ts` | Hut materials, furnishings and tiers; the walk-in room, placement and its message types |
 | `…/drops.ts` | What a searched cache gives for the hut |
 | `…/bestiary.ts` | The logbook's bestiary: every enemy kind written up from the enemy tables (`bestiaryEntry`), and what a step of a map adds to whose book (`bestiaryMarks`: faced and killed). `apps/game/src/server/bestiary.ts` keeps it in D1, one book to an account; `client/Bestiary.tsx` is the page |
@@ -90,25 +88,26 @@ A tab left open on an older build is told when a newer one is out (`src/client/N
 | `…/timing.ts` | The timed stop used on the splitting block (and by the older gathering outings): markers, grades and how a stat eases them |
 | `…/projects.ts` | Crew projects: the town's buildings, and groups of projects shown together (`PROJECT_GROUPS`: the shipyard's ships) |
 | `…/pub.ts`, `regulars.ts`, `salesman.ts` | The pub's room and its menu of meals; its regulars and their errands; the traveling salesmen |
-| `…/keepers.ts`, `apothecary.ts`, `smithy.ts`, `galley.ts` | The rooms you walk into with a keeper inside (smithy, apothecary, galley, Charter & Trade), their keepers, stock and haggling |
+| `…/keepers.ts`, `apothecary.ts`, `galley.ts` | The rooms you walk into with a keeper inside (smithy, apothecary, galley, Charter & Trade), their keepers, the apothecary's stock and haggling, and the smith's rarity upgrades and made-to-order gear (no stock, no haggling) |
 | `…/gameclock.ts` | The Harbor's clock and weather, from the wall clock alone, so every browser and the server agree |
 | `…/dice.ts`, `shoals.ts`, `tide.ts`, `crew.ts`, `stakes.ts` | The pub's table games, each a pure reducer with a per-player view, and the stake they are played for |
 | `…/trade.ts` | Offers between crewmates and their validation |
-| `apps/game/src/releases.ts`, `scripts/release-notes.ts` | Release notes on the Harbor's notice board, read out of git at build time |
+| `apps/game/src/releases.ts`, `scripts/release-notes.ts`, `release-notes/` | Release notes on the Harbor's notice board: the notes files, read at build time |
 | `apps/game/src/worker.ts`, `server/routes/` | The HTTP API and the WebSocket routes: a module to each feature in `routes/` (`pub.ts`, `huts.ts`, `atlas.ts` and so on), each registering its own routes, called in order by `worker.ts`. A middleware covers only what is registered after it, so the order matters |
 | `apps/game/src/server/zone-room.ts`, `zones.ts`, `atlas.ts` | One Durable Object per map: persist, broadcast, timers; maps and the crew's chart in D1 |
 | `apps/game/src/server/walk-room.ts` | What every walk-in room shares: who is here, walking, looking, chat, taking over an older tab. A new room builds on it |
 | `apps/game/src/server/harbor-room.ts` | One Durable Object per crew: presence, walking, chat and the muster |
+| `apps/game/src/server/party.ts`, `partybags.ts`, `src/client/PartyBags.tsx` | A party: several of an account's heroes played together; their packs, and things moved between them straight away (the sea bag's Party window) |
 | `apps/game/src/server/hut-room.ts` | One Durable Object per hut (its owner in one world: each world is its own home): presence, walking, chat and furniture |
 | `apps/game/src/server/pub-room.ts` | One Durable Object per crew for the pub: presence, walking, chat and the game tables |
 | `apps/game/src/server/stake-table.ts` | A game table for any stake game: antes, prize, per-player views, forfeits |
-| `apps/game/src/server/gather.ts`, `fishing.ts`, `bait.ts`, `projects.ts`, `trade.ts`, `workshops.ts`, `lapidary.ts`, `townchest.ts`, `lodestones.ts` | D1 work for each of those |
+| `apps/game/src/server/gather.ts`, `fishing.ts`, `bait.ts`, `projects.ts`, `trade.ts`, `workshops.ts`, `chartmaker.ts`, `townchest.ts`, `charters.ts` | D1 work for each of those |
 | `apps/game/src/server/db/ships.ts` | The crew's ship in D1: which one it sails (the best it has built), her hull (`crew_ships`), and mending it |
 | `apps/game/src/server/ai.ts` | Prompts and the Workers AI calls (and the mock): the barkeep, and naming a hero |
 | `apps/game/src/server/db/`, `db.ts` | D1 access, a module to each domain: players and sign-in, characters, inventory, the market stall, crews, plots, huts and their containers, spending, rewards. `db.ts` only passes on what they export, so everything is still imported from `./db` |
 | `apps/game/src/server/auth.ts` | Logins (Better Auth): accounts, guests, sessions, and the player behind a request |
 | `apps/game/src/server/email.ts` | Sending the codes for a new password |
-| `apps/game/src/client/render/` | Three.js renderer (`WorldRenderer.ts`), the model of every kind of place on a map, a function to each kind (`places/`: `index.ts` lists them and says how to add one, `placing.ts` says how big each is drawn), the heroes and enemies as figures (`figures.ts`, `gearModels.ts`), the crew's ship's hull and rig built from her deck (`shipHull.ts`: round a voyage's deck by `zone/Voyage.tsx`, with foam at her bow from `bowWave.ts` and her wake from `wake.ts`, on an open sea of waves and whitecaps that `water.ts` draws from the weather's sea state, `seaState.ts`; scaled to the Harbor by `ship.ts`, moored and on the slipway by `places/shipyard.ts`), the fountain in the square (`fountain.ts`), a map's scenery and backdrop (`zoneScenery.ts`, `backdrop.ts`), spell effects (`SpellFx.ts`), furniture models (`props.ts`), the sky, weather, shadows and moving decoration (`ambience.ts`), the gathering stages (`FishingStage.ts`, `MineStage.ts`, `fellingScene.ts`), the pub's tables (`TableStage.ts`), and a map's combat view (`cutaway.ts`: on by itself in a fight, or with its button or V, walls and rock in the way sink to a kerb and trees thin to ghosts, all in the scenery's own shaders) |
+| `apps/game/src/client/render/` | Three.js renderer (`WorldRenderer.ts`), the model of every kind of place on a map, a function to each kind (`places/`: `index.ts` lists them and says how to add one, `placing.ts` says how big each is drawn), the heroes and enemies as figures (`figures/`: one file per part and per creature, `index.ts` lists what it offers; and `gearModels.ts`), the crew's ship's hull and rig built from her deck (`shipHull.ts`: round a voyage's deck by `zone/Voyage.tsx`, with foam at her bow from `bowWave.ts` and her wake from `wake.ts`, on an open sea of waves and whitecaps that `water.ts` draws from the weather's sea state, `seaState.ts`; scaled to the Harbor by `ship.ts`, moored and on the slipway by `places/shipyard.ts`), the fountain in the square (`fountain.ts`), a map's scenery and backdrop (`zoneScenery.ts`, `backdrop.ts`), spell effects (`SpellFx.ts`), a particle system and the helpers moves share (`fx/`), each ability's own animation and sounds (`moves/`: one file per ability id, found by itself; `moves/README.md` is the how-to, with the condition looks in `conditions/` and the dev toolbox's Animations tab), furniture models (`props.ts`), the sky, weather, shadows and moving decoration (`ambience.ts`), the gathering stages (`FishingStage.ts`, `MineStage.ts`, `fellingScene.ts`), the pub's tables (`TableStage.ts`), and a map's combat view (`cutaway.ts`: on by itself in a fight, or with its button or V, walls and rock in the way sink to a kerb and trees thin to ghosts, all in the scenery's own shaders) |
 | `apps/game/src/client/*.tsx` | The main menu (`MainMenu.tsx`: continue, create or join a world, settings, account), character creation (`CharacterCreation.tsx`), the settings shared with the game menu (`Settings.tsx`), the Harbor, huts, the pub, keeper rooms, notice board (`board/`), works (`works/`), the atlas (`atlas/`), the town chest (`chest/`), gathering, trading, inventory, market stall, and a map and its fights (`ZoneView.tsx`, `zone/`) |
 | `apps/game/src/client/itemArt.ts` | Pixel-art item icons drawn in code; the accent colour is the item's rarity |
 
@@ -124,10 +123,10 @@ A tab left open on an older build is told when a newer one is out (`src/client/N
 ## Tests
 
 ```bash
-pnpm --filter @gantt-quest/world test
-pnpm --filter @gantt-quest/world typecheck
-pnpm --filter @gantt-quest/game typecheck
-pnpm --filter @gantt-quest/game test
+pnpm --filter @heylets/world test
+pnpm --filter @heylets/world typecheck
+pnpm --filter @heylets/game typecheck
+pnpm --filter @heylets/game test
 ```
 
 The game's own tests (`apps/game/test/`) run the server code and the rooms against SQLite with the migrations applied, using Node's built-in `node:sqlite` as a stand-in for D1.
@@ -143,5 +142,5 @@ In dev builds the page exposes `window.__harbor` in the Harbor and `window.__gqZ
 - The Harbor has twelve plots: a crew larger than that can't all own one.
 - Crew chat isn't stored.
 - Timing in fishing and the quarry trusts the client's reported moment within a round trip, so a script can always hit dead centre (capped at +20% a roll). Felling's report is replayed against what an axe could do (swing speed, regrowth, the round's length by the server's clock), but a script can still chop at the fastest swing and strike every log dead centre: at most the payout cap.
-- Gear has no random affixes, sets or elements. Some bases have a power of their own (`GearPerk` in gear.ts: Hover, Blink, Thorns…), fixed per base and only made from a rarity floor up; how strong it is is rolled per item (`perkAmount`).
+- Gear has no sets or elements. Each weapon and base has a profile (`GearProfile` in gear/profile.ts) saying which stats and extras (Defence, to hit, damage…) it leans to, the traits it can have (Hover, Blink, Thorns…) and the classes it favours; a piece spends its gear rating on those when it is made. Weapons with no class are the universal group, a fifth of the weapons found (`GEAR_TUNING.groups`). Gear from before profiles is made again from its profile the first time its owner comes in (migration 0075, `gear/reroll.ts`), keeping its traits. Every weapon and base still has the placeholder profile, and every number in `GEAR_TUNING` is a placeholder too.
 - Felling's sounds are synth stand-ins until recordings are added under `sfx/gather/` (see `audio/manifest.ts`).

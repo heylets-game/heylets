@@ -2,7 +2,7 @@
 // shared with any other ability, common action or item from the pack.
 
 import { describe, expect, it } from "vitest";
-import { ABILITY_POOLS } from "@gantt-quest/world";
+import { ABILITY_POOLS } from "@heylets/world";
 import { ACTION_ART } from "../src/client/actionArt";
 import { ABILITY_ICON, COMMON_ICON, ITEM_ICON } from "../src/client/zone/actionIcons";
 

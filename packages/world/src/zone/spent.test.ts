@@ -3,14 +3,15 @@ import { at, flatBoard, must, standEnemy as enemy, standHero, unit } from "../te
 import { makeRng } from "../rng";
 import { ABILITIES } from "../content";
 import { ENEMY_ABILITIES } from "./enemyabilities";
-import { addUses, attackContext, attackRoll, countDown, inflict, leaveFight, usesLeft, type Ctx } from "./engine";
+import { addUses, attackRoll, inflict, type Ctx } from "./engine";
+import { attackContext, countDown, leaveFight, usesLeft } from "./unitstate";
 import { loadZone } from "./zone";
 import type { Condition, ZoneState } from "./types";
 
 // Fumbling and Inspired are stacks spent a roll to hit at a time: they pile up, do not wear off with the turns, and go
 // when the fight does.
 
-const hero = { classId: "qa_paladin", level: 1, armor: 0, power: 1, abilities: ["bash"], items: {} };
+const hero = { classId: "paladin", level: 1, abilities: ["bash"], items: {} };
 
 function fight() {
   let state = flatBoard({ rng: 12345, start: at(1, 6), options: { party: 1 } });
@@ -29,7 +30,7 @@ const stacks = (state: ZoneState, id: string, kind: Condition) => {
 
 describe("Fumbling and Inspired", () => {
   it("are left as stacks by what leaves them, with no turns to them", () => {
-    for (const def of [ABILITIES.hex.saveOr, ABILITIES.disarming_chop.saveOr, ABILITIES.dissonance.targetEffect, ENEMY_ABILITIES.wail.saveOr]) {
+    for (const def of [ABILITIES.hex.saveOr, ABILITIES.disarming_chop.saveOr, ABILITIES.dissonance.saveOr, ENEMY_ABILITIES.wail.saveOr]) {
       expect(def).toEqual({ effect: "fumbling", stacks: 1 });
     }
   });

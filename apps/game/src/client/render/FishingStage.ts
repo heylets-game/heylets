@@ -30,7 +30,7 @@ import {
   type FightState,
   type FishSpot,
   type Vessel,
-} from "@gantt-quest/world";
+} from "@heylets/world";
 import { audio } from "../audio/engine";
 import { soundName } from "../audio/names";
 import { OVERLAY_LAYER } from "./post";

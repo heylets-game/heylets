@@ -12,7 +12,7 @@ beforeAll(() => {
   setContent({
     version: 1,
     names: {
-      "class:qa_paladin": { name: "Test Paladin" },
+      "class:paladin": { name: "Test Paladin" },
       "weapon:mace": { name: "Bug Mace" },
       "gear:hauberk": { blurb: "only the blurb" },
       "resource:wood": { name: "Timber" },
@@ -25,10 +25,10 @@ beforeAll(() => {
 
 describe("labels", () => {
   it("uses the override, then the code default, then the id", () => {
-    expect(label("class", "qa_paladin")).toBe("Test Paladin");
-    expect(label("class", "devops_mage")).toBe("Stormcall Mage");
+    expect(label("class", "paladin")).toBe("Test Paladin");
+    expect(label("class", "mage")).toBe("Stormcall Mage");
     expect(label("class", "nobody")).toBe("nobody");
-    expect(blurb("class", "qa_paladin")).toMatch(/front-liner/);
+    expect(blurb("class", "paladin")).toMatch(/front-liner/);
     expect(costLabel("wood")).toBe("Timber");
     expect(costLabel("gold")).toBe("Gold");
   });

@@ -9,6 +9,8 @@
 // names them in `fallback`: a real recording in `files` wins when there is one,
 // and a placeholder never beats them.
 
+import { lookRecipes } from "../render/conditions";
+import { moveRecipes as moveOnly } from "../render/moves";
 import type { AudioFile } from "./types";
 
 /** What a footstep lands on, as far as its sound goes. */
@@ -18,6 +20,9 @@ export type SynthGround = "grass" | "stone" | "wood" | "floor" | "mud" | "water"
 export type SynthCombat =
   | "blade" | "blunt" | "swing" | "arrow_loose" | "arrow_hit" | "spell_cast" | "spell_hit" | "zap" | "crit" | "crit_blade" | "crack"
   | "whiff" | "fizzle"
+  // What a d20 came to: a blow glancing off (a weak hit, a save made), a save braced for, a natural 1 to hit by a hero or
+  // an enemy, and a natural 20 on a save by a hero or an enemy.
+  | "glance" | "brace" | "fumble_hero" | "fumble_enemy" | "evade_hero" | "evade_enemy"
   | "heal" | "heal_fail"
   | "bleed" | "burn" | "stun" | "buff" | "debuff"
   | "hero_down" | "enemy_down" | "boss_down"
@@ -41,6 +46,8 @@ export type SynthCombat =
   | "rattle"
   // A Haunt's Ghastly Fetter: a chain of iron jingling, paid out link after link, and a stake clanking home.
   | "chains"
+  // A pistol fired (a Gunner's Pistol Shot, a hero's), and a heavier, steadier shot (a Gunner's Headshot).
+  | "gunshot" | "gunshot_heavy"
   // Words typed out in a conversation, a short soft note a letter.
   | "blip";
 
@@ -87,6 +94,7 @@ const STEP: Record<SynthGround, { filter: BiquadFilterType; freq: number; q: num
 const COMBAT_LENGTH: Record<SynthCombat, number> = {
   blade: 0.45, blunt: 0.4, swing: 0.28, arrow_loose: 0.4, arrow_hit: 0.3, spell_cast: 0.5, spell_hit: 0.55, zap: 0.6, crit: 1.0, crit_blade: 2.5, crack: 0.45,
   whiff: 0.25, fizzle: 0.25,
+  glance: 0.3, brace: 0.35, fumble_hero: 0.65, fumble_enemy: 0.75, evade_hero: 0.7, evade_enemy: 0.55,
   heal: 0.8, heal_fail: 0.3,
   bleed: 0.15, burn: 0.35, stun: 0.35, buff: 0.3, debuff: 0.3,
   hero_down: 0.8, enemy_down: 0.5, boss_down: 1.0,
@@ -103,6 +111,7 @@ const COMBAT_LENGTH: Record<SynthCombat, number> = {
   chill: 0.8,
   rattle: 2.1,
   chains: 1.7,
+  gunshot: 0.9, gunshot_heavy: 1.4,
   blip: 0.09,
 };
 
@@ -223,6 +232,18 @@ function combat(r: Render, sound: SynthCombat) {
       noiseAt(r, t, { filter: "bandpass", freq: 2000 * p, q: 2, decay: 0.03, gain: v * 0.35 });
       noiseAt(r, t + 0.03, { filter: "bandpass", freq: 4200 * p, freqTo: 1800 * p, q: 2.5, attack: 0.02, decay: 0.24, gain: v * 0.22 });
       break;
+    case "gunshot":
+    case "gunshot_heavy": {
+      // A flintlock going off: a sharp crack of powder, a dull thump of the charge under it that falls away, and the
+      // report rolling off after. The heavy one is a bigger charge, steadily fired: the crack harder, the thump lower,
+      // the roll longer.
+      const big = sound === "gunshot_heavy" ? 1 : 0;
+      noiseAt(r, t, { filter: "bandpass", freq: (2800 - big * 700) * p, freqTo: 900 * p, q: 0.8, decay: 0.07 + big * 0.03, gain: v * (0.85 + big * 0.1) });
+      toneAt(r, t, { type: "sine", freq: (150 - big * 40) * p, freqTo: 48, attack: 0.002, decay: 0.16 + big * 0.1, gain: v * (0.7 + big * 0.15) });
+      toneAt(r, t, { type: "triangle", freq: 320 * p, freqTo: 110, decay: 0.07, gain: v * 0.25, cut: 1200 });
+      noiseAt(r, t + 0.03, { filter: "lowpass", freq: 700 * p, freqTo: 180, q: 0.6, attack: 0.02, decay: 0.3 + big * 0.35, gain: v * (0.3 + big * 0.1) });
+      break;
+    }
     case "arrow_hit":
       // The thunk of it going in, and the shaft quivering.
       noiseAt(r, t, { filter: "lowpass", freq: 1100 * p, q: 1.2, decay: 0.05, gain: v * 0.8 });
@@ -315,6 +336,62 @@ function combat(r: Render, sound: SynthCombat) {
     case "fizzle":
       toneAt(r, t, { type: "sine", freq: 620 * p, freqTo: 260 * p, decay: 0.12, gain: v * 0.35 });
       noiseAt(r, t, { filter: "highpass", freq: 3000, decay: 0.1, gain: v * 0.15 });
+      break;
+    case "glance":
+      // A blow that connects but does not bite: a muffled thud with the top cut off, and steel scraping off steel as
+      // it skids away. Short and dry: nothing rings after it.
+      toneAt(r, t, { type: "sine", freq: 105 * p, freqTo: 60, decay: 0.09, gain: v * 0.6 });
+      noiseAt(r, t, { filter: "lowpass", freq: 420 * p, q: 0.7, decay: 0.06, gain: v * 0.55 });
+      noiseAt(r, t + 0.01, { filter: "bandpass", freq: 3400 * p, freqTo: 1300 * p, q: 6, attack: 0.01, decay: 0.13, gain: v * 0.22 });
+      break;
+    case "brace":
+      // Bracing for it: a boot scuffing as weight shifts, and a short breath let out.
+      noiseAt(r, t, { filter: "bandpass", freq: 650 * p, freqTo: 380 * p, q: 1.4, attack: 0.015, decay: 0.08, gain: v * 0.4 });
+      noiseAt(r, t + 0.05, { filter: "bandpass", freq: 1300 * p, freqTo: 600 * p, q: 0.9, attack: 0.04, decay: 0.16, gain: v * 0.16 });
+      break;
+    case "fumble_hero": {
+      // A hero's natural 1, an "oops" rather than a disaster: the weapon knocked against something with a wooden clonk,
+      // a stumble of boots catching themselves, and a soft note sagging down.
+      toneAt(r, t, { type: "triangle", freq: 430 * p, freqTo: 310 * p, decay: 0.07, gain: v * 0.4 });
+      noiseAt(r, t, { filter: "bandpass", freq: 1150 * p, q: 2.5, decay: 0.03, gain: v * 0.4 });
+      for (const [at, f] of [[0.1, 520], [0.2, 420]] as const) noiseAt(r, t + at, { filter: "bandpass", freq: f * p, q: 1.3, attack: 0.01, decay: 0.05, gain: v * 0.3 });
+      toneAt(r, t + 0.16, { type: "triangle", freq: 560 * p, freqTo: 350 * p, attack: 0.02, decay: 0.38, gain: v * 0.13, cut: 1800 });
+      break;
+    }
+    case "fumble_enemy": {
+      // An enemy's natural 1, a small reward for you: its weapon dropped with a dull clank and clattering on the
+      // ground, bouncing quicker and quieter each time, and a low, comic bwomp under it.
+      let at = t;
+      let gap = 0.11;
+      for (let i = 0; i < 4; i++) {
+        const g = v * (0.42 - i * 0.09);
+        toneAt(r, at, { type: "square", freq: (610 + r.rnd() * 60) * p, decay: 0.05, gain: g * 0.3, cut: 2600 });
+        toneAt(r, at, { type: "square", freq: (955 + r.rnd() * 80) * p, decay: 0.035, gain: g * 0.2, cut: 3200 });
+        noiseAt(r, at, { filter: "bandpass", freq: 2400 * p, q: 3, decay: 0.02, gain: g });
+        at += gap;
+        gap *= 0.65;
+      }
+      toneAt(r, t + 0.06, { type: "sawtooth", freq: 190 * p, freqTo: 85 * p, attack: 0.02, decay: 0.42, gain: v * 0.24, cut: 700 });
+      break;
+    }
+    case "evade_hero":
+      // A hero's natural 20 on a save: a quick rush of cloth as they twist clear, a bright tick as steel turns it aside,
+      // and a little rising pluck, a fourth up.
+      noiseAt(r, t, { filter: "bandpass", freq: 900 * p, freqTo: 3600 * p, q: 1.3, attack: 0.03, decay: 0.08, gain: v * 0.45 });
+      noiseAt(r, t + 0.07, { filter: "highpass", freq: 5200 * p, q: 1.2, decay: 0.015, gain: v * 0.55 });
+      toneAt(r, t + 0.07, { type: "sine", freq: 3520 * p, decay: 0.12, gain: v * 0.12 });
+      toneAt(r, t + 0.07, { type: "sine", freq: 5280 * p, decay: 0.08, gain: v * 0.06 });
+      toneAt(r, t + 0.13, { type: "triangle", freq: 1319 * p, attack: 0.004, decay: 0.16, gain: v * 0.16 });
+      toneAt(r, t + 0.22, { type: "triangle", freq: 1760 * p, attack: 0.004, decay: 0.34, gain: v * 0.16 });
+      break;
+    case "evade_enemy":
+      // An enemy's natural 20 on a save: it slips the whole of your blow. A rush of air past it, the harm puffing out
+      // into nothing, and two dull notes stepping down a tritone (the second the first over the square root of 2), held
+      // steady so the interval is always exactly that: the take's pitch moves both together.
+      noiseAt(r, t, { filter: "bandpass", freq: 2600 * p, freqTo: 700 * p, q: 1.2, attack: 0.02, decay: 0.14, gain: v * 0.4 });
+      noiseAt(r, t + 0.06, { filter: "highpass", freq: 2800 * p, q: 0.8, attack: 0.02, decay: 0.12, gain: v * 0.12 });
+      toneAt(r, t + 0.08, { type: "triangle", freq: 660 * p, decay: 0.12, gain: v * 0.2, cut: 1400 });
+      toneAt(r, t + 0.18, { type: "triangle", freq: (660 * p) / Math.SQRT2, decay: 0.3, gain: v * 0.2, cut: 1200 });
       break;
     case "heal":
       // A soft rising chime, a different chord each take.
@@ -854,11 +931,15 @@ const TABLES = Object.keys(TABLE_LENGTH) as SynthTable[];
 const COMBATS = Object.keys(COMBAT_LENGTH) as SynthCombat[];
 const takesOf = (sound: SynthCombat) => (STINGS.has(sound) ? STING_TAKES : COMBAT_TAKES);
 
+/** Every move's and condition look's own sound recipes, by `<id>__<cue>` (the key after `synth/move/`). */
+const moveRecipes = { ...moveOnly, ...lookRecipes };
+
 /** What a key renders: a footstep, a combat sound, a table sound or a sound of the sea, and which take. */
-function parse(key: string): { kind: "step"; ground: SynthGround; take: number } | { kind: "combat"; sound: SynthCombat; take: number } | { kind: "table"; sound: SynthTable; take: number } | { kind: "sea"; sound: SynthSea; take: number } | null {
-  const m = /^synth\/(step|combat|table|sea)\/([a-z_]+)_(\d+)$/.exec(key);
+function parse(key: string): { kind: "step"; ground: SynthGround; take: number } | { kind: "combat"; sound: SynthCombat; take: number } | { kind: "table"; sound: SynthTable; take: number } | { kind: "sea"; sound: SynthSea; take: number } | { kind: "move"; cue: string; take: number } | null {
+  const m = /^synth\/(step|combat|table|sea|move)\/([a-z0-9_]+)_(\d+)$/.exec(key);
   if (!m) return null;
   const take = Number(m[3]);
+  if (m[1] === "move") return m[2] in moveRecipes ? { kind: "move", cue: m[2], take } : null;
   if (m[1] === "sea") return (SEAS as string[]).includes(m[2]) ? { kind: "sea", sound: m[2] as SynthSea, take } : null;
   if (m[1] === "table") return (TABLES as string[]).includes(m[2]) ? { kind: "table", sound: m[2] as SynthTable, take } : null;
   if (m[1] === "step" && (GROUNDS as string[]).includes(m[2])) return { kind: "step", ground: m[2] as SynthGround, take };
@@ -874,6 +955,8 @@ export function synthIndex(): Record<string, AudioFile> {
   for (const g of GROUNDS) for (let i = 1; i <= STEP_TAKES; i++) out[`synth/step/${g}_${i}`] = entry(STEP[g].decay + 0.12);
   for (const c of COMBATS) for (let i = 1; i <= takesOf(c); i++) out[`synth/combat/${c}_${i}`] = entry(COMBAT_LENGTH[c]);
   for (const t of TABLES) for (let i = 1; i <= TABLE_TAKES; i++) out[`synth/table/${t}_${i}`] = entry(TABLE_LENGTH[t]);
+  // A move's own sounds, declared in its file (render/moves/<id>.ts).
+  for (const [cue, r] of Object.entries(moveRecipes)) for (let i = 1; i <= r.takes; i++) out[`synth/move/${cue}_${i}`] = entry(r.length);
   return out;
 }
 
@@ -883,7 +966,7 @@ export async function renderSynth(key: string): Promise<AudioBuffer | null> {
   if (!what) return null;
   const Offline = globalThis.OfflineAudioContext ?? (globalThis as unknown as { webkitOfflineAudioContext?: typeof OfflineAudioContext }).webkitOfflineAudioContext;
   if (!Offline) return null;
-  const seconds = what.kind === "step" ? STEP[what.ground].decay + 0.12 : what.kind === "table" ? TABLE_LENGTH[what.sound] : what.kind === "sea" ? SEA_LENGTH[what.sound] : COMBAT_LENGTH[what.sound];
+  const seconds = what.kind === "move" ? moveRecipes[what.cue].length : what.kind === "step" ? STEP[what.ground].decay + 0.12 : what.kind === "table" ? TABLE_LENGTH[what.sound] : what.kind === "sea" ? SEA_LENGTH[what.sound] : COMBAT_LENGTH[what.sound];
   const ctx = new Offline(1, Math.ceil(seconds * SAMPLE_RATE), SAMPLE_RATE);
   // A quarter second of white noise, the stuff every scuff and swish is cut from; seeded, like everything in a take.
   const rnd = seeded(key);
@@ -893,7 +976,10 @@ export async function renderSynth(key: string): Promise<AudioBuffer | null> {
   const data = noise.getChannelData(0);
   for (let i = 0; i < data.length; i++) data[i] = rnd() * 2 - 1;
   const r: Render = { ctx, out: ctx.destination, noise, rnd };
-  if (what.kind === "step") step(r, what.ground, what.take);
+  if (what.kind === "move") {
+    // The move's own recipe, drawn with the same two tools as every built-in sound.
+    moveRecipes[what.cue].render({ noise: (at, o) => noiseAt(r, at, o), tone: (at, o) => toneAt(r, at, o), rnd: r.rnd, wobble: (spread) => wobble(r, spread) }, what.take);
+  } else if (what.kind === "step") step(r, what.ground, what.take);
   else if (what.kind === "table") table(r, what.sound);
   else if (what.kind === "sea") seaShot(r, what.sound as Exclude<SynthSea, "swell" | "surge">);
   else combat(r, what.sound);

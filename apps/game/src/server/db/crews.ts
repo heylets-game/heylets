@@ -2,7 +2,7 @@
 // in its Harbor is shown (who is in it and where, its works, the maps it has
 // open).
 
-import { asCrop, atlasNodeById, roofColor, type GardenBed, type HarborBoard } from "@gantt-quest/world";
+import { asCrop, atlasNodeById, roofColor, type GardenBed, type HarborBoard } from "@heylets/world";
 import { crewWorks } from "../projects";
 import { crewPresence } from "../zones";
 import { parseBin } from "./plots";

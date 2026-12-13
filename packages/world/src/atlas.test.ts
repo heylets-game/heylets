@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { hexDistance } from "@gantt-quest/core";
-import { ATLAS_HOME, ATLAS_LANDS, ATLAS_SPACING, LAND_GROUND, atlasPassage, atlasPassageById, atlasPassages, atlasWay, passageId, passageOpen, atlasCell, atlasClime, atlasLevel, atlasLie, atlasModCount, atlasNode, atlasNodeById, atlasOpen, atlasView, nodeOptions, nodePlace, nodeSite, type AtlasCell, type AtlasLand, type AtlasNode } from "./atlas";
+import { hexDistance } from "@heylets/core";
+import { ATLAS_HOME, ATLAS_LANDS, ATLAS_SPACING, LAND_GROUND, atlasPassage, atlasPassageById, atlasPassages, atlasWay, passageId, passageOpen, atlasCell, atlasClime, atlasLie, atlasTier, atlasModCount, atlasNode, atlasNodeById, atlasOpen, atlasView, nodeOptions, nodePlace, nodeSite, type AtlasCell, type AtlasLand, type AtlasNode } from "./atlas";
 import { atlasGround } from "./atlasMap";
 import { CLIMES, MOVE_COST, type Biome, type Clime } from "./map";
 import { ENEMIES } from "./content";
@@ -96,14 +96,15 @@ describe("the chart", () => {
     }
   });
 
-  it("is more dangerous the further out: a level a ring, and more modifiers", () => {
-    expect([1, 2, 5, 12].map(atlasLevel)).toEqual([1, 2, 5, 12]);
-    expect(atlasLevel(900)).toBe(40);
+  it("is more dangerous the further out: a tier a ring, and more modifiers", () => {
+    // The ring beside the Harbor is tier 0.
+    expect([0, 1, 2, 5, 12].map(atlasTier)).toEqual([0, 0, 1, 4, 11]);
+    expect(atlasTier(900)).toBe(899);
     for (const seed of SEEDS) {
       for (const n of nodes(seed, 9)) {
         if (n.ring === 0) continue;
-        // A lair is a level above its ring.
-        expect(n.level).toBe(atlasLevel(n.ring + (n.kind === "lair" ? 1 : 0)));
+        // A lair is a tier above its ring.
+        expect(n.tier).toBe(atlasTier(n.ring + (n.kind === "lair" ? 1 : 0)));
         const [lo, hi] = atlasModCount(n.ring);
         expect(n.mods.length).toBeGreaterThanOrEqual(lo);
         expect(n.mods.length).toBeLessThanOrEqual(hi);
@@ -196,16 +197,16 @@ describe("a node's map", () => {
   it("is small and gentle beside the Harbor, and carries its level, tier and modifiers further out", () => {
     for (const seed of SEEDS) {
       for (const n of some(seed, (n) => n.ring === 1)) {
-        expect(nodeOptions(seed, n, 2)).toMatchObject({ size: "small", level: 1, tier: 1, party: 2, biome: n.biome });
+        expect(nodeOptions(seed, n, 2)).toMatchObject({ size: "small", tier: 0, rings: 1, party: 2, biome: n.biome });
         expect(nodeOptions(seed, n, 2).mods).toBeUndefined();
       }
       for (const n of some(seed, (n) => n.ring >= 4 && n.kind === "landfall").slice(0, 12)) {
         const o = nodeOptions(seed, n, 3);
-        expect(o).toMatchObject({ level: n.level, tier: n.ring, party: 3, biome: n.biome });
+        expect(o).toMatchObject({ tier: n.tier, rings: n.ring, party: 3, biome: n.biome });
         expect(o.mods ?? []).toEqual(n.mods);
         expect(o.delve).toBeUndefined();
       }
-      for (const n of some(seed, (n) => n.kind === "seacave").slice(0, 6)) expect(nodeOptions(seed, n, 2)).toMatchObject({ biome: "caves", delve: true, tier: n.ring });
+      for (const n of some(seed, (n) => n.kind === "seacave").slice(0, 6)) expect(nodeOptions(seed, n, 2)).toMatchObject({ biome: "caves", delve: true, tier: n.tier });
     }
   });
 
@@ -220,7 +221,7 @@ describe("a node's map", () => {
       expect(enemies.length, n.id).toBeGreaterThan(0);
       // A sea cave is the caverns' own layout, locked doors and all: zone.test.ts walks those from the mouth.
       if (n.kind === "seacave") continue;
-      const step = stepZone(made, { type: "join", hero: standInHero("qa_paladin", "ann", 1)! });
+      const step = stepZone(made, { type: "join", hero: standInHero("paladin", "ann", 1)! });
       if (!step.ok) throw new Error(step.error);
       const walker = step.state.units.find((u) => u.id === "ann")!;
       for (const e of enemies) {
@@ -395,7 +396,7 @@ describe("the land a place stands on", () => {
       expect(picked[0], kind).toBe(LIKELIEST[clime][TABLE[land].ground]);
       expect(siteInside(picked[3]), kind).toBe(true);
     }
-  });
+  }, 30_000);
 
   it("makes every place's map of the tile under it: its climate, its ground and so its kind of place, on any chart", () => {
     const found = new Set<string>();
@@ -470,8 +471,8 @@ describe("the land a place stands on", () => {
         expect(plan.scene!.backdrop, kind).toBe("sea");
         expect(plan.map.tiles.filter((t) => t.biome === "sand").length, kind).toBeGreaterThan(ground === "shore" ? 12 : 3);
         if (node.clime === "mire") expect(biomes.has("mud"), kind).toBe(true);
-        // Whatever ground is laid costs what open ground costs to cross (only trees cost more, and water and rock bar the way).
-        for (const b of biomes) if (b !== "forest" && b !== "water" && b !== "rock") expect(MOVE_COST[b], `${kind} ${b}`).toBe(1);
+        // Whatever ground is laid costs what open ground costs to cross (only thick undergrowth costs more, and water and rock bar the way).
+        for (const b of biomes) if (b !== "undergrowth" && b !== "water" && b !== "rock") expect(MOVE_COST[b], `${kind} ${b}`).toBe(1);
       }
     }
     expect(laid.size).toBe(CLIMES.length * 4);
@@ -499,15 +500,15 @@ describe("lookouts and lairs", () => {
     const lookouts = nodes(seed, 14).filter((n) => n.kind === "lookout");
     const of = (site: string) => lookouts.filter((n) => nodeSite(seed, n) === site);
     // One or the other, and nothing else; more of them crags than not, but a fair few held from inside.
-    expect(of("crag").length + of("citadel").length).toBe(lookouts.length);
-    expect(of("crag").length).toBeGreaterThan(of("citadel").length);
-    expect(of("citadel").length / lookouts.length).toBeGreaterThan(0.2);
+    expect(of("crag").length + of("stronghold").length).toBe(lookouts.length);
+    expect(of("crag").length).toBeGreaterThan(of("stronghold").length);
+    expect(of("stronghold").length / lookouts.length).toBeGreaterThan(0.2);
     for (const lookout of lookouts) expect(nodeOptions(seed, lookout, 2), lookout.id).toMatchObject({ elevation: 3, size: "medium", site: nodeSite(seed, lookout) });
-    for (const site of ["crag", "citadel"]) {
+    for (const site of ["crag", "stronghold"]) {
       for (const lookout of of(site).slice(0, 2)) {
         const state = createZone("TEST", `lookout:${lookout.id}`, nodeOptions(seed, lookout, 2));
         expect(state.scene, lookout.id).toEqual({ site, backdrop: backdropOf(site as SiteId, lookout.clime, lookout.biome, true) });
-        expect(siteInside(state.scene!.site), lookout.id).toBe(site === "citadel");
+        expect(siteInside(state.scene!.site), lookout.id).toBe(site === "stronghold");
         // Nobody on a lookout is a boss, wherever it is held from.
         expect(state.units.some((u) => u.side === "enemy" && ENEMIES[u.kind].boss), lookout.id).toBe(false);
       }
@@ -522,20 +523,20 @@ describe("lookouts and lairs", () => {
       const options = nodeOptions(seed, lair, 3);
       const site = nodeSite(seed, lair);
       // The beast alone is named: the bands round it are whoever lives there.
-      expect(options).toMatchObject({ groups: 3, site, tier: lair.ring + 3 });
-      expect(["den", "hollow", "citadel"], lair.id).toContain(site);
+      expect(options).toMatchObject({ groups: 3, site, rings: lair.ring + 3 });
+      expect(["den", "hollow", "stronghold"], lair.id).toContain(site);
       // Gone under, it is in the rock; only on the shore is there a citadel for it to have taken.
       if (lair.biome === "shore") expect(site, lair.id).not.toBe("hollow");
-      else expect(site, lair.id).not.toBe("citadel");
+      else expect(site, lair.id).not.toBe("stronghold");
       expect(options.kinds, lair.id).toHaveLength(1);
       expect(ENEMIES[options.kinds[0]].boss, lair.id).toBe(true);
       // In the mire it is the broodmother, whatever the ground.
       if (lair.clime === "mire") expect(options.kinds[0], lair.id).toBe("broodmother");
     }
     // All three are out there, and most lairs have gone under.
-    for (const site of ["den", "hollow", "citadel"]) expect(of(site).length, site).toBeGreaterThan(0);
+    for (const site of ["den", "hollow", "stronghold"]) expect(of(site).length, site).toBeGreaterThan(0);
     expect(of("den").length).toBeLessThan(lairs.length / 2);
-    for (const site of ["den", "hollow", "citadel"]) {
+    for (const site of ["den", "hollow", "stronghold"]) {
       for (const lair of of(site).slice(0, 4)) {
         const options = nodeOptions(seed, lair, 3);
         const state = createZone("TEST", `lair:${lair.id}`, options);

@@ -20,7 +20,7 @@
 // first update only, and they are carried over into every one after.
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Emote, EmoteMessage, Vote, ZoneAction, ZoneEvent, ZoneView } from "@gantt-quest/world";
+import type { Emote, EmoteMessage, Vote, ZoneAction, ZoneEvent, ZoneView } from "@heylets/world";
 import { PROFILE } from "./api";
 import { actingHero } from "./party";
 import { emotes } from "./emotes";
@@ -41,8 +41,8 @@ export interface ZoneConnection {
   trades: number;
   /** Send an action. Returns the number its answer will carry, or null if no answer to it can be waited on (no connection, or a server that does not number its answers). */
   send(action: ZoneSend): number | null;
-  /** Your gear has changed: have the server read your hero again. */
-  resheet(): void;
+  /** Your gear has changed: have the server read your hero again. `midFight`: in a fight too, for their class abilities and passives (the dev toolbox's slotsOnMap). */
+  resheet(midFight?: boolean): void;
   /** Wave, cheer, bow, dance or breakdance where your hero stands (in a fight too, for nothing; the server drops one from a hero who is down). */
   emote(emote: Emote): void;
   /** Say a line of chat to everyone on the map: in a fight too, for nothing. */
@@ -169,13 +169,19 @@ export function useZone(code: string, handlers: ZoneHandlers): ZoneConnection {
     const n = sent.current + 1;
     // Whose this is: the hero whose unit it moves, or who plays it (a stand-in, a creature called in).
     const unit = "unit" in action ? latest.current?.units.find((u) => u.id === action.unit) : undefined;
-    const as = unit ? (unit.controller ?? unit.id) : actingHero();
-    if (!post({ type: "action", action, n, ...(as ? { as } : {}) })) return null;
+    // A dev action aimed at one hero (the Maps tab's kit, say) is that hero's too, whichever of the party is being played.
+    const aimedId = action.type === "dev" && "unit" in action.dev ? action.dev.unit : undefined;
+    const aimed = aimedId ? latest.current?.units.find((u) => u.id === aimedId && u.side === "hero") : undefined;
+    const owner = unit ?? aimed;
+    const as = owner ? (owner.controller ?? owner.id) : actingHero();
+    // Not in a fight as far as has been heard: if one has taken them in by the time it gets there, it is not done in it.
+    const calm = !!unit && !latest.current?.encounter?.order.includes(unit.id);
+    if (!post({ type: "action", action: calm ? { ...action, calm: true } : action, n, ...(as ? { as } : {}) })) return null;
     sent.current = n;
     return answers.current ? n : null;
   }, []);
-  const resheet = useCallback(() => {
-    post({ type: "sheet", ...(actingHero() ? { as: actingHero() } : {}) });
+  const resheet = useCallback((midFight = false) => {
+    post({ type: "sheet", ...(actingHero() ? { as: actingHero() } : {}), ...(midFight && { midFight }) });
   }, []);
   const emote = useCallback((emote: Emote) => {
     post({ type: "emote", emote, ...(actingHero() ? { as: actingHero() } : {}) });

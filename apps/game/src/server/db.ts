@@ -7,25 +7,29 @@
 // line here. The modules in db/ import from each other directly, never from
 // this file.
 
-export { insertItem, paidItemStatement, rowToItem, statsOf, type CharacterRow, type Env, type InventoryRow, type Player } from "./db/rows";
+export { getItem, insertItem, paidItemStatement, rowToItem, statsOf, type CharacterRow, type Env, type InventoryRow, type Player } from "./db/rows";
 export {
   classAppearance,
   cleanHeroName,
   confirmCharacter,
-  deleteCharacter,
+  retireHero,
+  RETIRE_IN_TOWN,
   dressInGarb,
   ensureLook,
   fillAbilitySlots,
   getCharacter,
+  raiseIslandTier,
   renameCharacter,
   saveAppearance,
   saveDraft,
   setAbilitySlot,
+  setPassiveSlot,
   spendPoint,
 } from "./db/characters";
 export { CELLS_SQL, carriedSql, carryState, equipItem, getInventory, packHasRoomSql, setGearHidden, storeItem, unequipItem } from "./db/inventory";
 export { buyShopItem, getShop, sellItem, sellMaterial, type ShopView } from "./db/stall";
 export { heroInitFor, publicHero } from "./db/heroes";
+export { rerollOldGear } from "./db/reroll";
 export { orderAtPub } from "./db/pub";
 export { crewShipState, mendShip, shipOf, wearShip } from "./db/ships";
 export { applyZoneGrant } from "./db/rewards";
@@ -33,4 +37,4 @@ export { createCrew, crewFor, getCrew, harborBoard, joinCrew, leaveCrew, refresh
 export { buyPlot, fillBin, hasShack, homeOf, plotOf } from "./db/plots";
 export { blueprintStatement, furnishingStatement, getHut, homeCrewOf, hutHeaders, hutRoomOf, refreshHut, resourceStatements } from "./db/huts";
 export { containerUsed, stashMaterial, stowGear, unstowGear } from "./db/containers";
-export { atHome, buyFurniture, craftFurnishing, paidFurnishingStatement, sellFurniture, spendStatements, upgradeHut } from "./db/spending";
+export { atHome, atHomeWithParty, buyFurniture, craftFurnishing, paidFurnishingStatement, payGold, payStatements, sellFromParty, sellFromPartyStatements, sellFurniture, sharesHeldSql, spendStatements, takeSharesStatements, upgradeHut } from "./db/spending";

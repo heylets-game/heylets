@@ -1,7 +1,7 @@
 // What a chest, crate or cupboard in a hut holds, in D1: how full it is,
 // and materials and gear moved between it and the owner's pack.
 
-import { FURNISHINGS, RESOURCE_KINDS, RESOURCE_LABEL, addedSlots, carryProblem, itemCells, storageFree } from "@gantt-quest/world";
+import { FURNISHINGS, RESOURCE_KINDS, RESOURCE_LABEL, addedSlots, carryProblem, itemCells, storageFree } from "@heylets/world";
 import { CARRIED_SQL, CELLS_SQL, STACKS_SQL, carryState, keepStatement } from "./inventory";
 import { getItem, homeCrewSql, homeFurnishingIdsSql, inHomeSql, type InventoryRow } from "./rows";
 

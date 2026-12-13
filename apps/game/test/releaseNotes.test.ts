@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { noteFrom, notesFor, readReleases, releaseFrom, releaseMarkdown } from "../scripts/release-notes.ts";
+import { comingFrom, noteFrom, notesFileText, notesFor, parseNotesFile, readReleases, releaseFrom, releaseMarkdown } from "../scripts/release-notes.ts";
 import { hasUnseen, incomingNotes, releaseAreas, newestTagged, parseReleases, releaseTitle, releasesSince, unseenCount, type Release } from "../src/releases";
 
 describe("noteFrom", () => {
@@ -39,6 +39,39 @@ describe("notesFor", () => {
       { area: "Fishing", text: "Bigger fish" },
       { area: null, text: "Smaller boats" },
     ]);
+  });
+
+  describe("a squash-merged PR", () => {
+    /** A squash message as GitHub writes it: the PR's own title, then a "* subject" section for each commit squashed. */
+    const squash = (title: string, ...sections: [string, string?][]) =>
+      [title, "", ...sections.flatMap(([subject, body]) => [`* ${subject}`, "", ...(body ? [body, ""] : []), "Co-Authored-By: Someone <x@y>", ""])].join("\n");
+
+    it("leaves out only a section that says skip, and keeps the PR's title for the rest", () => {
+      const body = squash("Enemies: every enemy reworked (#650)", ["Dev tools: a switch", "Release-note: skip"], ["Great Bear: its mane"]);
+      expect(notesFor({ subject: "Enemies: every enemy reworked (#650)", body, files: game })).toEqual([{ area: "Enemies", text: "Every enemy reworked" }]);
+    });
+
+    it("takes the Release-note lines of the sections kept, and none from a skipped one", () => {
+      const body = squash("Enemies: rework (#650)", ["Dev tools", "Release-note: skip\nRelease-note: Dev: hidden"], ["Pack Leader: Howl", "Release-note: Pack Leader: its Howl reaches 3 hexes"]);
+      expect(notesFor({ subject: "Enemies: rework (#650)", body, files: game })).toEqual([{ area: "Pack Leader", text: "Its Howl reaches 3 hexes" }]);
+    });
+
+    it("is off the board when every section says skip, or the PR's own lines do", () => {
+      const all = squash("Refactor (#9)", ["One", "Release-note: skip"], ["Two", "Release-note: skip"]);
+      expect(notesFor({ subject: "Refactor (#9)", body: all, files: game })).toEqual([]);
+      const own = squash("Refactor (#9)\n\nRelease-note: skip", ["One"], ["Two"]);
+      expect(notesFor({ subject: "Refactor (#9)", body: own, files: game })).toEqual([]);
+    });
+
+    it("does not take a plain commit's bullet list for sections", () => {
+      const body = "Tidy up\n\n* the hut\n* the pub\n\nRelease-note: skip\n";
+      expect(notesFor({ subject: "Tidy up", body, files: game })).toEqual([]);
+    });
+
+    it("says nothing in the summary from a skipped section", () => {
+      const body = squash("Hut: refit (#3)", ["Dev: x", "Release-note: skip\nRelease-summary: Hidden"], ["Hut: rail", "Release-summary: The hut's had a refit"]);
+      expect(releaseFrom([{ subject: "Hut: refit (#3)", body, files: game }]).summary).toBe("The hut's had a refit.");
+    });
   });
 
   it("takes an override for a commit already merged, over everything else", () => {
@@ -230,5 +263,35 @@ describe("release summaries", () => {
     expect(releaseMarkdown(r)).toBe("A refit.\n\n- **Hut:** Leave is up top\n");
     expect(parseReleases([r])[0].summary).toBe("A refit.");
     expect(parseReleases([{ ...r, summary: 3 }])[0].summary).toBeUndefined();
+  });
+});
+
+describe("notes files", () => {
+  const file = "# A heading\n<!-- a comment -->\nSummary: The hut's had a refit\nSummary: and the pub too.\n\n- Hut: every tool hangs up top\n* A line with no area\nloose words\n";
+
+  it("reads its lines and joins its summary lines, leaving out everything else", () => {
+    expect(parseNotesFile(file)).toEqual({
+      notes: [{ area: "Hut", text: "Every tool hangs up top" }, { area: null, text: "A line with no area" }],
+      summary: "The hut's had a refit. and the pub too.",
+    });
+    expect(parseNotesFile("- Pub: dice\r\n").summary).toBeUndefined();
+  });
+
+  it("writes what it reads", () => {
+    const r = { notes: [{ area: "Hut", text: "Up top" }, { area: null, text: "Plain" }], summary: "A refit." };
+    expect(notesFileText(r)).toBe("Summary: A refit.\n\n- Hut: Up top\n- Plain\n");
+    expect(parseNotesFile(notesFileText(r))).toEqual(r);
+  });
+
+  it("takes the coming release from the files, then from commits that wrote none", () => {
+    const game = ["apps/game/src/a.ts"];
+    const coming = comingFrom(["Summary: From a file.\n- Hut: from a file\n"], [
+      { subject: "Hut: the commit that wrote the file", body: "", files: [...game, "apps/game/release-notes/next/hut.md"] },
+      { subject: "Pub: forgot its file", body: "", files: game },
+      { subject: "Docs", body: "", files: ["docs/x.md"] },
+      { subject: "Dock: an old trailer", body: "Release-note: Dock: an old line\nRelease-summary: An old summary.", files: game },
+    ]);
+    expect(coming.notes).toEqual([{ area: "Hut", text: "From a file" }, { area: "Pub", text: "Forgot its file" }, { area: "Dock", text: "An old line" }]);
+    expect(coming.summary).toBe("From a file.");
   });
 });

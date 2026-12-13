@@ -15,7 +15,7 @@ The WAVs here are not committed (they are in `.gitignore`). What ships is the en
 ## Placeholders
 
 ```bash
-pnpm --filter @gantt-quest/game audio:placeholders
+pnpm --filter @heylets/game audio:placeholders
 ```
 
 writes a rough synthesized stand-in for every file the starter manifest names, so the engine can be heard before the real sounds exist. It never overwrites a file of yours, and placeholders are never shipped. Replace one by bouncing your own file to the same path.
@@ -29,6 +29,8 @@ The game asks for sounds by name, most specific first, and plays the first one t
 | `footstep.<ground>` → `footstep` | A foot lands. Ground is `plains`, `forest`, `hills`, `cobble`, `dock`, `mud`, `floor`, `rampart`. |
 | `attack.<ability>` → `attack.<melee\|ranged\|magic>` → `attack` | An attack sets off. |
 | `impact.<ability>` → `impact.<style>` → `impact` | A blow lands. On a critical hit `impact.crit.<hero\|enemy>` is laid over it, by the side that landed it. |
+| `impact.weak.<style>` → `impact.weak` | A blow lands weakly, as a weak hit or through a save made. Played in place of the impact: it connects but does not bite. |
+| `save.made`, `fumble.<hero\|enemy>`, `save.perfect.<hero\|enemy>` | What a d20 came to, laid over the blow, by the side that rolled it: a save made, a natural 1 to hit, a natural 20 on a save. Heard once for everything one move does (the most telling, if a blast catches several). A natural 1 on a save is a critical hit, and plays `impact.crit.<side>` of whoever dealt it. Each is built in (`synth/combat/brace`, `fumble_hero`, `fumble_enemy`, `evade_hero`, `evade_enemy`) until recorded. |
 | `miss.<ability>` → `miss.<style>` → `miss` | An attack misses. |
 | `hero.<class>.<attack\|hurt\|down>` → `hero.<…>` | A hero's voice. |
 | `enemy.<kind>.<attack\|hurt\|down>` → `enemy.<…>` | An enemy's voice, such as `enemy.wolf.attack`. |
@@ -64,7 +66,7 @@ battle: { file: "music/combat_1_loop", intro: "music/combat_1_start" },
 
 Compressed files carry a little padding at each end, so for a loop that must be seamless, bounce it with a second of its own tail before the start and a second of its head after the end, mark the inner region as the loop, and set `startAt: "loop"`.
 
-Each scene (`harbor`, `hut`, `pub`, `voyage`, `sea_battle`, `island`, `battle`, `title`) names one music loop and any number of atmosphere loops. Moving between scenes crossfades; a loop that both scenes share keeps playing.
+Each scene (`harbor`, `hut`, `pub`, `voyage`, `sea_battle`, `island`, `caverns`, `battle`, `cave_battle`, `title`) names one music loop and any number of atmosphere loops. Moving between scenes crossfades; a loop that both scenes share keeps playing.
 
 ## Indoors
 
@@ -211,7 +213,7 @@ While developing, the Sound panel has **Show engine readout**: the scene, the gr
 ## Shipping
 
 ```bash
-pnpm --filter @gantt-quest/game audio:build
+pnpm --filter @heylets/game audio:build
 ```
 
 encodes every master to Ogg Opus and AAC in `public/audio`, and writes `public/audio/index.json`. It needs [ffmpeg](https://ffmpeg.org/download.html) on your PATH. Commit `public/audio`: the deployed game plays only what is there. Until this has been run, the deployed game is silent.

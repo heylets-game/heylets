@@ -3,8 +3,8 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
-import { hexDistance, type HexPos } from "@gantt-quest/core";
-import { FLOTSAM_TIDE_MS, flotsamAt, flotsamFind, generateHarbor, type Flotsam } from "@gantt-quest/world";
+import { hexDistance, type HexPos } from "@heylets/core";
+import { FLOTSAM_TIDE_MS, flotsamAt, flotsamFind, generateHarbor, type Flotsam } from "@heylets/world";
 import { flotsamTaken, takeFlotsam } from "../src/server/flotsam";
 import { addHero, openDb } from "./d1";
 

@@ -2,8 +2,7 @@
 // what is in it and centred top to bottom, with the view still in sight
 // beside it. At the top, the hero's eight equipment slots laid out as
 // they are worn, each the size of what goes in it (a tall slot for each
-// hand, helm over coat, the small things between), with a second ring and a
-// belt drawn in for gear still to come. Under them the pack: a
+// hand, helm over coat, the small things between). Under them the pack: a
 // grid twelve squares across and five down, where every thing takes up its
 // own footprint (a ring one square, a coat two by three, a staff two by
 // four) and a material sits in stacks, a square a stack.
@@ -16,13 +15,18 @@
 // The town chest, in the Harbor's square, is the same again: the crew's own
 // store in the chest's place, with its tabs across the top (chest/TownChest.tsx
 // reads it and draws them). A general tab is a grid like any chest's. The
-// materials tab and the lodestones tab are laid out their own way, a place for
+// materials tab and the charters tab are laid out their own way, a place for
 // each thing, and take what is dropped anywhere on them.
 //
 // A trade with a crewmate is a third window of the same screen, in the chest's
 // place: their side of the table above, yours below. Your side is a grid
 // like a chest's: things go onto it out of the pack and come back the same
 // ways, and stay yours until both of you have accepted (TradePanel.tsx).
+//
+// A hero with a party has a Party button by their name: it opens a window in the
+// chest's place with every other hero of the party's pack, each in a box of its
+// own (PartyBags.tsx). Anything in the pack let go over a box goes to that hero;
+// a thing dragged out of a box onto the bag comes into this one's pack.
 //
 // It is handled like a chest of real things:
 //   click          pick a thing up; it follows the pointer
@@ -60,7 +64,8 @@
 
 import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { CatchPanel } from "./CatchPanel";
-import { LogbookButton } from "./Logbook";
+import { DetailedStats } from "./DetailedStats";
+import { LogbookButton, openedLevel } from "./Logbook";
 import {
   CARRY_FORMULA,
   CHEST_COLS,
@@ -78,7 +83,6 @@ import {
   GEM_PRICE,
   THROWABLES,
   addedSlots,
-  armorBlock,
   canHide,
   carryProblem,
   equipProblem,
@@ -87,6 +91,8 @@ import {
   itemSize,
   loadoutOf,
   maxHpFor,
+  heroExtras,
+  parsePassiveLoadout,
   sellPrice,
   stackSlots,
   type Furnishing,
@@ -99,32 +105,36 @@ import {
   modEffect,
   modName,
   modSide,
-  stoneName,
-  type Lodestone,
+  charterName,
+  type Charter,
   RESOURCE_KINDS,
   TOWN_STACK_MAX,
   TOWN_TAB_CELLS,
   gearPutProblem,
-  perkLine,
   stackPutProblem,
   stackSort,
-  stoneItem,
-  stoneKey,
-  stoneOfItem,
-} from "@gantt-quest/world";
+  charterItem,
+  charterKey,
+  charterOfItem,
+  statsFrom,
+  isTwoHanded,
+  comparedWith,
+} from "@heylets/world";
 import { api, type ChestView, type Hut, type InventoryItem, type Me } from "./api";
 import { useAct } from "./useAct";
-import { Icon, ItemDetail, ItemTile, toOwned, type OwnedItem } from "./items";
+import { frozenClass, keepWheel, useAltFrozen } from "./ui/altFreeze";
+import { Icon, ItemDetail, ItemTile, TraitBadge, toOwned, type OwnedItem } from "./items";
 import { label } from "./labels";
 import { ThingIcon, furnishingIcon, resourceIcon } from "./thingIcons";
 import { layoutPack, loadSaved, saveSaved, under, type Saved, type Shape, type Spot } from "./ui/packLayout";
 import { DollChart, type ChartSlot } from "./ui/DollChart";
 import { SplitPrompt, StackIcon, stackName, toStacks, type Stack } from "./ui/Slots";
-import { ITEM_ICON, STONE_ICON } from "./zone/actionIcons";
+import { ITEM_ICON, CHARTER_ICON } from "./zone/actionIcons";
 import { uiZoom } from "./uiScale";
 import { useMovable } from "./DragPanel";
 import { BrassCorners } from "./ui/BrassCorners";
 import { useDropTarget } from "./dragDrop";
+import { PartyBags, moveInParty, readPartyPacks, thingOf, type PartyPack, type PartyThing } from "./PartyBags";
 import { ownLook } from "./ownLook";
 import { withLook } from "./render/sprites";
 import { wornAhead, type WearChange } from "./wearAhead";
@@ -150,22 +160,18 @@ const DOLL: Record<Slot, { x: number; y: number; w: number; h: number }> = {
   legs: { x: 2.7, y: 5.55, w: 2, h: 2 },
   boots: { x: 7.3, y: 5.55, w: 2, h: 2 },
 };
-/** The gear slot of each hand a lit torch can be held in. */
-const TORCH_SLOT: Record<"main" | "off", Slot> = { main: "main_hand", off: "off_hand" };
-/** Slots drawn for gear that is still to come: a second ring beside the coat, a belt under it. Nothing goes in them yet. */
-const TO_COME = [
-  { id: "ring2", label: "Ring", icon: "ring", x: 7.5, y: 3.75, w: 1, h: 1 },
-  { id: "belt", label: "Belt", icon: null, x: 5, y: 6.95, w: 2, h: 1 },
-] as const;
-const DOLL_ROWS = 8.7;
+/** The gear slot of the hand a lit torch is held in. */
+const TORCH_SLOT: Slot = "off_hand";
+const DOLL_ROWS = 8.3;
 /** Every slot's place, for the chart behind them to be drawn round. */
-const CHART_SLOTS: ChartSlot[] = [...Object.values(DOLL), ...TO_COME];
+const CHART_SLOTS: ChartSlot[] = Object.values(DOLL);
 
 /**
- * How much room a narrow screen (a phone) leaves round the pack, in CSS pixels: the overlay's padding, the bag's,
- * and the pack's frame (slots.css). The bag's squares shrink until twelve of them fit across what is left.
+ * How much room a narrow screen (a phone) leaves round the pack, in CSS pixels: the overlay's padding, the bag's
+ * border and padding, and the pack's frame (slots.css). The bag's squares shrink until twelve of them fit across what
+ * is left.
  */
-const NARROW_SIDES = 2 * 14 + 2 * 8 + 2 * 4;
+const NARROW_SIDES = 2 * 6 + 2 * 3 + 2 * 6 + 2 * 4;
 /** A screen no taller than this is short (slots.css says the same): the bag fills its height and scrolls. */
 const SHORT_H = 520;
 /** What a short screen's bag needs above what is worn, in CSS pixels: the overlay's padding, the bag's, and its top row. */
@@ -179,6 +185,8 @@ const MIN_U = 20;
 const FINGER_LIFT = 30;
 /** How far a press has to travel before it is a drag and not a tap: a fingertip wobbles more than a mouse. */
 const DRAG_START = { mouse: 6, touch: 10 };
+/** A finger has no hover: a thing pressed this long (ms) opens its card over the whole screen, until it is closed. */
+const HOLD_TO_READ = 300;
 
 /** The square of a grid (a PackGrid's element) under a point on the screen, or null off it. */
 function gridCell(grid: HTMLElement, x: number, y: number): Spot | null {
@@ -200,17 +208,17 @@ type Held = { stack: Stack; from: Zone | "worn" };
 type Verdict = "ok" | "swap" | "bad";
 /** Said when a potion or a flask is sent toward a chest or the trade table. */
 const STAYS_IN_PACK = "Potions, flasks and bombs stay in your pack: they cannot be stowed or traded yet.";
-const STONES_STAY = "Charters are not stowed at home or traded hand to hand: the town chest, in the square, takes them, and the whole crew shares it.";
-/** A stack that can be split, and so moved in part: a material's, or (at the town chest) lodestones'. */
+const CHARTERS_STAY = "Charters are not stowed at home or traded hand to hand: the town chest, in the square, takes them, and the whole crew shares it.";
+/** A stack that can be split, and so moved in part: a material's, or (at the town chest) charters'. */
 type Splittable = Extract<Stack, { t: "mat" | "stone" }>;
-/** What a stack is counted under on either side: a material's kind, or a lodestone's kind as an item. Gear is not counted. */
-const countKey = (s: Stack): string => (s.t === "mat" ? s.kind : s.t === "stone" ? stoneItem(s.stone) : s.t === "use" ? s.kind : "");
+/** What a stack is counted under on either side: a material's kind, or a charter's kind as an item. Gear is not counted. */
+const countKey = (s: Stack): string => (s.t === "mat" ? s.kind : s.t === "stone" ? charterItem(s.stone) : s.t === "use" ? s.kind : "");
 /** The first stack of a kind of thing, which is where it lies when it first arrives. */
-const firstKey = (s: Splittable): string => (s.t === "mat" ? `mat:${s.kind}:0` : `stone:${stoneKey(s.stone)}:0`);
+const firstKey = (s: Splittable): string => (s.t === "mat" ? `mat:${s.kind}:0` : `stone:${charterKey(s.stone)}:0`);
 /** Where a tab of the town chest keeps how its things lie, beside the chests of the hut (which are numbered from 1). */
 const TOWN_SIDE = 1_000_000;
-/** The lodestones tab's shelves: what a stone that carries so many is called. */
-const STONE_SHELVES = ["Blank", "Faded", "Fine", "Sealed"];
+/** The charters tab's shelves: what a stone that carries so many is called. */
+const CHARTER_SHELVES = ["Blank", "Faded", "Fine", "Sealed"];
 /** A decoration kept in a chest lies on its grid too, a square each. */
 const decorKey = (id: number) => `decor:${id}`;
 
@@ -239,7 +247,7 @@ export interface OpenTown {
   /** A piece of gear from the pack into this tab, or out of the chest into the pack. */
   stow(itemId: number): Promise<unknown>;
   unstow(itemId: number): Promise<unknown>;
-  /** So many of a kind of stack (a material, a lodestone as an item) from the pack into this tab, or out of it. */
+  /** So many of a kind of stack (a material, a charter as an item) from the pack into this tab, or out of it. */
   put(kind: string, qty: number): Promise<unknown>;
   take(kind: string, qty: number): Promise<unknown>;
   onClose(): void;
@@ -275,14 +283,14 @@ export interface Usable {
 }
 
 /**
- * On the atlas: the one slot of the place picked, which a lodestone from the bag is put into. The slot itself
+ * On the atlas: the one slot of the place picked, which a charter from the bag is put into. The slot itself
  * is the atlas's (any element marked `data-stone-slot`): a stone dragged out of the bag and let go over it, or
  * picked up and clicked onto it, goes in. Nothing is spent until the crew sets out.
  */
-export interface StoneSlot {
-  put(stone: Lodestone): void;
+export interface CharterSlot {
+  put(stone: Charter): void;
   /** Why a stone cannot go in just now (no place picked, its map already made), if it cannot. */
-  blocked(stone: Lodestone): string | undefined;
+  blocked(stone: Charter): string | undefined;
 }
 
 interface Props {
@@ -291,8 +299,8 @@ interface Props {
   onClose(): void;
   /** Open the logbook, from a button under the hero's name. No button without it. */
   onLogbook?(): void;
-  /** On the atlas: a lodestone can be put from here into the slot of the place picked. */
-  stones?: StoneSlot;
+  /** On the atlas: a charter can be put from here into the slot of the place picked. */
+  stones?: CharterSlot;
   /** Opened on a map: gear can be changed, but the catch stays at home. */
   onIsland?: boolean;
   /** A chest of the hut, open beside the bag. `refresh` must re-read the hut as well. */
@@ -306,11 +314,11 @@ interface Props {
   /** Why the gear worn cannot be changed just now (a fight is on), if it cannot. */
   gearLocked?: string;
   /**
-   * On a map, a lit torch held in a hand: it is shown in that hand's slot, over what is worn there (put away, or
-   * set aside, while it is held). `stow` puts it out and back in the pack (absent when it cannot be done now;
+   * On a map, a lit torch held in the off hand: it is shown in that hand's slot, over what is worn there (set aside
+   * while it is held). `stow` puts it out and back in the pack (absent when it cannot be done now;
    * `why` says why).
    */
-  torch?: { hand: "main" | "off"; rounds: number; stow?(): void; why?: string };
+  torch?: { rounds: number; stow?(): void; why?: string };
   /**
    * On a map: something dragged out of a loot window (zone/LootPanel.tsx, a "loot" drag in dragDrop.ts carrying its
    * index there, and its own number where it has one) was dropped anywhere on the bag. The server
@@ -323,7 +331,7 @@ interface Props {
  * One grid of squares with things lying on it at their own size: the pack, or a chest.
  * It reports the square under the pointer and what is done to each thing; the screen decides what that means.
  */
-function PackGrid({ zone, name, u, rows, baseRows, stacks, decor = [], spots, held, target, lockedOf, onCell, onSetDown, onHover, onPress, onPick, onQuick, onSplit, splitStones = false, onDecor, pickedDecor }: {
+function PackGrid({ zone, name, u, rows, baseRows, stacks, decor = [], spots, held, target, lockedOf, onCell, onSetDown, onHover, onPress, onPick, onQuick, onSplit, splitCharters = false, onDecor, pickedDecor }: {
   /** "theirs" is the other player's side of a trade: there to be looked at, not handled. */
   zone: Zone | "theirs";
   name: string;
@@ -346,8 +354,8 @@ function PackGrid({ zone, name, u, rows, baseRows, stacks, decor = [], spots, he
   onPick(s: Stack, e: Point): void;
   onQuick(s: Stack): void;
   onSplit?(s: Splittable, at: { x: number; y: number }): void;
-  /** Whether lodestones can be split here too (at the town chest), and not only materials. */
-  splitStones?: boolean;
+  /** Whether charters can be split here too (at the town chest), and not only materials. */
+  splitCharters?: boolean;
   onDecor?(id: number): void;
   pickedDecor?: number | null;
 }) {
@@ -397,7 +405,7 @@ function PackGrid({ zone, name, u, rows, baseRows, stacks, decor = [], spots, he
               else onPick(s, e);
             }}
             onContextMenu={(e: ReactMouseEvent) => {
-              if (held || !onSplit || !(s.t === "mat" || (s.t === "stone" && splitStones))) return;
+              if (held || !onSplit || !(s.t === "mat" || (s.t === "stone" && splitCharters))) return;
               e.preventDefault();
               e.stopPropagation();
               onSplit(s, { x: e.clientX, y: e.clientY });
@@ -405,8 +413,7 @@ function PackGrid({ zone, name, u, rows, baseRows, stacks, decor = [], spots, he
           >
             {s.t === "gear" ? <Icon name={s.item.icon} color={color!} size={iconPx(w, h, u)} /> : <StackIcon stack={s} size={iconPx(1, 1, u)} />}
             {s.t !== "gear" && <span className="badge br qty">{s.qty}</span>}
-            {s.t === "gear" && s.item.power > 0 && w > 1 && <span className="badge br">+{s.item.power}</span>}
-            {s.t === "gear" && perkLine(s.item) && <span className="badge tr" title={perkLine(s.item)!.name}>✦</span>}
+            {s.t === "gear" && <TraitBadge item={s.item} />}
           </button>
         );
       })}
@@ -452,35 +459,79 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
   // never from the gear or the pack, where a press picks something up.
   const move = useMovable<HTMLDivElement>("bag", (target, panel) => target === panel || !!target.closest(".win-plate, .bag-top, .bag-strip, .bag-foot"));
   const lootDrop = useDropTarget(
-    (thing) => thing.kind === "loot" && !!onLootDrop,
+    (thing) => (thing.kind === "loot" && !!onLootDrop) || (thing.kind === "party" && thing.from !== me.player.id),
     (thing) => {
       // The thing's own number, as it was when the drag began: the list may have moved under it since.
       if (thing.kind === "loot") onLootDrop?.(thing.index, thing.uid);
+      // Out of a party member's pack (PartyBags.tsx), into this hero's.
+      if (thing.kind === "party") void partyMove(thing.from, me.player.id, thing.thing);
     },
   );
+  // The party's packs (PartyBags.tsx): read as the bag opens, so its Party button shows only for a hero with a party.
+  const [partyPacks, setPartyPacks] = useState<PartyPack[] | null>(null);
+  const [partyOpen, setPartyOpen] = useState(false);
+  const [partyBusy, setPartyBusy] = useState(false);
+  const [partyNote, setPartyNote] = useState<string | null>(null);
+  /** What is pointed at in a party member's box, for its card. */
+  const [partyHover, setPartyHover] = useState<{ pack: PartyPack; stack: Stack } | null>(null);
+  useEffect(() => {
+    let live = true;
+    readPartyPacks().then((p) => live && setPartyPacks(p)).catch(() => live && setPartyPacks([]));
+    return () => {
+      live = false;
+    };
+  }, [me.player.id]);
+  /** Move one thing between two of the party, then read both packs again (this hero's with the rest of the bag). */
+  const partyMove = async (from: string, to: string, thing: PartyThing) => {
+    setPartyBusy(true);
+    // What was pointed at may be gone from where it was.
+    setPartyHover(null);
+    const error = await moveInParty(from, to, thing);
+    setPartyNote(error);
+    await Promise.all([refresh(), readPartyPacks().then(setPartyPacks).catch(() => {})]);
+    setPartyBusy(false);
+  };
+  /** A thing of this hero's pack given to a party member, from the handlers that outlive a render. */
+  const partyGive = useRef<(to: string, s: Stack) => void>(() => {});
+  partyGive.current = (to, s) => void partyMove(me.player.id, to, thingOf(s));
   /** The atlas's slot as it is now, for the handlers that outlive a render. */
-  const stoneSlot = useRef(stones);
-  stoneSlot.current = stones;
-  /** Put a lodestone into the atlas's slot, or say why it will not go. True if it went. */
-  const putStone = (stone: Lodestone): boolean => {
-    const slot = stoneSlot.current;
+  const charterSlot = useRef(stones);
+  charterSlot.current = stones;
+  /** Put a charter into the atlas's slot, or say why it will not go. True if it went. */
+  const putCharter = (stone: Charter): boolean => {
+    const slot = charterSlot.current;
     if (!slot) return false;
     const why = slot.blocked(stone);
     if (why) setRefused(why);
     else slot.put(stone);
     return !why;
   };
-  const stonePut = useRef(putStone);
-  stonePut.current = putStone;
+  const charterPut = useRef(putCharter);
+  charterPut.current = putCharter;
   const c = me.character!;
   const { busy, error, act } = useAct(refresh);
   const [catchOpen, setCatchOpen] = useState(false);
   /** Minimized to its title, as the other windows can be. Only while it is open: it opens again whole. */
   const [folded, setFolded] = useState(false);
+  /** The detailed stats window, open over the bag. */
+  const [statsOpen, setStatsOpen] = useState(false);
   const [saved, setSaved] = useState<Saved>(() => loadSaved(me.player.id));
   /** What is in hand: lifted out of the pack or the chest, or off the figure. */
   const [held, setHeld] = useState<Held | null>(null);
   const [hover, setHover] = useState<{ zone: Zone | "worn" | "theirs"; key: string } | null>(null);
+  const hoverNow = useRef(hover);
+  hoverNow.current = hover;
+  /** Whether the pointer now on the screen is a finger, whose card waits for a press and hold. */
+  const finger = useRef(false);
+  /** The thing a finger pressed and held: its card, over the whole screen, until its X is tapped. */
+  const [sheet, setSheetState] = useState<{ zone: Zone | "worn" | "theirs"; key: string } | null>(null);
+  /** The card was opened by the press still under way: its lift is not a tap on the thing. */
+  const sheetByPress = useRef(false);
+  const setSheet = (open: typeof sheet) => {
+    sheetByPress.current = !!open;
+    setSheetState(open);
+  };
+  const holdTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   /** The square under the pointer, and which grid it is in. */
   const [cell, setCell] = useState<(Spot & { zone: Zone }) | null>(null);
   /** A stack of material being split across to the other grid. */
@@ -490,7 +541,7 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
   const [addPiece, setAddPiece] = useState("");
   /** Moves between the bag and a chest that are still on their way to the server: where each thing is shown meanwhile. */
   const [gearAt, setGearAt] = useState<Map<number, { item: OwnedItem; to: Zone; box: number; op: number }>>(() => new Map());
-  /** The same for stacks (materials, and lodestones at the town chest), by what they are counted under: how many of a kind are shown on each side while a move of them is under way. */
+  /** The same for stacks (materials, and charters at the town chest), by what they are counted under: how many of a kind are shown on each side while a move of them is under way. */
   const [matAt, setMatAt] = useState<Map<string, { pack: number; chest: number; box: number; op: number }>>(() => new Map());
   /** Gear put on or taken off whose answer is still to come: each is shown as made meanwhile (wearAhead.ts). */
   const [wearing, setWearing] = useState<WearChange[]>([]);
@@ -534,25 +585,25 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
     for (const [k, n] of Object.entries(trade?.mine.resources ?? {}) as [ResourceKind, number][]) out[k] = Math.max(0, (out[k] ?? 0) - n);
     return out;
   }, [me.materials, matAt, trade?.mine.resources]);
-  /** The lodestones in the pack as they are shown: the server's list, with the moves to and from the town chest already made. */
-  const packStones = useMemo(() => {
-    const listed = me.lodestones ?? [];
-    const moving = [...matAt].filter(([k]) => stackSort(k) === "lodestone");
+  /** The charters in the pack as they are shown: the server's list, with the moves to and from the town chest already made. */
+  const packCharters = useMemo(() => {
+    const listed = me.charters ?? [];
+    const moving = [...matAt].filter(([k]) => stackSort(k) === "charter");
     if (moving.length === 0) return listed;
-    const out = listed.map((h) => ({ ...h, qty: matAt.get(stoneItem(h.stone))?.pack ?? h.qty }));
-    for (const [k, m] of moving) if (!listed.some((h) => stoneItem(h.stone) === k)) out.push({ stone: stoneOfItem(k)!, qty: m.pack });
+    const out = listed.map((h) => ({ ...h, qty: matAt.get(charterItem(h.stone))?.pack ?? h.qty }));
+    for (const [k, m] of moving) if (!listed.some((h) => charterItem(h.stone) === k)) out.push({ stone: charterOfItem(k)!, qty: m.pack });
     return out.filter((h) => h.qty > 0);
-  }, [me.lodestones, matAt]);
+  }, [me.charters, matAt]);
   /** How many of each stack the pack holds, by what it is counted under. */
-  const packHeld = useMemo(() => ({ ...(packMats as Record<string, number>), ...Object.fromEntries(packStones.map((h) => [stoneItem(h.stone), h.qty])) }), [packMats, packStones]);
-  const stacks = useMemo(() => toStacks(packGear, packMats, me.consumables, packStones), [packGear, packMats, me.consumables, packStones]);
+  const packHeld = useMemo(() => ({ ...(packMats as Record<string, number>), ...Object.fromEntries(packCharters.map((h) => [charterItem(h.stone), h.qty])) }), [packMats, packCharters]);
+  const stacks = useMemo(() => toStacks(packGear, packMats, me.consumables, packCharters), [packGear, packMats, me.consumables, packCharters]);
   const shapes = useMemo(() => stacks.map(shapeOf), [stacks]);
   const layout = useMemo(() => layoutPack(shapes, saved), [shapes, saved]);
   const wornStacks = [...worn.values()].map((item): Stack => ({ t: "gear", key: `gear:${item.id}`, item }));
 
   // ---- the grid beside the pack: a chest's, when one is open, or your side of a trade ----
   const box = chest?.box ?? null;
-  /** The tab of the town chest that is open, and whether it is a grid of squares (the materials and lodestones tabs are laid out their own way). */
+  /** The tab of the town chest that is open, and whether it is a grid of squares (the materials and charters tabs are laid out their own way). */
   const tab = town?.tab ?? null;
   const gridded = !tab || tab.kind === "general";
   const boxId = box?.id ?? (tab ? TOWN_SIDE + tab.id : null);
@@ -560,7 +611,7 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
   /** Which grid is open beside the pack, for remembering where things lie in it: a chest's id, or -1 for the trade table. */
   const sideId = boxId ?? (trade ? -1 : null);
   const sideOpen = sideId !== null;
-  /** The stacks in this chest, by what they are counted under: its materials, and in the town chest its lodestones. */
+  /** The stacks in this chest, by what they are counted under: its materials, and in the town chest its charters. */
   const kept = useMemo(() => {
     const out: Record<string, number> = {};
     if (trade) return { ...trade.mine.resources } as Record<string, number>;
@@ -578,11 +629,11 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
       : (own?.stowed ?? []).filter((g) => g.containerId === boxId).map((g) => toOwned({ ...g, id: g.itemId, equipped: 0 } as unknown as InventoryItem));
     const gear = listed.filter((i) => gearAt.get(i.id)?.to !== "pack");
     for (const g of gearAt.values()) if (g.to === "chest" && g.box === boxId && !listed.some((i) => i.id === g.item.id)) gear.push(g.item);
-    const keptStones = Object.entries(kept).flatMap(([k, qty]) => {
-      const stone = qty > 0 ? stoneOfItem(k) : null;
+    const keptCharters = Object.entries(kept).flatMap(([k, qty]) => {
+      const stone = qty > 0 ? charterOfItem(k) : null;
       return stone ? [{ stone, qty }] : [];
     });
-    return toStacks(gear, kept as Resources, {}, keptStones);
+    return toStacks(gear, kept as Resources, {}, keptCharters);
   }, [own, tab, boxId, kept, gearAt, trade?.mine.items, items]);
   const inside = useMemo(() => (boxId === null ? [] : (chest?.furnishings ?? []).filter((f) => f.inId === boxId)), [chest?.furnishings, boxId]);
   const looseDecor = boxId === null ? [] : (chest?.furnishings ?? []).filter((f) => f.q === null && f.inId === null && f.id !== boxId && !FURNISHINGS[f.defId]?.storage);
@@ -610,13 +661,13 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
     if (theirShapes.some((s) => !theirSaved[s.key])) setTheirSaved(Object.fromEntries(theirLayout.spots));
   }, [theirShapes, theirSaved, theirLayout]);
 
-  /** What stays in the pack it is in: what there is to drink or throw, always; lodestones, anywhere but at the town chest. */
+  /** What stays in the pack it is in: what there is to drink or throw, always; charters, anywhere but at the town chest. */
   const fixed = (s: Stack) => s.t === "use" || (s.t === "stone" && !tab);
   /** Whether a thing (or `n` of a stack) fits in the chest by the count of its squares. */
   const fitsIn = (s: Stack, n = s.t === "gear" ? 1 : s.qty) => !fixed(s) && (s.t === "gear" ? itemCells(s.item) : addedSlots(kept[countKey(s)] ?? 0, n)) <= chestFree;
   /** Why a thing (or `n` of a stack) cannot go into what is open beside the pack, or null. The town chest's tabs each take their own. */
   const inProblem = (s: Stack, n = s.t === "gear" ? 1 : s.qty): string | null =>
-    fixed(s) ? (s.t === "stone" ? STONES_STAY : STAYS_IN_PACK)
+    fixed(s) ? (s.t === "stone" ? CHARTERS_STAY : STAYS_IN_PACK)
     : tab ? (s.t === "gear" ? gearPutProblem(tab.kind, chestUsed, itemCells(s.item)) : stackPutProblem(tab.kind, chestUsed, kept, countKey(s), n))
     : fitsIn(s, n) ? null
     : trade ? "That is more than fits on the table."
@@ -642,7 +693,7 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
   };
   /** Across between the pack and the open chest: `to` is the side it goes to. */
   const moveTo = (to: Zone, s: Stack, n = s.t === "gear" ? 1 : s.qty) => {
-    if (fixed(s)) return setRefused(s.t === "stone" ? STONES_STAY : STAYS_IN_PACK);
+    if (fixed(s)) return setRefused(s.t === "stone" ? CHARTERS_STAY : STAYS_IN_PACK);
     if (trade) {
       // Onto your side of the table, or back off it: nothing leaves the pack for real until the trade is settled.
       if (to === "chest" && !fitsIn(s, n)) return setRefused("That is more than fits on the table.");
@@ -728,6 +779,55 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
     setChestEdits({ id: sideId, saved: Object.fromEntries(chestLayout.spots) });
   }, [sideId, boxId, chestShapes, chestSaved, chestLayout, me.player.id]);
 
+  // A finger reads a thing's card by pressing and holding it: the card opens over the whole screen, and stays open
+  // until its X is tapped. The thing stays where it lies (the lift is not a tap). A quick tap picks it up, as a click
+  // does, with no card.
+  useEffect(() => {
+    // Heard before any element's own handlers: a finger's hover, set as it lands, is not shown until it has held.
+    const over = (e: PointerEvent) => {
+      finger.current = e.pointerType === "touch";
+    };
+    const down = (e: PointerEvent) => {
+      over(e);
+      clearTimeout(holdTimer.current);
+      if (finger.current) holdTimer.current = setTimeout(() => !press.current?.dragging && hoverNow.current && setSheet(hoverNow.current), HOLD_TO_READ);
+    };
+    const up = (e: PointerEvent) => {
+      if (e.pointerType !== "touch") return;
+      clearTimeout(holdTimer.current);
+      if (!sheetByPress.current) return;
+      sheetByPress.current = false;
+      setHover(null);
+      press.current = null;
+      // The lift would otherwise count as a tap on the thing, and pick it up.
+      const swallow = (ev: MouseEvent) => {
+        ev.stopPropagation();
+        ev.preventDefault();
+      };
+      addEventListener("click", swallow, { capture: true, once: true });
+      setTimeout(() => removeEventListener("click", swallow, { capture: true }), 0);
+    };
+    // A long press is a right click to some phones: on a thing it is only the press that reads its card.
+    const menu = (e: MouseEvent) => {
+      if (!finger.current || !(e.target as Element | null)?.closest?.(".pack-item, .doll-slot, .town-place")) return;
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    addEventListener("pointerover", over, { capture: true });
+    addEventListener("pointerdown", down, { capture: true });
+    addEventListener("pointerup", up, { capture: true });
+    addEventListener("pointercancel", up, { capture: true });
+    addEventListener("contextmenu", menu, { capture: true });
+    return () => {
+      clearTimeout(holdTimer.current);
+      removeEventListener("pointerover", over, { capture: true });
+      removeEventListener("pointerdown", down, { capture: true });
+      removeEventListener("pointerup", up, { capture: true });
+      removeEventListener("pointercancel", up, { capture: true });
+      removeEventListener("contextmenu", menu, { capture: true });
+    };
+  }, []);
+
   // What is in hand follows the pointer. Escape puts it back, or closes the chest, or the bag.
   useEffect(() => {
     /** Where a thing dragged is: on the pointer, or, dragged by a finger, held up above it where it can be seen. */
@@ -767,9 +867,13 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
       if (slot) drop.current.onSlot(slot);
       else if (under?.closest(".pack-grid-2")) drop.current.onGrid(at);
       else if (under?.closest("[data-town-drop]")) drop.current.onTown();
-      else {
-        // A lodestone let go over the slot of a place on the atlas goes into it.
-        if (p.stack.t === "stone" && under?.closest("[data-stone-slot]")) stonePut.current(p.stack.stone);
+      else if (p.from === "pack" && under?.closest("[data-party-drop]")) {
+        // Out of the pack onto a party member's box: theirs now.
+        partyGive.current(under.closest<HTMLElement>("[data-party-drop]")!.dataset.partyDrop!, p.stack);
+        setHeld(null);
+      } else {
+        // A charter let go over the slot of a place on the atlas goes into it.
+        if (p.stack.t === "stone" && under?.closest("[data-stone-slot]")) charterPut.current(p.stack.stone);
         setHeld(null);
       }
       // The release would otherwise count as a click on whatever is under it.
@@ -784,16 +888,27 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
       if (e.key !== "Escape") return;
       // The catch, open over the bag, shuts first.
       if (catchOpen) setCatchOpen(false);
+      else if (statsOpen) setStatsOpen(false);
+      else if (sheet) setSheet(null);
       else if (held) setHeld(null);
       else if (chest) chest.onClose();
       else onClose();
     };
-    // A lodestone picked up (not dragged) and then clicked onto the atlas's slot goes into it, too.
+    // A charter picked up (not dragged) and then clicked onto the atlas's slot goes into it, too.
     const click = (e: MouseEvent) => {
+      // Something picked up out of the pack and clicked onto a party member's box goes to them.
+      const box = held?.from === "pack" && e.target instanceof Element ? e.target.closest<HTMLElement>("[data-party-drop]") : null;
+      if (box && held) {
+        e.stopPropagation();
+        e.preventDefault();
+        partyGive.current(box.dataset.partyDrop!, held.stack);
+        setHeld(null);
+        return;
+      }
       if (held?.stack.t !== "stone" || !(e.target instanceof Element) || !e.target.closest("[data-stone-slot]")) return;
       e.stopPropagation();
       e.preventDefault();
-      stonePut.current(held.stack.stone);
+      charterPut.current(held.stack.stone);
       setHeld(null);
     };
     addEventListener("pointermove", move);
@@ -808,7 +923,7 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
       removeEventListener("keydown", key);
       removeEventListener("click", click, { capture: true });
     };
-  }, [held, onClose, catchOpen, chest, bu]);
+  }, [held, onClose, catchOpen, statsOpen, chest, bu, sheet]);
   // A thing in hand that is no longer where it was lifted from (sold, stowed, traded away, its chest shut) is let go of.
   useEffect(() => {
     if (!held) return;
@@ -827,8 +942,8 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
     if (gearLocked) return;
     const item = items.find((i) => i.id === id && !i.equipped);
     if (!item || equipProblem(item, c.class_id, c.level)) return void act(() => api.equip(id));
-    // Put into the hand a lit torch is held in, it is what the hand holds: the torch is put out and stowed.
-    if (torch && item.slot === TORCH_SLOT[torch.hand]) torch.stow?.();
+    // Put into the off hand while a lit torch is in it, it is what the hand holds: the torch is put out and stowed.
+    if (torch && item.slot === TORCH_SLOT) torch.stow?.();
     send((op) => setWearing((was) => [...was, { op, itemId: id, on: true }]), () => api.equip(id));
   };
   const unequip = (id: number) => {
@@ -851,6 +966,8 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
   const lift = (stack: Stack, from: Held["from"], e: Point) => {
     setHeld({ stack, from });
     setHover(null);
+    clearTimeout(holdTimer.current);
+    setSheet(null);
     // Put the picture under the pointer at once, before it next moves.
     requestAnimationFrame(() => {
       if (!float.current) return;
@@ -914,10 +1031,10 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
   const wearHeld = () => {
     const inHand = held?.stack.t === "gear" && held.from === "pack" ? held.stack.item : null;
     if (inHand && !equipProblem(inHand, c.class_id, c.level)) void equip(inHand.id);
-    // The weapon or shield worn in a hand a lit torch is held in, lifted and set back there: it is taken up
-    // again, and the torch put out and stowed. (Otherwise it would just go back where it was, still put away.)
+    // The shield worn in the hand a lit torch is held in, lifted and set back there: it is taken up again, and the
+    // torch put out and stowed. (Otherwise it would just go back where it was, still set aside.)
     const back = held?.stack.t === "gear" && held.from === "worn" ? held.stack.item : null;
-    if (back && torch && back.slot === TORCH_SLOT[torch.hand]) torch.stow?.();
+    if (back && torch && back.slot === TORCH_SLOT) torch.stow?.();
     setHeld(null);
   };
   /** Set what is in hand down on a tab of the town chest that has no squares: out of the pack it goes in; out of the tab itself it goes back. */
@@ -981,16 +1098,20 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
     // The slot the thing in hand belongs in lights up; one it cannot be worn in at all is marked.
     const fits = inHand?.slot === slot;
     const cannot = fits && !!equipProblem(inHand!, c.class_id, c.level);
-    const style: CSSProperties = { left: at.x * bu, top: at.y * bu, width: at.w * bu, height: at.h * bu, ...(item ? ({ borderColor: RARITY_COLOR[item.rarity], "--tint": RARITY_COLOR[item.rarity] } as CSSProperties) : {}) };
-    // A lit torch held in this hand, on a map: what is worn here is put away (or set aside) while it is.
-    const lit = torch && TORCH_SLOT[torch.hand] === slot ? torch : null;
-    const aside = !item ? "" : slot === "main_hand" ? ` Your ${item.name} is put away while you hold it.` : ` Your ${item.name} is set aside while you hold it.`;
+    // An empty off hand beside a two-handed weapon: the weapon is shown in it, ghosted on its rarity's colour, for it is held in both.
+    const main = worn.get("main_hand");
+    const both = slot === "off_hand" && !item && main && isTwoHanded(main.ref) ? main : null;
+    const shown = item ?? both;
+    const style: CSSProperties = { left: at.x * bu, top: at.y * bu, width: at.w * bu, height: at.h * bu, ...(shown ? ({ borderColor: RARITY_COLOR[shown.rarity], "--tint": RARITY_COLOR[shown.rarity] } as CSSProperties) : {}) };
+    // A lit torch held in this hand, on a map: what is worn here is set aside while it is.
+    const lit = torch && TORCH_SLOT === slot ? torch : null;
+    const aside = !item ? "" : ` Your ${item.name} is set aside while you hold it.`;
     return (
       <Fragment key={slot}>
       <button
-        className={`doll-slot ${item ? "" : "empty"} ${lit ? "aside" : ""} ${item?.hidden ? "unseen" : ""} ${fits ? (cannot ? "cannot" : "fits") : ""} ${held?.from === "worn" && held.stack.key === `gear:${item?.id}` ? "lifted" : ""}`}
+        className={`doll-slot ${item ? "" : both ? "both-hands" : "empty"} ${lit ? "aside" : ""} ${item?.hidden ? "unseen" : ""} ${fits ? (cannot ? "cannot" : "fits") : ""} ${held?.from === "worn" && held.stack.key === `gear:${item?.id}` ? "lifted" : ""}`}
         style={style}
-        title={item ? undefined : `${SLOT_LABEL[slot]}: empty`}
+        title={item ? undefined : both ? `${SLOT_LABEL[slot]}: your ${both.name} is held in both hands` : `${SLOT_LABEL[slot]}: empty`}
         onPointerEnter={() => !held && setHover(item ? { zone: "worn", key: `gear:${item.id}` } : null)}
         onPointerLeave={() => setHover(null)}
         data-slot={slot}
@@ -1007,22 +1128,27 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
           }
         }}
       >
-        {item ? <Icon name={item.icon} color={RARITY_COLOR[item.rarity]} size={iconPx(at.w, at.h, bu)} /> : <Icon name={SLOT_ICON[slot]} color="#4a4336" size={iconPx(at.w, Math.min(at.h, at.w), bu)} silhouette />}
-        {!item && <span className="slot-name">{SLOT_LABEL[slot]}</span>}
-        {item && item.power > 0 && <span className="badge br">+{item.power}</span>}
-        {item && perkLine(item) && <span className="badge tr" title={perkLine(item)!.name}>✦</span>}
+        {item ? (
+          <Icon name={item.icon} color={RARITY_COLOR[item.rarity]} size={iconPx(at.w, at.h, bu)} />
+        ) : both ? (
+          <Icon name={both.icon} color={RARITY_COLOR[both.rarity]} size={iconPx(at.w, at.h, bu)} />
+        ) : (
+          <Icon name={SLOT_ICON[slot]} color="#4a4336" size={iconPx(at.w, Math.min(at.h, at.w), bu)} silhouette />
+        )}
+        {!item && !both && <span className="slot-name">{SLOT_LABEL[slot]}</span>}
+        {item && <TraitBadge item={item} />}
       </button>
-      {/* Over the slot, not in it (a button cannot hold a button): the lit torch held in this hand. A click puts it away. */}
+      {/* Over the whole slot, not in it (a button cannot hold a button): the lit torch, as what this hand holds. A click puts it away. */}
       {lit && (
         <button
           className="doll-torch"
-          style={{ left: at.x * bu, top: at.y * bu, width: at.w * bu }}
-          aria-label={`Put away the lit torch in your ${lit.hand} hand`}
+          style={{ left: at.x * bu, top: at.y * bu, width: at.w * bu, height: at.h * bu }}
+          aria-label="Put away the lit torch in your off hand"
           aria-disabled={!lit.stow}
-          title={`Lit torch, in your ${lit.hand} hand: ${lit.rounds} round${lit.rounds === 1 ? "" : "s"} of light left.${aside} ${lit.stow ? `Click to put it out and stow it in your pack${item ? `, and take up your ${item.name} again` : ""}.` : (lit.why ?? "You cannot put it away now.")}`}
+          title={`Lit torch, in your off hand: ${lit.rounds} round${lit.rounds === 1 ? "" : "s"} of light left.${aside} ${lit.stow ? `Click to put it out and stow it in your pack${item ? `, and take up your ${item.name} again` : ""}.` : (lit.why ?? "You cannot put it away now.")}`}
           onClick={() => lit.stow?.()}
         >
-          <Icon name={ITEM_ICON.torch.name} color={ITEM_ICON.torch.color} size={iconPx(1, 1, bu)} />
+          <Icon name={ITEM_ICON.torch.name} color={ITEM_ICON.torch.color} size={iconPx(at.w, at.h, bu)} />
           <span className="doll-torch-text"><strong>Lit torch</strong>{lit.rounds} left</span>
         </button>
       )}
@@ -1046,20 +1172,47 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
   // What the gear worn adds up to, for the strip under it.
   const loadout = loadoutOf([...worn.values()]);
   const bonus = loadout.bonus;
-  const stats = { str: c.str + (bonus.str ?? 0), int_stat: c.int_stat + (bonus.int_stat ?? 0), vit: c.vit + (bonus.vit ?? 0), agi: c.agi + (bonus.agi ?? 0), dex: c.dex + (bonus.dex ?? 0) };
-  const shown = hover ? (hover.zone === "worn" ? wornStacks : hover.zone === "theirs" ? theirStacks : stacksOf(hover.zone)).find((s) => s.key === hover.key) ?? null : null;
+  const stats = statsFrom((k) => c[k] + (bonus[k] ?? 0));
+  /** Whose card is up: what a finger opened over the screen, or else what the pointer is on. */
+  const frozenLook = useAltFrozen(sheet ?? hover);
+  const look = frozenLook.value;
+  const shown = look ? (look.zone === "worn" ? wornStacks : look.zone === "theirs" ? theirStacks : stacksOf(look.zone)).find((s) => s.key === look.key) ?? null : null;
+  /** The stack on the open sheet, if it could be split across as a right click on it would (the grids' onSplit, below). */
+  const sheetSplit: Splittable | null =
+    !sheet || !shown || !(shown.t === "mat" || (shown.t === "stone" && tab)) ? null
+    : sheet.zone === "chest" || (sheet.zone === "pack" && sideOpen) ? shown : null;
+  // The thing on the sheet is gone (sold, sent, taken by a crewmate): the sheet goes with it.
+  const sheetGone = !!sheet && !shown;
+  useEffect(() => {
+    if (sheetGone) setSheet(null);
+  }, [sheetGone]);
   const holding = held?.stack.t === "gear" && held.from === "pack" ? held.stack.item : null;
   /** A potion or a flask in hand, and why it cannot be used from here just now (if this is a map at all). */
   const holdingUse = held?.stack.t === "use" ? held.stack : null;
-  const holdingStone = held?.stack.t === "stone" ? held.stack : null;
-  const stoneBlocked = holdingStone && stones ? stones.blocked(holdingStone.stone) : undefined;
+  const holdingCharter = held?.stack.t === "stone" ? held.stack : null;
+  const charterBlocked = holdingCharter && stones ? stones.blocked(holdingCharter.stone) : undefined;
   const useBlocked = holdingUse && usable ? usable.blocked(holdingUse.kind) : undefined;
   const picked = inside.find((f) => f.id === pickedDecor) ?? null;
 
+  /** A thing in a party member's pack (PartyBags.tsx): its usual card, which the party window shows beside itself. Gear is weighed for its holder. */
+  const frozenParty = useAltFrozen(partyHover);
+  const partyCard = frozenParty.value && !held && !split ? (
+    frozenParty.value.stack.t === "gear"
+      ? <ItemDetail item={frozenParty.value.stack.item} current={null} equipped={false} classId={frozenParty.value.pack.classId} level={frozenParty.value.pack.level} hero={null} />
+      : frozenParty.value.stack.t === "stone"
+      ? <CharterDetail stone={frozenParty.value.stack.stone} total={frozenParty.value.stack.total} who={frozenParty.value.pack.name} how={PARTY_HOW} />
+      : frozenParty.value.stack.t === "use"
+      ? <ConsumableDetail kind={frozenParty.value.stack.kind} total={frozenParty.value.stack.total} who={frozenParty.value.pack.name} how={PARTY_HOW} />
+      : <MaterialDetail kind={frozenParty.value.stack.kind} total={frozenParty.value.stack.total} where="party" who={frozenParty.value.pack.name} />
+  ) : null;
+
   return (
     <div className={`overlay inv-overlay bag-overlay ${sideOpen ? "with-chest" : ""}`}>
+      {partyOpen && !sideOpen && !trade && (
+        <PartyBags packs={partyPacks} busy={partyBusy} note={partyNote} onMove={(from, to, thing) => void partyMove(from, to, thing)} onHover={setPartyHover} card={partyCard} cardFrozen={frozenParty.frozen} onClose={() => (setPartyOpen(false), setPartyHover(null))} />
+      )}
       {trade && (
-        <div className={`bag trade-window panel window ${held ? "holding" : ""}`} role="dialog" aria-label={`Trade with ${trade.with}`} style={{ "--u": `${CU}px` } as CSSProperties} onContextMenu={putBack}>
+        <div className={`bag trade-window panel window timber ${held ? "holding" : ""}`} role="dialog" aria-label={`Trade with ${trade.with}`} style={{ "--u": `${CU}px` } as CSSProperties} onContextMenu={putBack}>
           <span className="win-plate">Trade</span>
           <BrassCorners />
           <button className="bag-close hud-btn" aria-label="Cancel the trade" title="Cancel the trade (Esc)" onClick={onClose}>×</button>
@@ -1141,7 +1294,7 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
         </div>
       )}
       {chest && box && (
-        <div className={`bag chest-window panel window ${held ? "holding" : ""}`} role="dialog" aria-label={box.label} style={{ "--u": `${CU}px` } as CSSProperties} onContextMenu={putBack}>
+        <div className={`bag chest-window panel window timber ${held ? "holding" : ""}`} role="dialog" aria-label={box.label} style={{ "--u": `${CU}px` } as CSSProperties} onContextMenu={putBack}>
           <span className="win-plate">{box.label}</span>
           <BrassCorners />
           <button className="bag-close hud-btn" aria-label={`Close the ${box.label}`} title="Close (Esc)" onClick={chest.onClose}>×</button>
@@ -1203,7 +1356,7 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
         </div>
       )}
       {town && (
-        <div className={`bag chest-window town-window panel window ${held ? "holding" : ""}`} role="dialog" aria-label="The town chest" style={{ "--u": `${CU}px` } as CSSProperties} onContextMenu={putBack}>
+        <div className={`bag chest-window town-window panel window timber ${held ? "holding" : ""}`} role="dialog" aria-label="The town chest" style={{ "--u": `${CU}px` } as CSSProperties} onContextMenu={putBack}>
           <span className="win-plate">Town Chest</span>
           <BrassCorners />
           <button className="bag-close hud-btn" aria-label="Close the town chest" title="Close (Esc)" onClick={town.onClose}>×</button>
@@ -1225,7 +1378,7 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
                 // Shift-click: straight out into the pack.
                 onQuick={(s) => moveOut(s)}
                 onSplit={(s, at) => setSplit({ stack: s, into: false, at })}
-                splitStones
+                splitCharters
               />
             </div>
           ) : (
@@ -1236,18 +1389,18 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
                   {RESOURCE_KINDS.map((k) => townPlace(`mat:${k}:0`, label("resource", k), <ThingIcon icon={resourceIcon(k)} size={Math.round(CU * 0.9)} />, kept[k] ?? 0))}
                 </div>
               ) : (
-                STONE_SHELVES.map((shelf, n) => {
+                CHARTER_SHELVES.map((shelf, n) => {
                   const here = Object.entries(kept).flatMap(([k, qty]) => {
-                    const stone = qty > 0 ? stoneOfItem(k) : null;
+                    const stone = qty > 0 ? charterOfItem(k) : null;
                     return stone && stone.length === n ? [{ stone, qty }] : [];
-                  }).sort((a, b) => stoneKey(a.stone).localeCompare(stoneKey(b.stone)));
+                  }).sort((a, b) => charterKey(a.stone).localeCompare(charterKey(b.stone)));
                   return (
                     <section key={shelf} className="town-shelf">
                       <h3>{shelf} <span className="muted">· {n === 0 ? "says nothing" : n === 1 ? "says one thing" : `says ${n} things`}</span></h3>
                       <div className="town-places">
                         {here.length === 0
                           ? <span className="muted town-none">None kept.</span>
-                          : here.map((h) => townPlace(`stone:${stoneKey(h.stone)}:0`, h.stone.length ? h.stone.map((id) => modName(id)).join(", ") : "Blank", <Icon name={STONE_ICON(n).name} color={STONE_ICON(n).color} size={Math.round(CU * 0.9)} />, h.qty))}
+                          : here.map((h) => townPlace(`stone:${charterKey(h.stone)}:0`, h.stone.length ? h.stone.map((id) => modName(id)).join(", ") : "Blank", <Icon name={CHARTER_ICON(n).name} color={CHARTER_ICON(n).color} size={Math.round(CU * 0.9)} />, h.qty))}
                       </div>
                     </section>
                   );
@@ -1289,7 +1442,7 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
 
       <div
         {...move.bind}
-        className={`bag panel window ${held ? "holding" : ""} ${move.dragging ? "dragging" : ""} ${folded ? "folded" : ""}`}
+        className={`bag panel window timber ${held ? "holding" : ""} ${move.dragging ? "dragging" : ""} ${folded ? "folded" : ""}`}
         role="dialog"
         aria-label="Sea bag"
         style={{ ...move.bind.style, "--u": `${bu}px` } as CSSProperties}
@@ -1314,6 +1467,7 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
           </button>
           {folded && <span className="bag-folded-name">Sea Bag</span>}
           {onLogbook && <LogbookButton hero={c} onOpen={onLogbook} />}
+          {!folded && <button type="button" className="small ds-open" title="Every number of your hero's, and what makes it up" onClick={() => setStatsOpen(true)}>Detailed stats</button>}
         </div>
         {(error ?? (trade ? null : refused)) && <div className="banner error">{error ?? refused}</div>}
 
@@ -1322,19 +1476,6 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
         <div className={`bag-doll ${gearLocked ? "locked" : ""}`} style={{ height: DOLL_ROWS * bu }}>
           <DollChart slots={CHART_SLOTS} unit={bu} focus={{ x: DOLL.body.x + DOLL.body.w / 2, y: DOLL.body.y + DOLL.body.h / 2 }} pad={{ x: 3, y: 8 }} />
           {SLOTS.map(slotCell)}
-          {TO_COME.map((t) => (
-            <span
-              key={t.id}
-              className={`doll-slot empty to-come ${t.id}`}
-              style={{ left: t.x * bu, top: t.y * bu, width: t.w * bu, height: t.h * bu }}
-              title={`${t.label}: nothing to wear here yet`}
-              // Set down here, a thing just goes back where it was.
-              onClick={() => held && setHeld(null)}
-            >
-              {t.icon && <Icon name={t.icon} color="#4a4336" size={iconPx(1, 1, bu)} silhouette />}
-              <span className="slot-name">{t.label}</span>
-            </span>
-          ))}
         </div>
 
         {/* Between the gear and the pack: who this is and what the gear adds up to; or, with a thing in hand, what can be done with it. */}
@@ -1364,22 +1505,25 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
                 ? <button className="small primary" disabled={!!useBlocked} title={useBlocked ?? "Take it in hand: the bag closes, and you click where it goes"} onClick={() => { setHeld(null); usable.use(holdingUse.kind); }}>Use</button>
                 : <span className="muted">Used on a map</span>}
             </>
-          ) : holdingStone ? (
+          ) : holdingCharter ? (
             <>
-              <strong className="bag-who">{stoneName(holdingStone.stone)}</strong>
-              <span className="muted">× {holdingStone.total}</span>
+              <strong className="bag-who">{charterName(holdingCharter.stone)}</strong>
+              <span className="muted">× {holdingCharter.total}</span>
               <span className="spacer" />
               {stones
-                ? <button className="small primary" disabled={!!stoneBlocked} title={stoneBlocked ?? "Into the slot of the place picked. Or drop it there yourself."} onClick={() => { setHeld(null); putStone(holdingStone.stone); }}>Put in the slot</button>
+                ? <button className="small primary" disabled={!!charterBlocked} title={charterBlocked ?? "Into the slot of the place picked. Or drop it there yourself."} onClick={() => { setHeld(null); putCharter(holdingCharter.stone); }}>Put in the slot</button>
                 : <span className="muted">For a place's slot, on the atlas</span>}
             </>
           ) : (
             <>
               <strong className="bag-who">{c.name}</strong>
+              {!!partyPacks?.length && !sideOpen && !trade && (
+                <button type="button" className="small" aria-pressed={partyOpen} title="Your party's packs, beside this one: drag things between them" onClick={() => setPartyOpen((o) => !o)}>
+                  Party
+                </button>
+              )}
               <span className="spacer" />
-              <span className="bag-stat" title="Hit points when you set out"><Icon name="crowned-heart" color="#d8342a" size={18} flat />{maxHpFor(stats, c.level)}</span>
-              <span className="bag-stat" title={`Armor: each enemy hit is reduced by ${armorBlock(loadout.armor)}, up to half the hit`}><Icon name="round-shield" color="#7fc4e8" size={18} flat />{loadout.armor}</span>
-              <span className="bag-stat" title="Weapon power: added to the damage of every ability"><Icon name="broadsword" color="#f4c64e" size={18} flat />+{loadout.weaponPower}</span>
+              <span className="bag-stat" title="Hit points when you set out"><Icon name="crowned-heart" color="#d8342a" size={18} flat />{maxHpFor(stats, c.level, heroExtras(c.class_id, openedLevel(c), loadout, parsePassiveLoadout(c.passive_loadout)))}</span>
             </>
           )}
         </div>
@@ -1405,12 +1549,12 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
                 if (usable && !usable.blocked(s.kind)) usable.use(s.kind);
               } else if (s.t === "stone" && stones) {
                 // On the atlas, straight into the slot of the place picked.
-                putStone(s.stone);
+                putCharter(s.stone);
               } else if (sideOpen) moveIn(s);
               else if (s.t === "gear" && !equipProblem(s.item, c.class_id, c.level)) void equip(s.item.id);
             }}
             onSplit={sideOpen ? (s, at) => setSplit({ stack: s, into: true, at }) : undefined}
-            splitStones={!!tab}
+            splitCharters={!!tab}
           />
         </div>
 
@@ -1430,16 +1574,31 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
         </footer>
         </div>
 
-        {/* The card stands out to the bag's left. With a chest open there, it lies over the gear instead, clear of both grids (unless it is the gear being looked at). */}
-        {shown && !held && !split && hover && (
-          <aside className={`bag-card panel ${sideOpen && hover.zone !== "worn" ? "over-doll" : ""}`}>
+        {/* The card stands out to the bag's left. With a chest open there, it lies over the gear instead, clear of both grids (unless it is the gear being looked at).
+            Opened by a finger's press and hold, it is over the whole screen, with an X, and a Split button where a right click would split the stack. */}
+        {shown && look && !held && !split && (sheet || !finger.current) && (
+          <aside className={sheet ? "bag-card bag-sheet panel timber" : `bag-card panel ${sideOpen && look.zone !== "worn" ? "over-doll" : ""} ${frozenClass(frozenLook.frozen)}`} onWheel={keepWheel} role={sheet ? "dialog" : undefined} aria-label={sheet ? stackName(shown) : undefined}>
+            {sheet && <button className="bag-sheet-close hud-btn" aria-label="Close" onClick={() => setSheet(null)}>×</button>}
             {shown.t === "gear"
-              ? <ItemDetail item={shown.item} current={worn.get(shown.item.slot) ?? null} equipped={shown.item.equipped} classId={c.class_id} level={c.level} />
+              ? <ItemDetail item={shown.item} current={comparedWith(shown.item, (s) => worn.get(s))} equipped={shown.item.equipped} classId={c.class_id} level={c.level} />
               : shown.t === "stone"
-              ? <LodestoneDetail stone={shown.stone} total={shown.total} inChest={hover.zone === "chest"} how={stones ? (stones.blocked(shown.stone) ?? "Drag it onto the place's slot, or shift-click it.") : tab ? (hover.zone === "chest" ? "Shift-click to take a stack out, or right-click to take part of it." : "Drag it into the town chest, or shift-click it.") : undefined} />
+              ? <CharterDetail stone={shown.stone} total={shown.total} inChest={look.zone === "chest"} how={stones ? (stones.blocked(shown.stone) ?? "Drag it onto the place's slot, or shift-click it.") : tab ? (look.zone === "chest" ? "Shift-click to take a stack out, or right-click to take part of it." : "Drag it into the town chest, or shift-click it.") : undefined} />
               : shown.t === "use"
               ? <ConsumableDetail kind={shown.kind} total={shown.total} how={usable ? (usable.blocked(shown.kind) ?? "Shift-click to take it in hand, then click where it goes.") : "Used on a map: thrown, or drunk."} />
-              : <MaterialDetail kind={shown.kind} total={shown.total} where={hover.zone === "theirs" ? "theirs" : hover.zone === "chest" ? (trade ? "offer" : tab ? "town" : "chest") : tab ? "at-town" : "pack"} />}
+              : <MaterialDetail kind={shown.kind} total={shown.total} where={look.zone === "theirs" ? "theirs" : look.zone === "chest" ? (trade ? "offer" : tab ? "town" : "chest") : tab ? "at-town" : "pack"} />}
+            {sheet && sheetSplit && (
+              <div className="bag-sheet-foot">
+                <button
+                  className="primary"
+                  onClick={() => {
+                    setSheet(null);
+                    setSplit({ stack: sheetSplit, into: look.zone === "pack", at: { x: innerWidth / 2, y: innerHeight / 3 } });
+                  }}
+                >
+                  Split…
+                </button>
+              </div>
+            )}
           </aside>
         )}
       </div>
@@ -1472,19 +1631,20 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
         />
       )}
       {catchOpen && <CatchPanel buyer={null} onClose={() => setCatchOpen(false)} />}
+      {statsOpen && <DetailedStats me={me} worn={[...worn.values()]} onClose={() => setStatsOpen(false)} />}
     </div>
   );
 }
 
-/** What a lodestone carries, how many there are, and what it is for. */
-function LodestoneDetail({ stone, total, how, inChest = false }: { stone: Lodestone; total: number; how?: string; inChest?: boolean }) {
-  const icon = STONE_ICON(stone.length);
+/** What a charter carries, how many there are, and what it is for. */
+function CharterDetail({ stone, total, how, inChest = false, who }: { stone: Charter; total: number; how?: string; inChest?: boolean; /** Another hero of the party who carries it (PartyBags.tsx). */ who?: string }) {
+  const icon = CHARTER_ICON(stone.length);
   return (
     <div className="mat-detail">
       <div className="detail-head">
         <span className="detail-icon" style={{ borderColor: "var(--line)" }}><Icon name={icon.name} color={icon.color} size={54} /></span>
         <div>
-          <strong>{stoneName(stone)}</strong>
+          <strong>{charterName(stone)}</strong>
           <div><span className="tag" style={{ marginLeft: 0 }}>for the atlas</span></div>
         </div>
       </div>
@@ -1501,14 +1661,14 @@ function LodestoneDetail({ stone, total, how, inChest = false }: { stone: Lodest
           ))}
         </ul>
       )}
-      <p>{inChest ? "The crew keeps" : "You carry"} <strong>{total}</strong>{inChest ? " here" : ""}. Put one into a place's slot on the atlas, opened aboard the ship at the pier, to set out for it: it is spent, and what it says is added to the place. Charters are drawn up and worked at Charter & Trade in the Harbor.</p>
+      <p>{inChest ? "The crew keeps" : who ? `${who} carries` : "You carry"} <strong>{total}</strong>{inChest ? " here" : ""}. Put one into a place's slot on the atlas, opened aboard the ship at the pier, to set out for it: it is spent, and what it says is added to the place. Charters are drawn up and worked at Charter & Trade in the Harbor.</p>
       {how && <p className="muted">{how}</p>}
     </div>
   );
 }
 
 /** What a potion, a flask or a bomb does, how many there are, and how it is used from here. */
-function ConsumableDetail({ kind, total, how }: { kind: Throwable; total: number; how: string }) {
+function ConsumableDetail({ kind, total, how, who }: { kind: Throwable; total: number; how: string; /** Another hero of the party who carries it. */ who?: string }) {
   const def = THROWABLES[kind];
   return (
     <div className="mat-detail">
@@ -1520,14 +1680,17 @@ function ConsumableDetail({ kind, total, how }: { kind: Throwable; total: number
         </div>
       </div>
       <p className="muted">{def.blurb}</p>
-      <p>You carry <strong>{total}</strong>. Each one used is gone; the rest stay in your pack from map to map.</p>
+      <p>{who ? `${who} carries` : "You carry"} <strong>{total}</strong>. Each one used is gone; the rest stay in {who ? "their" : "your"} pack from map to map.</p>
       <p className="muted">{how}</p>
     </div>
   );
 }
 
+/** How a thing in a party member's box is moved, on its card. */
+const PARTY_HOW = "Drag it onto your bag to take it, or onto another hero to give it to them.";
+
 /** What a material is and where it goes. */
-function MaterialDetail({ kind, total, where = "pack" }: { kind: ResourceKind; total: number; where?: "pack" | "at-town" | "chest" | "town" | "offer" | "theirs" }) {
+function MaterialDetail({ kind, total, where = "pack", who }: { kind: ResourceKind; total: number; where?: "pack" | "at-town" | "chest" | "town" | "offer" | "theirs" | "party"; /** Another hero of the party who carries it ("party"). */ who?: string }) {
   const price = (STALL_BUYS as Partial<Record<ResourceKind, number>>)[kind];
   return (
     <div className="mat-detail">
@@ -1540,11 +1703,12 @@ function MaterialDetail({ kind, total, where = "pack" }: { kind: ResourceKind; t
       </div>
       {where === "town"
         ? <p>The crew keeps <strong>{total}</strong> in the town chest. Whatever one of you puts in, any of you may take out.</p>
-        : <p>{where === "chest" ? "Kept in here:" : where === "offer" ? "You offer" : where === "theirs" ? "Offered to you:" : "You carry"} <strong>{total}</strong>, {Math.ceil(total / STACK_MAX)} square{total > STACK_MAX ? "s" : ""} of up to {STACK_MAX}.</p>}
+        : <p>{where === "chest" ? "Kept in here:" : where === "offer" ? "You offer" : where === "theirs" ? "Offered to you:" : where === "party" ? `${who ?? "They"} carries` : "You carry"} <strong>{total}</strong>, {Math.ceil(total / STACK_MAX)} square{total > STACK_MAX ? "s" : ""} of up to {STACK_MAX}.</p>}
       <p className="muted">Spent from your pack on crafting, building, crew projects and the workshops. Inside your own hut, what is in its chests counts too.</p>
       {where === "chest" || where === "offer" || where === "town"
         ? <p className="muted">Shift-click to take {where === "town" ? "a" : "the"} stack {where === "offer" ? "back" : "out"}, or right-click to take part of it.</p>
         : where === "at-town" ? <p className="muted">Drag it into the town chest, or shift-click it; right-click to put in part of it.</p>
+        : where === "party" ? <p className="muted">{PARTY_HOW}</p>
         : where === "pack" && <p className="muted">Stow it in a chest in your hut to free the square, or hand it to a crewmate in a trade.</p>}
       {price && <p className="muted">The market stall buys it for {price}g each.</p>}
       {kind === "gem" && <p className="muted">Charter & Trade buys them for {GEM_PRICE}g each. Sealing a charter there takes gems, and so does annotating one with a boon.</p>}

@@ -8,7 +8,7 @@
 // in a header and honours it in the dev server only.
 
 import { useEffect, useState } from "react";
-import { SALESMAN_SLOT_MS, nextSalesmanVisit, salesman, salesmanVisitAt, type SalesmanId, type SalesmanVisit } from "@gantt-quest/world";
+import { SALESMAN_SLOT_MS, nextSalesmanVisit, salesman, salesmanVisitAt, type SalesmanId, type SalesmanVisit } from "@heylets/world";
 
 const fromUrl = import.meta.env.DEV ? new URLSearchParams(location.search).get("salesman") : null;
 

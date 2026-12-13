@@ -1,7 +1,7 @@
 // Harbor XP: what each pastime pays, the daily cap, and level-ups.
 
 import { describe, expect, it } from "vitest";
-import { FREE_POINTS_PER_LEVEL, STARTING_STATS } from "@gantt-quest/core";
+import { FREE_POINTS_PER_LEVEL, STARTING_STATS } from "@heylets/core";
 import {
   GATHER_MAX_UNITS,
   HARBOR_XP,
@@ -19,7 +19,7 @@ import {
 
 const NOON = Date.UTC(2026, 10, 12, 12);
 const TOMORROW = NOON + 86_400_000;
-const hero = (over: Partial<Progress> = {}): Progress => ({ classId: "qa_paladin", level: 1, xp: 0, stats: { ...STARTING_STATS.qa_paladin }, unspent: 0, ...over });
+const hero = (over: Partial<Progress> = {}): Progress => ({ classId: "paladin", level: 1, xp: 0, stats: { ...STARTING_STATS.paladin }, unspent: 0, ...over });
 
 describe("what the pastimes pay", () => {
   it("stays small: every pastime pays 2 to 10 XP", () => {
@@ -99,7 +99,7 @@ describe("levelling from Harbor XP", () => {
     expect(a.next.xp).toBe(3);
     expect(a.next.unspent).toBe(FREE_POINTS_PER_LEVEL);
     // The class's own level-up stats go up too.
-    expect(a.next.stats.str).toBe(STARTING_STATS.qa_paladin.str + 1);
+    expect(a.next.stats.str).toBe(STARTING_STATS.paladin.str + 1);
     expect(harborXpText({ granted: a.granted, asked: a.asked, levelsGained: a.next.levelsGained })).toBe("+5 XP. Level up!");
   });
 

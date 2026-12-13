@@ -2,8 +2,8 @@
 // and the furniture. The connection itself and who is inside are useRoom.ts.
 
 import { useCallback, useState } from "react";
-import type { HexPos } from "@gantt-quest/core";
-import { BARE_FINISH, type Furnishing, type HarborPlayer, type HutClientMessage, type HutFinish, type HutServerMessage, type XpMessage } from "@gantt-quest/world";
+import type { HexPos } from "@heylets/core";
+import { BARE_FINISH, type Furnishing, type HarborPlayer, type HutClientMessage, type HutFinish, type HutServerMessage, type XpMessage } from "@heylets/world";
 import { PROFILE } from "./api";
 import { useRoomPeople, useRoomSocket, type ChatLine } from "./useRoom";
 

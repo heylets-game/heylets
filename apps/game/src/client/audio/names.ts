@@ -6,8 +6,10 @@
 // lists every name the game can ask for; a test checks the manifest against it,
 // so a misspelt event is caught rather than silently never playing.
 
-import { ABILITIES, ENEMIES, ENEMY_ABILITIES, RARITIES, RESOURCE_KINDS, WEAPONS, type Biome, type EffectKind } from "@gantt-quest/world";
+import { ABILITIES, ENEMIES, ENEMY_ABILITIES, RARITIES, RESOURCE_KINDS, WEAPONS, type Biome, type EffectKind } from "@heylets/world";
 import { slug } from "./select";
+import { lookEvents } from "../render/conditions";
+import { moveEvents } from "../render/moves";
 
 /** How an attack travels, which the renderer already decides for its effects. */
 export type AttackStyle = "melee" | "ranged" | "magic";
@@ -19,8 +21,8 @@ export interface Fighter {
   kind: string;
 }
 
-const BIOMES: Record<Biome, true> = { plains: true, forest: true, hills: true, water: true, dock: true, cobble: true, mud: true, rampart: true, floor: true, wall: true, cave: true, rock: true, gate: true, fog: true, sand: true, paved: true };
-const EFFECTS: Record<EffectKind, true> = { bleeding: true, burning: true, stunned: true, guarded: true, taunting: true, slowed: true, hasted: true, fumbling: true, exposed: true, prone: true, sundered: true, reeling: true, memento_mori: true, weakened: true };
+const BIOMES: Record<Biome, true> = { plains: true, forest: true, undergrowth: true, hills: true, water: true, dock: true, cobble: true, mud: true, rampart: true, floor: true, wall: true, cave: true, rock: true, gate: true, fog: true, sand: true, paved: true };
+const EFFECTS: Record<EffectKind, true> = { bleeding: true, burning: true, stunned: true, guarded: true, taunting: true, slowed: true, hasted: true, fumbling: true, exposed: true, prone: true, sundered: true, reeling: true, memento_mori: true, weakened: true, frozen: true, blinded: true, poisoned: true, festering: true, deep_cuts: true, venom: true, rattled: true, vit_drain: true, str_drain: true, terrifying_visage: true };
 
 const voice = (f: Fighter, what: "attack" | "hurt" | "down") =>
   f.side === "enemy" ? [`enemy.${f.kind}.${what}`, `enemy.${what}`] : [`hero.${f.kind}.${what}`, `hero.${what}`];
@@ -42,6 +44,20 @@ export const ZONE_CONDITION_SOUNDS = ["poisoned", "prone", "wet"] as const;
 export const SEA_SOUNDS = ["slap", "crash", "harpoon", "splash", "haul", "strike", "breach", "bell", "cannon", "blast"] as const;
 export type SeaSound = (typeof SEA_SOUNDS)[number];
 
+/**
+ * What a d20 came to that is worth a sound of its own over the blow (zone/rules.ts landing): `fumble`, a natural 1 to
+ * hit (nothing lands); `perfect`, a natural 20 on a save (nothing lands); `made`, a save made (a weak hit lands). A
+ * natural 1 on a save needs none: it is a critical hit, and sounds as one (`impact.crit.<side>` of whoever dealt it).
+ */
+export type RollMoment = "fumble" | "perfect" | "made";
+export const ROLL_MOMENTS: RollMoment[] = ["fumble", "perfect", "made"];
+
+/** How a blow came out by its roll, for its sound: whether it landed weakly, and what to lay over it (RollMoment), by who rolled. */
+export interface Outcome {
+  weak?: boolean;
+  moment?: { what: RollMoment; by: Fighter["side"] };
+}
+
 /** The pub's game tables. */
 export const TABLE_SOUNDS = ["shake", "roll", "settle", "hold", "reveal", "coins", "kraken"] as const;
 export type TableSound = (typeof TABLE_SOUNDS)[number];
@@ -57,6 +73,10 @@ export const soundName = {
   impact: (ability: string, style: AttackStyle) => [`impact.${slug(ability)}`, `impact.${style}`, "impact"],
   /** Laid over the impact of a critical hit, by the side that landed it: a hero's crit and an enemy's sound nothing alike. */
   crit: (by: Fighter["side"]) => [`impact.crit.${by}`],
+  /** A blow landing weakly (a weak hit, or a save made against it): played in place of `impact`, glancing rather than biting. */
+  weakImpact: (style: AttackStyle) => [`impact.weak.${style}`, "impact.weak"],
+  /** Laid over a blow once for everything one move does (see Outcome): what the d20 came to, by the side that rolled it. */
+  rolled: (what: RollMoment, by: Fighter["side"]) => (what === "made" ? ["save.made"] : what === "fumble" ? [`fumble.${by}`] : [`save.perfect.${by}`]),
   /** The target's voice as it is hit. */
   hurt: (f: Fighter) => voice(f, "hurt"),
   miss: (ability: string, style: AttackStyle) => [`miss.${slug(ability)}`, `miss.${style}`, "miss"],
@@ -136,6 +156,8 @@ export function soundNames(): Set<string> {
   for (const s of SURFACE_SOUNDS) add(soundName.surface(s));
   for (const c of ZONE_CONDITION_SOUNDS) add(soundName.effect(c));
   for (const t of ["poison", "fire"]) add(soundName.tick(t));
+  for (const style of ATTACK_STYLES) add(soundName.weakImpact(style));
+  for (const m of ROLL_MOMENTS) for (const side of ["hero", "enemy"] as const) add(soundName.rolled(m, side));
   [soundName.crit("hero"), soundName.crit("enemy"), soundName.healFailed(), soundName.flee(true), soundName.flee(false), soundName.yourTurn(), soundName.blip(), soundName.chime(), soundName.levelUp(), soundName.thunder()].forEach(add);
   add(["stinger.boss", "stinger.battle_start", "stinger.victory", "stinger.defeat"]);
   // On file, with nothing playing them yet: loot taken, gold paid and something picked up.
@@ -147,5 +169,7 @@ export function soundNames(): Set<string> {
   for (const t of TABLE_SOUNDS) add(soundName.table(t));
   for (const s of SEA_SOUNDS) add(soundName.sea(s));
   add(soundName.tableWin());
+  // What a move or a condition's look plays itself: `<ability id>.<cue>` and `look.<kind>.<cue>`, named by the file that declares it (render/moves, render/conditions).
+  add([...Object.keys(moveEvents), ...Object.keys(lookEvents)]);
   return names;
 }

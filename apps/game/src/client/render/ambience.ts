@@ -14,7 +14,7 @@ import { devTools } from "../devTools";
 import { fancy, fancyGrass } from "./fancy";
 import { WIND_DIR, addFieldSway, gustAt, setFieldCalm, windPower } from "./wind";
 import { addCutaway } from "./cutaway";
-import { nightAt, rainOf, stormAt, timeOfDay, weatherAt, type FloorLook, type Tile, edgeFills } from "@gantt-quest/world";
+import { nightAt, rainOf, stormAt, timeOfDay, weatherAt, type FloorLook, type Tile, edgeFills } from "@heylets/world";
 import type { LightKind } from "./props";
 import type { LampLight } from "./tableLamps";
 
