@@ -5,7 +5,8 @@ import { at, flatBoard, must, standEnemy, standHero, unit } from "../test/zoneBo
 import { ABILITIES, ENEMIES } from "../content";
 import type { Tile } from "../map";
 import { makeRng } from "../rng";
-import { checkAbility, enemyAct, resolveAbility, type Aim } from "./combat";
+import { checkAbility, type Aim } from "./aim";
+import { enemyAct, resolveAbility } from "./combat";
 import { ENEMY_ABILITIES } from "./enemyabilities";
 import type { Ctx } from "./engine";
 import { TACTICS } from "./kit";

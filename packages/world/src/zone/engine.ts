@@ -22,7 +22,7 @@ import { soakForm } from "./forms";
 import { AQUEOUS, dotStacks, tacticOf } from "./kit";
 import { CONDITION_INFO } from "./conditiontext";
 import { enemyTick, unitTier } from "./enemystats";
-import { BLOW_BONUSES, ON_HURT, OUTLASTS_FIGHT, SPURS, UNTIMED, kindsWith, ruleOf } from "./conditions";
+import { BLOW_BONUSES, ON_HURT, OUTLASTS_FIGHT, kindsWith, ruleOf } from "./conditions";
 import { hooksOf } from "./passivehooks";
 import { CRIT_BASE, STAT_EDGES, critMultiplier, d20, landing, rangeFor, rollLanded, rollShown, statEdge, type StatEdge } from "./rules";
 import { windward } from "./song";

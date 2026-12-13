@@ -20,7 +20,7 @@
 
 import { STARTING_STATS, hexDistance, hexNeighbors, posKey, type HexPos } from "@heylets/core";
 import { classAbilitiesOf, poolFor, unlockLevelOf, withClassAbilities } from "../classabilities";
-import { ABILITIES, EFFECT_TICK, ENEMIES, HERO_CLASSES, REELING_AP, WEAPONS, abilitiesFor } from "../content";
+import { ABILITIES, ENEMIES, HERO_CLASSES, REELING_AP, WEAPONS, abilitiesFor } from "../content";
 import { weaponItem } from "../gear/make";
 import { auraReachOf, passiveDef, passiveDefs, withClassPassives } from "../classpassives";
 import { tileAt, type Biome } from "../map";
@@ -29,13 +29,15 @@ import { addStats, maxHpFor } from "../progression";
 import { makeRng, seedFromString } from "../rng";
 import { enemyTurn } from "./ai";
 import { pickBellGoer, placeBell } from "./bell";
-import { abilityArea, checkAbility, checkCommon, checkDrink, checkLight, checkThrow, courseFor, doCommon, drinkItem, enemyAct, fieldsCatch, goldPrice, heroSpec, isBlink, moveLeft, resolveAbility, strikeUp, throwItem, walk } from "./combat";
+import { abilityArea, checkAbility, checkCommon, checkDrink, checkLight, checkThrow, isBlink } from "./aim";
+import { courseFor, goldPrice, moveLeft } from "./movement";
+import { doCommon, drinkItem, enemyAct, fieldsCatch, heroSpec, resolveAbility, strikeUp, throwItem, walk } from "./combat";
 import { checkStrike } from "./strikes";
 import { tallyStep } from "./metrics";
 import { ruleOf } from "./conditions";
 import { LOSES_TURN } from "./conditions";
-import { strideAfter, windFrees, turnLost, UNTIMED_KEEPS, advantageOf, bonusMods, countDown, syncAuras, has, leaveFight, momentOf, regenOf, removeCondition, unseen, untilOver, usesLeft } from "./unitstate";
-import { addCondition, damage, heal, regenerate, regrow, tick, tickStacks, type Ctx } from "./engine";
+import { strideAfter, windFrees, turnLost, UNTIMED_KEEPS, advantageOf, bonusMods, countDown, syncAuras, leaveFight, momentOf, regenOf, removeCondition, unseen, untilOver, usesLeft } from "./unitstate";
+import { addCondition, damage, heal, regenerate, regrow, tickStacks, type Ctx } from "./engine";
 import { react } from "./traitreactions";
 import { GEAR_TRAITS, TRAITS } from "../gear/traits";
 import { ALERT_RANGE, freeHexNear, generateZone, groupKinds, zoneOptions } from "./gen";
@@ -53,7 +55,7 @@ import { ACTION_AP, AP_MAX, AP_TURN, SUMMON_AP_TURN, AURAS, FLEE_RANGE, ITEM_AP,
 import { ENEMY_MOVE_AP, unitStrike, enemyMove, enemyXpShare, MIN_ENEMY_TIER, unitTier } from "./enemystats";
 import { tacticFor } from "./abilityscale";
 import { ENEMY_ABILITIES } from "./enemyabilities";
-import { HERO_ROLLS, d20, heroMove, rangeFor, rollRange, rollShown, statOf, type RollRange } from "./rules";
+import { HERO_ROLLS, d20, heroMove, rangeFor, rollRange, rollShown, type RollRange } from "./rules";
 import { hiddenEnemies, sentToClient } from "./light";
 import { clearFightWeather, driftAtTurn, quakeAtTurn, tickWeather, weatherAtTurn, weatherAtTurnEnd } from "./weather";
 import { isForm } from "./forms";

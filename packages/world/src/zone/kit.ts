@@ -1269,3 +1269,17 @@ export function mindOf(kind: string): Mind {
 
 /** How many more stand with a group than its leader would bring. */
 export const GROUP_EXTRAS = 0;
+
+/**
+ * What each kind of ground does to whoever is caught in it, before what its maker grew it by (GroundSurface `power`):
+ * `damage` (on average: rules.ts rangeFor), `applies` (a condition and how much of it: stacks, or turns), `dc` for one it is
+ * saved against (ice: Agility, or Prone). Ground that is not here does none of these (oil, web: their own rules).
+ * `tiered`: the map's own, and an enemy's, grows with their tier (tierPower).
+ */
+export const GROUND: Partial<Record<SurfaceKind, { damage?: number; applies?: { kind: Condition; amount: number }; dc?: number; tiered?: boolean }>> = {
+  fire: { damage: 2, applies: { kind: "burning", amount: 1 }, tiered: true },
+  poison: { damage: 2.5, applies: { kind: "poisoned", amount: 2 }, tiered: true },
+  water: { applies: { kind: "wet", amount: 2 } },
+  slime: { applies: { kind: "slowed", amount: 1 } },
+  ice: { dc: 12, applies: { kind: "prone", amount: 1 } },
+};

@@ -16,7 +16,9 @@
 
 import { hexDistance, hexNeighbors, posKey, type HexPos } from "@heylets/core";
 import { tileAt } from "../map";
-import { alliesReached, dashWay, scuttleReach, leaps, leavesReach, lungeLanding, mendedBy, shiftInto, shoveDest, spreadHexes } from "./combat";
+import { alliesReached, mendedBy } from "./combat";
+import { dashWay, scuttleReach, leaps, lungeLanding, spreadHexes } from "./aim";
+import { leavesReach, shiftInto, shoveDest } from "./movement";
 import { blocked, has, unseen } from "./unitstate";
 import { blast, covers, gap, inFight, meet, nearOf, reaches, sameHex, seesFor, span, strikes, type Spread } from "./geometry";
 import { ACTION_AP, BACKLINE_MOST, FAR_MOST, FAR_SHARE, SPLASH_SHARE, type Mind } from "./kit";

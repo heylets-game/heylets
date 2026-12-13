@@ -19,7 +19,7 @@ import { enemyDefence, enemyRegen, enemySave, unitTier } from "./enemystats";
 import { LOSES_TURN, OUTLASTS_FIGHT, SPURS, UNTIMED, blocksKind, kindsWith, ruleOf, momentMods, type EdgeSlot } from "./conditions";
 import { inDark } from "./light";
 import { damageSharesOf, hooksOf } from "./passivehooks";
-import { HERO_ROLLS, STAT_EDGES, heroDefence } from "./rules";
+import { HERO_ROLLS, heroDefence } from "./rules";
 import { songDefence, songHit, windward } from "./song";
 import type { Budget, Condition, ConditionPart, DotStack, Roll, RollMod, Throwable, Unit, UnitCondition, ZoneState } from "./types";
 

@@ -4,7 +4,8 @@
 
 import type { HexPos } from "@heylets/core";
 import { aimReaches, strikeReaches } from "./behaviours";
-import { alliesReached, burstHexes, dashWay, scuttleWay, spreadHexes } from "./combat";
+import { alliesReached } from "./combat";
+import { burstHexes, dashWay, scuttleWay, spreadHexes } from "./aim";
 import { dashes, dashWide, effectOf, scuttleHexes, spreadOf } from "./spec";
 import { sameHex, span } from "./geometry";
 import { ENEMY_BURST } from "./kit";

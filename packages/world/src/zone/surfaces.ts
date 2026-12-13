@@ -16,8 +16,8 @@ import { flies, hovers, inFight, traitOf, solid, span } from "./geometry";
 import type { Condition, GroundPower, GroundSurface, SurfaceKind, Unit, ZoneState } from "./types";
 import { EFFECT_TICK, ENEMIES, isStacking } from "../content";
 import { CONDITION_INFO } from "./conditiontext";
-import { TORCH_HELD_ROUNDS, WATER_ROUNDS } from "./kit";
 import { enemyTick, hpScale, unitTier } from "./enemystats";
+import { GROUND, TORCH_HELD_ROUNDS, WATER_ROUNDS } from "./kit";
 
 export const SURFACE_INFO: Record<SurfaceKind, { name: string; blurb: string; color: string }> = {
   poison: { name: "Poison", blurb: "Hurts and Poisons whoever enters it or starts a turn in it. Fire sets it off.", color: "#84cc16" },
@@ -57,20 +57,6 @@ export const harms = (unit: Pick<Unit, "side" | "kind">, kind: SurfaceKind | und
 
 /** What a fire burning through oil or poison lasts. */
 const SPREAD_FIRE_ROUNDS = 2;
-
-/**
- * What each kind of ground does to whoever is caught in it, before what its maker grew it by (GroundSurface `power`):
- * `damage` (on average: rules.ts rangeFor), `applies` (a condition and how much of it: stacks, or turns), `dc` for one it is
- * saved against (ice: Agility, or Prone). Ground that is not here does none of these (oil, web: their own rules).
- * `tiered`: the map's own, and an enemy's, grows with their tier (tierPower).
- */
-export const GROUND: Partial<Record<SurfaceKind, { damage?: number; applies?: { kind: Condition; amount: number }; dc?: number; tiered?: boolean }>> = {
-  fire: { damage: 2, applies: { kind: "burning", amount: 1 }, tiered: true },
-  poison: { damage: 2.5, applies: { kind: "poisoned", amount: 2 }, tiered: true },
-  water: { applies: { kind: "wet", amount: 2 } },
-  slime: { applies: { kind: "slowed", amount: 1 } },
-  ice: { dc: 12, applies: { kind: "prone", amount: 1 } },
-};
 
 /** What fire does to whoever enters it or starts a turn in it, besides its Burning (GROUND.fire). */
 export const FIRE_TILE_DAMAGE = GROUND.fire!.damage as number;

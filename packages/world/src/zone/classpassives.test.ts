@@ -14,7 +14,9 @@ import { damageShares } from "./numbers";
 import { effectOf } from "./spec";
 import { GUIDING_LIGHT, dotScales, dotStacks } from "./kit";
 import { lightSources } from "./light";
-import { abilityArea, checkCommon, doCommon, forceDamage, push, shoveDest, shoveStep, resolveAbility } from "./combat";
+import { abilityArea, checkCommon } from "./aim";
+import { doCommon, resolveAbility } from "./combat";
+import { forceDamage, push, shoveDest, shoveStep } from "./movement";
 import { lineThrough } from "./geometry";
 import type { Roll, Unit, ZoneEvent, ZoneState } from "./types";
 

@@ -4,7 +4,7 @@ import { GRID, at, flatBoard, standEnemy as enemy, standHero } from "../test/zon
 import { enemyStrikes } from "./enemystats";
 import { mindOf } from "./kit";
 import { BEHAVIOURS } from "./behaviours";
-import { spreadHexes } from "./combat";
+import { spreadHexes } from "./aim";
 import { covers } from "./geometry";
 import { clusterHexes } from "./weather";
 import type { Unit, ZoneState } from "./types";

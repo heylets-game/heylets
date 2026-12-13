@@ -16,7 +16,7 @@
 
 import { ENEMIES } from "../content";
 import { LOSES_TURN, UNTIMED } from "./conditions";
-import { countDown, has, regenOf, removeCondition } from "./unitstate";
+import { countDown, regenOf, removeCondition } from "./unitstate";
 import { heal, regrow, tickStacks, type Ctx } from "./engine";
 import { EXPLORE_ROUND_MS, TORCH_ROUND_MS } from "./kit";
 import { tickWeather } from "./weather";

@@ -3,11 +3,11 @@
 
 import { describe, expect, it } from "vitest";
 import { at, flatBoard, must, standEnemy, standHero, unit } from "../test/zoneBoard";
-import { ABILITIES } from "../content";
 import type { Extras } from "../gear/extras";
 import { maxHpFor } from "../progression";
 import { makeRng } from "../rng";
-import { checkThrow, damageRoll, doCommon } from "./combat";
+import { checkThrow } from "./aim";
+import { doCommon } from "./combat";
 import { attackContext, defenceMods, defenceOf, saveBonus, saveMods } from "./unitstate";
 import { type Ctx } from "./engine";
 import { critMultiplier } from "./rules";

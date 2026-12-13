@@ -24,9 +24,12 @@ export { abilityStrikes, enemyStrikes, retortDamage, unitStrikes, unitStrike, en
 export { heroMove, heroDefence, WEAK_SHARE, STAT_EDGES, statEdge, statEdgePct, type StatEdge, landing, gotThrough, rollLanded, fixedRoll, HERO_ROLLS, rangeFor, rangeText, rangeAverage, hitChance, rollShown, swingsOf, scaled, TIER_GROWTH, type RollRange, type Swing } from "./rules";
 export { SPURS, UNTIMED } from "./conditions";
 export { attackContext, defenceOf, has as hasCondition, shieldOf, unseen, usesLeft, type AttackContext } from "./unitstate";
-export { FIGHTS_ONLY, abilityArea, abilityChecks, goldPrice, damageRoll, healRoll, besideSpot, heroLeapLanding, carrySpot, checkAbility, checkCommon, checkDrink, checkLight, itemsHeld, checkThrow, courseFor, crateBlow, isBlink, moveLeft, walkAp, apForMove, payMove, previewAttack, leavesReach, slipsAway, strikesAsLeaving,shiftInto, shoveDest, shoveStep, edgeDc, EDGE_DC, type Aim, type Shift } from "./combat";
+export { FIGHTS_ONLY, abilityArea, besideSpot, heroLeapLanding, carrySpot, checkAbility, checkCommon, checkDrink, checkLight, itemsHeld, checkThrow, isBlink, type Aim } from "./aim";
+export { abilityChecks, damageRoll, healRoll, crateBlow, previewAttack } from "./combat";
+export { goldPrice, courseFor, moveLeft, walkAp, apForMove, payMove, leavesReach, slipsAway, strikesAsLeaving, shiftInto, shoveDest, shoveStep, edgeDc, EDGE_DC, type Shift } from "./movement";
 export { chartOf, constellationHexes, constellationLinks, courseMarks, litFoes } from "./stars";
-export { GROUND, SURFACE_INFO, HARMFUL as HARMFUL_SURFACES, groundBonusText, groundQuiet } from "./surfaces";
+export { GROUND } from "./kit";
+export { SURFACE_INFO, HARMFUL as HARMFUL_SURFACES, groundBonusText, groundQuiet } from "./surfaces";
 export { WEATHER_INFO, clusterHexes } from "./weather";
 export { summonsOf, summonSpots } from "./summon";
 export { formOf, isForm } from "./forms";

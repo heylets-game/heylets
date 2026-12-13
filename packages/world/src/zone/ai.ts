@@ -39,12 +39,14 @@
 
 import { hexDistance, posKey, type HexPos } from "@heylets/core";
 import { behaviourOf, maxReach, type Look } from "./behaviours";
-import { BELL_AP, goesForBell, liveBell, ringBell, somethingToRouse } from "./bell";
-import { apForMove, buyStride, checkCommon, doCommon, enemyAct, leavesReach, moveLeft, walk, walkAp } from "./combat";
+import { goesForBell, liveBell, ringBell, somethingToRouse } from "./bell";
+import { apForMove, buyStride, leavesReach, moveLeft, walkAp } from "./movement";
+import { checkCommon } from "./aim";
+import { doCommon, enemyAct, walk } from "./combat";
 import { effectOf } from "./spec";
 import { blocked, has, removeCondition, unseen } from "./unitstate";
 import { type Ctx } from "./engine";
-import { HEX_DIRS, big, blast, close, elevOf, flies, gap, gapTo, heldAgainst, inFight, mayAim, pathIn, sameHex, span, stepCost, tolledReach, unitById, zoneReach, type Reached, type Toll } from "./geometry";
+import { HEX_DIRS, big, blast, elevOf, flies, gap, gapTo, heldAgainst, inFight, mayAim, pathIn, sameHex, span, stepCost, tolledReach, unitById, zoneReach, type Reached, type Toll } from "./geometry";
 import { enemyOpensDoor, shutDoorAt, withDoorsOpen } from "./doors";
 import { ENEMY_ABILITIES } from "./enemyabilities";
 import { ACTION_AP, AP_MAX, COMMON_ACTIONS, RESTLESS, ITEM_AP, jumpRange, mindOf, weatherRule, type Mind } from "./kit";

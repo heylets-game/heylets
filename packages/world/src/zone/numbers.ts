@@ -7,7 +7,7 @@
 import { EFFECT_TICK, isStacking, type AbilityDef, type Inflict } from "../content";
 import type { StatKey } from "@heylets/core";
 import { damageRange, firstSaveAgainst, healAmount, healRangeFor, grown, hitLeaves, leavesOn, saveLeaves, savesAgainst, scalesOf, type AbilityScale } from "./abilityscale";
-import { GROUND } from "./surfaces";
+import { GROUND } from "./kit";
 import { saveDcOf, spursOn, type Blow } from "./unitstate";
 import { type Ctx } from "./engine";
 import { CONDITION_INFO } from "./conditiontext";
