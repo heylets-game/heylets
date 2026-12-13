@@ -109,7 +109,7 @@ const isBoss = (kind: string) => !!ENEMIES[kind]?.boss;
 const isBig = (kind: string) => kind === "brute" || kind === "dark_knight" || kind === "bear" || kind === "giant_wolverine" || kind === "snow_bear" || kind === "ogre" || kind === "troll";
 /** How tall an enemy is drawn. The Pack Leader is half as big again as the wolves it leads, and a Great Bear half again a Cave Bear. */
 /** How big an enemy of a kind is drawn (a figure's size, setSize). */
-export const enemySize = (kind: string) => (kind === "spiderling" ? 0.75 : kind === "sea_imp" ? 1.4 : kind === "pack_leader" ? 2.1 : kind === "great_bear" ? 2.4 : kind === "guardian" ? 3.4 : kind === "kraken" ? 3 : kind === "sea_monster" ? 2.2 : kind === "kraken_arm" ? 2.3 : isBoss(kind) ? 1.9 : isBig(kind) ? 1.6 : 1.4);
+export const enemySize = (kind: string) => (kind === "spiderling" ? 0.75 : kind === "giant_tarantula" ? 1.9 : kind === "sea_imp" ? 1.4 : kind === "pack_leader" ? 2.1 : kind === "great_bear" ? 2.4 : kind === "guardian" ? 3.4 : kind === "kraken" ? 3 : kind === "sea_monster" ? 2.2 : kind === "kraken_arm" ? 2.3 : isBoss(kind) ? 1.9 : isBig(kind) ? 1.6 : 1.4);
 
 /** Seconds between one pickup told over a hero's head and the next. */
 const PICKUP_GAP = 0.55;
@@ -2776,7 +2776,7 @@ export class WorldRenderer {
    * A unit's own move thrown at a spot on the ground, not at anyone (a Cultist's Immolate, thrown at a hex): it turns
    * to the spot and plays it there, and `then` runs as it lands. Whoever it catches flinches as their hit is told.
    */
-  moveAt(actorId: string, ability: string, ground: THREE.Vector3, then: () => void) {
+  moveAt(actorId: string, ability: string, ground: THREE.Vector3, then: () => void, caught: readonly string[] = []) {
     const unit = this.units.get(actorId);
     const move = unit && ownMove(ability, unit);
     if (!unit || !move || unit.lying) return then();
@@ -2785,7 +2785,9 @@ export class WorldRenderer {
     sounds.attack(ability, attackStyle(ability), this.fighter(actorId), this.spot(actorId));
     // Nobody is jolted by it here: the stage's target is the thrower, and it has not landed on them.
     const stage = this.moveStage(actorId, actorId, ability, unit, dir, false);
-    move.play(stage, { figure: unit.figure, hitAt: ground.clone().setY(ground.y + 0.45), dir, crit: false, onImpact: then });
+    // The heads of everyone it catches, for a move that marks each of them as it lands.
+    const heads = caught.flatMap((id) => { const head = this.unitAnchors(id)?.head; return head ? [head] : []; });
+    move.play(stage, { figure: unit.figure, hitAt: ground.clone().setY(ground.y + 0.45), dir, crit: false, onImpact: then, ...(heads.length ? { heads } : {}) });
   }
 
   /** Where a unit's feet are this frame (the hop left out), or null if it is not on the map. */

@@ -414,6 +414,23 @@ export function playOut({ next, events, prev, told }: Queued, c: PlayCtx) {
       });
       // One forced movement is one event, however far it goes (combat.ts Force): said once.
       say(ev.flung && to ? `${name(ev.target)} is thrown up into the air.` : !to ? `${name(ev.id)} shoves ${name(ev.target)}, who has nowhere to go and falls.` : ev.pulled ? `${name(ev.id)} hauls ${name(ev.target)} in.` : wave ? `${name(ev.target)} is swept away.` : `${name(ev.id)} shoves ${name(ev.target)} back.`);
+    } else if (ev.t === "dragged") {
+      // Backs away along `path` with `target` hauled along behind it over `trail`, both at once and neither struck at.
+      const user = find(ev.id);
+      const hauled = find(ev.target);
+      if (user) user.pos = ev.path[ev.path.length - 1];
+      if (hauled) hauled.pos = ev.trail[ev.trail.length - 1];
+      const go = () => {
+        // The one dragging walks (scrabbling, by its ability's gait); the one dragged is slid along on their feet, heels dug in.
+        view?.walkUnit(ev.id, ev.path, gaitOf(ev.via));
+        view?.knock(ev.target, ev.trail, false);
+        sounds.zone("shove", view?.whereIs(ev.target));
+      };
+      unwalked.current.add(go);
+      later(() => unwalked.current.delete(go) && go());
+      owe(ev.id);
+      owe(ev.target);
+      say(`${name(ev.id)} drags ${name(ev.target)} away.`);
     } else if (ev.t === "used") {
       // Getting away has a line of its own (fled).
       if (ev.again) say(`The ground heaves: ${name(ev.id)}'s ${ev.name}.`);
@@ -591,7 +608,11 @@ export function playOut({ next, events, prev, told }: Queued, c: PlayCtx) {
         const area = spread?.shape === "cluster" ? spread.size : undefined;
         const clump = own === "at" && area && ev.at && user ? clusterHexes({ map: next.map }, user.pos, ev.at, area) : [];
         const middle = clump.length > 0 ? clump.map((p) => point(p, 0.05)).reduce((a, p) => a.add(p), new THREE.Vector3()).divideScalar(clump.length) : aim;
-        if (own === "at" && view && middle) return view.moveAt(ev.id, ev.name, middle, landing());
+        // Everyone it catches: whoever is told struck by it, or saving against it, before its user does anything else.
+        const rest = events.slice(i + 1);
+        const upTo = rest.findIndex((e) => e.t === "used");
+        const caughtBy = [...new Set((upTo < 0 ? rest : rest.slice(0, upTo)).flatMap((e) => ("target" in e && "actor" in e && "what" in e && e.actor === ev.id && e.what === ev.what && typeof e.target === "string" ? [e.target] : [])))];
+        if (own === "at" && view && middle) return view.moveAt(ev.id, ev.name, middle, landing(), caughtBy);
         // A dash is played as its user is seen to go, from the dash it is told by (see jumped).
         if (own === "blow" || own === "dash") return;
         if (links.length > 0) {
