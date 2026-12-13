@@ -5,7 +5,7 @@
 import type { HexPos } from "@heylets/core";
 import { aimReaches, strikeReaches } from "./behaviours";
 import { alliesReached, burstHexes, dashWay, spreadHexes } from "./combat";
-import { dashes, effectOf, spreadOf } from "./spec";
+import { dashes, dashWide, effectOf, spreadOf } from "./spec";
 import { sameHex, span } from "./geometry";
 import { ENEMY_BURST, type EnemyStrike } from "./kit";
 import { quakeHexes } from "./weather";
@@ -37,7 +37,7 @@ export function checkStrike(state: ZoneState, enemy: Unit, attack: EnemyStrike, 
     if (spread && ["sweep", "cone", "line"].includes(spread.shape)) return sameHex(aim.at, enemy.pos) ? "Pick a hex to aim toward." : null;
     if (dashes(attack.spec)) {
       if (sameHex(aim.at, enemy.pos)) return "Pick a hex to dash toward.";
-      return dashWay(state, enemy, enemy.pos, aim.at, attack.range) ? null : `There is nowhere to come to rest that way.`;
+      return dashWay(state, enemy, enemy.pos, aim.at, attack.range, dashWide(attack.spec)) ? null : `There is nowhere to come to rest that way.`;
     }
     return anywhere || aimReaches(state, enemy, enemy.pos, attack, aim.at) ? null : `${attack.name} does not reach there from here.`;
   }
@@ -59,8 +59,9 @@ export function strikeHexes(state: ZoneState, enemy: Unit, attack: EnemyStrike, 
   const spread = spreadHexes(state, spec, enemy.pos, at);
   if (spread) return spread;
   if (dashes(spec)) {
-    const way = dashWay(state, enemy, enemy.pos, at, attack.range);
-    return way ? [...way.through, way.land] : [];
+    const way = dashWay(state, enemy, enemy.pos, at, attack.range, dashWide(attack.spec));
+    // A band shows all of it, the hex it comes to rest on within it.
+    return way ? [...way.struck, ...(way.struck.some((p) => sameHex(p, way.land)) ? [] : [way.land])] : [];
   }
   return [at];
 }

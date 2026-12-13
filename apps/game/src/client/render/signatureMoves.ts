@@ -533,15 +533,16 @@ const CLAW_MARKS = { apart: 0.17, every: 0.025 };
 
 /**
  * Three red claw marks torn across the target one after another, raked the way `dir` says (1: down to the right as
- * the viewer sees it), `at` a little off its middle; `size` scales them.
+ * the viewer sees it), `at` a little off its middle; `size` scales them, and `life` is the seconds each lasts (a longer
+ * one leaves the marks lying on the target).
  */
-function clawMarks(stage: MoveStage, at: THREE.Vector3, dir: 1 | -1, color: string, size = 1) {
+function clawMarks(stage: MoveStage, at: THREE.Vector3, dir: 1 | -1, color: string, size = 1, life = 0.28) {
   const flip = dir < 0;
   [-1, 0, 1].forEach((i, n) =>
     stage.later(() => {
       // Each mark a little further across, and a little lower, than the one before: three parallel rakes.
       const mark = at.clone().setX(at.x + i * CLAW_MARKS.apart * size * dir).setY(at.y - i * CLAW_MARKS.apart * size * 0.5);
-      stage.spawnFx("slash", color, flip, { from: mark, to: mark, life: 0.28, size: [1.1 * size, 1.9 * size], turn: (flip ? -1 : 1) * 0.15, spin: (flip ? 1 : -1) * 0.35, fade: true });
+      stage.spawnFx("slash", color, flip, { from: mark, to: mark, life, size: [1.1 * size, 1.9 * size], turn: (flip ? -1 : 1) * 0.15, spin: (flip ? 1 : -1) * 0.35, fade: true });
     }, n * CLAW_MARKS.every),
   );
 }
@@ -2949,6 +2950,132 @@ function festeringBite(stage: MoveStage, ctx: MoveCtx) {
   }, red);
 }
 
+// ---------- a Giant Wolverine's ----------
+
+/** The giant wolverine's colours: the pale tan of its flank band, and the dust it throws up. */
+const WOLVERINE_TAN = "#c9a96a";
+const WOLVERINE_DUST = "#a89468";
+
+/**
+ * A Giant Wolverine's Crushing Maul: a heavy snap forward, its broad jaws crushing shut on the target, a hard white
+ * flash and shock lines either side. It slows what it catches: a cold blue-white shimmer rises round the target's
+ * feet as a ring rolls out over the ground and pale motes drift up off it. The target is jolted twice, the second
+ * harder, as the jaws grind.
+ */
+function crushingMaul(stage: MoveStage, ctx: MoveCtx) {
+  const { figure, hitAt, crit, onImpact } = ctx;
+  const white = crit ? CRIT_GLINT : TEETH;
+  const cold = crit ? CRIT_GLINT : ICE;
+  const deep = crit ? CRIT_GLINT : ICE_DEEP;
+  stage.lunge();
+  jaws(stage, ctx, LUNGE_BITE, 0.38, () => {
+    stage.spawnFx("burst", white, false, { from: hitAt, to: hitAt, life: 0.24, size: [0.8, 2.1], spin: 0.5, fade: true });
+    for (const side of [false, true]) for (const turn of [-0.5, 0, 0.5]) stage.spawnFx("streak", turn === 0 ? white : cold, side, { from: hitAt, to: hitAt, life: 0.2, size: [0.5, 1.6], turn: side ? -turn : turn, spin: 0, fade: true });
+    stage.jolt();
+    // The slowing shimmer at the target's feet.
+    const feet = figure.root.getWorldPosition(new THREE.Vector3());
+    const ground = hitAt.clone().setY(feet.y + 0.06);
+    stage.wave({ at: ground, radius: 1.1, life: 0.5, color: cold, width: 0.16 });
+    stage.wave({ at: ground, radius: 0.7, life: 0.4, color: deep, width: 0.12 });
+    for (let i = 0; i < 8; i++) {
+      stage.later(() => {
+        const from = offset(ground, (Math.random() - 0.5) * 0.9, 0.05, (Math.random() - 0.5) * 0.4);
+        stage.spawnFx("mote", i % 2 ? cold : ICE_CORE, Math.random() < 0.5, { from, to: offset(from, 0, 0.55 + Math.random() * 0.3, 0), life: 0.6, size: [0.28, 0.08], spin: 0, fade: true });
+      }, 0.05 + i * 0.07);
+    }
+    // The jaws grind: a second, harder shut.
+    stage.later(() => {
+      stage.spawnFx("burst", deep, true, { from: hitAt, to: hitAt, life: 0.2, size: [0.6, 1.5], spin: -0.5, fade: true });
+      stage.jolt(1.3);
+      onImpact();
+    }, 0.14);
+  }, white);
+}
+
+/**
+ * A Giant Wolverine's Deep Cuts: a fast double rake of both forepaws, one raking down the target and the second
+ * crossing it the other way, each tearing three red claw marks that are left lying on the target, fading slowly, with a
+ * few dark red flecks flicking off. It is jolted by each rake. The marks echo what the Deep Cuts condition shows after.
+ */
+function deepCutsRake(stage: MoveStage, { figure, hitAt, dir, crit, onImpact }: MoveCtx) {
+  const red = crit ? CRIT_GLINT : CRIMSON;
+  const wait = Math.max(0, figure.strike("claw"));
+  // A creature with no swipe of its own springs at the target, and the marks land as it does.
+  if (wait <= 0) stage.lunge();
+  [dir, -dir as 1 | -1].forEach((way, n) => {
+    stage.later(() => {
+      if (n > 0) stage.sound();
+      const at = hitAt.clone().setY(hitAt.y + 0.1 - n * 0.08);
+      clawMarks(stage, at, way, red, 1.15, 1.3);
+      stage.spawnFx("burst", red, way < 0, { from: at, to: at, life: 0.2, size: [0.5, 1.3], spin: 0.5, fade: true });
+      for (let i = 0; i < 3; i++) {
+        const from = offset(at, (Math.random() - 0.5) * 0.4, (Math.random() - 0.5) * 0.4, 0);
+        stage.spawnFx("drop", red, Math.random() < 0.5, { from, to: offset(from, (Math.random() - 0.5) * 0.6, -0.4, 0), life: 0.35, size: [0.16, 0.1], spin: 0, fade: true });
+      }
+      stage.jolt();
+      if (n > 0) onImpact();
+    }, wait + n * 0.16);
+  });
+}
+
+/**
+ * A Giant Wolverine's Barrel Through: it lowers itself and charges the whole way at a gallop (WorldRenderer.dashUnit),
+ * dust thrown up behind it and speed lines streaming back along the ground. Everyone in the band it sweeps, in its line
+ * and a hex either side, is struck together as it passes: a flash, a burst of dust, pale slashes, red marks, and a jolt
+ * knocking them aside. As it comes to rest it skids, a wide ring of dust rolling out and speed lines flung out round it.
+ */
+function barrelThrough(stage: MoveStage, ctx: MoveCtx) {
+  const { figure, hitAt, dir, crit, onImpact } = ctx;
+  const flip = dir < 0;
+  const dust = crit ? CRIT_GLINT : WOLVERINE_DUST;
+  const red = crit ? CRIT_GLINT : CRIMSON;
+  const body = () => {
+    const at = figure.root.getWorldPosition(hitAt.clone());
+    at.y += 0.35;
+    return at;
+  };
+  const start = body();
+  // Back the way it came, along the ground: the way what it throws off goes.
+  const back = start.clone().sub(hitAt).setY(0).normalize();
+  // It digs in: dust kicked up behind it as it sets off.
+  stage.spawnFx("dust", dust, flip, { from: start, to: offset(start, 0, 0.5, 0), life: 0.5, size: [0.6, 1.5], spin: 0, fade: true });
+  stage.spawnFx("burst", crit ? CRIT_GLINT : WOLVERINE_TAN, flip, { from: start, to: start, life: 0.2, size: [0.6, 1.5], spin: 0.4, fade: true });
+  // A stage with nowhere to dash plays it at its target, as a blow.
+  const way: DashWay = stage.dash?.() ?? { passes: [{ at: hitAt, when: 0.05, jolt: () => stage.jolt() }], over: 0 };
+  for (let s = 0; s < way.over; s += SWOOP_STREAK_EVERY * 1.6) {
+    stage.later(() => {
+      const at = body();
+      for (let i = 0; i < 3; i++) {
+        const from = at.clone().setY(at.y - 0.2 + Math.random() * 0.5).addScaledVector(back, 0.2 + Math.random() * 0.2);
+        stage.spawnFx("streak", i === 0 ? WOLVERINE_TAN : STREAK_PALE, flip, { from, to: from.clone().addScaledVector(back, 0.8), life: 0.16, size: [1.2, 0.8], spin: 0, fade: true });
+      }
+      // The dust it kicks up under its feet.
+      const heel = at.clone().setY(at.y - 0.3).addScaledVector(back, 0.3);
+      stage.spawnFx("dust", dust, Math.random() < 0.5, { from: heel, to: offset(heel, 0, 0.45, 0), life: 0.45, size: [0.5, 1.2], spin: 0, fade: true });
+    }, s);
+  }
+  // Everyone in the band is struck together, as the charge reaches them.
+  for (const pass of way.passes) {
+    stage.later(() => {
+      stage.spawnFx("burst", crit ? CRIT_GLINT : TEETH, false, { from: pass.at, to: pass.at, life: 0.22, size: [0.7, 1.9], spin: 0.5, fade: true });
+      for (const side of [false, true]) stage.spawnFx("slash", red, side, { from: pass.at, to: pass.at, life: 0.24, size: [1, 1.7], turn: side ? -0.6 : 0.6, spin: (side ? 1 : -1) * 0.5, fade: true });
+      const heel = pass.at.clone().setY(pass.at.y - 0.4);
+      stage.spawnFx("dust", dust, flip, { from: heel, to: offset(heel, 0, 0.6, 0), life: 0.5, size: [0.6, 1.4], spin: 0, fade: true });
+      stage.sound();
+      pass.jolt();
+    }, pass.when);
+  }
+  stage.later(() => {
+    // It skids to rest: a wide ring of dust rolling out over the ground, and lines flung out round it.
+    const at = body();
+    const ground = at.clone().setY(at.y - 0.3);
+    stage.wave({ at: ground, radius: 1.5, life: 0.5, color: dust, width: 0.2 });
+    stage.spawnFx("dust", dust, flip, { from: ground, to: offset(ground, 0, 0.7, 0), life: 0.6, size: [0.9, 2], spin: 0, fade: true });
+    for (const side of [false, true]) stage.spawnFx("streak", WOLVERINE_TAN, side, { from: at, to: at, life: 0.2, size: [0.5, 1.4], turn: side ? -1.2 : 1.2, spin: 0, fade: true });
+    onImpact();
+  }, Math.max(0.1, way.over));
+}
+
 /**
  * An Ember Burst: how far its fire rolls out (just past every hero its reach away: its reach's `range`, ENEMY_BURST
  * when not said), how long each ring takes, the seconds between them, and how bright its eyes and coat flare as it
@@ -4246,6 +4373,9 @@ export const SIGNATURE_MOVES: Record<string, SignatureMove> = {
   serrated_shield: { who: "dark_knight", blurb: "Braces behind its shield, the serrated rim flashing white and a pale steel shimmer settling on it as steel motes are drawn in; then a toothed ring of long and short steel and red streaks bursts out of it, a black ring and a red one rolling out over the ground, and every hero beside it is caught together as the first ring reaches them, a red burst and jagged streaks at their feet, and jolted. The shield it gains shows on its bar.", play: serratedShield },
   binding_chains: { who: "dark_knight", blurb: "Hurls a hooked chain at the target with its arm thrown up, link after link paying out through the air to the hook; it bites in a red flash and a scatter of steel, the chain drawn taut and the target jolted, and the chain reels back into its hand as the target is hauled in along it.", play: bindingChains },
   searing_bite: { who: "ember_hound", blurb: "A snap forward, smoke and embers trailing from its jaws, jaws of glowing embers closing on the target as two orange arches: a white-hot flash and a burst of fire, heat streaks either side, flames licking up off the target, embers flung off, smoke curling up and a ring of fire at their feet.", play: searingBite },
+  maul: { who: "giant_wolverine", blurb: "A heavy snap forward, its broad jaws crushing shut on the target: a hard white flash, shock lines either side and a second, harder grind of the jaws. A cold blue-white shimmer ring rolls out at the target's feet with pale motes drifting up off it, the slow it leaves; the target is jolted twice.", play: crushingMaul },
+  deep_cuts: { who: "giant_wolverine", blurb: "A fast double rake of both forepaws, one down the target and one crossing it the other way, each tearing three red claw marks that stay lying on the target and fade slowly, dark red flecks flicking off. The target is jolted by each rake.", play: deepCutsRake },
+  barrel_through: { who: "giant_wolverine", blurb: "It charges the whole way at a gallop, dust kicked up behind it and speed lines streaming back along the ground. Everyone in the band it sweeps, its line and a hex either side, is struck together as it passes: a white flash, red slashes, a burst of dust and a jolt. It skids to rest in a wide ring of dust with lines flung out round it.", play: barrelThrough },
   festering_bite: { who: "scarred_wolf", blurb: "A snap forward heavier than a plain bite, dark red jaws closing on the target and then worrying it, a second tighter shut after the first: a dark red flash with a sickly green swell behind it, streaks either side and a ring rolling out over the ground. The bite is left as a festering wound, two dark arches that linger and fade slowly, green motes lifting off them and dark drops sinking; the target is jolted twice.", play: festeringBite },
   rime_bite: { who: "frost_wolf", blurb: "A snap forward, cold breath trailing from its jaws, jaws of ice closing on the target as two pale blue arches: a cold flash and a deeper blue one, frost streaks either side, shards of ice flung off, frost drifting down and a ring of frost at their feet.", play: rimeBite },
   ghastly_fetter: { who: "haunt", blurb: "Rises with its arms raised overhead as violet motes gather to its hands, then flings a chain of grave-iron at the target, link after link: a stake comes down into the ground at their feet with a violet flash and a ring, a loop of chain pulls tight round them, and the thrown chain fades from the Haunt's end.", play: ghastlyFetter },

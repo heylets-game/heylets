@@ -6,7 +6,7 @@ import { hexDistance, posKey, type HexPos, type StatKey } from "@heylets/core";
 import { tileAt } from "../map";
 import type { Rng } from "../rng";
 import { covers, elevOf, extraOf, gap, gapTo, inFight, meet, nearOf, traitOf, span } from "./geometry";
-import { ABILITIES, ENEMIES, EFFECT_TICK, FESTERING_HEAL_PCT, FROZEN_MORE_PCT, GUARDED_CUT_PCT, type Element, STACKING, STACK_TURNS, SUNDERED_DEFENCE, WEAKENED_SAVES, isSpent, isStacking, type Inflict, type SpentEffect, type StackingEffect } from "../content";
+import { ABILITIES, ENEMIES, EFFECT_TICK, DEEP_CUTS_DAMAGE, FESTERING_HEAL_PCT, FROZEN_MORE_PCT, GUARDED_CUT_PCT, type Element, STACKING, STACK_TURNS, SUNDERED_DEFENCE, WEAKENED_SAVES, isSpent, isStacking, type Inflict, type SpentEffect, type StackingEffect } from "../content";
 import { STAT_LABEL } from "../progression";
 import { ENEMY_ABILITIES } from "./enemyabilities";
 import { GEAR_TRAITS, TRAITS, traitAdds, type FirstRoll, type GearTrait } from "../gear/traits";
@@ -18,7 +18,7 @@ import { drown } from "./drowning";
 import { endForm, formOf, soakForm } from "./forms";
 import { AQUEOUS, AURAS, AURA_GIVES, CONDITION_BONUS, CONDITION_INFO, type ConditionBonus, growsWith, CORAL_ARMOR, dotStacks, ENEMY_KIT, SUMMONS, STONE_WALL, SHIELD_SET_ASIDE, THROWABLES, WEATHER, enemyDefence, enemyRegen, enemySave, enemyTick, tacticOf, unitTier, weatherRule } from "./kit";
 import { inDark } from "./light";
-import { CRIT_BASE, HERO_ROLLS, STAT_EDGES, critMultiplier, d20, landing, rangeFor, heroDefence, rollLanded, rollShown, statEdge, statOf, type StatEdge } from "./rules";
+import { CRIT_BASE, scaled, HERO_ROLLS, STAT_EDGES, critMultiplier, d20, landing, rangeFor, heroDefence, rollLanded, rollShown, statEdge, statOf, type StatEdge } from "./rules";
 
 /**
  * The base damage of the ability a blow is from, what the stats on how it lands are a share of (rules.ts STAT_EDGES):
@@ -276,11 +276,33 @@ export function countDown(unit: Unit): void {
  * says. `by`: who leaves it, for what their gear makes of it (addUses), and who asks for its second save (Inflict
  * `resist`): one made keeps it off.
  */
+/**
+ * What one stack of a condition that piles up (inflict) does, as its maker makes it: Deep Cuts' flat damage to the maker's blows,
+ * DEEP_CUTS_DAMAGE at tier 1 and grown with their tier as enemy damage is (rules.ts scaled).
+ */
+const PILING_EACH: Partial<Record<Condition, (by: Unit) => number>> = {
+  deep_cuts: (by) => Math.max(1, Math.round(scaled(DEEP_CUTS_DAMAGE, unitTier(by)))),
+};
+
 export function inflict(ctx: Ctx, unit: Unit, what: Inflict, by?: Unit): void {
   const stacks = "stacks" in what ? (what.stacks ?? 1) : 1;
   if (isStacking(what.effect)) addStacks(ctx, unit, what.effect, stacks, { tick: "tick" in what ? what.tick : undefined });
   else if (isSpent(what.effect)) addUses(ctx, unit, what.effect, stacks, by);
-  else if ("turns" in what) {
+  else if ("turns" in what && by && what.effect in PILING_EACH) {
+    // A condition that piles up, one stack for each time it is left, its number what its maker makes of a stack (PILING_EACH).
+    // Stacks from two makers do not mix: the latest one's replace the other's.
+    if (unit.down || !takesHold(ctx, unit, what.effect)) return;
+    const held = unit.conditions.find((c) => c.kind === what.effect);
+    const mine = held?.by === by.id;
+    if (held && !mine) removeCondition(unit, what.effect);
+    addCondition(ctx, unit, what.effect, what.turns, (mine ? held.amount ?? 1 : 0) + 1);
+    const laid = unit.conditions.find((c) => c.kind === what.effect);
+    if (laid) {
+      laid.by = by.id;
+      laid.rounds = UNTIMED_KEEPS;
+      laid.carried = { each: PILING_EACH[what.effect]!(by) };
+    }
+  } else if ("turns" in what) {
     if (what.resist !== undefined && !unit.down && takesHold(ctx, unit, what.effect) && saveRoll(ctx, unit, what.resist, `Resist ${CONDITION_INFO[what.effect].name}`, { against: what.effect, by: by?.id }).ok) return;
     addCondition(ctx, unit, what.effect, what.turns, what.amount);
     // Who laid it, for what reads that (Potent Curses: a Man-o'-War's Sting's Poisoned and Reeling).
@@ -341,7 +363,7 @@ export function markedBy(state: ZoneState, unit: Unit): { name: string; conditio
 }
 
 /** The conditions that count as wounds, for abilities that grow with them. */
-export const DEBUFFS: readonly Condition[] = ["bleeding", "burning", "stunned", "slowed", "fumbling", "exposed", "poisoned", "prone", "sundered", "reeling", "memento_mori", "fettered", "weakened", "frozen", "blinded", "festering"];
+export const DEBUFFS: readonly Condition[] = ["bleeding", "burning", "stunned", "slowed", "fumbling", "exposed", "poisoned", "prone", "sundered", "reeling", "memento_mori", "fettered", "weakened", "frozen", "blinded", "festering", "deep_cuts"];
 
 /**
  * The conditions that take their bearer's next turn (zone.ts takes it), and until then keep it from striking at anyone
@@ -811,6 +833,9 @@ export function damage(ctx: Ctx, target: Unit, amount: number, opts: { actor: st
   // Frozen: a share more of whatever hits it, from anyone.
   const frozen = has(target, "frozen") ? Math.floor((amount * FROZEN_MORE_PCT) / 100 + 1e-9) : 0;
   if (frozen > 0) more.push({ name: CONDITION_INFO.frozen.name, n: frozen });
+  // Deep Cuts: each stack adds its flat damage to every blow of the one who laid it, from any ability of theirs that harms.
+  const cuts = by && by.side !== target.side && !opts.splash && amount > 0 ? target.conditions.find((c) => c.kind === "deep_cuts" && c.by === by.id) : undefined;
+  if (cuts) more.push({ name: CONDITION_INFO.deep_cuts.name, n: (cuts.amount ?? 1) * (cuts.carried?.each ?? DEEP_CUTS_DAMAGE) });
   amount += more.reduce((n, m) => n + m.n, 0);
   // What took a share off before HP did, each told on the hit with what it took (its `cut`).
   const cut: RollMod[] = [];
@@ -1444,12 +1469,12 @@ export function spendLuck(ctx: Ctx, unit: Unit): void {
 }
 
 /**
- * Conditions that keep, turn after turn, until something else uses them up: Lucky, Fumbling and Inspired, spent a roll
+ * Conditions that keep, turn after turn, until something else uses them up (or the fight ends): Deep Cuts, whose stacks are `amount` and are never used up; Lucky, Fumbling and Inspired, spent a roll
  * to hit at a time (attackRoll); Frenzied, spent an attack at a time (combat.ts enemyAct); and a shield (Bolstered),
  * spent by blows. What each has left is its `amount`, shown as stacks, never as turns (usesLeft). All but Lucky go when
  * the fight does, as every condition does (leaveFight: zone.ts settle, and flee for one who gets away).
  */
-export const UNTIMED: ReadonlySet<string> = new Set(["lucky", "bolstered", "frenzied", "fumbling", "inspired", "heartwood", "mighty", "resolute", "motes"]);
+export const UNTIMED: ReadonlySet<string> = new Set(["lucky", "bolstered", "frenzied", "fumbling", "inspired", "heartwood", "mighty", "resolute", "motes", "deep_cuts"]);
 
 /**
  * Untimed conditions (UNTIMED) that add their `carried.damage` to the first foe one of their bearer's abilities hurts,
