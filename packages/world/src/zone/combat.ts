@@ -9,12 +9,13 @@ import { boardingHexes, diveSpot, mastsOn } from "../voyage/voyage";
 import { hexDistance, hexNeighbors, hexSegment, posKey, type HexPos, type StatKey, type Stats } from "@heylets/core";
 import { ABILITIES, ENEMIES, onlyInFights, type AbilityDef, type Inflict } from "../content";
 import { tileAt, type Poi } from "../map";
-import { DEBUFFS, advantageDiceOf, saveDcOf, rollGrows, inPlay, UNTIMED_KEEPS, attackMade, holds, inflictAll, inspireNearest, land, saveAgainst, addCondition, addPart, addUses, addShield, addStacks, healBack, inflict, attackContext, attackRoll, damage, turnLost, defenceOf, giveAway, has, heal, inWater, removeCondition, liveBudget, saveRoll, shieldOf, shieldUnit, strikeDown, unseen, type Blow, type Ctx } from "./engine";
+import { DEBUFFS, advantageDiceOf, blocked, windFrees, saveDcOf, rollGrows, inPlay, UNTIMED_KEEPS, attackMade, inflictAll, inspireNearest, land, saveAgainst, addCondition, addPart, addUses, addShield, addStacks, healBack, inflict, attackContext, attackRoll, damage, turnLost, defenceOf, giveAway, has, heal, inWater, removeCondition, liveBudget, saveRoll, shieldOf, shieldUnit, strikeDown, unseen, type Blow, type Ctx } from "./engine";
+import { kindsWith } from "./conditions";
+import { hooksOf } from "./passivehooks";
 import { react } from "./traitreactions";
 import { cratesOn, crateById, hurtCrate, isCrateId } from "./crates";
 import { ENEMY_ABILITIES } from "./enemyabilities";
 import { type Spread, bearing, big, caught, close, blast, blast as hexesWithin, blockerAt, courseShare, covers, directionToward, gap, gapTo, meet, nearOf, reaches, ringToward, elevOf, fetterBars, flies, heldAgainst, inFight, lineFrom, lineThrough, pathIn, traitOf, extraOf, pitAt, roomAt, roomFor, sameHex, sees, seesFor, solid, span, stepCost, strikes, inArmsReach, unitById, wallAt, leapCrosses, zoneReach, type Course, type Lean, type Pit, reachedByHand } from "./geometry";
-import { PASSIVE_TUNING } from "../gear";
 import { passiveDef, passiveDefs } from "../classpassives";
 import { ACTION_AP, CHAIN_HOP, CHART, CONSTELLATION, COMMON_ACTIONS, CONDITION_INFO, CORAL_ARMOR, ENEMY_EDGE, FORMS, SHANTY, SUMMON_CALLS, ENEMY_BURST, FLEE_RANGE, JUMP_DOWN, JUMP_UP, blinkRange, jumpRange, smuggledKind, THROWABLES, TORCH_GROUND_ROUNDS, abilityStrikes, enemySave, retortDamage, tacticOf, unitTier, unitStrike, unitStrikes, holdsShip, reactionStrike, throwReach, helpOf, shoveOf, weatherRule, type EnemyStrike, type Tactic } from "./kit";
 import { damageRange, savesAgainst, throwableFor, healRangeFor, tacticFor } from "./abilityscale";
@@ -31,7 +32,7 @@ import { burst, clusterHexes, enterWeather, makeQuake, makeWeather, quakeHexes, 
 import { callKin, summonCall, summonSpots } from "./summon";
 import { endForm, formOf } from "./forms";
 import { layCurse, drown } from "./drowning";
-import { SHANTIES, joinable, shantyOf, songMove, windward } from "./song";
+import { SHANTIES, joinable, shantyOf, songMove } from "./song";
 import { constellationHexes, constellationLinks, courseMarks, litFoes } from "./stars";
 
 /** What a thrown bomb's blast is saved against. */
@@ -85,7 +86,7 @@ const enemyBlowOfOpportunity = (state: Pick<ZoneState, "options" | "units" | "en
 export function strikesAsLeaving(state: ZoneState, foe: Unit, walker: Unit, from: HexPos, next: HexPos): boolean {
   const enc = state.encounter;
   if (!enc || foe.side === walker.side || foe.down || !inFight(state, foe.id) || !inFight(state, walker.id)) return false;
-  if (enc.reacted.includes(foe.id) || turnLost(foe) || has(foe, "prone")) return false;
+  if (enc.reacted.includes(foe.id) || blocked(foe, "reacting")) return false;
   if (foe.side === "enemy" && !enemyBlowOfOpportunity(state, foe)) return false;
   return leavesReach(state, foe, walker, from, next);
 }
@@ -109,8 +110,8 @@ function provoke(ctx: Ctx, unit: Unit, next: HexPos, budget: Budget | null, flus
     if (blow) enemyAct(ctx, foe, blow, unit);
     else {
       const ability = reactionStrike(foe.abilities);
-      // Hooked: a blow of opportunity that lands leaves the one walking away Slowed.
-      if (strike(ctx, foe, ABILITIES[ability], tacticFor(foe, ability), unit) && holds(foe, "hooked") && !unit.down) addCondition(ctx, unit, "slowed", PASSIVE_TUNING.hookedTurns);
+      // What the passives the foe holds do when it lands (PassiveHooks `opportunityLanded`: Hooked leaves the one walking away Slowed).
+      if (strike(ctx, foe, ABILITIES[ability], tacticFor(foe, ability), unit)) for (const { hook } of hooksOf(foe, "opportunityLanded")) hook(ctx, foe, unit);
       // A blow of opportunity is an attack too: a Rally goes into it, and it spends a use of any spur (SPURS).
       removeCondition(foe, "rallied");
       attackMade(ctx, foe);
@@ -388,9 +389,9 @@ export function force(ctx: Ctx, target: Unit, by: string, opts: { pulled?: boole
     },
     end() {
       flush();
-      // Off Balance: whoever is moved by force by one holding it is left Fumbling, once for the whole of it.
+      // What the passives the mover holds do for a move by force (PassiveHooks `forcedMove`: Off Balance leaves them Fumbling), once for the whole of it.
       const mover = unitById(ctx.state, by);
-      if (moved && !target.down && mover && mover.side !== target.side && holds(mover, "off_balance")) addUses(ctx, target, "fumbling", 1, mover);
+      if (moved && !target.down && mover && mover.side !== target.side) for (const { hook } of hooksOf(mover, "forcedMove")) hook(ctx, mover, target);
     },
   };
 }
@@ -434,7 +435,7 @@ function shiftIn(ctx: Ctx, f: Force, dest: HexPos, dc?: number): Shift {
       const boss = target.side === "enemy" && !!ENEMIES[target.kind]?.boss;
       const vs = dc ?? edgeDc(unitById(state, by));
       const lost = turnLost(target);
-      const down = [has(target, "prone") && "Prone", lost && CONDITION_INFO[lost].name].filter((w): w is string => !!w);
+      const down = [...kindsWith("slipsEdge").filter((k) => has(target, k)).map((k) => CONDITION_INFO[k].name), lost && CONDITION_INFO[lost].name].filter((w): w is string => !!w);
       // Through saveRoll, as every save is: a critical failure counts for what whoever shoved it holds (Davy Jones' Due).
       const roll = saveRoll(ctx, target, vs, "Catch the edge", { advantage: boss ? ["Boss"] : [], disadvantage: down, by });
       if (roll.ok) ctx.events.push({ t: "held", id: target.id, at: dest });
@@ -950,8 +951,12 @@ export function sweepHexes(state: ZoneState, from: HexPos, toward: HexPos, rows:
  * a chest) or, for one that does not fly, ground too high to spring up onto from the hex before. It comes to rest on the
  * furthest hex of what is left that it can stand on (`land`), and `through` is every hex before that. Null: there is
  * nowhere on the line to come to rest.
+ *
+ * `wide`: a dash that sweeps a band, not a line, catching everyone within that many hexes either side of it too.
+ * `struck` is every hex it catches someone on: `through` for a plain line, or, for a band, every hex within `wide` of
+ * the line (the hex it comes to rest on included, its own start not), on the map.
  */
-export function dashWay(state: ZoneState, unit: Unit, from: HexPos, toward: HexPos, length: number): { through: HexPos[]; land: HexPos } | null {
+export function dashWay(state: ZoneState, unit: Unit, from: HexPos, toward: HexPos, length: number, wide = 0): { through: HexPos[]; land: HexPos; struck: HexPos[] } | null {
   const line: HexPos[] = [];
   let level = elevOf(state.map, from);
   for (const p of lineFrom(state.map, from, toward, length)) {
@@ -961,7 +966,14 @@ export function dashWay(state: ZoneState, unit: Unit, from: HexPos, toward: HexP
     level = elevOf(state.map, p);
     line.push(p);
   }
-  for (let i = line.length - 1; i >= 0; i--) if (standable(state, line[i], unit)) return { through: line.slice(0, i), land: line[i] };
+  for (let i = line.length - 1; i >= 0; i--) {
+    if (!standable(state, line[i], unit)) continue;
+    const through = line.slice(0, i);
+    if (wide <= 0) return { through, land: line[i], struck: through };
+    const band = new Map<string, HexPos>();
+    for (const p of line.slice(0, i + 1)) for (const q of blast(state.map, p, wide)) if (!sameHex(q, from) && tileAt(state.map, q)) band.set(posKey(q), q);
+    return { through, land: line[i], struck: [...band.values()] };
+  }
   return null;
 }
 
@@ -1607,7 +1619,7 @@ export function retune(ctx: Ctx): void {
   const enc = ctx.state.encounter;
   for (const u of ctx.state.units) {
     if (u.down) continue;
-    if (has(u, "slowed") && windward(ctx.state, u)) removeCondition(u, "slowed");
+    windFrees(ctx.state, u);
     const budget = liveBudget(ctx.state, u);
     if (!budget) continue;
     const owed = songMove(ctx.state, u) - (budget.song ?? 0);
@@ -1673,7 +1685,7 @@ function lungeAt(ctx: Ctx, enemy: Unit, range: number, target: Unit, via?: strin
   // A blink: gone and back beside them, crossing nothing and drawing no blows; only the ground it comes out on counts.
   if (via) {
     blinkTo(ctx, enemy, to, false, via);
-    return !enemy.down && !has(enemy, "prone") && !target.down;
+    return !enemy.down && !blocked(enemy, "acting") && !target.down;
   }
   const from = enemy.pos;
   provoke(ctx, enemy, to, null, () => {});
@@ -1682,7 +1694,7 @@ function lungeAt(ctx: Ctx, enemy: Unit, range: number, target: Unit, via?: strin
   ctx.events.push({ t: "jumped", id: enemy.id, from, to, lunge: target.id });
   tumble(ctx, enemy, from, null, JUMP_DOWN);
   if (!arrive(ctx, enemy, from)) return false;
-  return !enemy.down && !has(enemy, "prone") && !target.down;
+  return !enemy.down && !blocked(enemy, "acting") && !target.down;
 }
 
 /**
@@ -2313,13 +2325,13 @@ function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { tar
       // A dash: straight through everyone in the way, to the far end of the line. Everyone it passes saves for a weak
       // hit, as from a sweep; it comes to rest beyond, meeting the ground there as a leap does.
       const to = at ?? target?.pos;
-      const way = to && dashWay(state, user, user.pos, to, reach.range);
+      const way = to && dashWay(state, user, user.pos, to, reach.range, reach.wide ?? 0);
       if (!way) return false;
       // Too quick to be struck at as it goes: it draws no blows from whoever it leaves the reach of.
       const from = user.pos;
       user.pos = way.land;
-      ctx.events.push({ t: "jumped", id: user.id, from, to: way.land, dash: { name: n.label, through: way.through } });
-      blast(struckBy(state, user.side, (u) => way.through.some((p) => covers(u, p))));
+      ctx.events.push({ t: "jumped", id: user.id, from, to: way.land, dash: { name: n.label, through: way.struck } });
+      blast(struckBy(state, user.side, (u) => way.struck.some((p) => covers(u, p))));
       tumble(ctx, user, from, null, JUMP_DOWN);
       arrive(ctx, user, from);
       return true;

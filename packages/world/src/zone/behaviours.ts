@@ -17,12 +17,12 @@
 import { hexDistance, hexNeighbors, posKey, type HexPos } from "@heylets/core";
 import { tileAt } from "../map";
 import { alliesReached, dashWay, leaps, leavesReach, lungeLanding, mendedBy, shiftInto, shoveDest, spreadHexes } from "./combat";
-import { has, turnLost, unseen } from "./engine";
+import { blocked, has, unseen } from "./engine";
 import { blast, covers, gap, inFight, meet, nearOf, reaches, sameHex, seesFor, span, strikes, type Spread } from "./geometry";
 import { BACKLINE_MOST, FAR_MOST, FAR_SHARE, SPLASH_SHARE, type EnemyStrike, type Mind } from "./kit";
 import { harms } from "./surfaces";
 import { kinSpots } from "./summon";
-import { blinksAt, dashes, effectOf, spreadOf } from "./spec";
+import { blinksAt, dashes, dashWide, effectOf, spreadOf } from "./spec";
 import { diveSpot } from "../voyage/voyage";
 import type { Unit, ZoneState } from "./types";
 
@@ -193,9 +193,9 @@ function spreadAims(look: Look, from: HexPos, attack: EnemyStrike, targets: read
     const out: Aim[] = [];
     for (const at of blast(state.map, from, attack.range)) {
       if (hexDistance(from, at) !== attack.range) continue;
-      const way = dashWay(state, enemy, from, at, attack.range);
-      const caught = way ? targets.filter((h) => way.through.some((p) => covers(h, p))) : [];
-      if (caught.length > 0) out.push({ at, caught, hexes: way?.through ?? [] });
+      const way = dashWay(state, enemy, from, at, attack.range, dashWide(attack.spec));
+      const caught = way ? targets.filter((h) => way.struck.some((p) => covers(h, p))) : [];
+      if (caught.length > 0) out.push({ at, caught, hexes: way?.struck ?? [] });
     }
     return out;
   }
@@ -232,7 +232,7 @@ export function leapRisk(state: ZoneState, enemy: Unit, from: HexPos, land: HexP
   if (from.q === land.q && from.r === land.r) return 1;
   const reacted = state.encounter?.reacted ?? [];
   const strikers = blink ? 0 : state.units.filter(
-    (u) => u.side !== enemy.side && !u.down && !unseen(u) && inFight(state, u.id) && !reacted.includes(u.id) && !turnLost(u) && !has(u, "prone") && leavesReach(state, u, enemy, from, land),
+    (u) => u.side !== enemy.side && !u.down && !unseen(u) && inFight(state, u.id) && !reacted.includes(u.id) && !blocked(u, "reacting") && leavesReach(state, u, enemy, from, land),
   ).length;
   const kind = state.surfaces[posKey(land)]?.kind;
   return 0.5 ** strikers * (harms(enemy, kind) ? 0.5 : 1);
@@ -258,7 +258,7 @@ export const PIT_WORTH = 30;
 const strike: Behaviour = {
   furthest(attack) {
     const spread = spreadOf(attack.spec);
-    if (dashes(attack.spec)) return Math.max(attack.range, 1) + SLACK;
+    if (dashes(attack.spec)) return Math.max(attack.range, 1) + dashWide(attack.spec) + SLACK;
     if (leaps(attack)) return attack.range + 1 + SLACK;
     if (!spread) return attack.range + SLACK;
     switch (spread.shape) {

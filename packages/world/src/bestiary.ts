@@ -12,6 +12,7 @@ import { EFFECT_INFO, EFFECT_TICK, ENEMIES, isStacking, type Inflict } from "./c
 import { enemyTraits } from "./enemytraits";
 import { ENEMY_ABILITIES, type EnemyAbilityDef } from "./zone/enemyabilities";
 import { effectOf } from "./zone/spec";
+import { UNTIMED } from "./zone/engine";
 import type { Spread } from "./zone/geometry";
 import { CONDITION_INFO, abilityStrikes, enemyDefence, enemyHp, enemySave, retortDamage, unitTier, type EnemyStrike } from "./zone/kit";
 import { hiddenEnemies } from "./zone/light";
@@ -83,6 +84,8 @@ const hexes = (n: number) => plural(n, "hex", "hexes");
 /** "Bleeding", "Prone for 1 turn": what an ability leaves on whoever fails to save. */
 function inflictText(inflict: Inflict): string {
   const name = EFFECT_INFO[inflict.effect].name;
+  // One that lasts the fight (zone/engine.ts UNTIMED: Deep Cuts) is told by that, not by turns it does not count.
+  if ("turns" in inflict && UNTIMED.has(inflict.effect)) return `a stack of ${name}, kept until the fight ends`;
   if ("turns" in inflict) return `${name} for ${plural(inflict.turns, "turn")}`;
   const many = inflict.stacks && inflict.stacks > 1;
   const tick = isStacking(inflict.effect) ? ` (${inflict.tick ?? EFFECT_TICK[inflict.effect]} HP a turn${many ? " each" : ""})` : "";
@@ -127,7 +130,7 @@ function moveText(def: EnemyAbilityDef, strike: EnemyStrike | undefined): string
   else if (strike && !strike.harmless) parts.push(`${rangeText(strike.dice)} damage`);
   // Where it lands.
   if (field) parts.push(`a field ${hexes(field.radius)} round it for ${plural(field.rounds, "turn")}`);
-  else if (reach.kind === "dash") parts.push(`dashes up to ${hexes(range)}, through everyone in the way`);
+  else if (reach.kind === "dash") parts.push(reach.wide ? `charges up to ${hexes(range)}, through everyone in the way and ${hexes(reach.wide)} either side of it` : `dashes up to ${hexes(range)}, through everyone in the way`);
   else if (reach.kind === "spread" && reach.spread) parts.push(SPREAD_TEXT[(reach.spread as AbilitySpread).shape](reach.spread as never, range));
   else if (quake) parts.push(`the ground within ${hexes(range)} of it`);
   else if (strike?.burst) parts.push(`everyone within ${hexes(range)}`);
