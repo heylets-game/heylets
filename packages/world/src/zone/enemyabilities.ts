@@ -293,6 +293,9 @@ export const ENEMY_ABILITIES: Record<string, EnemyAbilityDef> = {
   rusted_cutlass: { id: "rusted_cutlass", name: "Rusted Cutlass", reach: BY_HAND, lands: HIT, damage: 9, potency: 4, weight: 2.25 },
   // A skeleton's reminder that all must die, to everyone beside it: whoever it gets to is shaken by every wound after
   // (Memento Mori, engine.ts ON_HURT). No harm of its own: those beside it save against the condition, not for a weak hit.
+  // A Skeleton Archer's arrow loosed down a line 6 hexes long, through everyone in it (as a Star Lance goes): each saves
+  // against high damage, and whoever fails is Weakened (worse at every save) for 2 turns. Two AP, ready again in 3 turns.
+  piercing_arrow: { id: "piercing_arrow", name: "Piercing Arrow", reach: onto({ shape: "line", length: 6 }), lands: SAVE, damage: 13, potency: 4, saveOr: { effect: "weakened", turns: 2 }, cost: 2, cooldown: 3, weight: 2.3 },
   memento_mori: { id: "memento_mori", name: "Memento Mori", reach: around(1), lands: SAVE, damage: 0, potency: 3, saveOr: { effect: "memento_mori", turns: 4 }, cooldown: 4, weight: 3 },
   engulf: { id: "engulf", name: "Engulf", reach: BY_HAND, lands: HIT, damage: 8, potency: 3, saveOr: { effect: "slowed", turns: 2 }, weight: 2.15 },
   // A slime's gob of acid, spat onto a clump of 3 hexes: it eats into the armor of whoever fails to get clear (2 less

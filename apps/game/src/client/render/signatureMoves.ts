@@ -5064,6 +5064,107 @@ function starLance(stage: MoveStage, { figure, hitAt, heads, crit, onImpact }: M
   }, wait + fly);
 }
 
+/** A Skeleton Archer's grave-light: the pale core of it, the sickly green it glows, and the dark it fades to; and its arrow's bone and fletching. */
+const GRAVE_LIGHT = { core: "#f1fbe6", light: "#a9d98c", deep: "#3c5a3a", bone: "#e8e2d0", feather: "#2a2f24" };
+/**
+ * A Piercing Arrow: how far it flies (as long as the ability's line), how long the arrow is, how long it takes to fly the line,
+ * how high off the ground it goes, and how long it stands in the ground at the far end.
+ */
+export const PIERCING_ARROW = { reach: HEX * ((spread) => (spread?.shape === "line" ? spread.length : 6))(spreadOf(ENEMY_ABILITIES.piercing_arrow)), length: 1.3, fly: 0.3, height: 0.85, stand: 0.7 };
+
+/**
+ * A Skeleton Archer's Piercing Arrow: it draws and looses (figures.ts shoot) and a bone arrow wreathed in pale green
+ * grave-light flies flat and fast down the whole line, a trail of green streaks and motes behind it. Everyone along it is
+ * struck together as it passes the middle: a pale flare at each, and the strength running out of them in green motes
+ * sinking to the ground. It buries itself in the ground at the far end, a puff of dust and a dim ring round it, and stands
+ * there a moment before it fades.
+ */
+function piercingArrow(stage: MoveStage, { figure, hitAt, heads, crit, onImpact }: MoveCtx) {
+  const { reach, length, fly, height, stand } = PIERCING_ARROW;
+  const loosed = figure.loose() || figure.cast();
+  if (loosed <= 0) stage.lunge();
+  const wait = Math.max(0.25, loosed);
+  const { feet, ahead } = aheadOf(figure, hitAt);
+  const core = crit ? CRIT_GLINT : GRAVE_LIGHT.core;
+  const from = feet.clone().addScaledVector(ahead, 0.4).setY(feet.y + height);
+  // Where it comes down: the end of the line, sunk a little into the ground, slanting in.
+  const end = feet.clone().addScaledVector(ahead, reach).setY(feet.y + 0.25);
+  stage.lay((group) => {
+    // A shaft of bone, point first along its own +z: a pale head, three dark feathers at the back, and a halo of grave-light round it.
+    const shapes = [
+      new THREE.CylinderGeometry(0.035, 0.035, length, 5).rotateX(Math.PI / 2),
+      new THREE.ConeGeometry(0.09, 0.28, 5).rotateX(Math.PI / 2).translate(0, 0, length / 2 + 0.12),
+      new THREE.ConeGeometry(0.22, length * 1.15, 7).rotateX(Math.PI / 2),
+      ...[0, (Math.PI * 2) / 3, (Math.PI * 4) / 3].map((a) => new THREE.PlaneGeometry(0.14, 0.32).rotateY(Math.PI / 2).translate(0, 0.08, 0).rotateZ(a).translate(0, 0, -length / 2 + 0.16)),
+    ];
+    const boneMaterial = new THREE.MeshBasicMaterial({ color: GRAVE_LIGHT.bone });
+    const tipMaterial = new THREE.MeshBasicMaterial({ color: core });
+    const haloMaterial = new THREE.MeshBasicMaterial({ color: GRAVE_LIGHT.light, transparent: true, opacity: 0.35, depthWrite: false });
+    const featherMaterial = new THREE.MeshBasicMaterial({ color: GRAVE_LIGHT.feather, side: THREE.DoubleSide });
+    const arrow = new THREE.Group();
+    arrow.add(new THREE.Mesh(shapes[0], boneMaterial), new THREE.Mesh(shapes[1], tipMaterial), new THREE.Mesh(shapes[2], haloMaterial), ...shapes.slice(3).map((g) => new THREE.Mesh(g, featherMaterial)));
+    arrow.visible = false;
+    group.add(arrow);
+    let age = 0;
+    let trail = 0;
+    return (dt) => {
+      age += dt;
+      if (age >= wait && age < wait + fly) {
+        const k = (age - wait) / fly;
+        const at = from.clone().lerp(end, k * k * 0.15 + k * 0.85);
+        arrow.visible = true;
+        arrow.position.copy(at);
+        arrow.lookAt(end);
+        if (age >= trail) {
+          trail = age + 0.015;
+          const tail = at.clone().addScaledVector(ahead, -length * 0.6);
+          for (let i = 0; i < 2; i++) {
+            const b = offset(tail, (Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.3);
+            stage.spawnFx("streak", i ? core : GRAVE_LIGHT.light, ahead.x < 0, { from: b, to: b.clone().addScaledVector(ahead, -1.2), life: 0.2, size: [1.4, 0.4], spin: 0, fade: true });
+          }
+          stage.spawnFx("mote", GRAVE_LIGHT.deep, ahead.x < 0, { from: tail, to: offset(tail, 0, -0.35, 0), life: 0.5, size: [0.25, 0.1], spin: 1, fade: true });
+        }
+      } else if (age >= wait + fly) {
+        // Stood in the ground, fading.
+        arrow.position.copy(end);
+        arrow.lookAt(end.clone().add(ahead).setY(end.y - 0.35));
+        haloMaterial.opacity = 0.35 * Math.max(0, 1 - (age - wait - fly) / stand);
+        if (age >= wait + fly + stand * 0.6) {
+          const k = Math.max(0, 1 - (age - wait - fly - stand * 0.6) / (stand * 0.4));
+          for (const m of [boneMaterial, tipMaterial, featherMaterial]) Object.assign(m, { transparent: true, opacity: k });
+        }
+      }
+      if (age < wait + fly + stand) return true;
+      group.remove(arrow);
+      for (const g of shapes) g.dispose();
+      for (const m of [boneMaterial, tipMaterial, haloMaterial, featherMaterial]) m.dispose();
+      return false;
+    };
+  });
+  // Everyone along the line struck together as it passes the middle: a pale flare at each, the strength sinking out of them.
+  stage.later(() => {
+    for (const h of heads ?? []) {
+      stage.spawnFx("burst", GRAVE_LIGHT.light, false, { from: h, to: h, life: 0.24, size: [0.45, 1.2], spin: 0.4, fade: true });
+      stage.spawnFx("streak", core, ahead.x < 0, { from: h.clone().addScaledVector(ahead, -0.5), to: h.clone().addScaledVector(ahead, 0.9), life: 0.18, size: [1.6, 0.35], spin: 0, fade: true });
+      for (let i = 0; i < 6; i++) {
+        const off = offset(h, (Math.random() - 0.5) * 0.7, -0.1 - Math.random() * 0.4, (Math.random() - 0.5) * 0.4);
+        stage.spawnFx("mote", i % 2 ? GRAVE_LIGHT.light : GRAVE_LIGHT.deep, i % 2 > 0, { from: off, to: offset(off, 0, -0.9, 0), life: 0.85, size: [0.3, 0.18], spin: 1, fade: true });
+      }
+    }
+    stage.jolt(2);
+    onImpact();
+  }, wait + fly * 0.5);
+  // It buries itself at the far end: dust kicked up and a dim ring.
+  stage.later(() => {
+    const ground = end.clone().setY(feet.y);
+    stage.wave({ at: ground.clone().setY(ground.y + 0.05), radius: HEX * 0.6, life: 0.45, color: GRAVE_LIGHT.light, width: 0.1 });
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + Math.random() * 0.4;
+      stage.spawnFx("dust", DUST, Math.cos(a) < 0, { from: ground, to: offset(ground, Math.cos(a) * 0.5, 0.25 + Math.random() * 0.2, Math.sin(a) * 0.3), life: 0.4, size: [0.35, 0.8], spin: 0, fade: true });
+    }
+  }, wait + fly);
+}
+
 /** What a Shambler is made of, as its moves draw it: dark wood, torn earth, moss, leaves, the pale green light in it, and thorns. */
 export const SHAMBLER = { bark: "#4d3822", earth: "#5a4632", moss: "#4f6f2c", leaf: "#7fae45", sap: "#c9ffb0", thorn: "#d6c98f" };
 
@@ -5281,6 +5382,7 @@ export const SIGNATURE_MOVES: Record<string, SignatureMove> = {
   irritating_hairs: { who: "giant_tarantula", blurb: "Turns and sinks, arching its abdomen up as its hind legs rub over it and loose hairs lift off it; then a glinting cloud of barbed hairs is flicked out over the whole cone, haze and fine streaks pouring through it and settling glinting on the ground. Everyone in it is struck together as it reaches the far row, a ring spreading there, an itchy red sparkle prickling at their heads and eyes.", play: irritatingHairs },
   arcane_bolt: { who: "orbweaver", blurb: "Rears with arcane light gathering at its fangs and forelegs, swelling to a bright ball; then a bolt of magic flies quick and straight to the middle of the three hexes and bursts there in a flash of violet-blue light, rings of light rolling out over all three one after another and sparks flung every way. Everyone caught is struck together, a flare of light at each head.", play: arcaneBolt },
   venom_orb: { who: "orbweaver", blurb: "Rears with green-violet light gathering at its fangs into an orb, then lobs it high over the field: it bursts over the blast's hexes in a flash of green and violet, rings rolling out over every hex of it, a pool of poison spreading over the ground with bubbles rising off it. Everyone caught is struck together.", play: venomOrb },
+  piercing_arrow: { who: "skeleton_archer", blurb: "Draws and looses a bone arrow wreathed in pale green grave-light that flies flat and fast down the whole line, green streaks and motes trailing it. Everyone along it is struck together as it passes the middle, a pale flare at each and green motes sinking off them as their strength drains away; it buries itself in the ground at the far end in a puff of dust and a dim ring, and stands there a moment before it fades.", play: piercingArrow },
   star_lance: { who: "orbweaver", blurb: "Rears as a long lance of white-violet light forms over its fangs, then fires it straight down the whole line, streaking through all six hexes with a trail of speed-lines and a ribbon of light laid along the ground. Everyone along it is struck together as it passes the middle, a flare at each head and slow, heavy motes dragging at their feet; it spends itself at the far end in a burst of light and a ring.", play: starLance },
   tarantula_drag: { who: "giant_tarantula", blurb: "Sinks its fangs in with a heavy plunge and does not let go: dust is thrown up at the target's feet and streaks of it pulled back along the way they go, then it scrabbles backward on its hurried legs with the target hauled along beside it, their heels dug in, the two of them moving as one.", play: tarantulaDrag, gait: { hurry: 2.2 } },
   spider_web_spit: { who: "spider", blurb: "Sinks on braced legs and arches its abdomen up over its back, then throws a spinning ball of silk in a high arc, a thread trailing behind it: it bursts where it lands into a web thrown out flat over the hexes, a pale ring rolling out under it, threads flung out round the edge and wisps of silk drifting down.", play: throwWeb(WEB_SPIT) },

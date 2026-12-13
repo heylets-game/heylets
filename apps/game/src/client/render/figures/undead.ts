@@ -11,13 +11,15 @@ import { Pt, Ring, sym } from "./geometry";
 import { HALF_PI, OUTLINE } from "./palette";
 import { Part } from "./part";
 import { Rig } from "./rig";
+import { heldGear } from "./heldGear";
 import { apply } from "./sling";
 
 /**
- * One of the smugglers' dead: a skeleton with a rusted cutlass and a scrap of its old bandana. `drowned`: one of a
- * Warlock's sunken sailors, called up off the sea floor: the same bones, sea-green, handed on to drownedSailor to dress.
+ * One of the smugglers' dead: a skeleton with a rusted cutlass and a scrap of its old bandana; or, `bow`, a Skeleton Archer in a
+ * ragged hood with a quiver on its back and a strung bow it draws and looses as an Archer does (heldGear's bow). `drowned`: one
+ * of a Warlock's sunken sailors, called up off the sea floor: the same bones, sea-green, handed on to drownedSailor to dress.
  */
-export function skeleton(top: THREE.Group, drowned?: "cutlass" | "pistol"): Rig {
+export function skeleton(top: THREE.Group, drowned?: "cutlass" | "pistol", bow = false): Rig {
   const parts: Part[] = [];
   const b = biped(top, parts);
   const bone = drowned ? SEA_FLOOR.bone : "#e8e2d0";
@@ -72,6 +74,7 @@ export function skeleton(top: THREE.Group, drowned?: "cutlass" | "pistol"): Rig 
   for (const x of [-1.2, -0.4, 0.4, 1.2]) jaw.shape(bone, [[x - 0.26, 1.55 - jy, 1.9], [x + 0.26, 1.55 - jy, 1.9], [x - 0.22, 1.55 - jy, 2.45 - Math.abs(x) * 0.18], [x + 0.22, 1.55 - jy, 2.45 - Math.abs(x) * 0.18], [x, 0.75 - jy, 2.25 - Math.abs(x) * 0.18]]);
   // One of the drowned: the same bones, dressed and animated on their own (see drownedSailor).
   if (drowned) return drownedSailor(top, b, parts, drowned, jaw);
+  if (bow) return boneArcher(b, parts, bone, dim);
   // The bandana tied over its crown, a tail of it hanging behind.
   h.loft(rag, [[4.55, 3.2, 3, -0.1], [5.1, 3.18, 2.98, -0.11], [5.85, 2.6, 2.5, -0.15], [6.45, 1.15, 1.15, -0.15]], 10);
   h.ball(rag, 0.6, 1.9, 5.05, -2.75, 0);
@@ -87,6 +90,34 @@ export function skeleton(top: THREE.Group, drowned?: "cutlass" | "pistol"): Rig 
   w.shape(rust, [...sym([[0.6, 6.1, 0.32], [0.6, 6.1, 0.02], [0.42, 8, 0.82], [0.42, 8, 0.52]]), [0, 9.05, 1.35], [0, 9, 1.08]]);
   apply(b, { tilt: 0.55 });
   return { parts, animate: b.animate, acts: true, getUp: BIPED_GET_UP };
+}
+/**
+ * A Skeleton Archer, dressed on the bones skeleton() drew: a ragged hood over its skull with the face looking out of it and a
+ * torn mantle over its shoulders, a quiver of arrows slung across its back, and a strung bow in its left fist, drawn and
+ * loosed as an Archer's is (heldGear's bow, which also hides a knife in the drawing hand for close work).
+ */
+function boneArcher(b: Biped, parts: Part[], bone: string, dim: string): Rig {
+  const hood = "#3b4232";
+  const hem = "#2a2f24";
+  const leather = "#5a3d26";
+  const h = b.head;
+  const t = b.torso;
+  // The hood: round the back and top of the skull, set back so the face looks out of it, a point at the crown.
+  h.loft(hood, [[1.4, 2.6, 2.3, -1.1], [2.6, 3.3, 2.85, -0.6], [4, 3.45, 3.1, -0.35], [5.3, 3.2, 2.95, -0.3], [6.3, 2.2, 2.1, -0.4], [7.1, 0.5, 0.5, -0.9]], 10);
+  // The mantle hanging off it over the shoulders, its hem torn into points.
+  t.loft(hood, [[7.4, 1.9, 1.7, -0.3], [6.4, 4.4, 2.2, -0.3], [5.2, 4.7, 2.3, -0.35]], 10);
+  for (const [x, z] of [[-3.8, 0.6], [-2, -1.9], [0, -2.1], [2, -1.9], [3.8, 0.6], [-2.4, 1.6], [2.4, 1.6]] as const) {
+    t.shape(hem, [[x - 0.7, 5.25, z], [x + 0.7, 5.25, z], [x, 4.1, z * 1.03]]);
+  }
+  // A quiver slung across the back, from the right hip up past the left shoulder, the fletching of its arrows standing out of its mouth.
+  strut(t, leather, [1.6, 1.6, -1.9], [-1.9, 6.9, -1.9], 0.75, 0.85, 8);
+  strut(t, hem, [1.2, 3.4, -1.15], [-3.6, 5.9, 0.2], 0.16);
+  for (const [dx, dz] of [[0, 0], [0.45, 0.25], [-0.35, 0.3]] as const) {
+    t.ball(bone, 0.32, -2.15 + dx, 7.8, -1.9 + dz, 0, [0.35, 1.6, 0.9]);
+    strut(t, dim, [-1.95 + dx, 6.8, -1.9 + dz], [-2.15 + dx, 7.4, -1.9 + dz], 0.08);
+  }
+  apply(b, heldGear("crossbow", b, "#c9c1aa", false) ?? {});
+  return { parts, animate: b.animate, loose: b.loose, acts: true, getUp: BIPED_GET_UP };
 }
 /** Which blows swing the blade (a drowned cutlass flings water off it as it comes round). */
 const SAILOR_SWINGS = new Set(["strike", "heavy", "slam", "slices", "pounce", "stab"]);
