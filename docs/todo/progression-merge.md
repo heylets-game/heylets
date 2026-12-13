@@ -31,41 +31,21 @@ Both suites green on the tip after the new-enemies merge (world 1940 pass, game 
 right before opening the PR. Gale's ranged Shove now goes along the exact line, and the dealer's glut test asks
 for more than 120 of 200 boards (the rule gives about 70%; the owner kept the numbers), both 2026-12-12.
 
-## Phase 2: try it in the browser
+## Phase 2: try it in the browser (done)
 
-Work through every "check in the browser" line in [combat.md](combat.md) and [gear.md](gear.md), on the dev server
-(`vite --mode offline`), with a second player (`?p=2`) and a phone-sized window. In rough order of risk:
+The owner has been checking everything in the browser as it was built (2026-12-12).
 
-- The fight screen after the engine merge: enemy moves and the fight log, aiming every shape, blinks, summons, reach
-  labels and previews, a second player.
-- Class passives (Logbook slots at levels 10 and 20, and each level-20 passive in a fight).
-- Each class's new abilities: Mage (ice), Rogue (Bait and Switch, Throwing Knife), Druid (sea snake, anemone,
-  water elemental), Warden (Stone Wall, Depth Charge), Bard (shanties), and the ability-move groundwork in the
-  dev toolbox's Animations tab.
-- Gear: traits that react in a fight, the two-handed and off-hand passives, the smithy (raise, craft, stat bars).
-- Turn each bug found into a line in its area's file, and fix the ones a player would hit.
-- Gate: nothing broken that a player would meet in the first hour.
+## Phase 3: the migrations (done)
 
-## Phase 3: the migrations
-
-These run against production data on the first release that holds them, and cannot be taken back.
-
-- **(owner)** Set every gear profile before 0075 reaches production: it re-rolls every piece of gear players own from
-  the profiles in that build. The starting clothes (`GARB_PROFILES`) stay empty, an even spread over all six stats:
-  the owner's call, 2026-12-12.
-- **(owner)** Decide whether the trait pools, `PASSIVE_TUNING` and `SMITHY_TUNING` need a pass first, or can be tuned
-  after (only the profiles are baked into the re-roll).
-- No run against a copy of production data: the owner's call, 2026-12-12 (a little breakage in players' data is
-  acceptable). The fold was checked against seeded local databases instead. Look at a few heroes on staging after the
-  merge, since staging takes the migrations first.
-- Plan the follow-up named in [names.md](names.md): 0078 shipped again under a new number in the release after.
-- Note: merging to `main` deploys staging, so staging's data takes the re-roll at merge time, not at release.
+- The gear profiles are set (the owner, 2026-12-12); the starting clothes keep an even spread on purpose.
+- The trait pools, `PASSIVE_TUNING` and `SMITHY_TUNING` can be tuned after the release.
+- No run against a copy of production data (the owner's call): look at a few heroes on staging after the merge,
+  since merging to `main` deploys staging and its data takes the re-roll then.
+- Still to plan, after the release: the follow-up to 0078 named in [names.md](names.md).
 
 ## Phase 4: merge and release
 
-- **(owner)** One squash PR, or a few by area (combat engine, abilities, gear and smithy, ids)? The branch merges
-  `main` cleanly either way; splitting means rebuilding branches from it, so one PR with a careful description is
-  likely cheaper. Either way the review is of the tip, not commit by commit.
+- One squash PR for the whole branch (the owner, 2026-12-12).
 - The notes are drafted and approved: [progression-release-notes.md](progression-release-notes.md) (one summary, 225 lines). Use them as the squash message, after checking for anything merged since. Background, from [release-notes.md](release-notes.md): the branch's ~338 `Release-note:`
   lines are partly out of date or contradict each other. Draft the list as a player would read it, grouped by area,
   plus one `Release-summary:`, for the owner to approve, then merge with
