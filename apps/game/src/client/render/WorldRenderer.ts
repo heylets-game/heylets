@@ -86,6 +86,8 @@ const SPELL_COLOR: Record<string, string> = {
   "Lightning Strike": "#ffe98a",
   "Dark Bolt": "#b06cff",
   "Sundering Curse": "#7fd4c8",
+  "Withering Curse": "#7fc24a",
+  "Evil Eye": "#7fc24a",
   Immolate: "#ff6a3c",
   "Frost Mote": "#bfeaff",
   "Icy Bomb": "#bfeaff",

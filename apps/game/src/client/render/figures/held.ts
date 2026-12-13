@@ -104,6 +104,29 @@ export function drawHeld(id: string, b: Biped, trim: string, look: Look, shield:
       w.box("#a6d06a", 1.5, 0.4, 0.9, 2.2, 14.3, 0);
       w.box("#a6d06a", 1.1, 0.4, 0.8, -1.9, 13.6, 0.2);
       return {};
+    case "crooked_staff": {
+      // A hag's staff: a bent, knotted shaft with a crook at the top, hung with charms from the crook on bits of cord: a
+      // few small bones, a pair of feathers, a little bag of herbs and a green stone that glows faintly.
+      shaft(GEAR.wood, 16, 2.6);
+      w.box(GEAR.wood, 0.9, 3.6, 0.9, 0.5, 11.6, 0, [0, 0, -0.3]);
+      w.box(GEAR.wood, 0.8, 3, 0.8, 1.9, 13.2, 0, [0, 0, -1]);
+      w.box(GEAR.wood, 0.7, 2.2, 0.7, 2.6, 11.7, 0, [0, 0, 0.25]);
+      w.box(GEAR.wood, 1.1, 0.5, 1.1, 0, 5.5, 0);
+      w.box(GEAR.wood, 1.1, 0.5, 1.1, 0, 8.2, 0);
+      for (const [x, y, h, tilt] of [[2.7, 10.2, 2.2, 0.15], [3.3, 9.9, 1.6, -0.2]] as const) {
+        w.box(GEAR.dark, 0.14, h, 0.14, x, y, 0.1);
+        w.box("#e6e0cc", 0.5, 1.1, 0.5, x, y - h / 2 - 0.4, 0.1, [0, 0, tilt]);
+      }
+      for (const [z, y, c] of [[-0.9, 11.4, "#7b6a8a"], [0.9, 10.9, "#a9b98a"]] as const) {
+        w.box(GEAR.dark, 0.12, 2.4, 0.12, 0, y, z);
+        w.box(c, 0.3, 2.2, 0.8, 0, y - 2.2, z, [0.2, 0, 0.1]);
+      }
+      w.box(GEAR.dark, 0.12, 1.9, 0.12, -0.6, 11.4, 0.3);
+      w.ball("#6b5a3e", 0.65, -0.6, 9.9, 0.3, 0, [1, 1.1, 1]);
+      w.box("#3d3326", 0.9, 0.3, 0.9, -0.6, 10.5, 0.3);
+      w.glowBall("#9fe05a", 0.4, 0.6, 14.1, 0);
+      return {};
+    }
     case "undertow_staff":
       shaft(GEAR.dark, 16, 2.8);
       w.ring(GEAR.dark, 1.5, 0.42, 0, 12.4, 0);

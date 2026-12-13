@@ -28,7 +28,7 @@ function giant(top: THREE.Group, parts: Part[], measures: Measures, grow: number
  * Stoop a biped forward by `lean` radians at the hips, its head lifted back to look ahead and its arms hanging
  * `reach` further forward than they would: a hulking carriage. Down, it lies flat like anyone.
  */
-function stooped(b: Biped, lean: number, reach: number): (a: Anim) => void {
+export function stooped(b: Biped, lean: number, reach: number): (a: Anim) => void {
   return (a) => {
     b.animate(a);
     if (a.lying || a.getUp) {

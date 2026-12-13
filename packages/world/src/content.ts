@@ -853,6 +853,12 @@ export const ENEMIES: Record<string, EnemyDef> = {
     kind: "witch", name: "Hedge Witch", hp: 20, defence: 10, move: 2, save: 0, init: 0, xp: 15,
     abilities: ["weakening_hex", "witches_brew"],
   },
+  // An old crone of the covens, the Hedge Witch's kin: a curse that saps a hero's guard from across the clearing, and an
+  // evil eye that leaves one marked, easy prey for the rest of her side.
+  hag: {
+    kind: "hag", name: "Hag", hp: 20, defence: 10, move: 2, save: 0, init: 0, xp: 15,
+    abilities: ["withering_curse", "evil_eye"],
+  },
 };
 
 /** What wanders the caverns' tunnels, as an even pick. */
