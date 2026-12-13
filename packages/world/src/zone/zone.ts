@@ -32,7 +32,8 @@ import { pickBellGoer, placeBell } from "./bell";
 import { abilityArea, checkAbility, checkCommon, checkDrink, checkLight, checkThrow, courseFor, doCommon, drinkItem, enemyAct, fieldsCatch, goldPrice, heroSpec, isBlink, moveLeft, resolveAbility, strikeUp, throwItem, walk } from "./combat";
 import { checkStrike } from "./strikes";
 import { tallyStep } from "./metrics";
-import { LOSES_TURN, turnLost, UNTIMED_KEEPS, addCondition, advantageOf, bonusMods, countDown, syncAuras, damage, has, leaveFight, heal, momentOf, regenOf, regenerate, regrow, removeCondition, tick, tickStacks, unseen, untilOver, usesLeft, type Ctx } from "./engine";
+import { ruleOf } from "./conditions";
+import { LOSES_TURN, strideAfter, windFrees, turnLost, UNTIMED_KEEPS, addCondition, advantageOf, bonusMods, countDown, syncAuras, damage, has, leaveFight, heal, momentOf, regenOf, regenerate, regrow, removeCondition, tick, tickStacks, unseen, untilOver, usesLeft, type Ctx } from "./engine";
 import { react } from "./traitreactions";
 import { GEAR_TRAITS, TRAITS } from "../gearstats";
 import { ALERT_RANGE, freeHexNear, generateZone, groupKinds, zoneOptions } from "./gen";
@@ -59,7 +60,7 @@ import { checkUnlock, dropKeys, heardBy, withDoorsOpen, workDoor } from "./doors
 import { checkForage, forage } from "./forage";
 import { dismiss, enemyMaxHp, enemyUnit } from "./summon";
 import { curseDc, drown, drowningAtStart, drowningOwed, holdBreath } from "./drowning";
-import { shantyOf, songHeal, songMove, songRegen, windward } from "./song";
+import { shantyOf, songHeal, songMove, songRegen } from "./song";
 import { courseMarks } from "./stars";
 import { modsOf } from "./mods";
 import { effectOf } from "./spec";
@@ -930,9 +931,8 @@ function beginTurn(ctx: Ctx, enc: Encounter, unit: Unit): boolean {
   // What a condition of theirs adds (kit.ts CONDITION_BONUS `stride`: a Swift Omen).
   const omens = bonusMods(unit, "stride").reduce((n, m) => n + m.n, 0);
   let stride = base > 0 ? base + sung + traitOf(unit, "swift") + held + omens + (unit.conditions.find((c) => c.kind === "tailwind")?.amount ?? 0) : 0;
-  if (has(unit, "slowed") && windward(ctx.state, unit)) removeCondition(unit, "slowed");
-  if (has(unit, "slowed") && stride > 0) stride = Math.max(1, Math.floor(stride / 2));
-  if (has(unit, "hasted")) stride *= 2;
+  windFrees(ctx.state, unit);
+  stride = strideAfter(unit, stride);
   // Fresh AP on top of what was saved from its last turn.
   // Vigor (Go for it!, Imbue Vigor): more on top, within the same most. It runs out as the turns of its parts do (countDown).
   const vigor = unit.conditions.find((c) => c.kind === "vigor")?.amount ?? 0;
@@ -941,9 +941,10 @@ function beginTurn(ctx: Ctx, enc: Encounter, unit: Unit): boolean {
   if (ap > Math.min(AP_MAX, fresh)) ctx.events.push({ t: "vigor", id: unit.id, ap: ap - Math.min(AP_MAX, fresh) });
   if (enc.banked) delete enc.banked[unit.id];
   // Getting up off the ground takes an AP.
-  if (has(unit, "prone")) {
-    removeCondition(unit, "prone");
-    ap -= 1;
+  const flat = unit.conditions.find((c) => ruleOf(c.kind).flattens);
+  if (flat) {
+    removeCondition(unit, flat.kind);
+    ap -= ruleOf(flat.kind).flattens!.getUp;
     // Said, so the getting up is seen before anything else it does this turn.
     ctx.events.push({ t: "stood", id: unit.id });
   }

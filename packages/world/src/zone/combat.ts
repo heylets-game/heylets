@@ -9,7 +9,8 @@ import { boardingHexes, diveSpot, mastsOn } from "../voyage/voyage";
 import { hexDistance, hexNeighbors, hexSegment, posKey, type HexPos, type StatKey, type Stats } from "@heylets/core";
 import { ABILITIES, ENEMIES, onlyInFights, type AbilityDef, type Inflict } from "../content";
 import { tileAt, type Poi } from "../map";
-import { DEBUFFS, advantageDiceOf, saveDcOf, rollGrows, inPlay, UNTIMED_KEEPS, attackMade, holds, inflictAll, inspireNearest, land, saveAgainst, addCondition, addPart, addUses, addShield, addStacks, healBack, inflict, attackContext, attackRoll, damage, turnLost, defenceOf, giveAway, has, heal, inWater, removeCondition, liveBudget, saveRoll, shieldOf, shieldUnit, strikeDown, unseen, type Blow, type Ctx } from "./engine";
+import { DEBUFFS, advantageDiceOf, blocked, windFrees, saveDcOf, rollGrows, inPlay, UNTIMED_KEEPS, attackMade, holds, inflictAll, inspireNearest, land, saveAgainst, addCondition, addPart, addUses, addShield, addStacks, healBack, inflict, attackContext, attackRoll, damage, turnLost, defenceOf, giveAway, has, heal, inWater, removeCondition, liveBudget, saveRoll, shieldOf, shieldUnit, strikeDown, unseen, type Blow, type Ctx } from "./engine";
+import { kindsWith } from "./conditions";
 import { react } from "./traitreactions";
 import { cratesOn, crateById, hurtCrate, isCrateId } from "./crates";
 import { ENEMY_ABILITIES } from "./enemyabilities";
@@ -31,7 +32,7 @@ import { burst, clusterHexes, enterWeather, makeQuake, makeWeather, quakeHexes, 
 import { callKin, summonCall, summonSpots } from "./summon";
 import { endForm, formOf } from "./forms";
 import { layCurse, drown } from "./drowning";
-import { SHANTIES, joinable, shantyOf, songMove, windward } from "./song";
+import { SHANTIES, joinable, shantyOf, songMove } from "./song";
 import { constellationHexes, constellationLinks, courseMarks, litFoes } from "./stars";
 
 /** What a thrown bomb's blast is saved against. */
@@ -85,7 +86,7 @@ const enemyBlowOfOpportunity = (state: Pick<ZoneState, "options" | "units" | "en
 export function strikesAsLeaving(state: ZoneState, foe: Unit, walker: Unit, from: HexPos, next: HexPos): boolean {
   const enc = state.encounter;
   if (!enc || foe.side === walker.side || foe.down || !inFight(state, foe.id) || !inFight(state, walker.id)) return false;
-  if (enc.reacted.includes(foe.id) || turnLost(foe) || has(foe, "prone")) return false;
+  if (enc.reacted.includes(foe.id) || blocked(foe, "reacting")) return false;
   if (foe.side === "enemy" && !enemyBlowOfOpportunity(state, foe)) return false;
   return leavesReach(state, foe, walker, from, next);
 }
@@ -434,7 +435,7 @@ function shiftIn(ctx: Ctx, f: Force, dest: HexPos, dc?: number): Shift {
       const boss = target.side === "enemy" && !!ENEMIES[target.kind]?.boss;
       const vs = dc ?? edgeDc(unitById(state, by));
       const lost = turnLost(target);
-      const down = [has(target, "prone") && "Prone", lost && CONDITION_INFO[lost].name].filter((w): w is string => !!w);
+      const down = [...kindsWith("slipsEdge").filter((k) => has(target, k)).map((k) => CONDITION_INFO[k].name), lost && CONDITION_INFO[lost].name].filter((w): w is string => !!w);
       // Through saveRoll, as every save is: a critical failure counts for what whoever shoved it holds (Davy Jones' Due).
       const roll = saveRoll(ctx, target, vs, "Catch the edge", { advantage: boss ? ["Boss"] : [], disadvantage: down, by });
       if (roll.ok) ctx.events.push({ t: "held", id: target.id, at: dest });
@@ -1607,7 +1608,7 @@ export function retune(ctx: Ctx): void {
   const enc = ctx.state.encounter;
   for (const u of ctx.state.units) {
     if (u.down) continue;
-    if (has(u, "slowed") && windward(ctx.state, u)) removeCondition(u, "slowed");
+    windFrees(ctx.state, u);
     const budget = liveBudget(ctx.state, u);
     if (!budget) continue;
     const owed = songMove(ctx.state, u) - (budget.song ?? 0);
@@ -1673,7 +1674,7 @@ function lungeAt(ctx: Ctx, enemy: Unit, range: number, target: Unit, via?: strin
   // A blink: gone and back beside them, crossing nothing and drawing no blows; only the ground it comes out on counts.
   if (via) {
     blinkTo(ctx, enemy, to, false, via);
-    return !enemy.down && !has(enemy, "prone") && !target.down;
+    return !enemy.down && !blocked(enemy, "acting") && !target.down;
   }
   const from = enemy.pos;
   provoke(ctx, enemy, to, null, () => {});
@@ -1682,7 +1683,7 @@ function lungeAt(ctx: Ctx, enemy: Unit, range: number, target: Unit, via?: strin
   ctx.events.push({ t: "jumped", id: enemy.id, from, to, lunge: target.id });
   tumble(ctx, enemy, from, null, JUMP_DOWN);
   if (!arrive(ctx, enemy, from)) return false;
-  return !enemy.down && !has(enemy, "prone") && !target.down;
+  return !enemy.down && !blocked(enemy, "acting") && !target.down;
 }
 
 /**

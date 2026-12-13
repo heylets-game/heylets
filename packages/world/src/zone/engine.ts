@@ -6,7 +6,7 @@ import { hexDistance, posKey, type HexPos, type StatKey } from "@heylets/core";
 import { tileAt } from "../map";
 import type { Rng } from "../rng";
 import { covers, elevOf, extraOf, gap, gapTo, inFight, meet, nearOf, traitOf, span } from "./geometry";
-import { ABILITIES, ENEMIES, EFFECT_TICK, FESTERING_HEAL_PCT, FROZEN_MORE_PCT, GUARDED_CUT_PCT, type Element, STACKING, STACK_TURNS, SUNDERED_DEFENCE, WEAKENED_SAVES, isSpent, isStacking, type Inflict, type SpentEffect, type StackingEffect } from "../content";
+import { ABILITIES, ENEMIES, EFFECT_TICK, type Element, STACKING, STACK_TURNS, WEAKENED_SAVES, isSpent, isStacking, type Inflict, type SpentEffect, type StackingEffect } from "../content";
 import { STAT_LABEL } from "../progression";
 import { ENEMY_ABILITIES } from "./enemyabilities";
 import { GEAR_TRAITS, TRAITS, traitAdds, type FirstRoll, type GearTrait } from "../gearstats";
@@ -16,7 +16,8 @@ import { auraReachOf, passiveDef, passiveDefs, type PassiveId } from "../classpa
 import { grown } from "./abilityscale";
 import { drown } from "./drowning";
 import { endForm, formOf, soakForm } from "./forms";
-import { AQUEOUS, AURAS, AURA_GIVES, CONDITION_BONUS, CONDITION_INFO, type ConditionBonus, growsWith, CORAL_ARMOR, dotStacks, ENEMY_KIT, SUMMONS, STONE_WALL, SHIELD_SET_ASIDE, THROWABLES, WEATHER, enemyDefence, enemyRegen, enemySave, enemyTick, tacticOf, unitTier, weatherRule } from "./kit";
+import { AQUEOUS, AURAS, AURA_GIVES, CONDITION_BONUS, CONDITION_INFO, type ConditionBonus, growsWith, dotStacks, ENEMY_KIT, SUMMONS, STONE_WALL, SHIELD_SET_ASIDE, THROWABLES, WEATHER, enemyDefence, enemyRegen, enemySave, enemyTick, tacticOf, unitTier, weatherRule } from "./kit";
+import { BLOW_BONUSES, DEBUFFS, LOSES_TURN, ON_HURT, OUTLASTS_FIGHT, SPURS, UNTIMED, blocksKind, kindsWith, momentMods, ruleOf, type EdgeSlot } from "./conditions";
 import { inDark } from "./light";
 import { CRIT_BASE, HERO_ROLLS, STAT_EDGES, critMultiplier, d20, landing, rangeFor, heroDefence, rollLanded, rollShown, statEdge, statOf, type StatEdge } from "./rules";
 
@@ -97,11 +98,13 @@ export function addCondition(ctx: Ctx, unit: Unit, kind: Condition, rounds: numb
   // Bleeding and Burning come in stacks that last as long as they always do, whatever asked for them.
   if (isStacking(kind)) return addStacks(ctx, unit, kind, amount ?? 1);
   if (unit.down || rounds <= 0 || !takesHold(ctx, unit, kind)) return;
-  // What gear keeps off: a Storm Crown Stunning, a Stoker's Apron Burning, Sea-Legs Slops a fall, Windrunner Leggings Slowing.
-  if (gearWards(unit, kind)) return;
-  // A Wind-god's Shanty keeps everyone in it light on their feet.
-  if (kind === "slowed" && windward(ctx.state, unit)) return;
-  if (kind === "wet") removeCondition(unit, "burning");
+  // What gear keeps off (a Storm Crown Stunning, a Stoker's Apron Burning, Sea-Legs Slops a fall, Windrunner Leggings
+  // Slowing) and what the unit already has (ConditionRule `wardedBy`, `keptOffBy`).
+  if (keptOff(unit, kind)) return;
+  const rule = ruleOf(kind);
+  // A Wind-god's Shanty keeps everyone in it light on their feet (ConditionRule `windwardFrees`).
+  if (rule.windwardFrees && windward(ctx.state, unit)) return;
+  for (const gone of rule.clears ?? []) removeCondition(unit, gone);
   const enc = ctx.state.encounter;
   const mine = !!enc && enc.acting.includes(unit.id) && !enc.done.includes(unit.id);
   const held = unit.conditions.find((c) => c.kind === kind);
@@ -115,12 +118,12 @@ export function addCondition(ctx: Ctx, unit: Unit, kind: Condition, rounds: numb
     // On its own turn, what changes how far it can go is felt at once.
     const budget = mine ? enc!.budgets[unit.id] : undefined;
     // Movement goes by the AP: hastened or slowed, each AP buys more or less from here on. Knocked flat, no more this turn.
-    if (budget && kind === "hasted") budget.stride *= 2;
-    if (budget && kind === "slowed") {
+    if (budget && rule.stride === "double") budget.stride *= 2;
+    if (budget && rule.stride === "halve") {
       budget.stride = Math.min(budget.stride, Math.max(1, Math.floor(budget.stride / 2)));
       budget.move = Math.floor(budget.move / 2);
     }
-    if (budget && kind === "prone") {
+    if (budget && rule.flattens) {
       budget.move = 0;
       budget.stride = 0;
     }
@@ -167,12 +170,32 @@ function setStacks(c: UnitCondition, stacks: DotStack[]): void {
   delete c.fresh;
 }
 
-/** Whether a trait of a hero's gear keeps this condition off them. */
+/** Whether a trait of a hero's gear keeps this condition off them (ConditionRule `wardedBy`). */
 export function gearWards(unit: Unit, kind: Condition): boolean {
-  if (kind === "burning") return traitOf(unit, "fireproof") > 0;
-  if (kind === "prone") return traitOf(unit, "steady") > 0;
-  if (kind === "slowed") return traitOf(unit, "freedom_of_movement") > 0;
-  return false;
+  const trait = ruleOf(kind).wardedBy;
+  return !!trait && traitOf(unit, trait) > 0;
+}
+
+/** Whether something keeps this condition off `unit`: its gear (gearWards), or a condition it has (ConditionRule `keptOffBy`: a soaked unit cannot burn). */
+export const keptOff = (unit: Unit, kind: Condition): boolean => gearWards(unit, kind) || !!ruleOf(kind).keptOffBy?.some((k) => has(unit, k));
+
+/** Whether `unit` is kept from doing this by a condition it has (ConditionRule `blocks`; one that loses a turn also keeps it from reacting). */
+export const blocked = (unit: Pick<Unit, "conditions">, what: "moving" | "reacting" | "acting"): boolean => unit.conditions.some((c) => blocksKind(c.kind, what));
+
+/** A Wind-god's Shanty takes off whoever it reaches what it keeps off them (ConditionRule `windwardFrees`: Slowed). */
+export function windFrees(state: ZoneState, unit: Unit): void {
+  for (const kind of kindsWith("windwardFrees")) if (has(unit, kind) && windward(state, unit)) removeCondition(unit, kind);
+}
+
+/** How far each AP of walking goes for `unit`, from `stride` before what its conditions do to it (ConditionRule `stride`: Slowed halves it, Hasted doubles it). */
+export function strideAfter(unit: Unit, stride: number): number {
+  for (const kind of kindsWith("stride")) {
+    if (!has(unit, kind)) continue;
+    if (ruleOf(kind).stride === "halve") {
+      if (stride > 0) stride = Math.max(1, Math.floor(stride / 2));
+    } else stride *= 2;
+  }
+  return stride;
 }
 
 /**
@@ -188,8 +211,7 @@ export function gearWards(unit: Unit, kind: Condition): boolean {
  */
 export function addStacks(ctx: Ctx, unit: Unit, kind: StackingEffect, n = 1, { tick, from }: { tick?: number; from?: StackSource } = {}): void {
   if (unit.down || n <= 0 || !takesHold(ctx, unit, kind)) return;
-  if (kind === "burning" && has(unit, "wet")) return;
-  if (gearWards(unit, kind)) return;
+  if (keptOff(unit, kind)) return;
   const enc = ctx.state.encounter;
   // Put on during its own turn, the end of that turn does not count against it.
   const fresh = !!enc && enc.acting.includes(unit.id) && !enc.done.includes(unit.id);
@@ -340,16 +362,10 @@ export function markedBy(state: ZoneState, unit: Unit): { name: string; conditio
   return [...out].map(([name, condition]) => ({ name, condition }));
 }
 
-/** The conditions that count as wounds, for abilities that grow with them. */
-export const DEBUFFS: readonly Condition[] = ["bleeding", "burning", "stunned", "slowed", "fumbling", "exposed", "poisoned", "prone", "sundered", "reeling", "memento_mori", "fettered", "weakened", "frozen", "blinded", "festering"];
+// What each condition does is in conditions.ts; these are re-exported for those that read them from here.
+export { BLOW_BONUSES, DEBUFFS, LOSES_TURN, ON_HURT, OUTLASTS_FIGHT, SPURS, UNTIMED };
 
-/**
- * The conditions that take their bearer's next turn (zone.ts takes it), and until then keep it from striking at anyone
- * passing and give attacks against it advantage: Stunned, and Frozen, which takes more damage besides (engine.ts damage).
- */
-export const LOSES_TURN: readonly ("stunned" | "frozen")[] = ["stunned", "frozen"];
-
-/** The first of LOSES_TURN `unit` has, or undefined: it loses its next turn. */
+/** The first of LOSES_TURN (the conditions that take their bearer's next turn) `unit` has, or undefined: it loses its next turn. */
 export const turnLost = (unit: Unit): (typeof LOSES_TURN)[number] | undefined => LOSES_TURN.find((c) => has(unit, c));
 
 /** Stone Wall: one of the side that raised a wall, standing beside it, is the steadier for it. */
@@ -384,10 +400,8 @@ export function defenceMods(unit: Unit, state?: Pick<ZoneState, "units" | "weath
   if (wall) out.push({ name: "Wall", n: wall });
   // Only a shield is set aside for a torch (a lantern or a drum in the off hand gives no Defence to lose).
   if (unit.side === "hero" && unit.stats && (unit.torch ?? 0) > 0 && unit.outfit?.off_hand && holds(unit, "shield")) out.push({ name: "Shield set aside", n: -SHIELD_SET_ASIDE });
-  const armor = unit.conditions.find((c) => c.kind === "coral_armor");
-  if (armor) out.push({ name: "Coral Armor", n: armor.carried?.defence ?? CORAL_ARMOR.defence });
-  if (has(unit, "sundered")) out.push({ name: "Sundered", n: -SUNDERED_DEFENCE });
-  if (has(unit, "coral_ward")) out.push({ name: "Coral Ward", n: PASSIVE_TUNING.coralDefence });
+  // Coral Armor, Sundered, Coral Ward (ConditionRule `defence`).
+  out.push(...momentMods(unit.conditions, "defence"));
   out.push(...bonusMods(unit, "defence"));
   // What a passive of their side's gives them for a condition they have (PassiveDef `sideDefence`: Misty Armor), once each.
   if (state) {
@@ -442,7 +456,7 @@ export const saveBonus = (unit: Unit, state?: ZoneState): number =>
  */
 export const saveMods = (unit: Unit, state?: ZoneState): RollMod[] => {
   const out: RollMod[] = [];
-  if (has(unit, "coral_ward")) out.push({ name: "Coral Ward", n: PASSIVE_TUNING.coralSaves });
+  out.push(...momentMods(unit.conditions, "saves"));
   out.push(...bonusMods(unit, "saves"));
   const form = formOf(unit);
   if (form?.carried?.saves) out.push({ name: CONDITION_INFO[form.kind].name, n: form.carried.saves });
@@ -577,16 +591,6 @@ function wound(ctx: Ctx, unit: Unit, dealt: number): number {
   return counts;
 }
 
-/**
- * Conditions that leave something more on their bearer each time they lose HP, by any means (a blow, a burn, the
- * ground): `gives` stacks of a spent effect (content.ts SPENT), as long as they have fewer than `upTo` of it. A new one
- * of the kind is a new entry here.
- * - Memento Mori: a stack of Fumbling, unless they are Fumbling already.
- */
-export const ON_HURT: Partial<Record<Condition, { gives: SpentEffect; upTo: number }>> = {
-  memento_mori: { gives: "fumbling", upTo: 1 },
-};
-
 /** A unit lost HP: what its conditions leave on it for that (ON_HURT). */
 function hurtBy(ctx: Ctx, unit: Unit): void {
   for (const c of [...unit.conditions]) {
@@ -605,7 +609,8 @@ function fall(ctx: Ctx, unit: Unit): void {
   unit.hp = 0;
   react(ctx, unit, "downed");
   if (unit.hp > 0) return;
-  const spot = unit.conditions.find((c) => c.kind === "black_spot");
+  // What goes on to another of their side with them (ConditionRule `passesOnFall`: the Black Spot).
+  const passing = unit.conditions.filter((c) => ruleOf(c.kind).passesOnFall);
   const carried = unit.conditions;
   unit.hp = 0;
   unit.down = true;
@@ -617,7 +622,7 @@ function fall(ctx: Ctx, unit: Unit): void {
     if (other === unit || (other.side === unit.side && unit.summon)) continue;
     react(ctx, other, other.side === unit.side ? "ally_downed" : "foe_downed", unit);
   }
-  if (spot) passSpot(ctx, unit, spot);
+  for (const spot of passing) passSpot(ctx, unit, spot);
   passOn(ctx, unit, carried);
 }
 
@@ -646,7 +651,7 @@ function passOn(ctx: Ctx, from: Unit, carried: readonly UnitCondition[]): void {
 }
 
 /**
- * The Black Spot on one who has fallen before it ran out goes to the nearest of their side still standing (in the fight,
+ * A condition on one who has fallen before it ran out (ConditionRule `passesOnFall`: the Black Spot) goes to the nearest of their side still standing (in the fight,
  * if one is on), for what it had left, still laid by whoever laid it.
  */
 function passSpot(ctx: Ctx, from: Unit, spot: UnitCondition): void {
@@ -655,8 +660,8 @@ function passSpot(ctx: Ctx, from: Unit, spot: UnitCondition): void {
     .filter((u) => u.side === from.side && u.id !== from.id && !u.down && (!state.encounter || inFight(state, u.id)))
     .sort((a, b) => gap(a, from) - gap(b, from) || a.id.localeCompare(b.id))[0];
   if (!next) return;
-  addCondition(ctx, next, "black_spot", spot.rounds);
-  const laid = next.conditions.find((c) => c.kind === "black_spot");
+  addCondition(ctx, next, spot.kind, spot.rounds);
+  const laid = next.conditions.find((c) => c.kind === spot.kind);
   if (!laid) return;
   laid.by = spot.by;
   if (spot.carried) laid.carried = spot.carried;
@@ -710,12 +715,6 @@ function shareShield(ctx: Ctx, unit: Unit, gained: number): void {
     }
   }
 }
-
-/**
- * The only conditions a unit can have out of a fight: Lucky, a coin's worth of luck from the town well. Every other
- * one is a thing of fights: it takes hold only on someone in one (takesHold), and goes when they leave it (leaveFight).
- */
-export const OUTLASTS_FIGHT: ReadonlySet<Condition> = new Set(["lucky"]);
 
 /**
  * Whether what fights do reaches a unit now: it is in one, or touched by what opens one (Ctx.opening). Out of a fight
@@ -808,9 +807,11 @@ export function damage(ctx: Ctx, target: Unit, amount: number, opts: { actor: st
   const shares = by && by.side !== target.side ? passiveShares(ctx.state, by, target, opts.what) : [];
   const more = shares.map((sh) => ({ name: sh.name, n: Math.floor((amount * sh.pct) / 100 + 1e-9) })).filter((m) => m.n > 0);
   if (by && by.side !== target.side && !opts.splash && amount > 0 && ABILITIES[opts.what]) more.push(...blowBonuses(ctx, by, opts.what));
-  // Frozen: a share more of whatever hits it, from anyone.
-  const frozen = has(target, "frozen") ? Math.floor((amount * FROZEN_MORE_PCT) / 100 + 1e-9) : 0;
-  if (frozen > 0) more.push({ name: CONDITION_INFO.frozen.name, n: frozen });
+  // A condition that takes more from every blow (ConditionRule `takesMorePct`: Frozen): a share more of whatever hits it, from anyone.
+  for (const kind of kindsWith("takesMorePct")) {
+    const extra = has(target, kind) ? Math.floor((amount * ruleOf(kind).takesMorePct!) / 100 + 1e-9) : 0;
+    if (extra > 0) more.push({ name: CONDITION_INFO[kind].name, n: extra });
+  }
   amount += more.reduce((n, m) => n + m.n, 0);
   // What took a share off before HP did, each told on the hit with what it took (its `cut`).
   const cut: RollMod[] = [];
@@ -820,7 +821,8 @@ export function damage(ctx: Ctx, target: Unit, amount: number, opts: { actor: st
   };
   const whole = Math.max(weakly ? 0 : 1, Math.round(amount * weak));
   let dealt = cutBy(GEAR_PASSIVES.shield.name, whole, heldCut(target, whole));
-  if (has(target, "guarded")) dealt = cutBy(CONDITION_INFO.guarded.name, dealt, Math.ceil((dealt * (100 - GUARDED_CUT_PCT)) / 100 - 1e-9));
+  // And one that takes less (ConditionRule `takesLessPct`: Guarded).
+  for (const kind of kindsWith("takesLessPct")) if (has(target, kind)) dealt = cutBy(CONDITION_INFO[kind].name, dealt, Math.ceil((dealt * (100 - ruleOf(kind).takesLessPct!)) / 100 - 1e-9));
   // A shield first, then a form's own HP (Water Elemental Form): what is left of the blow is the unit's own to take.
   const shielded = soak(target, dealt);
   const blocked = shielded + soakForm(target, dealt - shielded);
@@ -852,9 +854,8 @@ export function damage(ctx: Ctx, target: Unit, amount: number, opts: { actor: st
       inspireNearest(ctx, by, target);
     }
   }
-  // North Star: whatever its bearer strikes on the other side catches fire.
-  const star = by && by.side !== target.side && !weakly ? by.conditions.find((c) => c.kind === "north_star") : undefined;
-  if (star) addStacks(ctx, target, "burning", 1, { tick: star.carried?.tick });
+  // North Star: whatever its bearer strikes on the other side catches fire (ConditionRule `strikeLeaves`).
+  if (by && by.side !== target.side && !weakly) for (const c of by.conditions) if (ruleOf(c.kind).strikeLeaves) addStacks(ctx, target, ruleOf(c.kind).strikeLeaves!, 1, { tick: c.carried?.tick });
   // What its bearer's attacks are spurred on with (SPURS: a Frenzy's Bleeding) is left on whoever they draw blood from.
   if (by && by.side !== target.side && dealt > 0 && !weakly) for (const [, spur] of spursOn(by)) if (spur.leaves) addStacks(ctx, target, spur.leaves, 1, { tick: by.side === "enemy" ? enemyTick(spur.leaves, unitTier(by)) : undefined });
   return dealt;
@@ -958,7 +959,7 @@ function overTimeCuts(unit: Unit, less: number): RollMod[] {
 }
 
 /** What the harm a condition or the ground does is made of (content.ts Element): Burning and burning ground are fire, ice is ice. */
-const TICK_ELEMENT: Partial<Record<string, Element>> = { burning: "fire", fire: "fire", ice: "ice" };
+const TICK_ELEMENT: Partial<Record<string, Element>> = { ...Object.fromEntries(kindsWith("element").map((k) => [k, ruleOf(k).element])), fire: "fire", ice: "ice" };
 
 /** What a hit is made of, from what dealt it: a hero's ability, an enemy's, or something thrown (`throw:<item>`). */
 export function elementOfHit(opts: { what: string }): Element | undefined {
@@ -996,9 +997,13 @@ export function regenOf(state: ZoneState, unit: Unit): { amount: number; name: s
  * Never to nothing: a heal that was something still does something.
  */
 export function festered(unit: Unit, amount: number): number {
-  if (amount <= 0 || !has(unit, "festering")) return amount;
-  return Math.max(1, Math.round((amount * (100 - FESTERING_HEAL_PCT)) / 100));
+  const kind = healCutBy(unit);
+  if (amount <= 0 || !kind) return amount;
+  return Math.max(1, Math.round((amount * (100 - ruleOf(kind).healsLessPct!)) / 100));
 }
+
+/** The condition on `unit` that cuts what healing it gets (ConditionRule `healsLessPct`: Festering), if it has one. */
+export const healCutBy = (unit: Unit): Condition | undefined => kindsWith("healsLessPct").find((k) => has(unit, k));
 
 /** Heal a unit. Someone down is back on their feet. Any healing closes one stack of Bleeding. Returns what was healed. */
 export function heal(ctx: Ctx, target: Unit, amount: number, opts: { actor: string | null; what: string; dice?: Rolled; over?: string }): number {
@@ -1023,7 +1028,7 @@ export function heal(ctx: Ctx, target: Unit, amount: number, opts: { actor: stri
   // A Festering wound halves it (festered), whoever heals and however it is healed.
   const cut = festered(target, amount);
   if (cut < amount) {
-    if (dice) dice = { ...dice, plus: dice.plus + cut - amount, total: dice.total + cut - amount, mods: [...(dice.mods ?? []), { name: "Festering", n: cut - amount }] };
+    if (dice) dice = { ...dice, plus: dice.plus + cut - amount, total: dice.total + cut - amount, mods: [...(dice.mods ?? []), { name: CONDITION_INFO[healCutBy(target)!].name, n: cut - amount }] };
     amount = cut;
   }
   // Hard Shell: a share of it kept as a heal, and a shield made of what is kept (PassiveDef `healShield`). Not a Help's hand up.
@@ -1262,17 +1267,20 @@ export function attackContext(state: ZoneState, attacker: Unit, target: Unit, op
   const downs: string[] = [];
   const adv = (name: string, why: string) => { ups.push(name); notes.push(`Advantage: ${why}`); };
   const dis = (name: string, why: string) => { downs.push(name); notes.push(`Disadvantage: ${why}`); };
-  if (has(target, "exposed")) adv("Exposed", "the target is Exposed");
-  for (const c of LOSES_TURN) if (has(target, c)) adv(CONDITION_INFO[c].name, `the target is ${CONDITION_INFO[c].name}`);
-  if (has(target, "prone") && opts.melee) adv("Prone", "the target is Prone");
-  if (has(attacker, "unseen")) adv("Unseen", "you are Unseen");
-  if (has(attacker, "obscured")) adv("Obscured", "you are hidden in smoke");
-  if (has(target, "obscured")) dis("Obscured", "the target is hidden in smoke");
-  if (has(attacker, "inspired")) adv("Inspired", "you are Inspired");
-  if (has(attacker, "lucky")) adv("Lucky", "you are Lucky");
+  // What conditions on either side give it (ConditionRule `edges`), each where it comes among the rest.
+  const edges = (slot: EdgeSlot) => {
+    for (const kind of kindsWith("edges")) {
+      for (const e of ruleOf(kind).edges!) {
+        if (e.slot !== slot || (e.at === "melee" && !opts.melee) || (e.at === "ranged" && opts.melee)) continue;
+        if (!has(e.whose === "attacker" ? attacker : target, kind) || (e.foesOnly && target.side === attacker.side)) continue;
+        (e.gives === "advantage" ? adv : dis)(e.name, e.why);
+      }
+    }
+  };
+  edges("early");
   // A spur is for an attack that does harm (decision R4): a shove gets nothing from a Frenzy.
   if (!opts.harmless) for (const [kind, spur] of spursOn(attacker)) if (spur.advantage) adv(CONDITION_INFO[kind].name, `you are ${CONDITION_INFO[kind].name}`);
-  if (has(target, "guiding_light") && target.side !== attacker.side) adv("Guiding Light", "the target is lit by Guiding Light");
+  edges("afterSpurs");
   for (const m of vsConditionOf(state, attacker, target, "advantage")) adv(m.name, `the target is ${CONDITION_INFO[m.condition].name}`);
   if (holds(attacker, "flanking") && state.units.some((u) => u.side === attacker.side && u.id !== attacker.id && !u.down && gap(u, target) <= 1)) adv("Flanking", "an ally of yours is beside the target");
   // An ally beside the attacker, for what it holds, or its caller holds for the creatures they call (PassiveDef `allyBeside`: Schooling).
@@ -1285,17 +1293,14 @@ export function attackContext(state: ZoneState, attacker: Unit, target: Unit, op
   for (const t of firstRollTraits(state, target, "attacked")) dis(TRAITS[t].name, `the first attack against the target this round (${TRAITS[t].name})`);
   if (opts.opportunity) for (const t of opportunityTraits(attacker)) adv(TRAITS[t].name, `a blow of opportunity (${TRAITS[t].name})`);
   for (const t of revengeTraits(state, attacker, target)) adv(TRAITS[t].name, `the target was the last to damage you (${TRAITS[t].name})`);
-  if (has(attacker, "poisoned")) dis("Poisoned", "Poisoned");
-  if (has(attacker, "fumbling")) dis("Fumbling", "Fumbling");
-  if (has(attacker, "black_spot")) dis("Black Spot", "the Black Spot is on you");
+  edges("afterTraits");
   for (const m of markedBy(state, attacker)) dis(m.name, `${CONDITION_INFO[m.condition].name} is on you`);
-  if (has(attacker, "red_sky")) dis("Red Sky", "Red Sky at Morning");
-  if (has(attacker, "blinded")) dis("Blinded", "you are Blinded");
+  edges("afterMarks");
   // The party strikes blind at what the light does not reach. The things of the caves see in the dark.
   if (attacker.side === "hero" && span(target).every((p) => inDark(state, p))) dis("Dark", "the target is in the dark");
   if (!opts.melee) {
     if (!GEAR_TRAITS.some((t) => TRAITS[t].shootsClose && traitOf(attacker, t) > 0) && state.units.some((u) => u.side !== attacker.side && !u.down && inFight(state, u.id) && gap(u, attacker) <= 1)) dis("Enemy beside", "an enemy is beside you");
-    if (has(target, "prone")) dis("Prone", "the target is Prone");
+    edges("afterShooters");
   }
   const parts: RollMod[] = [];
   const add = (name: string, n: number, why: string) => { parts.push({ name, n }); notes.push(`${n < 0 ? "-" : "+"}${Math.abs(n)} ${why}`); };
@@ -1416,20 +1421,6 @@ export function spendUse(ctx: Ctx, unit: Unit, kind: Condition): void {
   ctx.events.push({ t: "condition", target: unit.id, kind, rounds: UNTIMED_KEEPS, amount: Math.max(0, held.amount), spent: true });
 }
 
-/**
- * Untimed conditions that spur on their bearer's next attacks, one use each (a Frenzy): what each gives every attack,
- * until its uses (usesLeft) are spent, one at the end of each attack made (attackMade). A new one of the kind is a new
- * entry here, and an UNTIMED condition. Every gift here is for an attack that does harm (decision R4): one that does
- * none (a shove, a Spin Web) neither gets them nor spends a use.
- * - `advantage`: its attacks are rolled with advantage.
- * - `leaves`: a stack of this is left on whoever on the other side one of its attacks draws blood from.
- * - `damage`: its attacks do more damage: the condition's `carried.damage`, made into a range (combat.ts rollDamage).
- */
-export const SPURS: Partial<Record<Condition, { advantage?: boolean; leaves?: StackingEffect; damage?: true }>> = {
-  frenzied: { advantage: true, leaves: "bleeding" },
-  heartwood: { damage: true },
-};
-
 /** The spurs (SPURS) a unit has on it, by kind. */
 export const spursOn = (unit: Unit) => unit.conditions.flatMap((c) => (SPURS[c.kind] ? [[c.kind, SPURS[c.kind]!] as const] : []));
 
@@ -1442,21 +1433,6 @@ export function attackMade(ctx: Ctx, unit: Unit): void {
 export function spendLuck(ctx: Ctx, unit: Unit): void {
   spendUse(ctx, unit, "lucky");
 }
-
-/**
- * Conditions that keep, turn after turn, until something else uses them up: Lucky, Fumbling and Inspired, spent a roll
- * to hit at a time (attackRoll); Frenzied, spent an attack at a time (combat.ts enemyAct); and a shield (Bolstered),
- * spent by blows. What each has left is its `amount`, shown as stacks, never as turns (usesLeft). All but Lucky go when
- * the fight does, as every condition does (leaveFight: zone.ts settle, and flee for one who gets away).
- */
-export const UNTIMED: ReadonlySet<string> = new Set(["lucky", "bolstered", "frenzied", "fumbling", "inspired", "heartwood", "mighty", "resolute", "motes"]);
-
-/**
- * Untimed conditions (UNTIMED) that add their `carried.damage` to the first foe one of their bearer's abilities hurts,
- * a use spent on it, once a use of the ability however many it hurts (Motes of Light). Unlike a spur (SPURS), nothing
- * is spent by an ability that hurts nobody. Only abilities count: Burning, the ground and the weather spend none.
- */
-export const BLOW_BONUSES: readonly Condition[] = ["motes"];
 
 /** What `by`'s BLOW_BONUSES add to this blow of `what`'s, each spent on it, if this use of `what` has not had them yet. */
 function blowBonuses(ctx: Ctx, by: Unit, what: string): RollMod[] {
