@@ -375,6 +375,13 @@ export const ENEMY_ABILITIES: Record<string, EnemyAbilityDef> = {
   // A Hedge Witch's everyday hex, from across the clearing: whoever it lands on is the worse at shaking off whatever
   // comes next (2 less on every save) until their next turn is over, unless they shake this off first.
   weakening_hex: { id: "weakening_hex", name: "Weakening Hex", reach: shot(5), lands: HIT, damage: 8, potency: 4, saveOr: { effect: "weakened", turns: 1, amount: 2 }, weight: 2.15 },
+  // ---- the hag ----
+  // A Hag's everyday curse, from across the clearing: as an Acolyte's, never aimed with a roll to hit. The hero makes a save,
+  // taking a weak hit on a success; whoever fails is hit in full and has their guard sapped (2 less Defence for two turns).
+  withering_curse: { id: "withering_curse", name: "Withering Curse", reach: shot(5), lands: SAVE, damage: 8, potency: 4, saveOr: { effect: "sundered", turns: 2 }, weight: 2.15 },
+  // A Hag's stare, from 6 hexes: a harder blow than her curse, rolled to hit. On a hit the hero is left Exposed for two
+  // turns, so every attack on them, her own and her allies', has advantage. It takes 2 AP and three turns to ready again.
+  evil_eye: { id: "evil_eye", name: "Evil Eye", reach: shot(6), lands: HIT, damage: 10, potency: 4, byHit: { full: { effect: "exposed", turns: 2 }, crit: { effect: "exposed", turns: 2 } }, cost: 2, cooldown: 3, weight: 2 },
   // A Hedge Witch's brew, flung over its own up to 5 hexes off: it splashes over a clump of 3 hexes there, and every
   // one of its side on them (itself too) is mended. It has to brew another before it can throw again.
   witches_brew: { id: "witches_brew", name: "Witches' Brew", reach: ownOnto({ shape: "cluster", size: 3 }, 5), lands: SURE, effects: [{ kind: "heal", hp: 6 }], damage: 0, potency: 0, cooldown: 3, weight: 2 },
