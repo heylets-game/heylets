@@ -1,10 +1,10 @@
-// What a hero's gear adds besides stats (gearstats.ts GEAR_EXTRAS), in a fight: each extra goes into the one number
+// What a hero's gear adds besides stats (gear/extras.ts GEAR_EXTRAS), in a fight: each extra goes into the one number
 // it names, as the hero's own: never a chip of the moment beside the roll.
 
 import { describe, expect, it } from "vitest";
 import { at, flatBoard, must, standEnemy, standHero, unit } from "../test/zoneBoard";
 import { ABILITIES } from "../content";
-import type { Extras } from "../gearstats";
+import type { Extras } from "../gear/extras";
 import { maxHpFor } from "../progression";
 import { makeRng } from "../rng";
 import { checkThrow, damageRoll, doCommon } from "./combat";

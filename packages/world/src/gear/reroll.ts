@@ -11,11 +11,15 @@
 // from its profile's pool, as a new piece does. Whatever extras it had are gone: what a piece adds besides its stats is
 // its type bonus, read from its kind.
 
-import type { ItemDef } from "./gear";
-import { STARTER_TIER, profileOfRef, rarityIndex } from "./gear";
-import { profileRating, spendRating, type GearProfile, type GearTrait } from "./gearstats";
-import { renamedId } from "./oldids";
-import { makeRng } from "./rng";
+import type { ItemDef } from "./item";
+import { STARTER_TIER } from "./garb";
+import { profileOfRef } from "./refs";
+import { rarityIndex } from "./rarity";
+import { profileRating, spendRating } from "./roll";
+import type { GearProfile } from "./profile";
+import type { GearTrait } from "./traits";
+import { renamedId } from "../oldids";
+import { makeRng } from "../rng";
 
 /** The profile `item` is made from: its ref's, read through the old-id renamer (a row an old build wrote before the rename still names it by its old id). */
 const profileOf = (item: Pick<ItemDef, "ref">): GearProfile | undefined => profileOfRef(renamedId(item.ref));

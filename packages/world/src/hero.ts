@@ -2,8 +2,13 @@
 // (zone/zone.ts builds its heroes from a HeroSheet).
 
 import type { Stats } from "@heylets/core";
-import { isLanternHelm, loadoutOf, outfitOf, traitsOf, wornOf, type GearPassive, type ItemDef, type Outfit, type WornPiece } from "./gear";
-import type { Extras, Traits } from "./gearstats";
+import { isLanternHelm } from "./gear/garb";
+import { loadoutOf, traitsOf } from "./gear/wear";
+import { outfitOf, wornOf, type Outfit, type WornPiece } from "./gear/outfit";
+import { type GearPassive } from "./gear/passives";
+import { type ItemDef } from "./gear/item";
+import type { Extras } from "./gear/extras";
+import type { Traits } from "./gear/traits";
 
 /** The parts of a hero that decide how they fight. */
 export interface HeroSheet {
@@ -22,11 +27,11 @@ export interface HeroSheet {
   worn?: WornPiece[];
   /** A lantern helm on the head, shown or hidden (isLanternHelm): it lights the dark round them in the caves. */
   lantern?: boolean;
-  /** Traits from what the hero wears, shown or hidden, each with its strength (gear.ts traitsOf). Absent when there are none. */
+  /** Traits from what the hero wears, shown or hidden, each with its strength (gear/wear.ts traitsOf). Absent when there are none. */
   traits?: Traits;
-  /** What the hero's gear's type bonuses add to besides their stats (gear.ts loadoutOf), shown or hidden. Absent when nothing. */
+  /** What the hero's gear's type bonuses add to besides their stats (gear/wear.ts loadoutOf), shown or hidden. Absent when nothing. */
   extras?: Extras;
-  /** What the pieces they hold do by being held (gear.ts GEAR_PASSIVES: a shield's less damage taken). Absent when none. */
+  /** What the pieces they hold do by being held (gear/passives.ts GEAR_PASSIVES: a shield's less damage taken). Absent when none. */
   passives?: GearPassive[];
   /** The class abilities chosen for the hero's slots (classabilities.ts). Fought with on top of the weapon's. They are changed only in the Harbor. */
   abilityLoadout?: (string | null)[];

@@ -8,8 +8,10 @@ import { ABILITIES, abilitiesFor } from "./content";
 import { summonBreakdown, type BreakdownLine } from "./breakdown";
 import { classAbilitiesOf } from "./classabilities";
 import { heroExtras } from "./classpassives";
-import { loadoutOf, traitsOf, type ItemDef } from "./gear";
-import { traitAdds, type Extras, type TraitAdds, type Traits } from "./gearstats";
+import { loadoutOf, traitsOf } from "./gear/wear";
+import { type ItemDef } from "./gear/item";
+import { traitAdds, type TraitAdds, type Traits } from "./gear/traits";
+import { type Extras } from "./gear/extras";
 import { HP_BASE, HP_PER_LEVEL, HP_PER_VIT, STAT_KEYS, STAT_LABEL, maxHpFor } from "./progression";
 import { damageRange, grownTactic, healAmount, healRangeFor } from "./zone/abilityscale";
 import { abilityChecks } from "./zone/combat";
@@ -67,7 +69,7 @@ export interface HeroFigures {
   edges: Record<StatEdge, Figure>;
   /** Hexes of open ground 1 AP takes them. */
   move: Figure;
-  /** What the traits of their gear add to (gearstats.ts TraitAdds), together: Far range's hexes, Healer's percent. */
+  /** What the traits of their gear add to (gear/traits.ts TraitAdds), together: Far range's hexes, Healer's percent. */
   adds: Record<TraitAdds, number>;
   abilities: AbilityFigures[];
 }
@@ -80,7 +82,7 @@ const figure = (parts: Part[]): Figure => {
 /**
  * Every number of a hero's, and what each is made of. `base`: the hero's own stats (as levelling and their points
  * made them); `gear` and `meal`: what their gear and today's meal add to each; `extras`: their gear's type bonuses and
- * the passives of what they hold (gear.ts loadoutOf); `abilities`: those they fight with (their weapon's, then their
+ * the passives of what they hold (gear/wear.ts loadoutOf); `abilities`: those they fight with (their weapon's, then their
  * class abilities).
  */
 export function heroFigures(o: { base: Stats; gear: Partial<Stats>; meal: Partial<Stats>; level: number; extras: Extras; abilities: string[]; traits?: Traits }): HeroFigures {

@@ -38,7 +38,7 @@ export async function getCharacter(db: D1Database, playerId: string): Promise<Ch
 
 /**
  * Heroes who were active in clearing an island of `tier` (world zone/clearing.ts): each one's island tier goes up to it,
- * and never down. The shops roll their gear at it (gear.ts shopStock).
+ * and never down. The shops roll their gear at it (gear/shop.ts shopStock).
  */
 export async function raiseIslandTier(db: D1Database, heroIds: readonly string[], tier: number): Promise<void> {
   if (heroIds.length === 0) return;

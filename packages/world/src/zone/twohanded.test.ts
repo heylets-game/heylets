@@ -1,8 +1,11 @@
-// What each two-handed weapon does by being held (gear.ts GEAR_PASSIVES, WEAPON_GEAR twoHandedPassive), in a fight.
+// What each two-handed weapon does by being held (gear/passives.ts GEAR_PASSIVES, WEAPON_GEAR twoHandedPassive), in a fight.
 
 import { describe, expect, it } from "vitest";
 import { at, flatBoard, inAFight, standEnemy, standHero } from "../test/zoneBoard";
-import { GEAR_PASSIVES, PASSIVE_TUNING, WEAPON_GEAR, loadoutOf, weaponItem, type GearPassive } from "../gear";
+import { GEAR_PASSIVES, PASSIVE_TUNING, type GearPassive } from "../gear/passives";
+import { WEAPON_GEAR } from "../gear/weapons";
+import { loadoutOf } from "../gear/wear";
+import { weaponItem } from "../gear/make";
 import { makeRng } from "../rng";
 import { checkAbility, force, push, shift, walk } from "./combat";
 import { addUses, attackContext, attackMade, damage, defenceMods, has, heal, leaveFight, saveMods, untilOver, type Ctx } from "./engine";

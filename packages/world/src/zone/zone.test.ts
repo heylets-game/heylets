@@ -29,7 +29,8 @@ import { DELVE_CRATES, DELVE_GLOWCAPS as GLOWCAP_COUNT, generateDelve } from "./
 import { litHexes } from "./light";
 import { poolFor } from "../classabilities";
 import { DEFAULT_APPEARANCE } from "../appearance";
-import { GARB_HAT, LANTERN_HELM_ICON, type Outfit } from "../gear";
+import { GARB_HAT, LANTERN_HELM_ICON } from "../gear/garb";
+import { type Outfit } from "../gear/outfit";
 import { CHEST_PAY, unopened } from "./loot";
 import { CRATE_HP, CRATE_PAY } from "./crates";
 import { NOISE_RANGE } from "./doors";

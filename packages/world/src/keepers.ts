@@ -446,7 +446,7 @@ export const SHELF_PRICES: Record<Throwable, number> = {
 /** What each tier of the customer's gear past the first adds to a price on the shelf, as a share of it: the pace Contraband's price grows at. */
 export const SHELF_GROWTH = 0.35;
 
-/** What the apothecary asks for one of these, before any haggling, of a customer geared for `tier` (gear.ts ownedTier; it may be a fraction). */
+/** What the apothecary asks for one of these, before any haggling, of a customer geared for `tier` (gear/item.ts ownedTier; it may be a fraction). */
 export const shelfPrice = (kind: Throwable, tier: number): number => Math.round(SHELF_PRICES[kind] * (1 + SHELF_GROWTH * (Math.max(1, tier) - 1)));
 
 /** The key a ready-made flask is bought and haggled over by. */

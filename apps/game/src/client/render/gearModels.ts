@@ -3199,7 +3199,7 @@ export const LOW_POLY: Record<string, LowPolyDef> = {
 };
 
 // ---------- starting clothes ----------
-// Each class's own hat, tunic, trousers and shoes (garbIcon in packages/world/src/gear.ts), pictured in the class's
+// Each class's own hat, tunic, trousers and shoes (garbIcon in packages/world/src/gear/garb.ts), pictured in the class's
 // stock look as the figure draws them on a hero of that class (figures.ts): the same hat, the same colours, a coat
 // or a vest where the class has one, and what it wears over them.
 

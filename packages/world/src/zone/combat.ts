@@ -14,7 +14,7 @@ import { react } from "./traitreactions";
 import { cratesOn, crateById, hurtCrate, isCrateId } from "./crates";
 import { ENEMY_ABILITIES } from "./enemyabilities";
 import { type Spread, bearing, big, caught, close, blast, blast as hexesWithin, blockerAt, courseShare, covers, directionToward, gap, gapTo, meet, nearOf, reaches, ringToward, elevOf, fetterBars, flies, heldAgainst, inFight, lineFrom, lineThrough, pathIn, traitOf, extraOf, pitAt, roomAt, roomFor, sameHex, sees, seesFor, solid, span, stepCost, strikes, inArmsReach, unitById, wallAt, leapCrosses, zoneReach, type Course, type Lean, type Pit, reachedByHand } from "./geometry";
-import { PASSIVE_TUNING } from "../gear";
+import { PASSIVE_TUNING } from "../gear/passives";
 import { passiveDef, passiveDefs } from "../classpassives";
 import { ACTION_AP, CHAIN_HOP, CHART, CONSTELLATION, COMMON_ACTIONS, CONDITION_INFO, CORAL_ARMOR, ENEMY_EDGE, FORMS, SHANTY, SUMMON_CALLS, ENEMY_BURST, FLEE_RANGE, JUMP_DOWN, JUMP_UP, blinkRange, jumpRange, smuggledKind, THROWABLES, TORCH_GROUND_ROUNDS, abilityStrikes, enemySave, retortDamage, tacticOf, unitTier, unitStrike, unitStrikes, holdsShip, reactionStrike, throwReach, helpOf, shoveOf, weatherRule, type EnemyStrike, type Tactic } from "./kit";
 import { damageRange, savesAgainst, throwableFor, healRangeFor, tacticFor } from "./abilityscale";

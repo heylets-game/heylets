@@ -6,9 +6,9 @@
 // as an enemy's do; what the moment adds on top (a Bard's
 // tune, Rallied) is left to combat.ts.
 
-import { PASSIVE_TUNING } from "../gear";
+import { PASSIVE_TUNING } from "../gear/passives";
 import { passiveDef, passiveDefs } from "../classpassives";
-import { GEAR_TRAITS, TRAITS } from "../gearstats";
+import { GEAR_TRAITS, TRAITS } from "../gear/traits";
 import type { StatKey } from "@heylets/core";
 import { ABILITIES, EFFECT_TICK, isStacking, type AbilityDef, type ByLanding, type Inflict } from "../content";
 import { THROWABLES, tacticOf, throwReach, type Tactic, type ThrowableDef } from "./kit";
@@ -316,7 +316,7 @@ function reachParts(unit: Partial<Pick<Unit, "passives" | "traits" | "conditions
   if (tactic.rangeIs === "throw") out.push({ name: "How far you throw", n: throwReach(unit) - tactic.range });
   else if (tactic.reach !== "melee" && tactic.range > 0) {
     const aimed = AIMED_OFF.has(tactic.shape);
-    // Every trait of the user's gear that adds to range (gearstats.ts TraitDef `adds`: Far range), and what they hold.
+    // Every trait of the user's gear that adds to range (gear/traits.ts TraitDef `adds`: Far range), and what they hold.
     if (aimed) for (const t of GEAR_TRAITS) if (TRAITS[t].adds === "range" && unit.traits?.[t]) out.push({ name: TRAITS[t].name, n: unit.traits[t]! });
     for (const d of passiveDefs(passives)) if (d.range?.add && (aimed || !d.range.aimed)) out.push({ name: d.name, n: d.range.add });
   } else if (passives.includes("long_reach") && tactic.reach === "melee" && tactic.shape === "single") {

@@ -9,7 +9,7 @@ import { ABILITIES, CHORUS_PCT, EFFECT_INFO, EFFECT_TICK, ENEMIES, FROZEN_MORE_P
 import type { AbilityScale, ScaleBy } from "./abilityscale";
 import { ENEMY_ABILITIES, ENEMY_BURST, type EnemyAbilityDef } from "./enemyabilities";
 import type { AbilitySpec, Effect } from "./spec";
-import { BLINK_AP, GEAR_TRAITS, TRAITS, traitAdds } from "../gearstats";
+import { BLINK_AP, GEAR_TRAITS, TRAITS, traitAdds } from "../gear/traits";
 import { passiveDefs } from "../classpassives";
 import { modsOf } from "./mods";
 import { HERO_ROLLS, STAT_GROWTH, rangeFor, rangeText, reachBlinded, scaled, type RollRange } from "./rules";
@@ -1507,7 +1507,7 @@ export const strikeDc = (strike: { potency: number }): number => ENEMY_SAVE_DC +
 
 /**
  * How an enemy grows with its tier, past what its abilities do (rules.ts TIER_GROWTH): a straight line, the same
- * amount added every tier past the first, with no top, to keep pace with heroes in gear of the same tier (gearstats.ts
+ * amount added every tier past the first, with no top, to keep pace with heroes in gear of the same tier (gear/tuning.ts
  * gearRating). What goes on a d20 or is rolled against (its Defence, saves and potency) never grows, as a hero's never
  * does (rules.ts HERO_ROLLS).
  *

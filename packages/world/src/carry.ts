@@ -24,7 +24,7 @@
 // refused instead, since the player can choose not to.
 
 import type { Stats } from "@heylets/core";
-import type { Slot } from "./gear";
+import type { Slot } from "./gear/item";
 import { RESOURCE_KINDS, type Resources } from "./hut";
 
 /** The pack's grid. */

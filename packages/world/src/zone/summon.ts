@@ -12,7 +12,7 @@ import { hexDistance, hexNeighbors, posKey, type HexPos, type StatKey, type Stat
 import { ENEMIES } from "../content";
 import { tileAt } from "../map";
 import { growthOf, pooled, summonHp, type AbilityScale } from "./abilityscale";
-import { traitAdds } from "../gearstats";
+import { traitAdds } from "../gear/traits";
 import type { Ctx } from "./engine";
 import { HEX_ROOM, blockerAt, extraOf, isDead, sameHex, solid, span, spanAt, unitAt, unitsAt } from "./geometry";
 import { SUMMON_AP_TURN, SUMMONS, SUMMON_CALLS, enemyHp, enemyTierOf, unitTier, type SummonCall, type SummonCalls, type Tactic } from "./kit";

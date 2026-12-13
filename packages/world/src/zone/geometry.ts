@@ -11,7 +11,8 @@ import { ENEMY_ABILITIES } from "./enemyabilities";
 import { ENEMIES } from "../content";
 import { propOf } from "./props";
 import type { Side, Unit, Weather, ZoneState } from "./types";
-import type { GearExtra, GearTrait } from "../gearstats";
+import type { GearExtra } from "../gear/extras";
+import type { GearTrait } from "../gear/traits";
 
 /** The six neighbours of a hex, clockwise from the upper right. */
 export const HEX_DIRS: readonly HexPos[] = [
@@ -371,10 +372,10 @@ export const unitById = (state: ZoneState, id: string): Unit | undefined => stat
 
 export const flies = (unit: Unit): boolean => (unit.side === "enemy" && !!ENEMY_KIT[unit.kind]?.fly) || (!!unit.summon && !!SUMMONS[unit.kind]?.fly);
 
-/** How strong a trait from a hero's gear is on them (gearstats.ts TRAITS), or 0 when they don't have it. */
+/** How strong a trait from a hero's gear is on them (gear/traits.ts TRAITS), or 0 when they don't have it. */
 export const traitOf = (unit: Unit, trait: GearTrait): number => unit.traits?.[trait] ?? 0;
 
-/** What a hero's gear adds to one of the numbers a fight goes by besides their stats (gearstats.ts GEAR_EXTRAS), or 0. */
+/** What a hero's gear adds to one of the numbers a fight goes by besides their stats (gear/extras.ts GEAR_EXTRAS), or 0. */
 export const extraOf = (unit: Pick<Unit, "extras">, extra: GearExtra): number => unit.extras?.[extra] ?? 0;
 
 /** Whether a unit floats over the ground in Cloudstep Boots: nothing on it touches them but fire. Unlike flying, they still climb, fall and keep off water. */

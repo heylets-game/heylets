@@ -1,8 +1,10 @@
-// How a piece stands against what is in its slot (gear.ts gearVerdict): by gear budget and rarity, not stat by stat.
+// How a piece stands against what is in its slot (gear/compare.ts gearVerdict): by gear budget and rarity, not stat by stat.
 
 import { describe, expect, it } from "vitest";
-import { gearBudget, gearVerdict, type ItemDef, type Rarity } from "./gear";
-import { gearRating } from "./gearstats";
+import { gearBudget, gearVerdict } from "./compare";
+import type { ItemDef } from "./item";
+import type { Rarity } from "./rarity";
+import { gearRating } from "./tuning";
 
 const ring = (rarity: Rarity, tier: number, o: Partial<ItemDef> = {}): ItemDef =>
   ({ kind: "trinket", ref: "ring", name: "Ring", rarity, slot: "ring", statBonus: { str: 3 }, tier, icon: "ring", ...o }) as ItemDef;

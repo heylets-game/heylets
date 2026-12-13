@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { RARITIES, WEAPONS, itemOfRef, materialOfRef, rarityIndex, starterGarb, type ItemDef } from "./index";
-import { makeRng } from "./rng";
-import { ratingSpent, profileRating } from "./gearstats";
-import { listPrice, profileOfRef } from "./gear";
+import { RARITIES, WEAPONS, itemOfRef, materialOfRef, rarityIndex, starterGarb, type ItemDef } from "../index";
+import { makeRng } from "../rng";
+import { ratingSpent, profileRating } from "./roll";
+import { listPrice } from "./shop";
+import { profileOfRef } from "./refs";
 import { SMITHY_TUNING, craftCost, craftItem, craftOdds, craftTraits, craftTypeBonus, craftable, smithyCraftProblem, smithyUpgradeProblem, unsmithied, upgradeCost, upgradePreview, upgradeRarity } from "./smithy";
-import { rarityOdds, rollRarity } from "./gear";
+import { rarityOdds, rollRarity } from "./rarity";
 
 const made = (ref: string, rarity: ItemDef["rarity"], tier: number, seed = 1): ItemDef => itemOfRef(makeRng(seed), "", ref, rarity, tier)!;
 const rich = { built: true, gold: 100000, resources: { iron: 1000, gem: 1000, cloth: 1000, wood: 1000, fur: 1000, bone: 1000, glass: 1000, precious_metal: 1000 } };

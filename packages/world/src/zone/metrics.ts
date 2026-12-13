@@ -29,7 +29,7 @@
 
 import { posKey, type HexPos, type Stats } from "@heylets/core";
 import { ENEMIES } from "../content";
-import type { WornPiece } from "../gear";
+import type { WornPiece } from "../gear/outfit";
 import type { Roll, Unit, ZoneEvent, ZoneState } from "./types";
 
 /**

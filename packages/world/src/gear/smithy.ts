@@ -6,38 +6,28 @@
 // - Craft: she makes the exact piece you ask for, of any weapon or base that is made at common, at any tier up to your
 //   hero's own, in a rarity rolled as the market stall's odds are (craftItem).
 //
-// Both cost gold, gems and the piece's own material (gear.ts GearMaterial: iron for a blade, cloth for a robe). The gold
+// Both cost gold, gems and the piece's own material (gear/item.ts GearMaterial: iron for a blade, cloth for a robe). The gold
 // of a raise climbs with the piece's tier and the rarity asked for, and of a craft is the market stall's price for an
 // uncommon piece of the same base and tier (SMITHY_TUNING.craft.priceAs); the gems and material are a flat few at every tier and rarity. A raise's gold, gems and material are all times the piece's rating scale (a two-handed weapon asks double of each); a craft's gold is the stall's price, which has the scale in it already.
 // Every number is in SMITHY_TUNING.
 
 import type { StatKey, Stats } from "@heylets/core";
-import { ABILITIES, WEAPONS, abilitiesFor } from "./content";
-import {
-  GEAR_BASES,
-  RARITIES,
-  RARITY_PREFIX,
-  SHOP_TOP_RARITY,
-  itemOfRef,
-  kindOfSlot,
-  madeIn,
-  materialOfRef,
-  profileOfRef,
-  rarityIndex,
-  slotOfRef,
-  tierOf,
-  type GearMaterial,
-  type ItemDef,
-  type ItemKind,
-  type Rarity,
-  type Slot,
-} from "./gear";
-import { bountyPay } from "./zone/spoils";
-import { GEAR_TUNING, TRAITS, comesAt, profileRating, ratingSpent, rollTrait, spendStats, traitAt, traitName, traitStrength, typeBonusAt, type Extras, type GearProfile, type GearTrait, type TraitRarity } from "./gearstats";
-import { RESOURCE_LABEL, type ResourceKind, type Resources } from "./hut";
-import { STAT_KEYS } from "./progression";
-import { listPrice, rarityOdds, rollRarity } from "./gear";
-import type { Rng } from "./rng";
+import { ABILITIES, WEAPONS, abilitiesFor } from "../content";
+import { GEAR_BASES, madeIn } from "./bases";
+import { RARITIES, RARITY_PREFIX, rarityIndex, rarityOdds, rollRarity, type Rarity } from "./rarity";
+import { SHOP_TOP_RARITY, listPrice } from "./shop";
+import { itemOfRef } from "./make";
+import { kindOfSlot, tierOf, type GearMaterial, type ItemDef, type ItemKind, type Slot } from "./item";
+import { materialOfRef, profileOfRef, slotOfRef } from "./refs";
+import { bountyPay } from "../zone/spoils";
+import { GEAR_TUNING } from "./tuning";
+import { TRAITS, comesAt, traitAt, traitName, traitStrength, type GearTrait, type TraitRarity } from "./traits";
+import { profileRating, ratingSpent, rollTrait, spendStats } from "./roll";
+import { typeBonusAt, type Extras } from "./extras";
+import type { GearProfile } from "./profile";
+import { RESOURCE_LABEL, type ResourceKind, type Resources } from "../hut";
+import { STAT_KEYS } from "../progression";
+import type { Rng } from "../rng";
 
 /** The project id the smithy is built under (see PROJECTS). */
 export const SMITHY_PROJECT = "smithy";
@@ -59,7 +49,7 @@ export const SMITHY_TUNING = {
   upgrade: { gems: 1, material: 1 },
   /**
    * What crafting costs: the gold is what the market stall would ask for a piece of the rarity `priceAs` (of the same
-   * base and tier, at its full budget: gear.ts listPrice); the gems and material are a multiple of what one raise asks.
+   * base and tier, at its full budget: gear/shop.ts listPrice); the gems and material are a multiple of what one raise asks.
    */
   craft: { priceAs: "uncommon", gems: 2, material: 2 },
   /** The quality the rarity of a crafted piece is rolled with (rollRarity): the market stall's. */
@@ -212,10 +202,10 @@ export function upgradePreview(item: Pick<ItemDef, "ref" | "name" | "rarity" | "
 /**
  * `item` with its rarity raised one step (never legendary, once only: smithyUpgradeProblem says when it cannot, and this
  * throws): its name takes the new rarity's word, and its tier stays. It keeps the stat points it has and spends more
- * until it has the gear rating of the new rarity (gearstats.ts spendStats), none if it has that much already. Its
+ * until it has the gear rating of the new rarity (gear/roll.ts spendStats), none if it has that much already. Its
  * trait is drawn again for the new rarity as a new piece's is (rollTrait). A piece with a trait of its own (a base named
  * for it) keeps that if it comes at the new rarity (comesAt), else draws one from its pool; a piece whose pool for the new
- * rarity is empty (an off-hand piece's) has none. The type bonus follows the rarity by itself (gear.ts typeBonusOf).
+ * rarity is empty (an off-hand piece's) has none. The type bonus follows the rarity by itself (gear/wear.ts typeBonusOf).
  */
 export function upgradeRarity(rng: Rng, item: ItemDef): ItemDef {
   const to = raisedRarity(item.rarity);
@@ -288,7 +278,7 @@ export function smithyCraftProblem(ref: string, tier: number, ctx: SmithyContext
 
 /**
  * The piece the smith makes: its rarity rolled as the market stall's is (SMITHY_TUNING.craftQuality, never past epic),
- * its stats and trait as for any new piece of that ref, rarity and tier (gear.ts itemOfRef). It can be raised later
+ * its stats and trait as for any new piece of that ref, rarity and tier (gear/make.ts itemOfRef). It can be raised later
  * (upgradeRarity). Throws for a ref she cannot make (smithyCraftProblem says).
  */
 export function craftItem(rng: Rng, ref: string, tier: number): ItemDef {

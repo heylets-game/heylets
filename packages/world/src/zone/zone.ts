@@ -21,7 +21,7 @@
 import { STARTING_STATS, hexDistance, hexNeighbors, posKey, type HexPos } from "@heylets/core";
 import { classAbilitiesOf, poolFor, unlockLevelOf, withClassAbilities } from "../classabilities";
 import { ABILITIES, EFFECT_TICK, ENEMIES, HERO_CLASSES, REELING_AP, WEAPONS, abilitiesFor } from "../content";
-import { weaponItem } from "../gear";
+import { weaponItem } from "../gear/make";
 import { auraReachOf, passiveDef, passiveDefs, withClassPassives } from "../classpassives";
 import { tileAt, type Biome } from "../map";
 import type { HeroSheet } from "../hero";
@@ -34,7 +34,7 @@ import { checkStrike } from "./strikes";
 import { tallyStep } from "./metrics";
 import { LOSES_TURN, turnLost, UNTIMED_KEEPS, addCondition, advantageOf, bonusMods, countDown, syncAuras, damage, has, leaveFight, heal, momentOf, regenOf, regenerate, regrow, removeCondition, tick, tickStacks, unseen, untilOver, usesLeft, type Ctx } from "./engine";
 import { react } from "./traitreactions";
-import { GEAR_TRAITS, TRAITS } from "../gearstats";
+import { GEAR_TRAITS, TRAITS } from "../gear/traits";
 import { ALERT_RANGE, freeHexNear, generateZone, groupKinds, zoneOptions } from "./gen";
 import { TROUBLE_N, driftField } from "../voyage/drift";
 import { SEA_THINGS } from "../voyage/seathings";

@@ -6,10 +6,10 @@
 
 import type { Appearance } from "./appearance";
 import { allHexesInGrid, type HexGrid, type HexPos } from "@heylets/core";
-import type { Outfit } from "./gear";
+import type { Outfit } from "./gear/outfit";
 import type { FishSpot, Vessel } from "./fishing";
 import type { Resources } from "./hut";
-import type { ItemDef } from "./gear";
+import type { ItemDef } from "./gear/item";
 import type { Stats } from "@heylets/core";
 import type { HarborWorks } from "./projects";
 import type { Muster } from "./muster";

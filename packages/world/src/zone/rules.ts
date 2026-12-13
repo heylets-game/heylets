@@ -48,7 +48,7 @@ export const statOf = (unit: Pick<Unit, "stats"> & { conditions?: readonly { kin
 /**
  * What every hero has in a fight before their gear, whatever their stats, level or tier: no stat and no tier moves a
  * number that goes on a d20 or is rolled against, on either side, so the chances stay the same at any tier. What gear
- * adds is its type bonuses (gearstats.ts GEAR_EXTRAS), which do not grow with its tier either.
+ * adds is its type bonuses (gear/extras.ts GEAR_EXTRAS), which do not grow with its tier either.
  *
  * `toHit`: added to every attack roll. `saveDc`: what a target's save against what they do must reach. `defence`: what
  * an attack on them must reach. `saves`: added to every save they make. `initiative`: added to
@@ -132,9 +132,9 @@ export function rangeFor(amount: number, spread = RANGE_SPREAD): RollRange {
 /**
  * How fast every number on an enemy's abilities (damage, heals, what a stack of Bleeding or Burning takes a turn) grows
  * with its tier: this share of the number at tier 1, added for every tier past the first. Growth is a straight line, as
- * gear's is (gearstats.ts gearRating), so a strong blow stays stronger than a weak one at every tier. Set to keep pace
+ * gear's is (gear/tuning.ts gearRating), so a strong blow stays stronger than a weak one at every tier. Set to keep pace
  * with a hero's HP in common gear of the same tier: measured on 2026-12-01, it grows by about 44% of their tier-1 HP a
- * tier (gearstats.ts GEAR_TUNING), so an enemy takes about as many blows to bring them down at every tier.
+ * tier (gear/tuning.ts GEAR_TUNING), so an enemy takes about as many blows to bring them down at every tier.
  */
 export const TIER_GROWTH = 0.4;
 

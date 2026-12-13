@@ -1,10 +1,10 @@
-// The gear traits added after the reacting ones (gearstats.ts TRAITS): Alert, Point blank, Revenge, Last stand, Rest,
+// The gear traits added after the reacting ones (gear/traits.ts TRAITS): Alert, Point blank, Revenge, Last stand, Rest,
 // Immolate, Secret entrance, Lifesteal, Stony Skin and Summoner.
 
 import { describe, expect, it } from "vitest";
 import type { HexPos } from "@heylets/core";
 import { at, flatBoard, inAFight, must, standEnemy, standHero } from "../test/zoneBoard";
-import { comesAt, traitStrength, type GearTrait, type Traits } from "../gearstats";
+import { comesAt, traitStrength, type GearTrait, type Traits } from "../gear/traits";
 import { makeRng } from "../rng";
 import { attackContext, attackRoll, damage, passiveShares, type Ctx } from "./engine";
 import { react } from "./traitreactions";

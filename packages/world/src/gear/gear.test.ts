@@ -1,12 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { statSpread, statSpreadOfRef, GARB_HAT, GEAR_BASES, slotOfRef, LANTERN_HELM_ICON, SHIELD_CUT, SHIPS_GUNS, WEAPON_GEAR, handsClash, itemOfRef, parseGarbIcon, passiveOf, profileOfRef, rarityIndex, groupRarities, STARTER_TIER, starterGarb, starterWeapon, traitLines, traitsOf, typeBonusOf, typeBonusSummary, wearsLanternHelm, weaponProfile } from "./gear";
-import { heldCut } from "./zone/engine";
-import { abilityChecks } from "./zone/combat";
-import { tacticOf } from "./zone/kit";
-import { RENAMED_IDS } from "./oldids";
+import { statSpread, statSpreadOfRef, slotOfRef, passiveOf, profileOfRef } from "./refs";
+import { GARB_HAT, LANTERN_HELM_ICON, parseGarbIcon, STARTER_TIER, wearsLanternHelm } from "./garb";
+import { GEAR_BASES } from "./bases";
+import { SHIELD_CUT } from "./passives";
+import { SHIPS_GUNS, WEAPON_GEAR, weaponProfile } from "./weapons";
+import { handsClash, traitLines, traitsOf, typeBonusOf, typeBonusSummary } from "./wear";
+import { itemOfRef, starterGarb, starterWeapon } from "./make";
+import { rarityIndex, groupRarities } from "./rarity";
+import { heldCut } from "../zone/engine";
+import { abilityChecks } from "../zone/combat";
+import { tacticOf } from "../zone/kit";
+import { RENAMED_IDS } from "../oldids";
 import { canReroll, fillBare, isBare, rerollItem } from "./reroll";
-import { GEAR_SHAPES, GEAR_TRAITS, GEAR_TUNING, TRAITS, comesAt, expectedSplit, fitsBuild, profileStats, gearRating, pickFavoured, profileRating, ratingSpent, rollTrait, spendRating, sumExtras, traitName, traitRarities, traitStrength, traitsFrom, typeBonusAt, type GearProfile, type GearTrait } from "./gearstats";
-import { gearSheet } from "./hero";
+import { GEAR_SHAPES, expectedSplit, fitsBuild, profileStats, type GearProfile } from "./profile";
+import { GEAR_TRAITS, TRAITS, comesAt, traitName, traitRarities, traitStrength, traitsFrom, type GearTrait } from "./traits";
+import { GEAR_TUNING, gearRating } from "./tuning";
+import { pickFavoured, profileRating, ratingSpent, rollTrait, spendRating } from "./roll";
+import { sumExtras, typeBonusAt } from "./extras";
+import { gearSheet } from "../hero";
 import {
   ABILITIES,
   HERO_CLASSES,
@@ -32,7 +43,7 @@ import {
   canWearTier,
   levelForTier,
   type ItemDef,
-} from "./index";
+} from "../index";
 
 const item = (over: Partial<ItemDef>): ItemDef => ({ kind: "armor", ref: "x", name: "x", rarity: "common", slot: "body", statBonus: {}, tier: 1, icon: "chest-armor", ...over });
 

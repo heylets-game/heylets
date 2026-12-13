@@ -1,4 +1,4 @@
-// Starting gear is made with stats, as a common piece of tier 1 (world gear.ts starterWeapon, starterGarb): a new hero's,
+// Starting gear is made with stats, as a common piece of tier 1 (world gear/make.ts starterWeapon, starterGarb): a new hero's,
 // and (reroll mark 2, rerollOldGear) any hero's from before, the first time they come in after. Against a real SQLite
 // database with the game's migrations applied (the stand-in for D1 in d1.ts).
 

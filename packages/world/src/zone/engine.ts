@@ -9,9 +9,9 @@ import { covers, elevOf, extraOf, gap, gapTo, inFight, meet, nearOf, traitOf, sp
 import { ABILITIES, ENEMIES, EFFECT_TICK, FESTERING_HEAL_PCT, FROZEN_MORE_PCT, GUARDED_CUT_PCT, type Element, STACKING, STACK_TURNS, SUNDERED_DEFENCE, WEAKENED_SAVES, isSpent, isStacking, type Inflict, type SpentEffect, type StackingEffect } from "../content";
 import { STAT_LABEL } from "../progression";
 import { ENEMY_ABILITIES } from "./enemyabilities";
-import { GEAR_TRAITS, TRAITS, traitAdds, type FirstRoll, type GearTrait } from "../gearstats";
+import { GEAR_TRAITS, TRAITS, traitAdds, type FirstRoll, type GearTrait } from "../gear/traits";
 import { react } from "./traitreactions";
-import { GEAR_PASSIVES, PASSIVE_TUNING, SHIELD_CUT, type GearPassive, type PassiveGrows } from "../gear";
+import { GEAR_PASSIVES, PASSIVE_TUNING, SHIELD_CUT, type GearPassive, type PassiveGrows } from "../gear/passives";
 import { auraReachOf, passiveDef, passiveDefs, type PassiveId } from "../classpassives";
 import { grown } from "./abilityscale";
 import { drown } from "./drowning";

@@ -1,13 +1,14 @@
 // Traits from gear in a fight: what Cloudstep Boots, Springheel Boots, Phase Treads and the rest do on the tiles
 import { rangeFor } from "./rules";
-// (gearstats.ts TRAITS; hooked into surfaces.ts, geometry.ts, combat.ts, engine.ts and zone.ts).
+// (gear/traits.ts TRAITS; hooked into surfaces.ts, geometry.ts, combat.ts, engine.ts and zone.ts).
 
 import { describe, expect, it } from "vitest";
 import { posKey, type HexPos } from "@heylets/core";
 import { at, fails, flatBoard, has, inAFight, must, standEnemy, standHero, unit } from "../test/zoneBoard";
 import { ENEMIES } from "../content";
-import { BLINK_AP, rollTrait, traitStrength, traitsFrom, type Traits } from "../gearstats";
-import { PASSIVE_TUNING } from "../gear";
+import { BLINK_AP, traitStrength, traitsFrom, type Traits } from "../gear/traits";
+import { rollTrait } from "../gear/roll";
+import { PASSIVE_TUNING } from "../gear/passives";
 import { tacticFor } from "./abilityscale";
 import type { Tile } from "../map";
 import { makeRng } from "../rng";
