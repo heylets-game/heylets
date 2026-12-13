@@ -482,24 +482,40 @@ export function overwhelm(ctx: Ctx, unit: Unit, n: Numbers, target: Unit, opts: 
   return true;
 }
 
+/** The six ways a step can go, as the hexes' own axial directions. */
+const SIX_WAYS: readonly HexPos[] = [{ q: 1, r: -1 }, { q: 1, r: 0 }, { q: 0, r: 1 }, { q: -1, r: 1 }, { q: -1, r: 0 }, { q: 0, r: -1 }];
+
+/**
+ * The next hex a pull drags `target` into on its way to `to`: one that brings it a hex nearer, the straightest first, the
+ * other way round if that one is barred (so it comes on round a rock rather than stopping), or null once it is beside `to`
+ * or can get no nearer. Never past `to`, nor onto it: each step is aimed afresh at where `to` is.
+ */
+function pullStep(state: ZoneState, target: Unit, to: HexPos): HexPos | null {
+  const now = hexDistance(target.pos, to);
+  if (now <= 1) return null;
+  const straight = directionToward(target.pos, to);
+  const nearer = SIX_WAYS.map((d) => ({ q: target.pos.q + d.q, r: target.pos.r + d.r })).filter((h) => hexDistance(h, to) < now);
+  nearer.sort((a, b) => Number(!sameHex(b, { q: target.pos.q + straight.q, r: target.pos.r + straight.r })) - Number(!sameHex(a, { q: target.pos.q + straight.q, r: target.pos.r + straight.r })));
+  return nearer.find((h) => shiftInto(state, target.pos, h, target)) ?? nearer[0] ?? null;
+}
+
 /** Hexes a drag that goes all the way (Effect `pull` `all`) tries at most: more than any map is wide. */
 const PULL_ALL = 64;
 
 /**
- * Drag `target` up to `hexes` straight toward `unit` (or all the way, if the effect says `all`), stopping beside them or at
+ * Drag `target` up to `hexes` toward `unit` (or all the way, if the effect says `all`), stopping beside them or at
  * anything in the way, which a hex the puller's side holds is (Throw Pike). Dragged over an edge, it falls.
  */
 export function pull(ctx: Ctx, unit: Unit, target: Unit, e: Extract<Effect, { kind: "pull" }>): void {
   const { hexes, stat } = e;
   if (sameHex(target.pos, unit.pos)) return;
-  const dir = directionToward(target.pos, unit.pos);
   // The whole drag is one forced movement (Force): one haul.
   const f = force(ctx, target, unit.id, { pulled: true, stat });
   // As far as there is to go (Effect `pull` `all`): the drag stops beside its user anyway, or where the way is shut.
   const far = e.all ? PULL_ALL :  hexes + (hexes > 0 ? forceFurther(unit, target) : 0);
   for (let i = 0; i < far && !target.down; i++) {
-    const dest = { q: target.pos.q + dir.q, r: target.pos.r + dir.r };
-    if (sameHex(dest, unit.pos)) break;
+    const dest = pullStep(ctx.state, target, unit.pos);
+    if (!dest) break;
     const was = target.pos;
     if (shiftIn(ctx, f, dest) !== "moved") break;
     // Ground that trips it (ice) ends the drag there.
@@ -508,8 +524,6 @@ export function pull(ctx: Ctx, unit: Unit, target: Unit, e: Extract<Effect, { ki
   f.end();
 }
 
-/** The six ways a step can go, as the hexes' own axial directions. */
-const SIX_WAYS: readonly HexPos[] = [{ q: 1, r: -1 }, { q: 1, r: 0 }, { q: 0, r: 1 }, { q: -1, r: 1 }, { q: -1, r: 0 }, { q: 0, r: -1 }];
 
 /**
  * The way `user` backs away up to `hexes` hexes with `target` hauled along behind it (a `drag` effect), or null if it has
