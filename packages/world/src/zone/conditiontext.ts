@@ -2,7 +2,8 @@
 // (CONDITION_INFO, conditionText). What a condition really does is conditions.ts and the engine; this only describes
 // it. Reads kit.ts for the numbers it quotes, and nothing in a fight reads this but to show text.
 
-import { type EffectKind, EFFECT_INFO, EFFECT_TICK, STACK_TURNS, GUARDED_CUT_PCT, FROZEN_MORE_PCT, SUNDERED_DEFENCE, REELING_AP, WEAKENED_SAVES, BLINDED_REACH, OMEN_BONUS, FESTERING_HEAL_PCT, DEEP_CUTS_PCT, VENOM_PCT, VENOM_TURNS } from "../content";
+import { type EffectKind, EFFECT_INFO, EFFECT_TICK, STACK_TURNS, GUARDED_CUT_PCT, FROZEN_MORE_PCT, SUNDERED_DEFENCE, REELING_AP, WEAKENED_SAVES, BLINDED_REACH, OMEN_BONUS, FESTERING_HEAL_PCT, DEEP_CUTS_PCT, VENOM_PCT, VENOM_TURNS, VISAGE_PCT } from "../content";
+import { HP_PER_VIT } from "../progression";
 import type { Condition, Smuggled, UnitCondition, Throwable } from "./types";
 import { rangeText, rangeFor } from "./rules";
 import { AURAS, RALLY, CORAL_ARMOR, SHANTY, AP_MAX, MOTES, CHART, DROWNING, ACTION_AP, RESTLESS, WATER_FORM, dotStacks, breathDc, smuggledItem, THROWABLES, smuggledKind } from "./kit";
@@ -31,6 +32,9 @@ const CONDITIONS: Record<Exclude<Condition, Smuggled>, { name: string; blurb: st
   festering: info("festering", EFFECT_INFO.festering.blurb),
   deep_cuts: info("deep_cuts", EFFECT_INFO.deep_cuts.blurb),
   venom: info("venom", EFFECT_INFO.venom.blurb),
+  vit_drain: info("vit_drain", EFFECT_INFO.vit_drain.blurb),
+  str_drain: info("str_drain", EFFECT_INFO.str_drain.blurb),
+  terrifying_visage: info("terrifying_visage", EFFECT_INFO.terrifying_visage.blurb),
   // Its stacks are the saves left to make badly: they do not run down with the turns, only with the saves.
   rattled: info("rattled", "Each of its next saves, one for each stack, is made with disadvantage. Gone when the fight ends."),
   blinded: info("blinded", `Dazzled: its attacks have disadvantage, and its abilities reach as many hexes less as its number says (${BLINDED_REACH} unless said), never under 1.`),
@@ -92,6 +96,11 @@ const CONDITIONS: Record<Exclude<Condition, Smuggled>, { name: string; blurb: st
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 /** The next `n` of something: "its next roll to hit", "each of its next 3 rolls to hit". */
 const nextOf = (n: number, one: string, many: string) => (n === 1 ? `its next ${one}` : `each of its next ${n} ${many}`);
+/** How long a condition held in parts has (ConditionRule `inParts`): its one part's turns, or each part's own, longest first. */
+const partsLeft = (c: UnitCondition): string => {
+  const turns = (c.parts ?? []).map((p) => p.rounds).sort((a, b) => b - a);
+  return turns.length > 1 ? `each stack on its own count (${turns.join(", ")} turns left)` : `for ${plural(turns[0] ?? c.rounds, "more turn")}`;
+};
 /** "Loses 11 HP at the start of each of its turns (2 stacks: 7 and 4)": what a Bleeding or Burning takes, all its stacks together. */
 function dotText(c: UnitCondition): string {
   const ticks = dotStacks(c).map((s) => s.tick).sort((a, b) => b - a);
@@ -121,6 +130,9 @@ const CONDITION_DETAIL: Partial<Record<Condition, (c: UnitCondition, by?: string
   festering: (c) => `A wound that will not close: ${FESTERING_HEAL_PCT}% less healing from every source, for ${plural(c.rounds, "more turn")}.`,
   deep_cuts: (c, by) => `Opened up${by ? ` by ${by}` : ""}: ${plural(c.amount ?? 1, "stack")}, each adding ${DEEP_CUTS_PCT}% more damage to every blow ${by ? "from them" : "from whoever cut it"}, until the fight ends.`,
   venom: (c) => `${plural(c.amount ?? 1, "stack")} of venom: it loses ${(c.amount ?? 1) * VENOM_PCT}% of its most HP at the start of each of its turns (${VENOM_PCT}% for each stack), for ${plural(c.rounds, "more turn")}. A new stack starts them all over (${VENOM_TURNS} turns).`,
+  vit_drain: (c) => `${c.amount ?? 0} less Vitality, and ${(c.amount ?? 0) * HP_PER_VIT} less max HP with it (no more than its Vitality gives), ${partsLeft(c)}.`,
+  str_drain: (c) => `${c.amount ?? 0} less Strength, ${partsLeft(c)}.`,
+  terrifying_visage: (c) => `${plural(c.amount ?? 1, "stack")}: at the start of each of its turns it loses ${VISAGE_PCT}% of its most HP for each stack whose maker can see it then, ${partsLeft(c)}.`,
   destined: (c) => `Fate is with it: ${c.amount ?? 0}% more damage, for ${plural(c.rounds, "more turn")}.`,
   blinded: (c) => `Dazzled: its attacks have disadvantage, and its abilities reach ${plural(c.amount ?? BLINDED_REACH, "hex", "hexes")} less (never under 1), ${c.kept ? "while it stays where it is" : `for ${plural(c.rounds, "more turn")}`}.`,
   fettered: (c) => `Chained to a spot: it cannot go more than ${plural(c.amount ?? 1, "hex", "hexes")} from it by its own doing, for ${plural(c.rounds, "more turn")}.`,

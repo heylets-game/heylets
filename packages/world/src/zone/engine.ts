@@ -28,7 +28,7 @@ import { CRIT_BASE, STAT_EDGES, critMultiplier, d20, landing, rangeFor, rollLand
 import { windward } from "./song";
 import type { ApSpent, TurnBegun } from "./metrics";
 import type { Condition, DotStack, Landed, LandedBy, Roll, RollMod, Rolled, StackSource, Unit, UnitCondition, ZoneEffect, ZoneEvent, ZoneOwed, ZoneState } from "./types";
-import { keptOff, removeCondition, setParts, setStacks, dotOf, pctTickOf, UNTIMED_KEEPS, usesLeft, unseen, inWater, grownBy, saveDcOf, shieldOf, SHIELD_KEEPS, elementOfHit, weakness, passiveShares, has, heldCutBy, heldCut, soak, blocked, spursOn, type Blow, blowBase, TICK_ELEMENT, GROUND_TICKS, overTimeCuts, festered, healCutBy, staunch, attackContext, useFirsts, revengeTraits, vsOpportunity, defenceOf, momentOf, defenceMods, moreDice, dreadOver, firstSave, firstRollTraits, opportunityTraits, vsConditionOf, advantageOf, dcAgainst, saveBonus, saveMods } from "./unitstate";
+import { keptOff, removeCondition, setParts, setStacks, dotOf, pctTickOf, stacksNow, syncDrainedHp, UNTIMED_KEEPS, usesLeft, unseen, inWater, grownBy, saveDcOf, shieldOf, SHIELD_KEEPS, elementOfHit, weakness, passiveShares, has, heldCutBy, heldCut, soak, blocked, spursOn, type Blow, blowBase, TICK_ELEMENT, GROUND_TICKS, overTimeCuts, festered, healCutBy, staunch, attackContext, useFirsts, revengeTraits, vsOpportunity, defenceOf, momentOf, defenceMods, moreDice, dreadOver, firstSave, firstRollTraits, opportunityTraits, vsConditionOf, advantageOf, dcAgainst, saveBonus, saveMods } from "./unitstate";
 
 export interface Ctx {
   state: ZoneState;
@@ -119,7 +119,7 @@ export function addCondition(ctx: Ctx, unit: Unit, kind: Condition, rounds: numb
  * Give a condition made of parts (UnitCondition `parts`: Vigor) one more part, `amount` for `rounds` of the bearer's
  * turns, alongside any it has: its number is theirs added up, its turns the longest any has.
  */
-export function addPart(ctx: Ctx, unit: Unit, kind: Condition, rounds: number, amount: number): void {
+export function addPart(ctx: Ctx, unit: Unit, kind: Condition, rounds: number, amount: number, by?: string): void {
   if (unit.down || rounds <= 0 || amount <= 0) return;
   const enc = ctx.state.encounter;
   const mine = !!enc && enc.acting.includes(unit.id) && !enc.done.includes(unit.id);
@@ -128,7 +128,8 @@ export function addPart(ctx: Ctx, unit: Unit, kind: Condition, rounds: number, a
     c = { kind, rounds };
     unit.conditions.push(c);
   }
-  setParts(c, [...(c.parts ?? []), mine ? { amount, rounds, fresh: true } : { amount, rounds }]);
+  setParts(c, [...(c.parts ?? []), { amount, rounds, ...(mine ? { fresh: true } : {}), ...(by ? { by } : {}) }]);
+  syncDrainedHp(unit);
   ctx.events.push({ t: "condition", target: unit.id, kind, rounds: c.rounds, amount: c.amount });
 }
 
@@ -185,7 +186,10 @@ export function tickStacks(ctx: Ctx, unit: Unit): void {
   // One that eats a share of its bearer's most HP a stack (ConditionRule `ticksPct`: Venom): its stacks together.
   for (const kind of kindsWith("ticksPct")) {
     const c = unit.conditions.find((x) => x.kind === kind);
-    if (c) tick(ctx, unit, kind, pctTickOf(unit, kind), { stacks: c.amount ?? 1 });
+    if (!c) continue;
+    // Only the stacks that count just now (Terrifying Visage: those whose maker can see it).
+    const stacks = stacksNow(ctx.state, unit, c);
+    if (stacks > 0) tick(ctx, unit, kind, pctTickOf(unit, kind, stacks), { stacks });
   }
 }
 
@@ -211,6 +215,10 @@ export function inflict(ctx: Ctx, unit: Unit, what: Inflict, by?: Unit): void {
       laid.by = by.id;
       laid.rounds = UNTIMED_KEEPS;
     }
+  } else if ("turns" in what && ruleOf(what.effect).inParts) {
+    // A part of its own, its own turns and number, and who left it (ConditionRule `inParts`: a Specter's drains).
+    if (unit.down || !takesHold(ctx, unit, what.effect)) return;
+    addPart(ctx, unit, what.effect, what.turns, what.amount ?? 1, by?.id);
   } else if ("turns" in what && ruleOf(what.effect).stacksFree) {
     // One more stack, and the count of all of them started over (addCondition keeps the longer of the turns).
     if (unit.down || !takesHold(ctx, unit, what.effect)) return;
@@ -328,6 +336,7 @@ function fall(ctx: Ctx, unit: Unit): void {
   unit.hp = 0;
   unit.down = true;
   unit.conditions = [];
+  syncDrainedHp(unit);
   ctx.events.push({ t: "down", id: unit.id });
   // What everyone else holds for one going down (TraitTrigger `ally_downed`, `foe_downed`: Never Forget). A creature
   // someone called is not an ally going down.

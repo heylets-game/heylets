@@ -9,6 +9,7 @@ import type { AbilitySpec, Effect } from "./spec";
 import type { ZoneState, Unit } from "./types";
 import { modsOf } from "./mods";
 import { ACTION_AP } from "./kit";
+import { ruleOf } from "./conditions";
 
 export interface EnemyStrike {
   /** The ability's id (enemyabilities.ts). */
@@ -123,8 +124,16 @@ const strikeMemo = new Map<string, { def: EnemyAbilityDef; strike: EnemyStrike }
 /** What each stack of Bleeding or Burning an enemy of this tier leaves takes a turn: grown as its blows are, so it keeps up with heroes' HP. */
 export const enemyTick = (kind: StackingEffect, tier: number): number => Math.max(1, Math.round(scaled(EFFECT_TICK[kind], tier)));
 
-/** What an enemy's ability leaves, at this tier: as many stacks as it says, each taking more a turn (enemyTick). Anything but Bleeding and Burning is as written. */
+/**
+ * What an enemy's ability leaves, at this tier: as many stacks as it says, each taking more a turn (enemyTick); one whose
+ * number grows with tier (ConditionRule `growsWithTier`: a Specter's drains) with its `amount` grown as its damage is, never
+ * under 1. Anything else is as written.
+ */
 function grownLeft(left: Inflict | undefined, tier: number): Inflict | undefined {
+  if (left && "turns" in left && left.amount !== undefined && ruleOf(left.effect).growsWithTier) {
+    const amount = Math.max(1, Math.round(scaled(left.amount, tier)));
+    return amount === left.amount ? left : (Object.freeze({ ...left, amount }) as Inflict);
+  }
   if (!left || !isStacking(left.effect)) return left;
   const tick = enemyTick(left.effect, tier);
   return tick === EFFECT_TICK[left.effect] ? left : (Object.freeze({ ...left, tick }) as Inflict);

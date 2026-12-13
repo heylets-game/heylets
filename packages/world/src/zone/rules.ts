@@ -21,6 +21,20 @@ export interface RollRange {
  */
 export const CONDITION_STATS: Partial<Record<Condition, Partial<Record<StatKey, number>>>> = { mighty: { str: 20, int: 20 } };
 
+/**
+ * Conditions that take points off one of their bearer's stats while they last: their `amount` (all their parts together),
+ * off what it has before CONDITION_STATS, never below 0 (statOf). Off Vitality, the max HP it gives goes too
+ * (unitstate.ts syncDrainedHp). A Specter's Vitality Drain and Strength Drain.
+ */
+export const CONDITION_DRAINS: Partial<Record<Condition, StatKey>> = { vit_drain: "vit", str_drain: "str" };
+
+/** The points of `stat` the conditions on a unit take off it (CONDITION_DRAINS). */
+export const drainedOf = (conditions: readonly { kind: Condition; amount?: number }[] | undefined, stat: StatKey): number => {
+  let n = 0;
+  for (const c of conditions ?? []) if (CONDITION_DRAINS[c.kind] === stat) n += c.amount ?? 0;
+  return n;
+};
+
 /** How many hexes Blinded takes off the reach of `unit`'s abilities: its `amount` (BLINDED_REACH unless said), or 0 if it is not Blinded. */
 export const blindedBy = (unit: Partial<Pick<Unit, "conditions">>): number => {
   const c = unit.conditions?.find((x) => x.kind === "blinded");
@@ -34,12 +48,13 @@ export const reachBlinded = (unit: Partial<Pick<Unit, "conditions">>, range: num
 };
 
 /**
- * What `unit` has of `stat` just now: its own, with what the conditions on it add (CONDITION_STATS). 5 for one with
+ * What `unit` has of `stat` just now: its own, less what the conditions on it drain (CONDITION_DRAINS), with what they add (CONDITION_STATS). 5 for one with
  * no stats (an enemy), whatever is on it.
  */
-export const statOf = (unit: Pick<Unit, "stats"> & { conditions?: readonly { kind: Condition }[] }, stat: StatKey): number => {
-  const own = unit.stats?.[stat];
-  if (own === undefined) return 5;
+export const statOf = (unit: Pick<Unit, "stats"> & { conditions?: readonly { kind: Condition; amount?: number }[] }, stat: StatKey): number => {
+  const had = unit.stats?.[stat];
+  if (had === undefined) return 5;
+  const own = Math.max(0, had - drainedOf(unit.conditions, stat));
   let pct = 0;
   for (const c of unit.conditions ?? []) pct += CONDITION_STATS[c.kind]?.[stat] ?? 0;
   return pct === 0 ? own : Math.floor((own * (100 + pct)) / 100 + 1e-9);

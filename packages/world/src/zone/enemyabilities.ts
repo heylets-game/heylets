@@ -6,7 +6,7 @@
 // (`scales`), before the edge every enemy has (kit.ts ENEMY_EDGE) and the map's modifiers are added (kit.ts
 // enemyStrikes). Nothing about it is tied to a kind, so any enemy can be given any of them.
 
-import { VENOM_TURNS, type Element, type ByLanding, type Inflict } from "../content";
+import { DRAIN_TURNS, VENOM_TURNS, VISAGE_TURNS, type Element, type ByLanding, type Inflict } from "../content";
 import type { Effect, Landing, Reach } from "./spec";
 import type { Spread } from "./geometry";
 
@@ -303,6 +303,17 @@ export const ENEMY_ABILITIES: Record<string, EnemyAbilityDef> = {
   // Every drop of water within 2 hexes of it (under it too) is dried up, and each hero there saves against high damage.
   // Three AP, ready again in 4 turns.
   desiccation: { id: "desiccation", name: "Desiccation", reach: around(2), lands: SAVE, effects: [{ kind: "clearGround", surfaces: ["water"], underUser: true }], damage: 13, potency: 4, cost: 3, cooldown: 4, weight: 2.4 },
+  // ---- the specter ----
+  // Its everyday touch, a cold hand laid on whoever is beside it, rolled to hit: whoever it touches then saves, and on a failure
+  // is left a stack of Vitality Drain, 2 Vitality at tier 1 (grown with its tier) for 3 turns. Stacks add up, each on its own count.
+  ghastly_touch: { id: "ghastly_touch", name: "Ghastly Touch", reach: BY_HAND, lands: HIT, damage: 9, potency: 4, saveOr: { effect: "vit_drain", turns: DRAIN_TURNS, amount: 2 }, weight: 2.2 },
+  // A curse at one hero up to 5 hexes off, in sight, never aimed with a roll to hit: they save against moderate damage, and
+  // whoever fails is left a stack of Strength Drain, 3 Strength at tier 1 (grown with its tier) for 3 turns. Two AP, ready again in 2 turns.
+  enfeebling_curse: { id: "enfeebling_curse", name: "Enfeebling Curse", reach: shot(5), lands: SAVE, damage: 11, potency: 4, saveOr: { effect: "str_drain", turns: DRAIN_TURNS, amount: 3 }, cost: 2, cooldown: 2, weight: 2.3 },
+  // Its true face, shown down a cone 5 hexes long: no harm of its own, but each hero in it saves, and whoever fails is left a
+  // stack of Terrifying Visage for 3 turns (15% of their most HP at the start of each of their turns while it can see them).
+  // Three AP, ready again in 4 turns.
+  terrifying_visage: { id: "terrifying_visage", name: "Terrifying Visage", reach: onto({ shape: "cone", rows: 5 }), lands: SAVE, damage: 0, potency: 4, saveOr: { effect: "terrifying_visage", turns: VISAGE_TURNS }, cost: 3, cooldown: 4, weight: 2.6 },
   // A Skeleton Archer's everyday shot, as an Archer's Volley: one arrow of bone at a hero up to 6 hexes off, rolled to hit.
   bone_arrow: { id: "bone_arrow", name: "Bone Arrow", reach: shot(6), lands: HIT, damage: 8, potency: 4, weight: 1.05 },
   // A Skeleton Archer's arrow loosed down a line 6 hexes long, through everyone in it (as a Star Lance goes): each saves

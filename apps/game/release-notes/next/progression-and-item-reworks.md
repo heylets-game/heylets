@@ -187,6 +187,9 @@ Summary: New faces have come ashore in every band, from Cutthroats and Dark Knig
 - Enemies: Skeleton Archers rise with the dead and in the caverns, loosing an arrow through a whole line of heroes that leaves them Weakened
 - Enemies: Grave Hulks rise with the dead, slamming heroes into Fumbling, roaring to leave them Rattled and drying up the water round them
 - Fights: Rattled, a new effect: each stack makes your next save with disadvantage
+- Enemies: Specters rise with the dead, draining heroes' Vitality and Strength and showing a Terrifying Visage down a cone
+- Fights: Vitality Drain and Strength Drain, new effects: each stack takes Vitality (and the max HP it gives) or Strength for 3 turns
+- Fights: Terrifying Visage, a new effect: each stack takes 15% of your max HP at the start of your turn while the Specter can see you
 - Enemies: Hags join the covens and the fens, cursing heroes' defence from afar and marking them so her allies strike with advantage
 - Enemies: Shamblers rise from the fens, slamming heroes off their feet, walling them in with vines and lashing anyone who comes close
 - Enemies: the Giant Spider's Web Spit leaves web on the ground, not slime

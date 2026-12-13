@@ -36,7 +36,7 @@ import { checkStrike } from "./strikes";
 import { tallyStep } from "./metrics";
 import { ruleOf } from "./conditions";
 import { LOSES_TURN } from "./conditions";
-import { strideAfter, windFrees, turnLost, UNTIMED_KEEPS, advantageOf, bonusMods, countDown, syncAuras, leaveFight, momentOf, regenOf, removeCondition, unseen, untilOver, usesLeft } from "./unitstate";
+import { strideAfter, windFrees, turnLost, UNTIMED_KEEPS, advantageOf, bonusMods, countDown, syncAuras, syncDrainedHp, leaveFight, momentOf, regenOf, removeCondition, unseen, untilOver, usesLeft } from "./unitstate";
 import { addCondition, damage, heal, regenerate, regrow, tickStacks, type Ctx } from "./engine";
 import { react } from "./traitreactions";
 import { GEAR_TRAITS, TRAITS } from "../gear/traits";
@@ -1382,7 +1382,7 @@ function dev(ctx: Ctx, by: string, op: DevOp): string | null {
     const pool = new Set(poolFor(op.classId).map((e) => e.id));
     const abilities = withClassAbilities(weapon.abilities, op.abilities.filter((a) => pool.has(a)));
     const item = weaponItem(weapon.id);
-    Object.assign(u, { kind: op.classId, level, stats: sheet.stats, maxHp: sheet.maxHp, hp: sheet.maxHp, cooldowns: {}, devKit: true });
+    Object.assign(u, { kind: op.classId, level, stats: sheet.stats, maxHp: sheet.maxHp, hpDrained: undefined, hp: sheet.maxHp, cooldowns: {}, devKit: true });
     // Out of any form it was in: the kit's abilities are its own now.
     u.conditions = u.conditions.filter((c) => !isForm(c.kind));
     delete u.formerAbilities;
@@ -1445,7 +1445,7 @@ function dev(ctx: Ctx, by: string, op: DevOp): string | null {
       if (u.side !== "hero" || u.summon) continue;
       const sheet = standInHero(u.kind, u.id, level);
       if (!sheet) continue;
-      Object.assign(u, { level, stats: sheet.stats, maxHp: sheet.maxHp, devKit: true });
+      Object.assign(u, { level, stats: sheet.stats, maxHp: sheet.maxHp, hpDrained: undefined, devKit: true });
       delete u.sheet;
       if (!u.down) u.hp = sheet.maxHp;
     }
@@ -1597,7 +1597,7 @@ function act(ctx: Ctx, action: ZoneAction): string | null {
         if (action.midFight) Object.assign(here, { passives: hero.passives, abilities: heroAbilities(hero) });
         return null;
       }
-      Object.assign(here, { name: hero.name, kind: hero.classId, level: hero.level, stats: hero.stats, outfit: hero.outfit, lantern: hero.lantern, traits: hero.traits, extras: hero.extras, passives: hero.passives, sheet: hero.sheet, maxHp: hero.maxHp });
+      Object.assign(here, { name: hero.name, kind: hero.classId, level: hero.level, stats: hero.stats, outfit: hero.outfit, lantern: hero.lantern, traits: hero.traits, extras: hero.extras, passives: hero.passives, sheet: hero.sheet, maxHp: hero.maxHp, hpDrained: undefined });
       here.abilities = heroAbilities(hero);
       here.hp = Math.min(here.hp, here.maxHp);
       return null;
@@ -1977,6 +1977,8 @@ export function stepZone(prev: ZoneState, action: ZoneAction): ZoneStep {
   // A band beaten that carried a key: it goes on the ring.
   dropKeys(ctx);
   syncAuras(state);
+  // Max HP back in line with any Vitality drained, whichever way the drain came off (a Cleanse, a fall, the fight's end).
+  for (const u of state.units) syncDrainedHp(u);
   sweep(state);
   park(state);
   keepStroll(state, action, ctx.events, was);

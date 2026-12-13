@@ -11,7 +11,7 @@
 
 import type { GearTrait } from "../gear/traits";
 import { PASSIVE_TUNING } from "../gear/passives";
-import { DEEP_CUTS_PCT, FESTERING_HEAL_PCT, VENOM_PCT, FROZEN_MORE_PCT, GUARDED_CUT_PCT, SUNDERED_DEFENCE, type Element, type StackingEffect, type SpentEffect } from "../content";
+import { DEEP_CUTS_PCT, FESTERING_HEAL_PCT, VENOM_PCT, VISAGE_PCT, FROZEN_MORE_PCT, GUARDED_CUT_PCT, SUNDERED_DEFENCE, type Element, type StackingEffect, type SpentEffect } from "../content";
 import { CORAL_ARMOR } from "./kit";
 import type { Condition, Unit, UnitCondition } from "./types";
 
@@ -96,6 +96,19 @@ export interface ConditionRule {
   stacksFree?: true;
   /** At the start of each of its bearer's turns, takes this share, in percent, of their most HP for each stack (engine.ts pctTickOf: Venom). */
   ticksPct?: number;
+  /**
+   * Held in parts (UnitCondition `parts`): each time it is left (by an ability's `turns` effect) is a part of its own, with
+   * its own count of turns, its number (the Inflict's `amount`, 1 when not said) and who left it (engine.ts addPart). Its
+   * `amount` is theirs added together. A Specter's drains and Terrifying Visage.
+   */
+  inParts?: true;
+  /** The number an enemy's ability leaves it with (the Inflict's `amount`) grows with the enemy's tier, as its damage does (enemystats.ts grownLeft). */
+  growsWithTier?: true;
+  /**
+   * Held in parts (`inParts`): a part counts for what it does (its `ticksPct`) only while whoever left it stands in the fight
+   * and can see its bearer (engine.ts partsSeen). Terrifying Visage.
+   */
+  whileSeen?: true;
   /** Its bearer gets this much less, in percent, from every heal. */
   healsLessPct?: number;
   /** Leaves its bearer's Defence this many points more or less (a number each of what is on it: Coral Armor's may be bigger). */
@@ -179,6 +192,11 @@ const rules = {
   deep_cuts: { untimed: true, debuff: true, cutsDeeperPct: DEEP_CUTS_PCT, piles: true },
   festering: { debuff: true, healsLessPct: FESTERING_HEAL_PCT },
   venom: { debuff: true, stacksFree: true, ticksPct: VENOM_PCT },
+  // A Specter's: each stack its own, for its own turns.
+  // What they take off a stat is rules.ts CONDITION_DRAINS.
+  vit_drain: { debuff: true, inParts: true, growsWithTier: true },
+  str_drain: { debuff: true, inParts: true, growsWithTier: true },
+  terrifying_visage: { debuff: true, inParts: true, ticksPct: VISAGE_PCT, whileSeen: true },
   memento_mori: { debuff: true, onHurt: { gives: "fumbling", upTo: 1 } },
   north_star: { strikeLeaves: "burning" },
   coral_armor: { defence: { name: "Coral Armor", n: (c) => c.carried?.defence ?? CORAL_ARMOR.defence } },

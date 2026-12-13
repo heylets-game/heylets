@@ -288,6 +288,8 @@ export const CREATURE_ANCHORS: Readonly<Record<string, AnchorSpec>> = {
   skeleton_archer: DEFAULT_ANCHORS,
   // A giant of bones: the person's shape, as broad as an ogre.
   grave_hulk: anchorsOf("upright", { scale: [1.4, 1, 1.2] }),
+  // A spirit the height of a tall man, gaunt, hanging a little off the ground: the person's shape.
+  specter: DEFAULT_ANCHORS,
   drowned_cutlass: DEFAULT_ANCHORS,
   drowned_gunner: DEFAULT_ANCHORS,
 };

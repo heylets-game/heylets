@@ -5395,6 +5395,236 @@ function desiccation(stage: MoveStage, { figure, hitAt, crit, onImpact, echo, al
   }, peak + life * 0.8);
 }
 
+// ---------- a Specter's ----------
+
+/**
+ * What a Specter's moves are made of: the sallow corpse-candle light in it and its pale core, the ash-violet smoke of it and the
+ * dark deep in it, the sea-green of the life a Vitality Drain draws out, the rust of the strength a Strength Drain does, and
+ * the pale lilac of the face it shows (content.ts EFFECT_INFO's colours for the last three).
+ */
+const SPECTRAL = { candle: "#ffe27a", soul: "#fff3c4", smoke: "#6c6585", deep: "#2b2638", life: "#8fd1b8", strength: "#d1a98f", rust: "#8a4b2f", visage: "#b9a6e0" };
+/**
+ * A Specter's moves: how long the life drawn out by Ghastly Touch streams back to it; how big the Enfeebling Curse's sigil
+ * is between its hands and how long the curse takes to fly; and how far Terrifying Visage's face rushes down its cone (as
+ * long as the ability's), how wide the cone opens, and how long the face takes to go the whole way.
+ */
+export const SPECTER_MOVES = {
+  touch: { draw: 0.55 },
+  curse: { sigil: 0.45, fly: 0.42, turns: 2.5 },
+  visage: { reach: HEX * ((coneRows(ENEMY_ABILITIES.terrifying_visage) ?? 5) - 0.05), spread: Math.PI / 3, rush: 0.55 },
+};
+
+/**
+ * A Specter's Ghastly Touch: drawn up, then surging in with one clawed hand thrust out long to the target's heart (figures/specter.ts,
+ * a grasp). Where it lands: a dark burst of its smoke, four black claw rents torn down across them, and their life drawn out of them,
+ * a stream of sea-green motes running back along the arm into the candle-light in the Specter's chest, which flares as it drinks.
+ */
+function ghastlyTouch(stage: MoveStage, { figure, hitAt, dir, crit, onImpact }: MoveCtx) {
+  const { draw } = SPECTER_MOVES.touch;
+  const wait = figure.strike("grasp");
+  if (wait <= 0) stage.lunge();
+  const lands = Math.max(0, wait);
+  const flip = dir < 0;
+  const life = crit ? CRIT_GLINT : SPECTRAL.life;
+  // Its smoke trailing off it as it surges in.
+  for (let t = 0; t < lands; t += 0.04) {
+    stage.later(() => {
+      const from = upFigure(figure, 0.25 + Math.random() * 0.2);
+      stage.spawnFx("dust", Math.random() < 0.5 ? SPECTRAL.smoke : SPECTRAL.deep, flip, { from, to: offset(from, -dir * (0.4 + Math.random() * 0.3), -0.2, 0), life: 0.4, size: [0.5, 0.8], spin: 0, fade: true });
+    }, t);
+  }
+  stage.later(() => {
+    stage.spawnFx("dust", SPECTRAL.deep, false, { from: hitAt, to: offset(hitAt, 0, 0.15, 0), life: 0.35, size: [0.9, 1.9], spin: 0.3, fade: true });
+    stage.later(() => stage.spawnFx("burst", crit ? CRIT_GLINT : SPECTRAL.candle, true, { from: hitAt, to: hitAt, life: 0.2, size: [0.5, 1.4], spin: -0.4, fade: true }), 0.04);
+    // Four claw rents torn down across them, black with a candle-yellow edge, one after another.
+    [-1.5, -0.5, 0.5, 1.5].forEach((i, n) =>
+      stage.later(() => {
+        const top = offset(hitAt, i * 0.12 * dir, 0.38 - Math.abs(i) * 0.04, 0.03);
+        const end = offset(top, i * 0.06 * dir - 0.12 * dir, -0.65, 0);
+        stage.spawnFx("streak", SPECTRAL.deep, flip, { from: top, to: end, life: 0.4, size: [0.3, 1.3], turn: Math.PI / 2 + 0.25 * dir, spin: 0, fade: true });
+        stage.spawnFx("streak", crit ? CRIT_GLINT : SPECTRAL.candle, flip, { from: offset(top, 0.03, 0, 0.01), to: offset(end, 0.03, 0, 0.01), life: 0.22, size: [0.12, 1.1], turn: Math.PI / 2 + 0.25 * dir, spin: 0, fade: true });
+      }, n * 0.035),
+    );
+    // Their life drawn out: a stream of sea-green motes running from them back into its chest, the candle in it flaring as it drinks.
+    for (let t = 0; t < draw; t += 0.03) {
+      stage.later(() => {
+        const from = offset(hitAt, (Math.random() - 0.5) * 0.35, (Math.random() - 0.4) * 0.4, 0);
+        const chest = upFigure(figure, 0.55);
+        stage.spawnFx(Math.random() < 0.7 ? "mote" : "spark", Math.random() < 0.65 ? life : SPECTRAL.soul, from.x > chest.x, { from, to: chest, life: 0.32, size: [0.3, 0.13], spin: 0, fade: false, arc: 0.15 + Math.random() * 0.2 });
+      }, 0.05 + t);
+      stage.later(() => figure.setGlow(1 + Math.sin((t / draw) * Math.PI) * 1.6), 0.05 + t);
+    }
+    stage.later(() => {
+      figure.setGlow(1);
+      const chest = upFigure(figure, 0.55);
+      stage.spawnFx("burst", life, false, { from: chest, to: chest, life: 0.22, size: [0.4, 1.1], spin: 0.4, fade: true });
+    }, draw + 0.4);
+    stage.jolt();
+    stage.later(() => stage.jolt(), 0.12);
+    onImpact();
+  }, lands);
+}
+
+/**
+ * A Specter's Enfeebling Curse: it rises with its clawed hands drawn up before its face and mutters over them (figures/specter.ts,
+ * a hurl), a turning sigil of candle-light sparks gathering between its claws; then it thrusts them out and the curse flies at the
+ * target, a writhing bolt of dark smoke, a pale candle core in it and two strands of rust twisting round it. Where it lands
+ * it clings: dark tendrils wind up round the target and their strength runs down off them, rust streaks falling off their
+ * shoulders, dust sinking, and a sigil ring of rust spreads on the ground at their feet.
+ */
+function enfeeblingCurse(stage: MoveStage, { figure, hitAt, dir, crit, onImpact }: MoveCtx) {
+  const { sigil, fly, turns } = SPECTER_MOVES.curse;
+  const wait = Math.max(0.3, figure.strike("hurl") || figure.cast());
+  const flip = dir < 0;
+  const core = crit ? CRIT_GLINT : SPECTRAL.soul;
+  const rust = crit ? CRIT_GLINT : SPECTRAL.strength;
+  // Between its claws, before its face: a turning ring of candle-light sparks, thickening as it mutters.
+  const hands = () => upFigure(figure, 0.72).addScaledVector(aheadOf(figure, hitAt).ahead, 0.45);
+  for (let t = 0; t < wait; t += 0.03) {
+    stage.later(() => {
+      const at = hands();
+      const a = (t / wait) * Math.PI * 4 + Math.random() * 0.3;
+      const r = sigil * (0.6 + (t / wait) * 0.4);
+      const on = offset(at, Math.cos(a) * r, Math.sin(a) * r, 0);
+      stage.spawnFx("spark", Math.random() < 0.6 ? SPECTRAL.candle : rust, Math.cos(a) < 0, { from: on, to: offset(on, -Math.sin(a) * 0.12, Math.cos(a) * 0.12, 0), life: 0.22, size: [0.28, 0.12], spin: 2, fade: true });
+      if (Math.random() < 0.4) stage.spawnFx("mote", SPECTRAL.deep, false, { from: offset(at, (Math.random() - 0.5) * 0.8, (Math.random() - 0.5) * 0.8, 0), to: at, life: 0.25, size: [0.3, 0.12], spin: 0, fade: true });
+    }, t);
+  }
+  // The curse in flight: a writhing smoke bolt, its candle core, two rust strands twisting round it.
+  stage.later(() => {
+    const from = hands();
+    const run = hitAt.clone().sub(from);
+    const side = new THREE.Vector3(-run.z, 0, run.x).normalize();
+    stage.spawnFx("burst", SPECTRAL.candle, false, { from, to: from, life: 0.18, size: [0.4, 1.2], spin: 0.5, fade: true });
+    for (let t = 0; t < fly; t += 0.018) {
+      stage.later(() => {
+        const k = t / fly;
+        const at = from.clone().lerp(hitAt, k);
+        at.y += Math.sin(k * Math.PI) * 0.35;
+        stage.spawnFx("dust", Math.random() < 0.6 ? SPECTRAL.deep : SPECTRAL.smoke, flip, { from: at, to: offset(at, (Math.random() - 0.5) * 0.2, 0.1, (Math.random() - 0.5) * 0.2), life: 0.3, size: [0.45, 0.75], spin: 0.5, fade: true });
+        stage.spawnFx("mote", core, flip, { from: at, to: at, life: 0.12, size: [0.3, 0.16], spin: 0, fade: true });
+        for (const s of [-1, 1]) {
+          const twist = s * Math.sin(k * Math.PI * 2 * turns) * 0.28;
+          const twistUp = s * Math.cos(k * Math.PI * 2 * turns) * 0.28;
+          const strand = at.clone().addScaledVector(side, twist).setY(at.y + twistUp);
+          stage.spawnFx("mote", rust, flip, { from: strand, to: strand, life: 0.22, size: [0.2, 0.1], spin: 0, fade: true });
+        }
+      }, t);
+    }
+  }, wait);
+  // It clings: tendrils winding up round them, their strength running down off them, a rust sigil at their feet.
+  stage.later(() => {
+    const feet = figure.root.getWorldPosition(new THREE.Vector3());
+    const floor = hitAt.clone().setY(feet.y + 0.06);
+    stage.spawnFx("burst", SPECTRAL.deep, false, { from: hitAt, to: hitAt, life: 0.3, size: [0.8, 2], spin: 0.5, fade: true });
+    stage.later(() => stage.spawnFx("burst", rust, true, { from: hitAt, to: hitAt, life: 0.22, size: [0.5, 1.4], spin: -0.5, fade: true }), 0.05);
+    stage.wave({ at: floor, radius: HEX * 0.7, life: 0.55, color: rust, width: 0.1 });
+    stage.later(() => stage.wave({ at: floor, radius: HEX * 0.5, life: 0.5, color: SPECTRAL.rust, width: 0.16 }), 0.1);
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2;
+      const base = offset(floor, Math.cos(a) * 0.35, 0.1, Math.sin(a) * 0.25);
+      wisp(stage, base, offset(hitAt, Math.cos(a + 1.2) * 0.2, 0.35, Math.sin(a + 1.2) * 0.15), (i % 2 ? 1 : -1) * 0.3, SPECTRAL.deep, 0.5, [0.4, 0.18]);
+    }
+    for (let i = 0; i < 8; i++) {
+      stage.later(() => {
+        const top = offset(hitAt, (Math.random() - 0.5) * 0.6, 0.3 + Math.random() * 0.2, 0.02);
+        stage.spawnFx(i % 2 ? "streak" : "drop", i % 3 ? rust : SPECTRAL.rust, Math.random() < 0.5, { from: top, to: offset(top, 0, -0.9 - Math.random() * 0.3, 0), life: 0.45, size: [0.2, 0.8], turn: Math.PI / 2, spin: 0, fade: true });
+        stage.spawnFx("dust", SPECTRAL.rust, Math.random() < 0.5, { from: offset(top, 0, -0.4, 0), to: offset(floor, (Math.random() - 0.5) * 0.6, 0.05, 0), life: 0.6, size: [0.35, 0.7], spin: 0, fade: true });
+      }, 0.08 + i * 0.04);
+    }
+    stage.jolt();
+    onImpact();
+  }, wait + fly);
+}
+
+/**
+ * A Specter's Terrifying Visage: it shrinks back, its eyes flaring as the dark is drawn in round its head, then thrusts its face
+ * at them, the skull swelling and the jaw dropping wide (figures/specter.ts VISAGE_ACT). A great pale face rushes out down the
+ * whole cone from its own: two candle-yellow eyes and a dark gaping mouth in a lilac glare, growing as it comes; shrieking
+ * apparitions stream out round it, curling, dark smoke pouring through the cone and rings of lilac rolling over the ground.
+ * Everyone in it is struck together as the face reaches the far row: a lilac flare at each head, and a pair of candle-yellow
+ * eyes left hanging over them, watching, as they fade.
+ */
+function terrifyingVisage(stage: MoveStage, { figure, hitAt, head, heads, crit, onImpact, alone }: MoveCtx) {
+  const { reach, spread, rush } = SPECTER_MOVES.visage;
+  const peak = Math.max(0.3, figure.strike("wail") || figure.cast());
+  const { feet, ahead } = aheadOf(figure, hitAt);
+  const ground = feet.clone().setY(feet.y + 0.07);
+  const across = new THREE.Vector3(-ahead.z, 0, ahead.x);
+  const glare = crit ? CRIT_GLINT : SPECTRAL.visage;
+  const eyes = crit ? CRIT_GLINT : SPECTRAL.candle;
+  const inCone = (d: number, side: number, up: number) => ground.clone().addScaledVector(ahead, d).addScaledVector(across, Math.tan(spread / 2) * d * side).setY(ground.y + up);
+  const face = () => upFigure(figure, 0.85).addScaledVector(ahead, 0.3);
+  // The dark drawn in round its head, its eyes flaring as it draws back.
+  for (let t = 0; t < peak; t += 0.035) {
+    stage.later(() => {
+      const at = face();
+      const a = Math.random() * Math.PI * 2;
+      const from = offset(at, Math.cos(a) * 1.3, Math.sin(a) * 0.9, (Math.random() - 0.5) * 0.6);
+      stage.spawnFx("mote", Math.random() < 0.7 ? SPECTRAL.deep : SPECTRAL.smoke, Math.cos(a) < 0, { from, to: at, life: 0.28, size: [0.4, 0.15], spin: 0, fade: true });
+      figure.setGlow(1 + (t / peak) * 2.2);
+    }, t);
+  }
+  stage.later(() => figure.setGlow(1), peak + rush + 0.4);
+  stage.later(() => {
+    const from = face();
+    stage.spawnFx("burst", glare, false, { from, to: from, life: 0.3, size: [1, 2.8], spin: 0.4, fade: true });
+    // The face rushing down the cone, growing as it comes: a lilac glare, two candle eyes, a dark gaping mouth.
+    for (let t = 0; t < rush; t += 0.03) {
+      stage.later(() => {
+        const k = t / rush;
+        const at = from.clone().lerp(inCone(reach * 0.95, 0, 0.9), k);
+        const big = 0.6 + k * 1.6;
+        stage.spawnFx("mote", glare, false, { from: at, to: at.clone().addScaledVector(ahead, 0.2), life: 0.12, size: [big * 1.2, big * 1.3], spin: 0, fade: true });
+        for (const s of [-1, 1]) {
+          const eye = at.clone().addScaledVector(across, s * big * 0.28).setY(at.y + big * 0.18);
+          stage.spawnFx("spark", eyes, s < 0, { from: eye, to: eye, life: 0.1, size: [big * 0.35, big * 0.2], spin: 0, fade: true });
+        }
+        const mouth = at.clone().setY(at.y - big * 0.3);
+        stage.spawnFx("mote", SPECTRAL.deep, false, { from: mouth, to: mouth, life: 0.1, size: [big * 0.35, big * 0.6], spin: 0, fade: true });
+      }, t);
+    }
+    // Shrieking apparitions streaming out round it, curling; dark smoke pouring through the cone.
+    for (let i = 0; i < 9; i++) {
+      stage.later(() => {
+        const side = (Math.random() * 2 - 1) * 0.85;
+        const to = inCone(reach * (0.7 + Math.random() * 0.3), side, 0.5 + Math.random() * 0.9);
+        wisp(stage, from.clone(), to, (i % 2 ? 1 : -1) * (0.15 + Math.random() * 0.2), i % 3 ? glare : SPECTRAL.soul, rush + 0.2, [0.7, 0.35]);
+      }, Math.random() * 0.15);
+    }
+    for (let t = 0; t < rush; t += 0.025) {
+      stage.later(() => {
+        const side = (Math.random() * 2 - 1) * 0.9;
+        const to = inCone(reach * (0.5 + Math.random() * 0.5), side, 0.15 + Math.random() * 0.5);
+        stage.spawnFx("dust", Math.random() < 0.6 ? SPECTRAL.deep : SPECTRAL.smoke, to.x < from.x, { from: offset(from, 0, -0.3, 0), to, life: 0.55, size: [0.5, 1.3], spin: 0, fade: true });
+      }, t);
+    }
+    // Rings of lilac rolling out over the ground down the cone.
+    for (let n = 0; n < 4; n++) {
+      const at = ground.clone().addScaledVector(ahead, (reach * (n + 1)) / 4.5);
+      stage.later(() => stage.wave({ at, radius: HEX * (0.45 + n * 0.22), life: 0.45, color: n % 2 ? SPECTRAL.smoke : glare, width: 0.1 }), (rush * n) / 4);
+    }
+    stage.shake?.(0.04, rush + 0.2);
+  }, peak);
+  // Everyone in it struck together as the face reaches the far row: a lilac flare, and a pair of candle eyes left watching over them.
+  stage.later(() => {
+    for (const h of heads ?? (!alone && head ? [head] : [])) {
+      stage.spawnFx("burst", glare, false, { from: h, to: h, life: 0.25, size: [0.5, 1.5], spin: 0.5, fade: true });
+      const over = offset(h, 0, 0.45, 0);
+      for (const s of [-1, 1]) {
+        const eye = over.clone().addScaledVector(across, s * 0.16);
+        stage.spawnFx("spark", eyes, s < 0, { from: eye, to: offset(eye, 0, 0.08, 0), life: 0.9, size: [0.22, 0.12], spin: 0, fade: true });
+      }
+      for (let i = 0; i < 4; i++) {
+        const a = (i / 4) * Math.PI * 2;
+        stage.spawnFx("mote", SPECTRAL.deep, Math.cos(a) < 0, { from: offset(h, Math.cos(a) * 0.5, 0, Math.sin(a) * 0.3), to: h, life: 0.35, size: [0.35, 0.14], spin: 0, fade: true });
+      }
+    }
+    stage.jolt(2);
+    onImpact();
+  }, peak + rush * 0.85);
+}
+
 /** What a Shambler is made of, as its moves draw it: dark wood, torn earth, moss, leaves, the pale green light in it, and thorns. */
 export const SHAMBLER = { bark: "#4d3822", earth: "#5a4632", moss: "#4f6f2c", leaf: "#7fae45", sap: "#c9ffb0", thorn: "#d6c98f" };
 
@@ -5615,6 +5845,9 @@ export const SIGNATURE_MOVES: Record<string, SignatureMove> = {
   bone_arrow: { who: "skeleton_archer", blurb: "Draws and looses a bone arrow in a faint halo of pale green grave-light that flies at the target in a low arc, green motes falling off it; where it lands bone splinters burst off it and a curl of green wisps rises off the target and is gone.", play: boneShot },
   grave_slam: { who: "grave_hulk", blurb: "Heaves both fists up overhead and drives them down on the target: grave-dirt and chips of bone thrown up, cracks running out a little way, a dull ring of dust and a pale green flicker of grave-light, and the view shaken.", play: graveSlam },
   grave_roar: { who: "grave_hulk", blurb: "Rears back with its arms flung wide, grave-light flaring in its chest and sockets, and roars: a ring of bone-dust and green shock bursts out over the hexes all round it while the blast drives on down the line it faces in rolling rings, streaks and dust. Everyone it catches is struck together, rings of pale green round their heads and flecks of bone shaken off them.", play: graveRoar },
+  ghastly_touch: { who: "specter", blurb: "Draws up, then surges in with one clawed hand thrust out long to the target's heart: a dark burst of smoke, four black claw rents torn down across them, and their life drawn out in a stream of sea-green motes running back into the candle-light in its chest, which flares as it drinks.", play: ghastlyTouch },
+  enfeebling_curse: { who: "specter", blurb: "Rises with its claws drawn up before its face, muttering, a turning sigil of candle-light sparks gathering between them; then it thrusts them out and a writhing bolt of dark smoke flies at the target, a pale core in it and two strands of rust twisting round it. It clings where it lands: dark tendrils wind up round them, their strength runs down off them in rust, and a rust sigil spreads at their feet.", play: enfeeblingCurse },
+  terrifying_visage: { who: "specter", blurb: "Shrinks back, its eyes flaring as the dark is drawn in round its head, then thrusts its face at them, the skull swelling and the jaw dropping wide: a great pale face rushes down the whole cone, candle eyes and a gaping mouth in a lilac glare, shrieking apparitions and dark smoke streaming round it and lilac rings rolling over the ground. Everyone in it is struck together, a pair of candle-yellow eyes left watching over each of them.", play: terrifyingVisage },
   desiccation: { who: "grave_hulk", blurb: "Spreads its arms and draws: the water all round is pulled up off the ground in steam and drops and streams into its chest, the grave-light burning brighter as it drinks. Then a dry wave goes out two hexes all round, hot dust thrown up and the ground cracking dry as it passes; everyone in it is struck together, dust round them and the wet drawn off them in steam.", play: desiccation },
   piercing_arrow: { who: "skeleton_archer", blurb: "Draws and looses a bone arrow wreathed in pale green grave-light that flies flat and fast down the whole line, green streaks and motes trailing it. Everyone along it is struck together as it passes the middle, a pale flare at each and green motes sinking off them as their strength drains away; it buries itself in the ground at the far end in a puff of dust and a dim ring, and stands there a moment before it fades.", play: piercingArrow },
   star_lance: { who: "orbweaver", blurb: "Rears as a long lance of white-violet light forms over its fangs, then fires it straight down the whole line, streaking through all six hexes with a trail of speed-lines and a ribbon of light laid along the ground. Everyone along it is struck together as it passes the middle, a flare at each head and slow, heavy motes dragging at their feet; it spends itself at the far end in a burst of light and a ring.", play: starLance },
