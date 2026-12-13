@@ -48,7 +48,7 @@ export const FACTIONS = {
   fen: { front: ["spider", "slime"], shot: ["witch", "hag"], heavy: ["troll", "shambler"] },
   ash: { front: ["ember_hound"], shot: ["cultist", "acolyte"], heavy: ["ogre", "brute"] },
   giants: { front: ["bandit", "cutthroat"], shot: ["archer", "gunner"], heavy: ["ogre", "troll"] },
-  deep: { front: ["spider", "slime"], shot: ["shade"], heavy: ["troll", "bear"] },
+  deep: { front: ["spider", "slime"], shot: ["spitting_spider"], heavy: ["troll", "orbweaver"] },
 } satisfies Record<string, Faction>;
 
 export type FactionId = keyof typeof FACTIONS;
