@@ -13,7 +13,9 @@ import { enemyTraits } from "./enemytraits";
 import { leavesOn } from "./zone/abilityscale";
 import { ENEMY_ABILITIES, type EnemyAbilityDef } from "./zone/enemyabilities";
 import { effectOf } from "./zone/spec";
-import { UNTIMED } from "./zone/conditions";
+import { UNTIMED, ruleOf } from "./zone/conditions";
+import { CONDITION_DRAINS } from "./zone/rules";
+import { STAT_LABEL } from "./progression";
 import type { Spread } from "./zone/geometry";
 import { CONDITION_INFO } from "./zone/conditiontext";
 import { abilityStrikes, enemyDefence, enemyHp, enemySave, retortDamage, unitTier, type EnemyStrike } from "./zone/enemystats";
@@ -90,6 +92,12 @@ function inflictText(inflict: Inflict): string {
   const name = EFFECT_INFO[inflict.effect].name;
   // Venom is told by what it takes: a share of the bearer's most HP a stack (content.ts VENOM_PCT).
   if (inflict.effect === "venom") return `a stack of ${name} (${VENOM_PCT}% of its most HP a turn, ${plural("turns" in inflict ? inflict.turns : VENOM_TURNS, "turn")})`;
+  // A drain is told by what it takes off (zone/rules.ts CONDITION_DRAINS), the number as the ability is at the tier asked for.
+  const drains = CONDITION_DRAINS[inflict.effect];
+  if (drains && "turns" in inflict) return `a stack of ${name} (${inflict.amount ?? 1} ${STAT_LABEL[drains]}${drains === "vit" ? " and the max HP it gives" : ""}, ${plural(inflict.turns, "turn")}, each stack on its own)`;
+  // One that takes a share of HP only while its maker can see the bearer (zone/conditions.ts `whileSeen`: Terrifying Visage).
+  const rule = ruleOf(inflict.effect);
+  if (rule.whileSeen && rule.ticksPct && "turns" in inflict) return `a stack of ${name} (${rule.ticksPct}% of its most HP a turn while it can see them, ${plural(inflict.turns, "turn")})`;
   // One that lasts the fight (zone/engine.ts UNTIMED: Deep Cuts) is told by that, not by turns it does not count.
   if ("turns" in inflict && UNTIMED.has(inflict.effect)) return `a stack of ${name}, kept until the fight ends`;
   if ("turns" in inflict) return `${name} for ${plural(inflict.turns, "turn")}`;

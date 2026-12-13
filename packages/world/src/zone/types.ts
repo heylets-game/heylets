@@ -60,6 +60,8 @@ export interface ConditionPart {
   rounds: number;
   /** Given during the bearer's own turn: the end of that turn does not count against it. */
   fresh?: boolean;
+  /** Who gave it, for what reads that (ConditionRule `whileSeen`: Terrifying Visage). */
+  by?: string;
 }
 
 export interface UnitCondition {
@@ -125,6 +127,11 @@ export interface Unit {
   pos: HexPos;
   hp: number;
   maxHp: number;
+  /**
+   * The max HP a Vitality Drain has taken off `maxHp` just now (unitstate.ts syncDrainedHp), given back as it wears off.
+   * None: none taken. Whatever sets `maxHp` afresh clears it.
+   */
+  hpDrained?: number;
   /** With gear, for heroes. Enemies have none: their numbers are derived from their kind (kit.ts). */
   stats?: Stats;
   /**

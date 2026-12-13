@@ -33,7 +33,20 @@ export const VENOM_PCT = 5;
 /** The turns Venom lasts, the same as a stack of Bleeding does (STACK_TURNS): a new stack starts every stack's count over. */
 export const VENOM_TURNS = 3;
 
-export type EffectKind = "bleeding" | "burning" | "stunned" | "guarded" | "taunting" | "slowed" | "hasted" | "fumbling" | "exposed" | "prone" | "sundered" | "reeling" | "memento_mori" | "weakened" | "frozen" | "blinded" | "poisoned" | "festering" | "deep_cuts" | "venom" | "rattled";
+/**
+ * A Specter's drains (Vitality Drain, Strength Drain): how many turns each stack lasts, on its own count. What a stack takes
+ * off the stat is the ability's own number, grown with its maker's tier (zone/conditions.ts `growsWithTier`).
+ */
+export const DRAIN_TURNS = 3;
+
+/**
+ * Terrifying Visage: what each stack takes off its bearer at the start of each of its turns, as a percentage of its most HP,
+ * and only while whoever laid it stands and can see the bearer (zone/conditions.ts `whileSeen`); and the turns a stack lasts.
+ */
+export const VISAGE_PCT = 15;
+export const VISAGE_TURNS = 3;
+
+export type EffectKind = "bleeding" | "burning" | "stunned" | "guarded" | "taunting" | "slowed" | "hasted" | "fumbling" | "exposed" | "prone" | "sundered" | "reeling" | "memento_mori" | "weakened" | "frozen" | "blinded" | "poisoned" | "festering" | "deep_cuts" | "venom" | "rattled" | "vit_drain" | "str_drain" | "terrifying_visage";
 
 export const EFFECT_INFO: Record<EffectKind, { name: string; blurb: string; color: string }> = {
   bleeding: { name: "Bleeding", blurb: "Loses HP at the start of each turn.", color: "#f87171" },
@@ -56,6 +69,9 @@ export const EFFECT_INFO: Record<EffectKind, { name: string; blurb: string; colo
   festering: { name: "Festering", blurb: `A wound that will not close: it gets ${FESTERING_HEAL_PCT}% less healing, from every source.`, color: "#7a8f2a" },
   deep_cuts: { name: "Deep Cuts", blurb: `Opened up by claws: every blow from whoever cut it hurts more for each stack of this it bears (${DEEP_CUTS_PCT}% more damage per stack). It lasts as long as the fight does.`, color: "#c2403a" },
   rattled: { name: "Rattled", blurb: "Shaken to the bone: its next save, one for each stack, is made with disadvantage.", color: "#cfc6a8" },
+  vit_drain: { name: "Vitality Drain", blurb: `Its life drawn out of it: each stack takes Vitality off it, and the max HP that Vitality gives, for ${DRAIN_TURNS} turns. Stacks add up, each lasting on its own.`, color: "#8fd1b8" },
+  str_drain: { name: "Strength Drain", blurb: `Its strength drawn out of it: each stack takes Strength off it for ${DRAIN_TURNS} turns. Stacks add up, each lasting on its own.`, color: "#d1a98f" },
+  terrifying_visage: { name: "Terrifying Visage", blurb: `Haunted by a face it cannot forget: at the start of each of its turns, each stack takes ${VISAGE_PCT}% of its most HP, if whoever laid it can see it then. Each stack lasts ${VISAGE_TURNS} turns.`, color: "#b9a6e0" },
   venom: { name: "Venom", blurb: `A venom that eats at it: it loses ${VENOM_PCT}% of its most HP for each stack at the start of each of its turns. A new stack starts them all over, and they last ${VENOM_TURNS} turns.`, color: "#9be15d" },
 };
 
@@ -807,6 +823,13 @@ export const ENEMIES: Record<string, EnemyDef> = {
   grave_hulk: {
     kind: "grave_hulk", name: "Grave Hulk", hp: 52, defence: 11, move: 2, save: 2, init: -2, xp: 22,
     abilities: ["grave_slam", "grave_roar", "desiccation"],
+  },
+  // The dead's other heavy: a ghastly spirit, gaunt and half a skull, trailing off into smoke below the ribs. Its touch draws the
+  // life out of whoever is beside it, its curse their strength, and the face it shows down a cone haunts whoever fails to
+  // look away, hurting them each turn it can still see them.
+  specter: {
+    kind: "specter", name: "Specter", hp: 40, defence: 12, move: 3, save: 2, init: 1, xp: 22,
+    abilities: ["ghastly_touch", "enfeebling_curse", "terrifying_visage"],
   },
   // A skeleton with a bow: it shoots as an Archer does, and now and then looses an arrow clean through a line of heroes,
   // the strength draining out of whoever it passes through.

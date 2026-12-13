@@ -5,7 +5,7 @@
 
 import { posKey } from "@heylets/core";
 import { tileAt } from "../map";
-import { covers, elevOf, extraOf, gap, gapTo, inFight, meet, traitOf, span } from "./geometry";
+import { covers, elevOf, extraOf, gap, gapTo, inFight, meet, seesFor, traitOf, span } from "./geometry";
 import { ABILITIES, ENEMIES, type Element, WEAKENED_SAVES, isStacking, type StackingEffect } from "../content";
 import { ENEMY_ABILITIES } from "./enemyabilities";
 import { GEAR_TRAITS, TRAITS, type FirstRoll, type GearTrait } from "../gear/traits";
@@ -19,7 +19,8 @@ import { enemyDefence, enemyRegen, enemySave, unitTier } from "./enemystats";
 import { LOSES_TURN, OUTLASTS_FIGHT, SPURS, UNTIMED, blocksKind, kindsWith, ruleOf, momentMods, type EdgeSlot } from "./conditions";
 import { inDark } from "./light";
 import { damageSharesOf, hooksOf } from "./passivehooks";
-import { HERO_ROLLS, heroDefence } from "./rules";
+import { HERO_ROLLS, drainedOf, heroDefence } from "./rules";
+import { HP_PER_VIT } from "../progression";
 import { songDefence, songHit, windward } from "./song";
 import type { Budget, Condition, ConditionPart, DotStack, Roll, RollMod, Throwable, Unit, UnitCondition, ZoneState } from "./types";
 
@@ -48,6 +49,39 @@ export const holds = (unit: Pick<Unit, "passives"> | undefined, passive: GearPas
 
 export function removeCondition(unit: Unit, kind: Condition): void {
   unit.conditions = unit.conditions.filter((c) => c.kind !== kind);
+  syncDrainedHp(unit);
+}
+
+/**
+ * Bring a unit's max HP in line with the Vitality drained off it (rules.ts CONDITION_DRAINS): HP_PER_VIT less for every
+ * point, as it would have with that much less Vitality, and given back as the drain wears off. Its HP is cut to fit the
+ * lower max; given back, the max goes up but HP does not. Only a hero's own stats give HP: a unit with none (an enemy)
+ * or one called into the fight is left alone. Called wherever a drain is put on or comes off, and after every step.
+ */
+export function syncDrainedHp(unit: Unit): void {
+  const vit = unit.stats && !unit.summon ? Math.min(unit.stats.vit, drainedOf(unit.conditions, "vit")) : 0;
+  const want = Math.max(0, Math.min(unit.maxHp + (unit.hpDrained ?? 0) - 1, vit * HP_PER_VIT));
+  const was = unit.hpDrained ?? 0;
+  if (want === was) return;
+  unit.maxHp += was - want;
+  if (want > 0) unit.hpDrained = want;
+  else delete unit.hpDrained;
+  if (unit.hp > unit.maxHp) unit.hp = unit.maxHp;
+}
+
+/**
+ * How many of a condition's stacks count just now, for what it does a stack (its `ticksPct`): its `amount`, or one held in
+ * parts that counts only while seen (ConditionRule `whileSeen`: Terrifying Visage), the parts whose maker stands in the
+ * fight and can see its bearer.
+ */
+export function stacksNow(state: ZoneState, unit: Unit, c: UnitCondition): number {
+  if (!ruleOf(c.kind).whileSeen || !c.parts) return c.amount ?? 1;
+  let n = 0;
+  for (const p of c.parts) {
+    const by = p.by ? state.units.find((u) => u.id === p.by) : undefined;
+    if (by && !by.down && inFight(state, by.id) && seesFor(state, by.side, ...meet(by, unit))) n += p.amount;
+  }
+  return n;
 }
 
 /** Put these parts on a condition made of them, its `amount` and `rounds` told from them. */
@@ -117,12 +151,12 @@ export const burnOf = (unit: Unit): number => dotOf(unit, "burning");
 /**
  * What a condition that eats a share of its bearer's most HP (ConditionRule `ticksPct`: Venom) takes off it at the start
  * of its turn: that share for each stack, each rounded and at least 1, so the same share of whatever HP it has at any
- * tier. 0 without it.
+ * tier. 0 without it. `stacks`: how many count, if not all of them (stacksNow).
  */
-export function pctTickOf(unit: Unit, kind: Condition): number {
+export function pctTickOf(unit: Unit, kind: Condition, stacks?: number): number {
   const c = unit.conditions.find((x) => x.kind === kind);
   const pct = ruleOf(kind).ticksPct ?? 0;
-  return c && pct > 0 ? (c.amount ?? 1) * Math.max(1, Math.round((unit.maxHp * pct) / 100)) : 0;
+  return c && pct > 0 ? (stacks ?? c.amount ?? 1) * Math.max(1, Math.round((unit.maxHp * pct) / 100)) : 0;
 }
 
 /**
@@ -145,6 +179,7 @@ export function countDown(unit: Unit): void {
     else c.rounds -= 1;
   }
   unit.conditions = unit.conditions.filter((c) => c.rounds > 0);
+  syncDrainedHp(unit);
   // A form whose turns are up gives the unit its own abilities back.
   endForm(unit);
 }
@@ -356,6 +391,7 @@ export const SHIELD_KEEPS = UNTIMED_KEEPS;
 /** The fight is over for this unit (it ended, or they got away from it): every condition on it goes, bar OUTLASTS_FIGHT. */
 export function leaveFight(unit: Unit): void {
   unit.conditions = unit.conditions.filter((c) => OUTLASTS_FIGHT.has(c.kind));
+  syncDrainedHp(unit);
   endForm(unit);
 }
 
