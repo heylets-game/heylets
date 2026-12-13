@@ -1,28 +1,7 @@
-// A kept fight as D1 holds it (migration 0076, combat_fights) and as it is read back: shared by the Worker
+// A kept fight as D1 holds it (migration 0076, combat_fights) and how it is read back into a FightRow (@heylets/world): shared by the Worker
 // (server/metrics.ts) and the command line (scripts/metrics.ts), so it imports nothing a script cannot.
 
-import type { FightRecord } from "@heylets/world";
-
-/** One fight as it is read back. */
-export interface FightRow {
-  id: string;
-  recordedAt: number;
-  commit: string;
-  branch: string | null;
-  dirty: boolean;
-  build: string;
-  environment: string;
-  zone: string;
-  crewId: string | null;
-  outcome: string;
-  rounds: number;
-  level: number;
-  heroes: number;
-  enemies: number;
-  flags: string[];
-  version: number;
-  record: FightRecord;
-}
+import type { FightRecord, FightRow } from "@heylets/world";
 
 /** Its row in combat_fights. */
 export interface FightRowSql {
