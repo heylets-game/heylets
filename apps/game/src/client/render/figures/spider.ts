@@ -64,21 +64,23 @@ const SCUTTLE = { stride: 1.9, lift: 2.2 };
  * or a Spitting Spider (`spitting`): compact, its head-and-chest swollen up into a high dome (it spits from its fangs), a small
  * abdomen behind it, its legs short and banded, pale tan and spotted dark; or a Tarantula (`tarantula`): bigger and far heavier,
  * thick-legged and furred all over (tufts of bristle on its legs, its chest and its abdomen), a band at each knee and a patch on
- * its back in the `mark` colour.
+ * its back in the `mark` colour; or an Orbweaver (`orbweaver`): a mystic, its abdomen a great glossy round orb ringed and lined with
+ * glowing runes in the `glow` colour, slender long legs lit at the knee, and a body of deep violet-blue.
  */
-export function spider(top: THREE.Group, shell = "#24332b", dark = "#121a16", back = "#3f7d3c", mark = "#dbe6b4", glow = "#9dff5a", look: "hunter" | "brood" | "hatchling" | "huntsman" | "spitting" | "tarantula" = "hunter"): Rig {
+export function spider(top: THREE.Group, shell = "#24332b", dark = "#121a16", back = "#3f7d3c", mark = "#dbe6b4", glow = "#9dff5a", look: "hunter" | "brood" | "hatchling" | "huntsman" | "spitting" | "tarantula" | "orbweaver" = "hunter"): Rig {
   const brood = look === "brood";
   const huntsman = look === "huntsman";
   const spitting = look === "spitting";
   const hairy = look === "tarantula";
+  const orb = look === "orbweaver";
   /** Banded legs and a mottled back, which a huntsman and a spitting spider share. */
   const mottled = huntsman || spitting;
   /** How flat its body is drawn (1: a hunter's), how far out its legs are spread, and how much longer they are. */
-  const [flat, sprawl, lanky] = huntsman ? [0.62, 1.3, 1.18] : spitting ? [1, 0.9, 0.8] : [1, 1, 1];
+  const [flat, sprawl, lanky] = huntsman ? [0.62, 1.3, 1.18] : spitting ? [1, 0.9, 0.8] : orb ? [1, 1.12, 1.25] : [1, 1, 1];
   const parts: Part[] = [];
   // Modelled at a hound's size, and drawn `k` times that: each part's meshes are scaled, and its joints set as far apart.
-  const k = brood ? 1.08 : hairy ? 1.12 : 1;
-  const stout = brood ? 1.22 : hairy ? 1.4 : huntsman ? 0.8 : spitting ? 0.85 : 1;
+  const k = brood ? 1.08 : hairy || orb ? 1.12 : 1;
+  const stout = brood ? 1.22 : hairy ? 1.4 : huntsman ? 0.8 : spitting ? 0.85 : orb ? 0.72 : 1;
   const part = (parent: THREE.Object3D, x: number, y: number, z: number) => {
     const p = (parts[parts.length] = new Part(parent, x * k, y * k, z * k));
     p.skin.scale.setScalar(k);
@@ -131,11 +133,23 @@ export function spider(top: THREE.Group, shell = "#24332b", dark = "#121a16", ba
   belly.skin.scale.y *= flat;
   // Its abdomen is a small one, tucked in behind the swollen chest.
   if (spitting) belly.skin.scale.multiplyScalar(0.68);
-  const sac: Span[] = [[-8.1, 0.7, 0.65, 0.8], [-7.5, 1.8 * stout, 1.6 * stout, 1], [-6.3, 2.9 * stout, 2.6 * stout, 1.35], [-4.5, 3.5 * stout, 3.1 * stout, 1.5], [-2.5, 3.3 * stout, 2.9 * stout, 1.2], [-0.7, 2.3 * stout, 2 * stout, 0.6], [0.4, 0.9, 0.8, 0.1]];
+  // An orbweaver's is a round ball: each span's rings follow a circle, so it swells to a sphere (a little taller than it is wide) and closes at both ends.
+  const ORB = 4.3;
+  const ball: Span[] = [-4.1, -3.4, -2.4, -1.2, 0, 1.2, 2.4, 3.4, 4.1].map((d) => {
+    const r = Math.sqrt(ORB * ORB - d * d);
+    return [-4.7 + d, r * 0.95, r, 1.9] as Span;
+  });
+  const sac: Span[] = orb ? ball : [[-8.1, 0.7, 0.65, 0.8], [-7.5, 1.8 * stout, 1.6 * stout, 1], [-6.3, 2.9 * stout, 2.6 * stout, 1.35], [-4.5, 3.5 * stout, 3.1 * stout, 1.5], [-2.5, 3.3 * stout, 2.9 * stout, 1.2], [-0.7, 2.3 * stout, 2 * stout, 0.6], [0.4, 0.9, 0.8, 0.1]];
   lengthwise(belly, shell, sac, 10);
-  hide(belly, back, sac, 10, -7.3, -1, -1, 1, 0.12);
-  hide(belly, dark, sac, 10, -7, -1.2, Math.PI - 0.7, Math.PI + 0.7, 0.1);
-  for (const s of [-1, 1]) belly.ball(dark, 0.42, s * 0.35, 0.6, -8.15);
+  if (orb) {
+    // A glossy skin of the lighter back colour over the whole ball, its underside left dark.
+    hide(belly, back, sac, 10, -8.5, -0.9, -2.1, 2.1, 0.1);
+    hide(belly, dark, sac, 10, -8.3, -1.1, Math.PI - 0.9, Math.PI + 0.9, 0.1);
+  } else {
+    hide(belly, back, sac, 10, -7.3, -1, -1, 1, 0.12);
+    hide(belly, dark, sac, 10, -7, -1.2, Math.PI - 0.7, Math.PI + 0.7, 0.1);
+    for (const s of [-1, 1]) belly.ball(dark, 0.42, s * 0.35, 0.6, -8.15);
+  }
   /** A patch on the abdomen's back with its corners at (z, angle round): a marking. */
   const patch = (color: string, corners: [number, number][]) => {
     const z = corners.reduce((sum, c) => sum + c[0], 0) / corners.length;
@@ -163,7 +177,14 @@ export function spider(top: THREE.Group, shell = "#24332b", dark = "#121a16", ba
       }
     }
   };
-  if (hairy) {
+  if (orb) {
+    // Runes in light across the orb: a line of beads down the middle of its back, a ring of them round it, and short strokes either side.
+    for (let z = -2.2; z >= -7.4; z -= 0.65) belly.glowBall(glow, 0.2, ...onHide(sac, z, 0, 0.1));
+    for (let a = 0; a < Math.PI * 2; a += Math.PI / 6) if (Math.abs(a - Math.PI) > 0.2) belly.glowBall(glow, 0.17, ...onHide(sac, -4.7, a, 0.1));
+    for (const s of [-1, 1]) for (const [z, a] of [[-3.3, 0.55], [-3.7, 0.9], [-4.1, 1.25], [-5.4, 0.55], [-5.8, 0.9], [-6.2, 1.25]] as const) belly.glowBall(glow, 0.15, ...onHide(sac, z, s * a, 0.1));
+    // A pale crescent over the chest.
+    for (const s of [-1, 1]) chest.glowBall(mark, 0.2, s * 0.5, 1.6, 0.6);
+  } else if (hairy) {
     // Furred over the chest and the abdomen: rows of bristle standing up and out from the hide, thickest on the back.
     for (let z = -2.1; z <= 2.6; z += 0.95) for (const a of [-1.5, -0.8, 0, 0.8, 1.5]) strut(chest, fur, onHide(carapace, z, a, -0.25), onHide(carapace, z - 0.25, a, 0.55), 0.2, 0.03, 3);
     for (let z = -7.6; z <= -1; z += 0.9) for (const a of [-2.4, -1.6, -0.8, 0, 0.8, 1.6, 2.4]) strut(belly, fur, onHide(sac, z, a, -0.25), onHide(sac, z - 0.3, a, 0.8), 0.24, 0.03, 3);
@@ -214,7 +235,8 @@ export function spider(top: THREE.Group, shell = "#24332b", dark = "#121a16", ba
       // Banded: a dark ring part-way along the thigh, and another along the shin below.
       if (mottled) strut(upper, dark, [0, knee[0] * 0.55, knee[1] * 0.55], [0, knee[0] * 0.72, knee[1] * 0.72], 0.6 * stout, 0.56 * stout, 6);
       const lower = part(upper.joint, 0, knee[0], knee[1]);
-      lower.ball(hairy ? mark : dark, 0.66 * stout, 0, 0, 0, 1);
+      if (orb) lower.glowBall(glow, 0.8 * stout, 0, 0, 0);
+      else lower.ball(hairy ? mark : dark, 0.66 * stout, 0, 0, 0, 1);
       strut(lower, limb, [0, 0, 0], [0, bend[0], bend[1]], 0.5 * stout, 0.4 * stout, 6);
       if (mottled) strut(lower, dark, [0, bend[0] * 0.3, bend[1] * 0.3], [0, bend[0] * 0.55, bend[1] * 0.55], 0.52 * stout, 0.48 * stout, 6);
       if (hairy) {

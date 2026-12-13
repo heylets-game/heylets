@@ -89,6 +89,10 @@ const SPELL_COLOR: Record<string, string> = {
   Immolate: "#ff6a3c",
   "Frost Mote": "#bfeaff",
   "Icy Bomb": "#bfeaff",
+  // An Orbweaver's three spells: its own moves are played (signatureMoves.ts), so this is what sounds as they are cast.
+  "Arcane Bolt": "#a58bff",
+  "Venom Orb": "#9dff5a",
+  "Star Lance": "#cfc2ff",
 };
 const ARROW_ABILITIES = new Set(["Shot", "Volley"]);
 /** Thrown things: a rock lobbed in an arc, tumbling, that bursts into dust where it lands. */
@@ -109,7 +113,7 @@ const isBoss = (kind: string) => !!ENEMIES[kind]?.boss;
 const isBig = (kind: string) => kind === "brute" || kind === "dark_knight" || kind === "bear" || kind === "giant_wolverine" || kind === "snow_bear" || kind === "ogre" || kind === "troll";
 /** How tall an enemy is drawn. The Pack Leader is half as big again as the wolves it leads, and a Great Bear half again a Cave Bear. */
 /** How big an enemy of a kind is drawn (a figure's size, setSize). */
-export const enemySize = (kind: string) => (kind === "spiderling" ? 0.75 : kind === "giant_tarantula" ? 1.9 : kind === "sea_imp" ? 1.4 : kind === "pack_leader" ? 2.1 : kind === "great_bear" ? 2.4 : kind === "guardian" ? 3.4 : kind === "kraken" ? 3 : kind === "sea_monster" ? 2.2 : kind === "kraken_arm" ? 2.3 : isBoss(kind) ? 1.9 : isBig(kind) ? 1.6 : 1.4);
+export const enemySize = (kind: string) => (kind === "spiderling" ? 0.75 : kind === "giant_tarantula" || kind === "orbweaver" ? 1.9 : kind === "sea_imp" ? 1.4 : kind === "pack_leader" ? 2.1 : kind === "great_bear" ? 2.4 : kind === "guardian" ? 3.4 : kind === "kraken" ? 3 : kind === "sea_monster" ? 2.2 : kind === "kraken_arm" ? 2.3 : isBoss(kind) ? 1.9 : isBig(kind) ? 1.6 : 1.4);
 
 /** Seconds between one pickup told over a hero's head and the next. */
 const PICKUP_GAP = 0.55;

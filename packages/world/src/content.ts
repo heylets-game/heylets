@@ -744,6 +744,14 @@ export const ENEMIES: Record<string, EnemyDef> = {
     groundImmune: ["poison", "slime"],
     homeGround: ["web"],
   },
+  // The Giant Tarantula's line (a heavy's) on a mystical spider that is artillery: its Arcane Bolt, Venom Orb and Star Lance all
+  // reach 6 hexes, and it keeps its distance (kit.ts). As untroubled by poison and web as the rest of the nest.
+  orbweaver: {
+    kind: "orbweaver", name: "Orbweaver", hp: 46, defence: 10, move: 2, save: 2, init: -1, xp: 20,
+    abilities: ["arcane_bolt", "venom_orb", "star_lance"],
+    groundImmune: ["poison", "slime"],
+    homeGround: ["web"],
+  },
   // A cultist who fights with a knife, and bleeds itself to hurt all beside it (its Blood Rite: spec.ts `selfHarm`).
   fanatic: {
     kind: "fanatic", name: "Fanatic", hp: 20, defence: 11, move: 2, save: 0, init: 1, xp: 12,
