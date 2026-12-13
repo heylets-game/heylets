@@ -287,21 +287,21 @@ export function lowHat(head: Part, look: Look) {
       // Down past the chin of a long face or a pointed one.
       const low = Math.min(0, headRings()[0][0] - 0.35);
       // Its front out over the nose, and deep enough behind to close over the hair at the nape.
-      const helm = fitted([[0.1 + low, 3.1, 3.2, 0.3], [1.4, 3.88, 3.8, 0.35], [3.2, 3.98, 3.87, 0.2], [5.4, 3.8, 3.55, -0.1], [6.7, 3.05, 2.85, -0.1], [7.5, 1.75, 1.6, -0.1], [7.85, 0.4, 0.4, -0.1]]);
+      const helm = fitted([[0.1 + low, 2.9, 2.95, 0.3], [1.4, 3.5, 3.35, 0.3], [3.2, 3.6, 3.4, 0.12], [5.4, 3.7, 3.45, -0.06], [6.7, 2.95, 2.75, -0.1], [7.4, 1.65, 1.55, -0.1], [7.7, 0.35, 0.35, -0.1]]);
       head.loft(c, helm, 10);
-      head.loft(tone(c, -0.1), fitted([[low, 3.2, 3.3, 0.3], [0.5 + low, 3.45, 3.5, 0.33]]), 10);
+      head.loft(tone(c, -0.1), fitted([[low, 3.0, 3.05, 0.3], [0.5 + low, 3.2, 3.2, 0.3]]), 10);
       for (const k of [-1, 0, 1]) {
         const f = facet(helm, 10, 3.3, k, 0.02);
         head.box(OUTLINE, 2.1, 0.5, 0.3, f.x, 3.3, f.z, [0, f.turn, 0]);
       }
       const f = facet(helm, 10, 2, 0, 0.02);
       for (const x of [-0.5, 0, 0.5]) head.box(OUTLINE, 0.22, 1.1, 0.3, x, 2, f.z);
-      head.shape(look.accent, sym([[0.42, 7.3, 2.1], [0.42, 8.8, 0.9], [0.42, 9.1, -0.8], [0.42, 8.2, -2.8], [0.42, 7.1, -2.6]]));
+      head.shape(look.accent, sym([[0.42, 7.2, 2.0], [0.42, 8.3, 0.9], [0.42, 8.5, -0.8], [0.42, 7.8, -2.6], [0.42, 6.9, -2.5]]));
       // A look with spikes has a row of them down the crest's sides and one at each cheek.
       if (look.spikes) {
         for (const s of [-1, 1]) {
-          for (const [y, z] of [[7.2, 1.4], [7.9, -0.2], [7.3, -1.9]] as const) spike(head, look.spikes, [s * 1.7, y, z], [s * 0.7, 1, 0], 1.5, 0.3);
-          spike(head, look.spikes, [s * 3.4, 2.4, 1.4], [s, 0.1, 0.5], 1.5, 0.3);
+          for (const [y, z] of [[6.6, 1.4], [7.1, -0.2], [6.7, -1.9]] as const) spike(head, look.spikes, [s * 1.5, y, z], [s * 0.7, 1, 0], 1.0, 0.25);
+          spike(head, look.spikes, [s * 3.1, 2.4, 1.2], [s, 0.1, 0.5], 1.0, 0.25);
         }
       }
       return;
