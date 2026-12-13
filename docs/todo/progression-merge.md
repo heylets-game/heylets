@@ -59,13 +59,17 @@ The owner has been checking everything in the browser as it was built (2026-12-1
   the checkout: delete `apps/game/.wrangler/state` and run `pnpm --filter @heylets/game db:migrate:local`.
 - After merge: try it on staging, check "Coming next" on its notice board, then the owner tags production.
 
-## Phase 5: refactors after the merge
+## Phase 5: refactors (done 2026-12-12/13, before the merge, at the owner's word)
 
-Each its own PR off `main`, after the release, with no change to how a fight plays. The golden recordings may be
-used locally as a before-and-after check for these, if the owner agrees (see [combat.md](combat.md)).
+All done on the branch, with both suites green after each, and no change to how a fight plays:
 
-- Split `client/render/figures.ts` (14.2k lines) by creature and by part.
-- Pull the fight-event handling and aiming out of `client/ZoneView.tsx` (4.7k lines) into their own modules.
-- Move `FightRow` out of `server/metricsRow` into `@heylets/world`, so the metrics page does not import from the server.
+- `client/render/figures.ts` split into `client/render/figures/` by creature and by part (output hashed identical).
+- Fight-event playback and aiming out of `client/ZoneView.tsx` into `client/zone/` (`playOut.tsx`, `aiming.ts`, …).
+- Conditions as a table (`zone/conditions.ts`) and passive hooks (`zone/passivehooks.ts`).
+- `zone/combat.ts`, `kit.ts` and `engine.ts` redrawn into `kit`, `conditiontext`, `enemystats`, `unitstate`,
+  `engine`, `aim`, `movement`, `combat` (one function-only cycle left, documented in their headers).
+- The gear rules into `gear/`, one job to a file; the dead re-roll branches removed.
+- `FightRow` in `@heylets/world` (`zone/metrics.ts`).
+- `zone/zone.test.ts` split by class and by system, the shared setup in `zone/testkit.ts`.
 
-The `zone/zone.test.ts` split is done (by class and by system, with the shared setup in `zone/testkit.ts`). Per the owner, that was the last Phase 5 refactor: all of them are done.
+Not done: the browser check of the fight screen after the ZoneView split (aiming, previews, the fight log).
