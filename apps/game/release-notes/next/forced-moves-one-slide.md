@@ -1,1 +1,0 @@
-- Fights: a shove or a pull is one smooth slide, with fire, poison and the rest hitting as the target passes over them

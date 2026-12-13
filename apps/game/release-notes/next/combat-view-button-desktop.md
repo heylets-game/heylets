@@ -1,1 +1,0 @@
-- Camera: the follow and combat view buttons are back at the right edge of a map on a computer, as well as the C and V keys

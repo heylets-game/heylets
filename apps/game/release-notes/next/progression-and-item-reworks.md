@@ -143,7 +143,8 @@ Summary: New faces have come ashore in every band, from Cutthroats and Dark Knig
 - Fights: Drowning takes 5% of max HP for each stack at the start of its turn, in place of a flat amount
 - Fights: walking through more fire no longer piles on Burning; it refreshes the burn, and a hotter fire makes it stronger
 - Fights: falls and knocks into walls hurt more with the stat that sent them, an enemy's tier, or the map's
-- Fights: a push or pull over several hexes slides them there in one go, leaving one stack of Fumbling
+- Fights: a push or pull over several hexes is one smooth slide, with fire, poison and the rest hitting as the target passes over them, and leaves one stack of Fumbling
+- Camera: the follow and combat view buttons show at the right edge of a map on a computer too, as well as the C and V keys
 - Fights: blows and spells wait for their target to finish moving before they land
 - Fights: one turn plays out in full before the next begins
 - Fights: walls, mines, storms and smoke are gone the moment a fight ends
@@ -178,21 +179,22 @@ Summary: New faces have come ashore in every band, from Cutthroats and Dark Knig
 - Enemies: Fanatics join the cult, cutting themselves to wound everyone beside them
 - Enemies: Dark Knights join the raiders and the cult, cutting all round them with a serrated shield and hauling heroes in on a hooked chain
 - Enemies: Cutthroats and Gunners join the raiders, and the giants' camps take them in with the bandits and archers
-- Enemies: Scarred Wolves join the packs, their bite leaving a wound that halves the healing you get for two turns
+- Enemies: Mangey Wolves join the packs and prowl the ashlands, their bite leaving a wound that halves the healing you get for two turns
 - Enemies: Giant Wolverines join the packs, with cuts that make every bite after them hurt more and a charge through a wide band
 - Enemies: Huntsman Spiders join the nests, their bite leaving Venom that eats at you each turn and a Skitter that slips between heroes untouched
 - Enemies: Spitting Spiders join the nests and caverns, spitting Venom from afar and springing back out of reach on a trail of web
 - Enemies: Giant Tarantulas join the nests, flicking blinding hairs and dragging heroes away from their friends
 - Enemies: Orbweavers join the nests and caverns, raining magic bolts, venom bombs and a slowing lance of light from afar
-- Enemies: Skeleton Archers rise with the dead and in the caverns, loosing an arrow through a whole line of heroes that leaves them Weakened
-- Enemies: Grave Hulks rise with the dead, slamming heroes into Fumbling, roaring to leave them Rattled and drying up the water round them
+- Enemies: Skeleton Archers rise with the dead, in the frozen lands and in the caverns, loosing an arrow through a whole line of heroes that leaves them Weakened
+- Enemies: Grave Hulks rise with the dead, the frozen dead too, slamming heroes into Fumbling, roaring to leave them Rattled and drying up the water round them
 - Fights: Rattled, a new effect: each stack makes your next save with disadvantage
-- Enemies: Specters rise with the dead, draining heroes' Vitality and Strength and showing a Terrifying Visage down a cone
+- Enemies: Specters rise with the dead and haunt the frozen lands, draining heroes' Vitality and Strength and showing a Terrifying Visage down a cone
 - Fights: Vitality Drain and Strength Drain, new effects: each stack takes Vitality (and the max HP it gives) or Strength for 3 turns
 - Fights: Terrifying Visage, a new effect: each stack takes 15% of your max HP at the start of your turn while the Specter can see you
 - Enemies: Hags join the covens and the fens, cursing heroes' defence from afar and marking them so her allies strike with advantage
 - Enemies: Shamblers rise from the fens, slamming heroes off their feet, walling them in with vines and lashing anyone who comes close
 - Enemies: the Giant Spider's Web Spit leaves web on the ground, not slime
+- Enemies: shades now haunt the frozen lands
 - Conditions: Exposed's description says what it does: every attack against it has advantage
 - Bestiary: an enemy's page says what it is weak to
 - Atlas: places and enemies show their tier, and the islands beside the Harbor are tier 0
