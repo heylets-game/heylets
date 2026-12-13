@@ -34,7 +34,7 @@ export type Family = "beast" | "bug" | "wild" | "raider" | "cult" | "dead" | "oo
 
 /** What each kind of enemy is, for what it carries. One not listed carries nothing (a training dummy). */
 export const ENEMY_FAMILY: Record<string, Family> = {
-  wolf: "beast", pack_leader: "beast", bear: "beast", great_bear: "beast", bat: "beast", frost_wolf: "beast", ember_hound: "beast", snow_bear: "beast",
+  wolf: "beast", scarred_wolf: "beast", pack_leader: "beast", bear: "beast", great_bear: "beast", bat: "beast", frost_wolf: "beast", ember_hound: "beast", snow_bear: "beast",
   spider: "bug", broodmother: "bug", spiderling: "bug", sea_imp: "beast",
   witch: "wild",
   bandit: "raider", archer: "raider", brute: "raider", cutthroat: "raider", gunner: "raider", dark_knight: "raider",

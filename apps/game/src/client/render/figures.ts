@@ -11134,11 +11134,25 @@ function tuft(part: Part, color: string, at: Pt, out: readonly [number, number],
 }
 
 /**
+ * What years of fighting have done to a beast's coat and hide (any four-legged beast could take them, as the wolf does).
+ * Each is optional and they go together or apart.
+ */
+interface BeastMarks {
+  /** Its coat is matted: ragged clumps of fur hang off its flanks, belly and haunches, and the hackles are patchy. */
+  matted?: boolean;
+  /** The colour of old scars: pale slashes across its flank and haunch and over the bridge of its snout. */
+  scars?: string;
+  /** One ear torn: a stump of it, and the rest of it hanging in a ragged shred beside. */
+  tornEar?: boolean;
+}
+
+/**
  * A wolf, nose toward +z. `ember` is the fire in an Ember Hound: it shows through cracks down its back and lights
  * its mouth. `mangy` is the Pack Leader's: a heavier build, most of all in the chest and shoulders, with thicker
- * legs and a broader head, a mane of spikes round the neck and taller hackles the length of its back.
+ * legs and a broader head, a mane of spikes round the neck and taller hackles the length of its back. `marks` are
+ * the Scarred Wolf's: a matted coat, scars and a torn ear (BeastMarks).
  */
-function wolf(top: THREE.Group, fur = "#7d8793", dark = "#59616c", eye = "#ffd23f", ember?: string, mangy = false): Rig {
+function wolf(top: THREE.Group, fur = "#7d8793", dark = "#59616c", eye = "#ffd23f", ember?: string, mangy = false, marks: BeastMarks = {}): Rig {
   const parts: Part[] = [];
   const part = (parent: THREE.Object3D, x: number, y: number, z: number) => (parts[parts.length] = new Part(parent, x, y, z));
   const body = part(top, 0, 0, 0);
@@ -11174,6 +11188,32 @@ function wolf(top: THREE.Group, fur = "#7d8793", dark = "#59616c", eye = "#ffd23
       }
     }
   }
+  if (marks.matted) {
+    // Clumps of matted fur hanging off the flanks and haunches in rows, long and short by turns, dark and dull by turns,
+    // none under the belly where the forelegs are, and a few more along the spine.
+    const coat = fluff(body);
+    for (const [z, rowSalt] of [[-4.2, 1], [-2.7, 2], [-1.1, 3], [0.5, 4], [2, 5], [3.4, 6]] as const) {
+      const spans = z > 0.9 ? ruff : trunk;
+      for (const s of [-1, 1]) {
+        for (const a of [0.85, 1.35, 1.9, 2.35]) {
+          const k = jitter(rowSalt * 7 + a * 10, s + 3);
+          if (k < 0.2) continue;
+          const turn = s * (a + (k - 0.5) * 0.3);
+          const long = 1.1 + k * 1.5;
+          tuft(coat, k > 0.55 ? dark : tone(fur, -0.08), onHide(spans, z - k * 0.4, turn, -0.15), [Math.sin(turn), Math.cos(turn) - 0.4], long, 0.55 + k * 0.3, 1.2 + k * 1.3);
+        }
+      }
+    }
+  }
+  // Old scars: three pale slashes slanting across the near flank and one across the far haunch, healed hard and bald.
+  if (marks.scars) {
+    const slash = (z: number, a: number, run: number, turn: number) => {
+      const edge = (by: number): Pt[] => [onHide(trunk, z, a, by), onHide(trunk, z + 0.28, a, by), onHide(trunk, z - run, a + turn, by), onHide(trunk, z - run + 0.28, a + turn, by)];
+      body.shape(marks.scars!, [...edge(0.15), ...edge(-0.1)]);
+    };
+    for (const [i, z] of [-0.2, 0.6, 1.4].entries()) slash(z, 1.15 + i * 0.07, 2.2, 0.8);
+    slash(-3.2, -1.3, 1.7, -0.7);
+  }
   // The hackles up, a crest of spiky fur from the nape back over the shoulders, tallest at the withers.
   // A mangy one's run the length of its back to the hips, and stand taller.
   for (let i = 0; i < (mangy ? 13 : 9); i++) {
@@ -11207,7 +11247,11 @@ function wolf(top: THREE.Group, fur = "#7d8793", dark = "#59616c", eye = "#ffd23
   lengthwise(head, dark, [[2.3, 1.3, 1.1, 0.2], [4, 1.08, 0.9, 0.05], [5.15, 0.8, 0.65, -0.05], [5.5, 0.45, 0.42, -0.05]]);
   head.ball(OUTLINE, 0.5, 0, 0.5, 5.4, 0, [1.15, 0.8, 0.9]);
   for (const s of [-1, 1]) {
-    head.shape(dark, [[s * 0.6, 2.4, -0.2], [s * 2.2, 2.4, -0.2], [s * 1.4, 2.4, 1], [s * 1.35, 2.6, -0.7], [s * 1.7, 4.2, -1.1]]);
+    if (marks.tornEar && s === 1) {
+      // The torn one: the ear stops at a stump, and a ragged strip of it hangs on beside, its tip bent back.
+      head.shape(dark, [[0.6, 2.4, -0.2], [2.2, 2.4, -0.2], [1.4, 2.4, 1], [1.35, 2.6, -0.7], [1.5, 3.3, -0.9]]);
+      head.shape(tone(dark, 0.06), [[1.7, 2.4, -0.2], [2.3, 2.4, -0.2], [2, 2.5, 0.6], [2.2, 3.8, -1.2]]);
+    } else head.shape(dark, [[s * 0.6, 2.4, -0.2], [s * 2.2, 2.4, -0.2], [s * 1.4, 2.4, 1], [s * 1.35, 2.6, -0.7], [s * 1.7, 4.2, -1.1]]);
     head.glowBall(eye, 0.44, s * 1.25, 1.5, 3.05);
     // Upper fangs over the lip, and the lower ones up from the jaw.
     head.shape(GEAR.paper, [[s * 0.45, -0.5, 4.3], [s * 0.85, -0.5, 4.3], [s * 0.65, -0.5, 4.75], [s * 0.68, -1.5, 4.5]]);
@@ -11217,6 +11261,12 @@ function wolf(top: THREE.Group, fur = "#7d8793", dark = "#59616c", eye = "#ffd23
   lengthwise(head, OUTLINE, [[2.6, 0.85, 0.3, -0.85], [4.7, 0.6, 0.25, -0.9]], 6);
   if (ember) head.glowBox(ember, 1.3, 0.34, 1.9, 0, -0.86, 3.6);
   lengthwise(head, dark, [[2.4, 1, 0.5, -1.15], [4.4, 0.78, 0.38, -1.25], [4.9, 0.5, 0.28, -1.22]], 6);
+  // A scar slanting across the bridge of the snout, and another down through the brow over the eye.
+  if (marks.scars) {
+    const edge = (by: number): Pt[] => [[-0.7, 1.1 + by, 3.1], [-0.35, 1.1 + by, 3.1], [0.7, 0.9 + by, 4.3], [1.05, 0.9 + by, 4.3]];
+    head.shape(marks.scars, [...edge(0.12), ...edge(-0.12)]);
+    head.shape(marks.scars, [[-1.45, 2.3, 2.3], [-1.15, 2.3, 2.3], [-1.6, 1.4, 3.1], [-1.3, 1.4, 3.1], [-1.2, 2.15, 2.2], [-0.9, 2.15, 2.2], [-1.35, 1.25, 3], [-1.05, 1.25, 3]]);
+  }
   // The lip curled back off the teeth: wrinkles over the snout.
   for (const z of [3.2, 3.75]) head.shape(tone(dark, -0.08), sym([[0.85, 0.85, z], [0.85, 0.85, z + 0.22], [0, 1.25, z], [0, 1.25, z + 0.22]]));
   const tail = part(top, 0, 7.6, -4.8);
@@ -13308,6 +13358,9 @@ function rigBody(kind: string, top: THREE.Group, look: Look, outfit: Outfit | un
       return seaImp(top);
     case "spiderling":
       return spider(top, "#1b1b1f", "#0b0b0d", "#232328", "#1b1b1f", "#c8463a", "hatchling");
+    case "scarred_wolf":
+      // Greyer and darker than a Dire Wolf, its coat matted, scarred pale across flank and snout, one ear torn.
+      return wolf(top, "#6d6a66", "#3d3a38", "#e8b33a", undefined, false, { matted: true, scars: "#c9b8a4", tornEar: true });
     case "frost_wolf":
       return wolf(top, "#eaf2f8", "#a9c6dc", "#a8e4ff");
     case "ember_hound":
@@ -13383,7 +13436,7 @@ function castShape(top: THREE.Group, made: THREE.BufferGeometry[]): THREE.Mesh |
 export const SEEN_FROM_ABOVE = new Set(["spider", "broodmother", "spiderling"]);
 
 /** The animals that stand side-on in a portrait, as they did in their sprites. */
-export const FOUR_LEGGED = new Set(["wolf", "pack_leader", "bear", "great_bear", "frost_wolf", "ember_hound", "snow_bear"]);
+export const FOUR_LEGGED = new Set(["wolf", "scarred_wolf", "pack_leader", "bear", "great_bear", "frost_wolf", "ember_hound", "snow_bear"]);
 
 // ---------- falling dead ----------
 

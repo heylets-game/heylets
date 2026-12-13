@@ -6,7 +6,7 @@ import { hexDistance, posKey, type HexPos, type StatKey } from "@heylets/core";
 import { tileAt } from "../map";
 import type { Rng } from "../rng";
 import { covers, elevOf, extraOf, gap, gapTo, inFight, meet, nearOf, traitOf, span } from "./geometry";
-import { ABILITIES, ENEMIES, EFFECT_TICK, FROZEN_MORE_PCT, GUARDED_CUT_PCT, type Element, STACKING, STACK_TURNS, SUNDERED_DEFENCE, WEAKENED_SAVES, isSpent, isStacking, type Inflict, type SpentEffect, type StackingEffect } from "../content";
+import { ABILITIES, ENEMIES, EFFECT_TICK, FESTERING_HEAL_PCT, FROZEN_MORE_PCT, GUARDED_CUT_PCT, type Element, STACKING, STACK_TURNS, SUNDERED_DEFENCE, WEAKENED_SAVES, isSpent, isStacking, type Inflict, type SpentEffect, type StackingEffect } from "../content";
 import { STAT_LABEL } from "../progression";
 import { ENEMY_ABILITIES } from "./enemyabilities";
 import { GEAR_TRAITS, TRAITS, traitAdds, type FirstRoll, type GearTrait } from "../gearstats";
@@ -341,7 +341,7 @@ export function markedBy(state: ZoneState, unit: Unit): { name: string; conditio
 }
 
 /** The conditions that count as wounds, for abilities that grow with them. */
-export const DEBUFFS: readonly Condition[] = ["bleeding", "burning", "stunned", "slowed", "fumbling", "exposed", "poisoned", "prone", "sundered", "reeling", "memento_mori", "fettered", "weakened", "frozen", "blinded"];
+export const DEBUFFS: readonly Condition[] = ["bleeding", "burning", "stunned", "slowed", "fumbling", "exposed", "poisoned", "prone", "sundered", "reeling", "memento_mori", "fettered", "weakened", "frozen", "blinded", "festering"];
 
 /**
  * The conditions that take their bearer's next turn (zone.ts takes it), and until then keep it from striking at anyone
@@ -990,6 +990,16 @@ export function regenOf(state: ZoneState, unit: Unit): { amount: number; name: s
   return { amount: enemyRegen(def, unitTier(unit)), name: grows.name };
 }
 
+/**
+ * What a heal of `amount` comes to for `unit` once a Festering wound has had its share (FESTERING_HEAL_PCT): the
+ * one place that cuts it, so every way of restoring HP (abilities, potions, regeneration, drains, a heal back) is cut alike.
+ * Never to nothing: a heal that was something still does something.
+ */
+export function festered(unit: Unit, amount: number): number {
+  if (amount <= 0 || !has(unit, "festering")) return amount;
+  return Math.max(1, Math.round((amount * (100 - FESTERING_HEAL_PCT)) / 100));
+}
+
 /** Heal a unit. Someone down is back on their feet. Any healing closes one stack of Bleeding. Returns what was healed. */
 export function heal(ctx: Ctx, target: Unit, amount: number, opts: { actor: string | null; what: string; dice?: Rolled; over?: string }): number {
   // A healer of the same side: what their gear makes of the heal (healedBy).
@@ -1009,6 +1019,12 @@ export function heal(ctx: Ctx, target: Unit, amount: number, opts: { actor: stri
       amount += extra;
       if (dice && extra > 0) dice = { ...dice, plus: dice.plus + extra, total: dice.total + extra, mods: [...(dice.mods ?? []), { name: TRAITS[t].name, n: extra }] };
     }
+  }
+  // A Festering wound halves it (festered), whoever heals and however it is healed.
+  const cut = festered(target, amount);
+  if (cut < amount) {
+    if (dice) dice = { ...dice, plus: dice.plus + cut - amount, total: dice.total + cut - amount, mods: [...(dice.mods ?? []), { name: "Festering", n: cut - amount }] };
+    amount = cut;
   }
   // Hard Shell: a share of it kept as a heal, and a shield made of what is kept (PassiveDef `healShield`). Not a Help's hand up.
   const shell = healer && opts.what !== "help" ? passiveDefs(healer.passives).find((d) => d.healShield)?.healShield : undefined;
@@ -1055,7 +1071,7 @@ export function heal(ctx: Ctx, target: Unit, amount: number, opts: { actor: stri
  */
 export function regenerate(ctx: Ctx, unit: Unit, amount: number, opts: { by: string | null; what: string; dice?: Rolled }): number {
   if (unit.down || amount <= 0) return 0;
-  const grown = Math.max(0, Math.min(unit.maxHp - unit.hp, Math.round(amount)));
+  const grown = Math.max(0, Math.min(unit.maxHp - unit.hp, Math.round(festered(unit, amount))));
   if (grown <= 0) return 0;
   unit.hp += grown;
   ctx.events.push({ t: "heal", actor: opts.by, target: unit.id, amount: grown, what: opts.what, regen: true, ...(opts.dice ? { dice: opts.dice } : {}) });

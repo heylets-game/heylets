@@ -16,7 +16,10 @@ export const FROZEN_MORE_PCT = 20;
 /** What each omen Read the Stars gives (zone/kit.ts CONDITION_BONUS). */
 export const OMEN_BONUS = 1;
 
-export type EffectKind = "bleeding" | "burning" | "stunned" | "guarded" | "taunting" | "slowed" | "hasted" | "fumbling" | "exposed" | "prone" | "sundered" | "reeling" | "memento_mori" | "weakened" | "frozen" | "blinded" | "poisoned";
+/** The share of every heal a Festering unit does not get: abilities, potions, regeneration, drains, all of it (zone/engine.ts festered). */
+export const FESTERING_HEAL_PCT = 50;
+
+export type EffectKind = "bleeding" | "burning" | "stunned" | "guarded" | "taunting" | "slowed" | "hasted" | "fumbling" | "exposed" | "prone" | "sundered" | "reeling" | "memento_mori" | "weakened" | "frozen" | "blinded" | "poisoned" | "festering";
 
 export const EFFECT_INFO: Record<EffectKind, { name: string; blurb: string; color: string }> = {
   bleeding: { name: "Bleeding", blurb: "Loses HP at the start of each turn.", color: "#f87171" },
@@ -36,6 +39,7 @@ export const EFFECT_INFO: Record<EffectKind, { name: string; blurb: string; colo
   frozen: { name: "Frozen", blurb: `Skips the next turn, and takes ${FROZEN_MORE_PCT}% more damage until then.`, color: "#7dd3fc" },
   blinded: { name: "Blinded", blurb: "Dazzled: its attacks have disadvantage, and its abilities reach as many hexes less as its number says (never under 1).", color: "#fde68a" },
   poisoned: { name: "Poisoned", blurb: "Its attacks are rolled with disadvantage.", color: "#a3e635" },
+  festering: { name: "Festering", blurb: `A wound that will not close: it gets ${FESTERING_HEAL_PCT}% less healing, from every source.`, color: "#7a8f2a" },
 };
 
 /** Sundered targets have this much less Defence. */
@@ -688,6 +692,11 @@ export const ENEMIES: Record<string, EnemyDef> = {
   gunner: {
     kind: "gunner", name: "Gunner", hp: 16, defence: 11, move: 2, save: 0, init: 1, xp: 13,
     abilities: ["pistol_shot", "headshot"],
+  },
+  // A pack beast scarred by old fights: a Dire Wolf with more HP, whose Festering Bite leaves a wound that halves the healing it gets.
+  scarred_wolf: {
+    kind: "scarred_wolf", name: "Scarred Wolf", hp: 20, defence: 11, move: 3, save: 0, init: 2, xp: 11,
+    abilities: ["wolf_bite", "festering_bite"],
   },
   // A cultist who fights with a knife, and bleeds itself to hurt all beside it (its Blood Rite: spec.ts `selfHarm`).
   fanatic: {

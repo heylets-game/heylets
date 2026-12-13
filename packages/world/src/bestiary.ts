@@ -138,6 +138,8 @@ function moveText(def: EnemyAbilityDef, strike: EnemyStrike | undefined): string
   if (field?.slows) parts.push(`whoever it catches is ${EFFECT_INFO.slowed.name} for that turn`);
   const left = strike?.saveOr ?? def.saveOr;
   if (left) parts.push(`save or ${inflictText(left)}`);
+  // What a hit leaves with no save (`byHit`), told with what the condition does.
+  for (const on of [(strike?.byHit ?? def.byHit)?.full].flat()) if (on) parts.push(`a hit leaves ${inflictText(on)}, no save: ${EFFECT_INFO[on.effect].blurb.replace(/\.$/, "").replace(/^./, (x) => x.toLowerCase())}`);
   if (tether) parts.push(`held within ${hexes(tether.reach)} for ${plural(tether.turns, "turn")}`);
   if (push) parts.push(`knocks back ${hexes(push.hexes)}`);
   if (pull) parts.push(pull.all ? "hauls whoever it hits in beside it" : `drags whoever it hits ${hexes(pull.hexes)} closer`);
