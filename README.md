@@ -131,30 +131,35 @@ For collaborators, a change goes out like this:
 
 1. Branch from `origin/main`, make the change, and run the tests and typechecks above.
 2. Try it in the browser locally (reload, a second player with `?p=2`, and a phone-sized window) before committing.
-3. Open a PR into `main`, with a title a player would understand (`Area: what changed`): it becomes the line on the notice board. CI runs the tests and typechecks; list what you checked by hand in the description.
+3. Open a PR into `main`, with a title a player would understand (`Area: what changed`) and, if players will notice the change, a notes file in `apps/game/release-notes/next/` (see [Release notes](#release-notes)). CI runs the tests and typechecks; list what you checked by hand in the description.
 4. Merge once CI is green. Staging deploys on its own: check the run in the Actions tab and try the change on https://harbor-staging.heylets.party.
 5. If a new binding, var or Durable Object came with the change, update the `WRANGLER_GAME_CONFIG` secret before tagging.
-6. When staging looks right, check the release notes (below), then tag for production (above).
+6. When staging looks right, cut the release notes (below), then tag for production (above).
 
 ### Release notes
 
-The Harbor's notice board lists what changed in each release, and a tab left open on an older build offers the same list ("What's in this release?") when a newer one is out. The notes are not written at release time: the build reads them out of git. Every `game-v*` tag is a release, and its notes are the commits on `main` since the tag before it. So the notes are written when a PR is merged, and checked when a release is cut.
+The Harbor's notice board lists what changed in each release, and a tab left open on an older build offers the same list ("What's in this release?") when a newer one is out. The notes are files in [`apps/game/release-notes/`](apps/game/release-notes/README.md), written in the PR that makes the change and edited like any other file: a line that stops being true is fixed by changing it.
 
-**In every PR that changes the game:**
+**In every PR that changes something a player can notice**, add a file of your own, `apps/game/release-notes/next/<name>.md`, with one line per change and a one-line summary:
 
-- The squash commit's subject is the note, so the PR title (or the only commit's subject) is written for players: `Fishing: a perfect catch pays a little more`.
-- To say more than one line, or something better than the title, put `Release-note:` lines in a commit message on the branch, one per change a player would notice. The squash commit's message is the branch's commit messages joined together; the PR description is not part of it.
-- `Release-note: skip` leaves the commit off the board. Use it only when the whole PR changes nothing a player can notice: a `skip` in any one commit on the branch hides the entire PR.
-- Commits that touch no shipped code (docs, CI, scripts, tests) make no line and need nothing.
+```
+Summary: The hut's had a refit, with every tool hung from a rail along the top.
 
-**Before pushing a tag:**
+- Hut: every tool hangs from a rail along the top
+- Fishing: a perfect catch pays a little more
+```
+
+A PR that changes nothing a player can see (docs, CI, scripts, tests, a refactor) needs no file.
+
+**When cutting a release**, before pushing the tag:
 
 ```bash
 git fetch origin --tags
-node --experimental-strip-types apps/game/scripts/release-notes.ts --unreleased   # run on the commit you will tag
+node --experimental-strip-types apps/game/scripts/release-notes.ts --unreleased       # what the board will say
+node --experimental-strip-types apps/game/scripts/release-notes.ts --cut game-v2026.12.20.1
 ```
 
-The first entry, `next-<sha>`, is what the board will say for the release (staging's board shows it as "Coming next"). If a change players would notice is missing, or a line reads like a commit rather than news, correct it in `apps/game/scripts/release-note-overrides.ts` (keyed by commit hash), merge that, and tag the new tip. After the tag there is nothing more to write: the deploy builds the board and the GitHub release from git.
+`--unreleased` prints the coming release first (staging's board shows it as "Coming next"): every `next/` file, then a line from the subject of any commit that changed the game and wrote no file, so a forgotten change still shows. `--cut` gathers it all into `apps/game/release-notes/<tag>.md` and deletes the `next/` files. Read that file as a player, fix what reads badly, write the summary as one short paragraph, merge it to `main`, and tag that commit. The deploy builds the board and the GitHub release from the file.
 
 **A good note** is written for players, in plain words, one line per change they would notice: what they can now do or see, not what the code does. It starts with the area (`Fights:`, `Pub:`, `Sea bag:`) and leaves out file names, PR numbers and internal terms.
 

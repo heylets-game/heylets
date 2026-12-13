@@ -48,22 +48,18 @@ Build before deploying: `wrangler deploy` ships whatever the last build produced
 
 ## Release notes
 
-Every `game-v*` tag is a release. The build reads its notes out of git (the commits since the tag before it) and the game pins them on the Harbor's notice board, which wears a bouncing "!" until a player has read the newest. Production deploys also write the tag's GitHub release from the same notes. Development and staging builds add a "Coming next" entry for commits not yet tagged.
+Every `game-v*` tag is a release, and the game pins its notes on the Harbor's notice board, which wears a bouncing "!" until a player has read the newest. Production deploys also write the tag's GitHub release from the same notes. Development and staging builds add a "Coming next" entry for what is not yet tagged.
 
-A commit makes a line when it changes code that ships in the game (`src`, `public`, `audio` and `index.html` here, and `packages/world/src` and `packages/core/src`; tests, docs, scripts and CI are left out). The line is its subject, so write subjects for players: `Felling: chops cut a notch` shows as **Felling:** Chops cut a notch. To say something better, or nothing, put trailer lines in the commit message:
+The notes are files in [`release-notes/`](release-notes/README.md), read at build time by `scripts/release-notes.ts`:
 
-```
-Release-note: Fishing pays a little more for a perfect catch.
-Release-note: skip
-```
+- `release-notes/next/<name>.md`: one per PR, written in that PR. A `Summary:` line and a `- Area: text` line per change a player would notice.
+- `release-notes/<tag>.md`: a released version's notes, made by `--cut <tag>` from every `next/` file, read over and committed before the tag is pushed. It can still be corrected after it ships.
 
-Each `Release-note:` line is a line on the board, in place of the subject; `skip` leaves the commit out.
+"Coming next" is every `next/` file, then a line from the subject of each commit since the last tag that changed code that ships (`src`, `public`, `audio` and `index.html` here, and `packages/world/src` and `packages/core/src`; tests left out) and wrote no notes file. That last part is a safety net for a forgotten file, not a way to write notes.
 
-PRs are squash-merged, and this repo builds the squash commit's message from the commit messages on the branch, not from the PR description. So a trailer belongs in a commit message on the branch, every trailer on the branch counts, and a `Release-note: skip` on any one commit hides the whole PR. Keep `skip` for PRs that change nothing a player can notice.
+Releases cut before the files existed have no file, and are still read out of git as before: their commits' subjects and `Release-note:`/`Release-summary:` lines, corrected by hash in `scripts/release-note-overrides.ts`. Nothing new goes in that file.
 
-A commit already merged can't be reworded, so its lines are corrected in `apps/game/scripts/release-note-overrides.ts`, keyed by commit hash.
-
-Before pushing a tag, print what it would say with `node --experimental-strip-types apps/game/scripts/release-notes.ts --unreleased` and read the first entry (`next-<sha>`) as a player would; the root README and [`AGENTS.md`](../../AGENTS.md) have the steps and what a good note looks like.
+The root README and [`AGENTS.md`](../../AGENTS.md) have the steps for a PR and for cutting a release, and what a good note looks like.
 
 A tab left open on an older build is told when a newer one is out (`src/client/NewVersion.tsx`), with a "What's in this release?" link that lists the notes for every release it is behind. The tab names the newest release it knows when it asks `GET /api/version?since=…`, and the Worker answers with the releases after it from its own list, so the link and the board show the same notes. With no notes to show there is no link. In local dev, add `?stale` to the address to see the notice as a tab left open one release back would (`?stale=game-v2026.11.17.7` names the release).
 
@@ -96,7 +92,7 @@ A tab left open on an older build is told when a newer one is out (`src/client/N
 | `…/gameclock.ts` | The Harbor's clock and weather, from the wall clock alone, so every browser and the server agree |
 | `…/dice.ts`, `shoals.ts`, `tide.ts`, `crew.ts`, `stakes.ts` | The pub's table games, each a pure reducer with a per-player view, and the stake they are played for |
 | `…/trade.ts` | Offers between crewmates and their validation |
-| `apps/game/src/releases.ts`, `scripts/release-notes.ts` | Release notes on the Harbor's notice board, read out of git at build time |
+| `apps/game/src/releases.ts`, `scripts/release-notes.ts`, `release-notes/` | Release notes on the Harbor's notice board: the notes files, read at build time |
 | `apps/game/src/worker.ts`, `server/routes/` | The HTTP API and the WebSocket routes: a module to each feature in `routes/` (`pub.ts`, `huts.ts`, `atlas.ts` and so on), each registering its own routes, called in order by `worker.ts`. A middleware covers only what is registered after it, so the order matters |
 | `apps/game/src/server/zone-room.ts`, `zones.ts`, `atlas.ts` | One Durable Object per map: persist, broadcast, timers; maps and the crew's chart in D1 |
 | `apps/game/src/server/walk-room.ts` | What every walk-in room shares: who is here, walking, looking, chat, taking over an older tab. A new room builds on it |

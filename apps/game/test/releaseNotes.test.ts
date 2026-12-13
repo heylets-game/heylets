@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { noteFrom, notesFor, readReleases, releaseFrom, releaseMarkdown } from "../scripts/release-notes.ts";
+import { comingFrom, noteFrom, notesFileText, notesFor, parseNotesFile, readReleases, releaseFrom, releaseMarkdown } from "../scripts/release-notes.ts";
 import { hasUnseen, incomingNotes, releaseAreas, newestTagged, parseReleases, releaseTitle, releasesSince, unseenCount, type Release } from "../src/releases";
 
 describe("noteFrom", () => {
@@ -263,5 +263,34 @@ describe("release summaries", () => {
     expect(releaseMarkdown(r)).toBe("A refit.\n\n- **Hut:** Leave is up top\n");
     expect(parseReleases([r])[0].summary).toBe("A refit.");
     expect(parseReleases([{ ...r, summary: 3 }])[0].summary).toBeUndefined();
+  });
+});
+
+describe("notes files", () => {
+  const file = "# A heading\n<!-- a comment -->\nSummary: The hut's had a refit\nSummary: and the pub too.\n\n- Hut: every tool hangs up top\n* A line with no area\nloose words\n";
+
+  it("reads its lines and joins its summary lines, leaving out everything else", () => {
+    expect(parseNotesFile(file)).toEqual({
+      notes: [{ area: "Hut", text: "Every tool hangs up top" }, { area: null, text: "A line with no area" }],
+      summary: "The hut's had a refit. and the pub too.",
+    });
+    expect(parseNotesFile("- Pub: dice\r\n").summary).toBeUndefined();
+  });
+
+  it("writes what it reads", () => {
+    const r = { notes: [{ area: "Hut", text: "Up top" }, { area: null, text: "Plain" }], summary: "A refit." };
+    expect(notesFileText(r)).toBe("Summary: A refit.\n\n- Hut: Up top\n- Plain\n");
+    expect(parseNotesFile(notesFileText(r))).toEqual(r);
+  });
+
+  it("takes the coming release from the files, then from commits that wrote none", () => {
+    const game = ["apps/game/src/a.ts"];
+    const coming = comingFrom(["Summary: From a file.\n- Hut: from a file\n"], [
+      { subject: "Hut: the commit that wrote the file", body: "", files: [...game, "apps/game/release-notes/next/hut.md"] },
+      { subject: "Pub: forgot its file", body: "", files: game },
+      { subject: "Docs", body: "", files: ["docs/x.md"] },
+    ]);
+    expect(coming.notes).toEqual([{ area: "Hut", text: "From a file" }, { area: "Pub", text: "Forgot its file" }]);
+    expect(coming.summary).toBe("From a file.");
   });
 });

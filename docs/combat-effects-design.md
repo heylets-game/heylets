@@ -206,7 +206,7 @@ phase 5: spec.ts `reachOfTactic`.)
 ### Phase 3: converge (changes fights, one decision a commit)
 
 One commit for each decision that changes a fight. The golden diff is read before it is re-recorded, and each change
-players can notice gets its `Release-note:` line.
+players can notice gets its line in the branch's release notes file (`apps/game/release-notes/next/`).
 
 1. ~~R1 and R3~~: done in phase 1.
 2. ~~R4~~: done. Every SPURS gift is for an attack that does harm, so none needed its own setting: attackContext gives a

@@ -10,51 +10,51 @@ When you design a system or a mechanic, or change one, write it so it can be use
 
 ## Release notes for the notice board
 
-Players read what changed in each release on the Harbor's notice board, and a tab left open on an older build lists the same notes under "What's in this release?" when a newer one is out. **Nobody writes those notes at release time. They are read out of git when the game is built**, so they are only as good as the commits on `main`. Writing them is part of every PR that changes the game, and checking them is part of every release.
+Players read what changed in each release on the Harbor's notice board, and a tab left open on an older build lists the same notes under "What's in this release?" when a newer one is out. **The notes are files in [`apps/game/release-notes/`](apps/game/release-notes/README.md), written in the PR that makes the change.** Writing them is part of every PR that changes the game, and reading them over is part of every release.
 
 How it works (`apps/game/scripts/release-notes.ts`):
 
-- Every `game-v*` tag is a release. Its notes are the commits on `main` between it and the tag before it.
-- A commit makes one line when it changes code that ships: `apps/game/src`, `apps/game/public`, `apps/game/audio`, `apps/game/index.html`, `packages/world/src` or `packages/core/src`, tests left out. Docs, CI, scripts and test-only commits make none.
-- The line is the commit's **subject**, without the `(#123)`. `Felling: chops cut a notch` shows as **Felling:** Chops cut a notch.
-- `Release-note:` lines in the commit **message** replace the subject: each one is a line on the board, and `Release-note: skip` leaves the commit off the board. In a squash-merged PR, a `skip` leaves out only the commit it was written in (its lines and its summary); the PR is off the board only when every commit on the branch says `skip`, or the squash message's own lines above them do.
-- Each release can also have a **summary**: a short paragraph in a seafaring voice, shown above its lines. Above three lines, the board then shows the number of changes and the busiest areas, with a Details button for the lines themselves. The summary is every `Release-summary:` line in the messages of the release's commits that make lines, joined in order. An entry in `SUMMARIES` in `apps/game/scripts/release-note-overrides.ts` is used instead when there is one: keyed by the release's tag, or by the full hash of its newest commit on `main` for a release not tagged yet. A release with neither shows its lines with no summary.
+- Every `game-v*` tag is a release. Its notes are the file `apps/game/release-notes/<tag>.md`.
+- Until a release is cut, each PR's notes sit in a file of its own, `apps/game/release-notes/next/<name>.md`. Cutting the release gathers every `next/` file into the release's file and deletes them.
+- A file is a summary and a list: each `- ` line is one line on the board (`- Fishing: a perfect catch pays a little more`), and `Summary:` lines are joined into the release's summary. Headings and `<!-- comments -->` are ignored.
+- Above three lines, the board shows the number of changes and the busiest areas, with a Details button for the lines themselves.
+- A line that stops being true is fixed by editing the file, before or after the release: the board shows what the file says in whatever build is deployed. No overrides, no hashes.
+- A commit since the last tag that changes code that ships (`apps/game/src`, `apps/game/public`, `apps/game/audio`, `apps/game/index.html`, `packages/world/src` or `packages/core/src`, tests left out) and writes no notes file still makes a line, from its subject (or the `Release-note:` lines in its message, if it has old ones). This is a safety net that shows a forgotten change on staging's "Coming next", for whoever cuts the release to keep, reword or delete. Do not rely on it.
+- Do not write `Release-note:` or `Release-summary:` lines in commit messages any more: only the safety net reads them. They and `apps/game/scripts/release-note-overrides.ts` only matter for releases cut before the files existed, which are still read out of git. Do not add to either.
 - The tag's own message is not read. Neither is the GitHub release: the production deploy writes that from the same notes, so do not edit it by hand.
 
-### When you open or merge a PR
+### When you make a change a player would notice
 
-PRs are squash-merged, so one PR is one commit on `main`, and so one entry on the board.
+1. **Add a notes file to your branch**: `apps/game/release-notes/next/<name>.md`, named after your branch or change (`next/fishing-rods.md`). Use your own file, never someone else's: PRs side by side then never conflict. One line per change a player would notice, and one `Summary:` line for the PR (see "Writing the summary" below):
+   ```
+   Summary: The hut's had a refit, with every tool hung from a rail along the top.
 
-1. **Give the PR a title a player would understand**, as `Area: what changed`. The title becomes the squash commit's subject. (A PR with a single commit takes that commit's subject instead, so write that the same way.)
-2. **If one line is not enough, or the title has to be technical, add `Release-note:` lines to a commit message on the branch**, one per change a player would notice:
+   - Hut: every tool hangs from a rail along the top
+   - Fishing: a perfect catch pays a little more
    ```
-   Release-note: Fishing: a perfect catch pays a little more
-   Release-note: Pub: the dice table seats four
-   ```
-   The squash commit's message is every commit message on the branch joined together. The PR description is **not** part of it, so a trailer written only there is lost.
-3. **Use `Release-note: skip` on a commit that changes nothing a player can notice** (a refactor, a dev tool, a test helper that lives in `src`). In the squash message it hides only that commit's own section: its `Release-note:` and `Release-summary:` lines. The PR's title still makes the line unless every commit on the branch says `skip`. (Before 2026-12-04 a `skip` anywhere hid the whole PR: that is how Atlas (#500) and class abilities (#494) missed the board, and why they have overrides.) To keep a whole PR off the board, put `skip` on every commit, or in the squash message's own body when you merge.
-4. **Add a `Release-summary:` line to a commit message on the branch**: one or two sentences in a seafaring voice that sum up what the PR brings (see "Writing the summary" below). One per PR, however many `Release-note:` lines it has:
-   ```
-   Release-summary: The hut's had a refit, with every tool hung from a rail along the top.
-   ```
-   Leave it off a PR that says `Release-note: skip`, since that PR is not on the board.
-5. **Before merging, read the commit messages on the branch for stray trailers**: `git log origin/main..HEAD --format=%B | grep -iE '^Release-(note|summary):'`. If you merge from the command line you can set the message yourself and be sure: `gh pr merge --squash --subject "Area: what changed (#123)" --body "Release-note: …"`.
+2. **Keep it true as the branch goes on.** When you change or undo something the file mentions, change its line in the same commit. When a later change refines something the same branch added, say what it is now in the one line; do not add a line for the tweak.
+3. **A PR that changes nothing a player can notice** (a refactor, a dev tool, a test helper that lives in `src`) adds no file. The safety net will still list it on staging as a commit's subject; whoever cuts the release deletes that line.
+4. **Give the PR a title a player would understand** anyway, as `Area: what changed`: the title is what the safety net shows if the file is forgotten.
 
 ### When you cut a release
 
-1. On a checkout of the commit you are about to tag, with tags fetched (`git fetch origin --tags`), print what the board will say:
+1. On a checkout of `main` with tags fetched (`git fetch origin --tags`), print what the board will say:
    ```bash
    node --experimental-strip-types apps/game/scripts/release-notes.ts --unreleased
    ```
-   The first entry, `next-<sha>`, is the release you are about to cut; if there is none, nothing since the last tag makes a line. Staging shows the same list on its notice board as "Coming next".
-2. Read it as a player. Every change they would notice since the last tag should have a line, and no line should be about code. The `summary` should sum up the whole release in a seafaring voice in one to three sentences. Several PRs' `Release-summary:` lines joined together can run long or repeat themselves.
-3. If a line is missing or reads badly, fix it in `apps/game/scripts/release-note-overrides.ts`: an entry in `OVERRIDES` keyed by the full hash of the commit on `main`, holding the lines to show instead (an empty list hides the commit). If the summary is missing, too long or reads badly, write one in `SUMMARIES` there, keyed by the tag you are about to push or by the full hash of the newest commit going into it (that works before the tag exists, and staging shows it in "Coming next" straight away). Merge that to `main` first, then tag the new tip. A merged commit cannot be reworded any other way.
-4. Tag and push (the README has the naming). The production deploy builds the board from git, and its last job, "GitHub release notes", writes the tag's GitHub release from the same notes. A release whose commits make no lines shows as "Fixes and small changes behind the scenes."
+   The first entry, `next-<sha>`, is the coming release: every `next/` file, then a line for each shipped commit that wrote none. Staging shows the same list on its notice board as "Coming next".
+2. Cut it into the release's file, named for the tag you are about to push:
+   ```bash
+   node --experimental-strip-types apps/game/scripts/release-notes.ts --cut game-v2026.12.20.1
+   ```
+   This writes `apps/game/release-notes/game-v2026.12.20.1.md` and deletes the `next/` files.
+3. Read the file as a player. Every change they would notice since the last tag should have a line, and no line should be about code. Delete safety-net lines for changes a player cannot see. The summary should sum up the whole release in a seafaring voice in one to three sentences: the PRs' `Summary:` lines joined together often run long or repeat themselves, so rewrite them as one.
+4. Commit the file to `main` (through a PR, as usual), then tag the commit that has it and push the tag (the README has the naming). The production deploy builds the board from the file, and its last job, "GitHub release notes", writes the tag's GitHub release from the same notes. A release with no lines shows as "Fixes and small changes behind the scenes."
 
 ### What a good note looks like
 
 - **Written for players.** Say what they can now do or will now see, not what the code does. "Rename yourself from your hero sheet", not "Add PATCH /api/character/name".
-- **One line per change they would notice.** A big PR gets several `Release-note:` lines; a fix gets one. Do not list the steps you took.
+- **One line per change they would notice.** A big PR gets several lines; a fix gets one. Do not list the steps you took.
 - **Plain words.** No file names, function names, PR numbers or internal terms. Prefer the plain genre word to a nautical or invented one ("Slowed", not "Becalmed").
 - **Start with the area**, one to three words and a colon: `Fishing:`, `Fights:`, `Sea bag:`, `Pub:`. Use an area the board already has where one fits.
 - **Short.** One sentence, no full stop needed. If it needs an "and also", it is two notes.
@@ -62,7 +62,7 @@ PRs are squash-merged, so one PR is one commit on `main`, and so one entry on th
 
 ### Writing the summary
 
-The summary is the release's voice on the Harbor's notice board, so it reads like a harbor notice. The lines below it stay plain.
+The summary (`Summary:` in a notes file) is the release's voice on the Harbor's notice board, so it reads like a harbor notice. The lines below it stay plain.
 
 - **Seafaring flavor**, like a friendly harbormaster pinning up the news: "All hands!", "has come ashore", "from keel to masthead", "shuts tight again", "whichever way the wind blows". A touch per sentence is enough; it should still read easily.
 - **Name things by their names in the game.** The flavor goes around the facts, never in place of them: "Fights", "Slowed", "the hut", "Chain Lightning", "the sea bag", never a sea word for a rule or a status. A player who reads only the summary should know what changed.

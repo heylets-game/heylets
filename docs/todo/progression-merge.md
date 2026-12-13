@@ -46,11 +46,15 @@ The owner has been checking everything in the browser as it was built (2026-12-1
 ## Phase 4: merge and release
 
 - One squash PR for the whole branch (the owner, 2026-12-12).
-- The notes are drafted and approved: [progression-release-notes.md](progression-release-notes.md) (one summary, 225 lines). Use them as the squash message, after checking for anything merged since. Background, from [release-notes.md](release-notes.md): the branch's ~338 `Release-note:`
-  lines are partly out of date or contradict each other. Draft the list as a player would read it, grouped by area,
-  plus one `Release-summary:`, for the owner to approve, then merge with
-  `gh pr merge --squash --subject "…" --body "Release-note: …"` (or override the squash commit afterwards in
-  `release-note-overrides.ts`).
+- The notes are drafted and approved (the owner, 2026-12-12), as the branch's notes file:
+  [`apps/game/release-notes/next/progression-and-item-reworks.md`](../../apps/game/release-notes/next/progression-and-item-reworks.md)
+  (one summary, about 235 lines, the enemies added since included). The squash commit brings that file, so the branch's
+  ~338 `Release-note:` lines (partly out of date or contradicting each other) are not read: nothing to override.
+  Before merging, check the file against anything merged into the branch since 2026-12-12 (`git log --since=2026-12-12`)
+  and bring it up to date. The owner settled: one Enemies line for tiers (no separate line for harder hits or more
+  health); dev tools, combat engine, animation-and-sound, Logbook layout, tests, migrations and the id rename left off;
+  the level-20 passive wording as written; no line for new heroes' shops selling tier 1 gear. The enemies' lines and
+  the second `Summary:` line (new faces in every band) were added after that, for the owner to read over.
 - Open the PR with the checks from phases 1–3 listed; tests run then (as the repo's rules say).
 - **(owner, decided)** A short maintenance break for the deploy: 0078 renames columns (`int_stat`, `stone`), so the old
   Worker breaks from the migrate step until the new Worker is live. Announce it, and deploy at a quiet hour.
