@@ -1251,6 +1251,7 @@ export const ENEMY_KIT: Record<string, EnemyKit> = {
   kraken: { mind: SHOOTER },
   kraken_arm: { mind: SHOOTER },
   skeleton: {},
+  grave_hulk: {},
   // It keeps its distance and shoots, as an Archer does.
   skeleton_archer: { mind: SHOOTER },
   slime: {},

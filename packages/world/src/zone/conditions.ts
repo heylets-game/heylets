@@ -159,6 +159,8 @@ const rules = {
   bolstered: { untimed: true },
   mighty: { untimed: true },
   resolute: { untimed: true },
+  // Resolute's mirror: each stack is a save made with disadvantage (engine.ts saveRoll spends one).
+  rattled: { untimed: true, debuff: true },
   guiding_light: { edges: [edge("target", "advantage", "afterSpurs", "Guiding Light", "the target is lit by Guiding Light", { foesOnly: true })] },
   poisoned: { debuff: true, edges: [edge("attacker", "disadvantage", "afterTraits", "Poisoned", "Poisoned")] },
   fumbling: { untimed: true, debuff: true, edges: [edge("attacker", "disadvantage", "afterTraits", "Fumbling", "Fumbling")] },

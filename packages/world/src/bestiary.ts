@@ -140,7 +140,7 @@ function moveText(def: EnemyAbilityDef, strike: EnemyStrike | undefined): string
   // Where it lands.
   if (field) parts.push(`a field ${hexes(field.radius)} round it for ${plural(field.rounds, "turn")}`);
   else if (reach.kind === "dash") parts.push(reach.wide ? `charges up to ${hexes(range)}, through everyone in the way and ${hexes(reach.wide)} either side of it` : `dashes up to ${hexes(range)}, through everyone in the way`);
-  else if (reach.kind === "spread" && reach.spread) parts.push(SPREAD_TEXT[(reach.spread as AbilitySpread).shape](reach.spread as never, range));
+  else if (reach.kind === "spread" && reach.spread) parts.push(SPREAD_TEXT[(reach.spread as AbilitySpread).shape](reach.spread as never, range) + (reach.spread.around ? ` and everyone within ${hexes(reach.spread.around)} of it` : ""));
   else if (scuttle) {
     parts.push(`${scuttle.hop ? "springs" : "runs"} up to ${hexes(scuttle.hexes)}${scuttle.away ? " back out of reach" : ""}${scuttle.through ? ", through anyone in the way," : ""} and draws no blows from whoever it leaves`);
     if (scuttle.trail) parts.push(`leaves ${SURFACE_INFO[scuttle.trail.surface].name.toLowerCase()} on every hex it passes over`);
@@ -169,6 +169,8 @@ function moveText(def: EnemyAbilityDef, strike: EnemyStrike | undefined): string
   if (effectOf(def, "splash")) parts.push("batters whoever stands beside the target");
   if (ground) parts.push(`leaves ${SURFACE_INFO[ground.surface].name.toLowerCase()} on the ground`);
   if (effectOf(def, "chill")) parts.push("freezes water");
+  const clear = effectOf(def, "clearGround");
+  if (clear) parts.push(`takes ${clear.surfaces.map((s) => SURFACE_INFO[s].name.toLowerCase()).join(" and ")} off the ground`);
   if (effectOf(def, "drain")) parts.push("heals itself as it hurts");
   if (quake) parts.push("the ground heaves again on its next turn");
   // What it takes.

@@ -57,6 +57,44 @@ function openBook(b: Biped, cover: string, glows: boolean, trim: string): Carry 
   return { upper: -0.55, bend: -1.0 };
 }
 /**
+ * A bow carried across the body like the lute: gripped in the left fist before the belly, its limbs slanting from the
+ * right hip up past the left shoulder, flat to the body so its whole curve shows. Returns the part to draw the bow on, its
+ * grip at the middle, its limbs up and down +y and curving back toward -x to their tips; then string it (stringBow).
+ */
+export function bowAcross(b: Biped): Part {
+  const bow = new Part(b.across().joint, 0, 0, BOW_OUT);
+  bow.joint.rotation.z = BOW_CANT;
+  extraParts.push(bow);
+  return bow;
+}
+/** What a bow's string and arrow are made of (stringBow): the string and shaft, the head, and the fletching. */
+export interface BowLook { string?: string; shaft?: string; head?: string; fletching: string }
+/**
+ * String a bow drawn on `bow` (bowAcross), its tips at `tip` (x back from the grip, y up and down from it), so the figure
+ * can draw it (Biped.loose): a half of string from each tip to the nock and an arrow on it pointing down and away, the
+ * right hand hanging ready to draw. A knife for close work goes in that hand, out of sight until a blow is struck with
+ * it. Returns how the right arm is carried.
+ */
+export function stringBow(b: Biped, bow: Part, tip: { x: number; y: number }, look: BowLook): Carry {
+  const halves = [1, -1].map((s) => {
+    const half = new Part(bow.joint, tip.x, s * tip.y, 0);
+    half.cyl(look.string ?? GEAR.paper, 0.07, 0.07, 1, 0, -0.5, 0, 4);
+    return half;
+  });
+  const arrow = new Part(bow.joint, tip.x, 0, 0.35);
+  arrow.cyl(look.shaft ?? GEAR.paper, 0.14, 0.14, 6.2, 3.0, 0, 0, 5, [0, 0, HALF_PI]);
+  arrow.cone(look.head ?? GEAR.steel, 0.42, 1.1, 6.6, 0, 0, 5, [0, 0, -HALF_PI]);
+  for (const turn of [0, HALF_PI]) arrow.box(look.fletching, 1.4, 0.75, 0.08, 0.6, 0, 0, [turn, 0, 0]);
+  extraParts.push(...halves, arrow);
+  b.string({ bow, halves, arrow, tip });
+  const knife = new Part(b.heldR.joint);
+  if (gear(knife, "dirk", look.fletching, HOLD.dirk)) {
+    extraParts.push(knife);
+    b.sidearms(knife.joint);
+  }
+  return { arm: -0.2, bend: -0.7 };
+}
+/**
  * A low-poly hero's weapon as its icon's model, and how the arm carries it; null when it has none, or is played
  * across the body (the lute, flute and squeeze box: drawHeld lays those out).
  */
@@ -78,33 +116,10 @@ export function heldGear(icon: string, b: Biped, trim: string, shield: boolean):
     return { upper: -0.1, bend: -1.15 };
   }
   if (icon === "crossbow" && !shield) {
-    // A bow is carried across the body like the lute: gripped in the left fist before the belly, its limbs
-    // slanting from the right hip up past the left shoulder, flat to the body so its whole curve shows, the
-    // arrow on the string pointing down and away. The right hand hangs ready to draw.
-    const bow = new Part(b.across().joint, 0, 0, BOW_OUT);
-    bow.joint.rotation.z = BOW_CANT;
+    const bow = bowAcross(b);
     if (!gear(bow, icon, trim, { grip: hold.grip, scale: hold.scale }, true)) return null;
-    // Strung by the figure, so the string can be drawn: a half from each tip to the nock, and an arrow on it.
     const k = hold.scale as number;
-    const tip = { x: (-0.5 - hold.grip[0]) * k, y: 8 * k };
-    const halves = [1, -1].map((s) => {
-      const half = new Part(bow.joint, tip.x, s * tip.y, 0);
-      half.cyl(GEAR.paper, 0.07, 0.07, 1, 0, -0.5, 0, 4);
-      return half;
-    });
-    const arrow = new Part(bow.joint, tip.x, 0, 0.35);
-    arrow.cyl(GEAR.paper, 0.14, 0.14, 6.2, 3.0, 0, 0, 5, [0, 0, HALF_PI]);
-    arrow.cone(GEAR.steel, 0.42, 1.1, 6.6, 0, 0, 5, [0, 0, -HALF_PI]);
-    for (const turn of [0, HALF_PI]) arrow.box(trim, 1.4, 0.75, 0.08, 0.6, 0, 0, [turn, 0, 0]);
-    extraParts.push(bow, ...halves, arrow);
-    b.string({ bow, halves, arrow, tip });
-    // A knife for close work, in the hand that draws the string: out of sight until a blow is struck with it.
-    const knife = new Part(b.heldR.joint);
-    if (gear(knife, "dirk", trim, HOLD.dirk)) {
-      extraParts.push(knife);
-      b.sidearms(knife.joint);
-    }
-    return { arm: -0.2, bend: -0.7 };
+    return stringBow(b, bow, { x: (-0.5 - hold.grip[0]) * k, y: 8 * k }, { fletching: trim });
   }
   if (PAIRED.has(icon)) {
     // One in each fist (the second unless a shield is there), both tipped forward the same.

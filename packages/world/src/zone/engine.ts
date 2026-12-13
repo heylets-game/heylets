@@ -818,6 +818,11 @@ export function saveRoll(ctx: Ctx, unit: Unit, vs: number, label: string, opts: 
   const better = [...(opts.advantage ?? [])];
   if (against) better.push(...GEAR_TRAITS.filter((t) => traitOf(unit, t) > 0 && (TRAITS[t].advantageAgainst as readonly string[] | undefined)?.includes(against)).map((t) => TRAITS[t].name));
   better.push(...firstSave(ctx.state, unit));
+  // Rattled (a Grave Hulk's Grave Roar): this save has disadvantage, and a stack of it is spent on it.
+  if (has(unit, "rattled")) {
+    worse.push(CONDITION_INFO.rattled.name);
+    spendUse(ctx, unit, "rattled");
+  }
   // Resolute (Ice Armor): this save has advantage, and a stack of it is spent on it.
   if (has(unit, "resolute")) {
     better.push(CONDITION_INFO.resolute.name);

@@ -42,7 +42,7 @@ export const FACTIONS = {
   wolves: { front: ["wolf", "scarred_wolf"], shot: [], heavy: ["bear", "giant_wolverine"] },
   spiders: { front: ["spider", "huntsman_spider"], shot: ["spitting_spider"], heavy: ["giant_tarantula", "orbweaver"] },
   coven: { front: ["wolf", "spider"], shot: ["witch", "hag"], heavy: ["bear", "troll"] },
-  dead: { front: ["skeleton", "skeleton", "shade"], shot: ["shade", "skeleton_archer"], heavy: [] },
+  dead: { front: ["skeleton", "skeleton", "shade"], shot: ["shade", "skeleton_archer"], heavy: ["grave_hulk"] },
   frost: { front: ["frost_wolf"], shot: ["wraith"], heavy: ["snow_bear"] },
   frostdead: { front: ["skeleton", "shade"], shot: ["wraith"], heavy: [] },
   fen: { front: ["spider", "slime"], shot: ["witch", "hag"], heavy: ["troll", "shambler"] },

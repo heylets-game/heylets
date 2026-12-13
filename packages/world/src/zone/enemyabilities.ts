@@ -293,6 +293,18 @@ export const ENEMY_ABILITIES: Record<string, EnemyAbilityDef> = {
   rusted_cutlass: { id: "rusted_cutlass", name: "Rusted Cutlass", reach: BY_HAND, lands: HIT, damage: 9, potency: 4, weight: 2.25 },
   // A skeleton's reminder that all must die, to everyone beside it: whoever it gets to is shaken by every wound after
   // (Memento Mori, engine.ts ON_HURT). No harm of its own: those beside it save against the condition, not for a weak hit.
+  // ---- the grave hulk ----
+  // Its everyday blow, a great two-fisted slam at whoever is beside it, as hard as a Tarantula Bite: whoever it hits then saves,
+  // and on a failure is left a stack of Fumbling (their next roll to hit with disadvantage).
+  grave_slam: { id: "grave_slam", name: "Grave Slam", reach: BY_HAND, lands: HIT, damage: 15, potency: 4, saveOr: { effect: "fumbling", stacks: 1 }, weight: 2.2 },
+  // A roar down a line 4 hexes long and over every hex beside it: each hero there saves against moderate damage, and whoever
+  // fails is left a stack of Rattled (their next save with disadvantage). Two AP, ready again in 3 turns.
+  grave_roar: { id: "grave_roar", name: "Grave Roar", reach: onto({ shape: "line", length: 4, around: 1 }), lands: SAVE, damage: 9, potency: 4, saveOr: { effect: "rattled", stacks: 1 }, cost: 2, cooldown: 3, weight: 2.3 },
+  // Every drop of water within 2 hexes of it (under it too) is dried up, and each hero there saves against high damage.
+  // Three AP, ready again in 4 turns.
+  desiccation: { id: "desiccation", name: "Desiccation", reach: around(2), lands: SAVE, effects: [{ kind: "clearGround", surfaces: ["water"], underUser: true }], damage: 13, potency: 4, cost: 3, cooldown: 4, weight: 2.4 },
+  // A Skeleton Archer's everyday shot, as an Archer's Volley: one arrow of bone at a hero up to 6 hexes off, rolled to hit.
+  bone_arrow: { id: "bone_arrow", name: "Bone Arrow", reach: shot(6), lands: HIT, damage: 8, potency: 4, weight: 1.05 },
   // A Skeleton Archer's arrow loosed down a line 6 hexes long, through everyone in it (as a Star Lance goes): each saves
   // against high damage, and whoever fails is Weakened (worse at every save) for 2 turns. Two AP, ready again in 3 turns.
   piercing_arrow: { id: "piercing_arrow", name: "Piercing Arrow", reach: onto({ shape: "line", length: 6 }), lands: SAVE, damage: 13, potency: 4, saveOr: { effect: "weakened", turns: 2 }, cost: 2, cooldown: 3, weight: 2.3 },

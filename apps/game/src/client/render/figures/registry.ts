@@ -17,6 +17,7 @@ import { shambler } from "./shambler";
 import { slime } from "./slime";
 import { spider } from "./spider";
 import { skeleton } from "./undead";
+import { graveHulk } from "./graveHulk";
 import { waterElemental } from "./waterElemental";
 
 export function rigFor(kind: string, top: THREE.Group, look: Look, outfit: Outfit | undefined, asleep: boolean): Rig {
@@ -56,6 +57,8 @@ function rigBody(kind: string, top: THREE.Group, look: Look, outfit: Outfit | un
       return bat(top);
     case "skeleton":
       return skeleton(top);
+    case "grave_hulk":
+      return graveHulk(top);
     case "skeleton_archer":
       return skeleton(top, undefined, true);
     case "slime":

@@ -850,7 +850,11 @@ export function blast(map: WorldMap, center: HexPos, radius: number): HexPos[] {
 }
 
 /** The shapes an attack can land on several hexes in, by size: a hero's ability (Tactic) and an enemy's (EnemyAbilityDef) each name one. None covers a hex with no ground (combat.ts spreadOver). */
-export type Spread =
+export type Spread = SpreadShape & {
+  /** And every hex within this many of the user, their own left out, besides the shape (a Grave Hulk's Grave Roar: a line and the ring round it). */
+  around?: number;
+};
+type SpreadShape =
   /** A clump of this many hexes round the hex aimed at (weather.ts clusterHexes), turned by `lean` when the pointer says. */
   | { shape: "cluster"; size: number; lean?: Lean }
   /** Every hex within `radius` of the hex aimed at. */

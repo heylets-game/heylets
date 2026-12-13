@@ -5067,10 +5067,114 @@ function starLance(stage: MoveStage, { figure, hitAt, heads, crit, onImpact }: M
 /** A Skeleton Archer's grave-light: the pale core of it, the sickly green it glows, and the dark it fades to; and its arrow's bone and fletching. */
 const GRAVE_LIGHT = { core: "#f1fbe6", light: "#a9d98c", deep: "#3c5a3a", bone: "#e8e2d0", feather: "#2a2f24" };
 /**
- * A Piercing Arrow: how far it flies (as long as the ability's line), how long the arrow is, how long it takes to fly the line,
- * how high off the ground it goes, and how long it stands in the ground at the far end.
+ * A Skeleton Archer's arrows: how long one is, and how long it stands in the ground once spent. A Piercing Arrow flies as far as
+ * the ability's line, flat and fast; a Bone Arrow is quicker the nearer the mark, within its least and most, a little arced.
  */
-export const PIERCING_ARROW = { reach: HEX * ((spread) => (spread?.shape === "line" ? spread.length : 6))(spreadOf(ENEMY_ABILITIES.piercing_arrow)), length: 1.3, fly: 0.3, height: 0.85, stand: 0.7 };
+export const BONE_ARROW = {
+  length: 1.3,
+  stand: 0.7,
+  pierce: { reach: HEX * ((spread) => (spread?.shape === "line" ? spread.length : 6))(spreadOf(ENEMY_ABILITIES.piercing_arrow)), fly: 0.3, height: 0.85 },
+  shot: { perUnit: 0.05, least: 0.16, most: 0.32, arc: 0.35 },
+};
+
+/**
+ * A bone arrow, point first along its own +z: a pale head, three dark feathers at the back, and a halo of grave-light round
+ * it. Lay it with MoveStage.lay; `fade` (0 to 1) fades all of it out, and `dispose` lets it go.
+ */
+function boneArrowMesh(core: string): { arrow: THREE.Group; fade(k: number): void; dimHalo(k: number): void; dispose(): void } {
+  const { length } = BONE_ARROW;
+  const shapes = [
+    new THREE.CylinderGeometry(0.035, 0.035, length, 5).rotateX(Math.PI / 2),
+    new THREE.ConeGeometry(0.09, 0.28, 5).rotateX(Math.PI / 2).translate(0, 0, length / 2 + 0.12),
+    new THREE.ConeGeometry(0.22, length * 1.15, 7).rotateX(Math.PI / 2),
+    ...[0, (Math.PI * 2) / 3, (Math.PI * 4) / 3].map((a) => new THREE.PlaneGeometry(0.14, 0.32).rotateY(Math.PI / 2).translate(0, 0.08, 0).rotateZ(a).translate(0, 0, -length / 2 + 0.16)),
+  ];
+  const boneMaterial = new THREE.MeshBasicMaterial({ color: GRAVE_LIGHT.bone, transparent: true });
+  const tipMaterial = new THREE.MeshBasicMaterial({ color: core, transparent: true });
+  const haloMaterial = new THREE.MeshBasicMaterial({ color: GRAVE_LIGHT.light, transparent: true, opacity: 0.35, depthWrite: false });
+  const featherMaterial = new THREE.MeshBasicMaterial({ color: GRAVE_LIGHT.feather, side: THREE.DoubleSide, transparent: true });
+  const arrow = new THREE.Group();
+  arrow.add(new THREE.Mesh(shapes[0], boneMaterial), new THREE.Mesh(shapes[1], tipMaterial), new THREE.Mesh(shapes[2], haloMaterial), ...shapes.slice(3).map((g) => new THREE.Mesh(g, featherMaterial)));
+  arrow.visible = false;
+  return {
+    arrow,
+    fade: (k) => {
+      for (const m of [boneMaterial, tipMaterial, featherMaterial]) m.opacity = 1 - k;
+      haloMaterial.opacity = 0.35 * (1 - k);
+    },
+    dimHalo: (k) => (haloMaterial.opacity = 0.35 * (1 - k)),
+    dispose: () => {
+      for (const g of shapes) g.dispose();
+      for (const m of [boneMaterial, tipMaterial, haloMaterial, featherMaterial]) m.dispose();
+    },
+  };
+}
+
+/** Green streaks and a dark mote shed off the back of a bone arrow at `at`, flying along `ahead`. */
+function graveTrail(stage: MoveStage, at: THREE.Vector3, ahead: THREE.Vector3, core: string) {
+  const tail = at.clone().addScaledVector(ahead, -BONE_ARROW.length * 0.6);
+  for (let i = 0; i < 2; i++) {
+    const b = offset(tail, (Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.3);
+    stage.spawnFx("streak", i ? core : GRAVE_LIGHT.light, ahead.x < 0, { from: b, to: b.clone().addScaledVector(ahead, -1.2), life: 0.2, size: [1.4, 0.4], spin: 0, fade: true });
+  }
+  stage.spawnFx("mote", GRAVE_LIGHT.deep, ahead.x < 0, { from: tail, to: offset(tail, 0, -0.35, 0), life: 0.5, size: [0.25, 0.1], spin: 1, fade: true });
+}
+
+/**
+ * A Skeleton Archer's Bone Arrow: it draws and looses (figures.ts shoot), and a bone arrow in a faint halo of grave-light flies
+ * at the target in a low arc, green motes falling off it. Where it lands, bone splinters burst off it and a curl of green
+ * grave-light wisps up off the target and is gone.
+ */
+function boneShot(stage: MoveStage, { figure, hitAt, crit, onImpact }: MoveCtx) {
+  const { perUnit, least, most, arc } = BONE_ARROW.shot;
+  const loosed = figure.loose() || figure.cast();
+  if (loosed <= 0) stage.lunge();
+  const wait = Math.max(0.2, loosed);
+  const { feet, ahead } = aheadOf(figure, hitAt);
+  const core = crit ? CRIT_GLINT : GRAVE_LIGHT.core;
+  const from = feet.clone().addScaledVector(ahead, 0.4).setY(feet.y + 0.85);
+  const fly = Math.min(most, Math.max(least, perUnit * from.distanceTo(hitAt)));
+  stage.lay((group) => {
+    const look = boneArrowMesh(core);
+    group.add(look.arrow);
+    let age = 0;
+    let trail = 0;
+    const lift = (k: number) => Math.sin(k * Math.PI) * arc;
+    return (dt) => {
+      age += dt;
+      if (age < wait) return true;
+      const k = Math.min(1, (age - wait) / fly);
+      const at = from.clone().lerp(hitAt, k);
+      at.y += lift(k);
+      look.arrow.visible = k < 1;
+      look.arrow.position.copy(at);
+      const next = from.clone().lerp(hitAt, Math.min(1, k + 0.05));
+      next.y += lift(Math.min(1, k + 0.05));
+      look.arrow.lookAt(k < 0.98 ? next : hitAt.clone().add(ahead));
+      if (age >= trail) {
+        trail = age + 0.02;
+        graveTrail(stage, at, ahead, core);
+      }
+      if (k < 1) return true;
+      group.remove(look.arrow);
+      look.dispose();
+      return false;
+    };
+  });
+  stage.later(() => {
+    stage.spawnFx("burst", GRAVE_LIGHT.light, false, { from: hitAt, to: hitAt, life: 0.22, size: [0.5, 1.3], spin: 0.4, fade: true });
+    for (let i = 0; i < 7; i++) {
+      const to = hitAt.clone().addScaledVector(ahead, 0.3 + Math.random() * 0.6).add(new THREE.Vector3((Math.random() - 0.5) * 0.8, (Math.random() - 0.3) * 0.7, (Math.random() - 0.5) * 0.5));
+      stage.spawnFx("fleck", i % 2 ? GRAVE_LIGHT.bone : core, ahead.x < 0, { from: hitAt, to, life: 0.35, size: [0.26, 0.1], spin: (Math.random() - 0.5) * 12, fade: true, arc: 0.25 });
+    }
+    for (let i = 0; i < 3; i++) {
+      const base = offset(hitAt, (i - 1) * 0.2, -0.1, 0);
+      wisp(stage, base, offset(base, (i - 1) * 0.25, 0.8, 0), 0.4, i === 1 ? GRAVE_LIGHT.light : GRAVE_LIGHT.deep, 0.6, [0.35, 0.2]);
+    }
+    stage.jolt();
+    onImpact();
+  }, wait + fly);
+}
 
 /**
  * A Skeleton Archer's Piercing Arrow: it draws and looses (figures.ts shoot) and a bone arrow wreathed in pale green
@@ -5080,7 +5184,8 @@ export const PIERCING_ARROW = { reach: HEX * ((spread) => (spread?.shape === "li
  * there a moment before it fades.
  */
 function piercingArrow(stage: MoveStage, { figure, hitAt, heads, crit, onImpact }: MoveCtx) {
-  const { reach, length, fly, height, stand } = PIERCING_ARROW;
+  const { stand } = BONE_ARROW;
+  const { reach, fly, height } = BONE_ARROW.pierce;
   const loosed = figure.loose() || figure.cast();
   if (loosed <= 0) stage.lunge();
   const wait = Math.max(0.25, loosed);
@@ -5090,21 +5195,8 @@ function piercingArrow(stage: MoveStage, { figure, hitAt, heads, crit, onImpact 
   // Where it comes down: the end of the line, sunk a little into the ground, slanting in.
   const end = feet.clone().addScaledVector(ahead, reach).setY(feet.y + 0.25);
   stage.lay((group) => {
-    // A shaft of bone, point first along its own +z: a pale head, three dark feathers at the back, and a halo of grave-light round it.
-    const shapes = [
-      new THREE.CylinderGeometry(0.035, 0.035, length, 5).rotateX(Math.PI / 2),
-      new THREE.ConeGeometry(0.09, 0.28, 5).rotateX(Math.PI / 2).translate(0, 0, length / 2 + 0.12),
-      new THREE.ConeGeometry(0.22, length * 1.15, 7).rotateX(Math.PI / 2),
-      ...[0, (Math.PI * 2) / 3, (Math.PI * 4) / 3].map((a) => new THREE.PlaneGeometry(0.14, 0.32).rotateY(Math.PI / 2).translate(0, 0.08, 0).rotateZ(a).translate(0, 0, -length / 2 + 0.16)),
-    ];
-    const boneMaterial = new THREE.MeshBasicMaterial({ color: GRAVE_LIGHT.bone });
-    const tipMaterial = new THREE.MeshBasicMaterial({ color: core });
-    const haloMaterial = new THREE.MeshBasicMaterial({ color: GRAVE_LIGHT.light, transparent: true, opacity: 0.35, depthWrite: false });
-    const featherMaterial = new THREE.MeshBasicMaterial({ color: GRAVE_LIGHT.feather, side: THREE.DoubleSide });
-    const arrow = new THREE.Group();
-    arrow.add(new THREE.Mesh(shapes[0], boneMaterial), new THREE.Mesh(shapes[1], tipMaterial), new THREE.Mesh(shapes[2], haloMaterial), ...shapes.slice(3).map((g) => new THREE.Mesh(g, featherMaterial)));
-    arrow.visible = false;
-    group.add(arrow);
+    const look = boneArrowMesh(core);
+    group.add(look.arrow);
     let age = 0;
     let trail = 0;
     return (dt) => {
@@ -5112,32 +5204,24 @@ function piercingArrow(stage: MoveStage, { figure, hitAt, heads, crit, onImpact 
       if (age >= wait && age < wait + fly) {
         const k = (age - wait) / fly;
         const at = from.clone().lerp(end, k * k * 0.15 + k * 0.85);
-        arrow.visible = true;
-        arrow.position.copy(at);
-        arrow.lookAt(end);
+        look.arrow.visible = true;
+        look.arrow.position.copy(at);
+        look.arrow.lookAt(end);
         if (age >= trail) {
           trail = age + 0.015;
-          const tail = at.clone().addScaledVector(ahead, -length * 0.6);
-          for (let i = 0; i < 2; i++) {
-            const b = offset(tail, (Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.3);
-            stage.spawnFx("streak", i ? core : GRAVE_LIGHT.light, ahead.x < 0, { from: b, to: b.clone().addScaledVector(ahead, -1.2), life: 0.2, size: [1.4, 0.4], spin: 0, fade: true });
-          }
-          stage.spawnFx("mote", GRAVE_LIGHT.deep, ahead.x < 0, { from: tail, to: offset(tail, 0, -0.35, 0), life: 0.5, size: [0.25, 0.1], spin: 1, fade: true });
+          graveTrail(stage, at, ahead, core);
         }
       } else if (age >= wait + fly) {
-        // Stood in the ground, fading.
-        arrow.position.copy(end);
-        arrow.lookAt(end.clone().add(ahead).setY(end.y - 0.35));
-        haloMaterial.opacity = 0.35 * Math.max(0, 1 - (age - wait - fly) / stand);
-        if (age >= wait + fly + stand * 0.6) {
-          const k = Math.max(0, 1 - (age - wait - fly - stand * 0.6) / (stand * 0.4));
-          for (const m of [boneMaterial, tipMaterial, featherMaterial]) Object.assign(m, { transparent: true, opacity: k });
-        }
+        // Stood in the ground, its halo dimming, then the whole of it fading.
+        look.arrow.position.copy(end);
+        look.arrow.lookAt(end.clone().add(ahead).setY(end.y - 0.35));
+        const k = (age - wait - fly) / stand;
+        look.dimHalo(Math.min(1, k));
+        if (k > 0.6) look.fade(Math.min(1, (k - 0.6) / 0.4));
       }
       if (age < wait + fly + stand) return true;
-      group.remove(arrow);
-      for (const g of shapes) g.dispose();
-      for (const m of [boneMaterial, tipMaterial, haloMaterial, featherMaterial]) m.dispose();
+      group.remove(look.arrow);
+      look.dispose();
       return false;
     };
   });
@@ -5163,6 +5247,152 @@ function piercingArrow(stage: MoveStage, { figure, hitAt, heads, crit, onImpact 
       stage.spawnFx("dust", DUST, Math.cos(a) < 0, { from: ground, to: offset(ground, Math.cos(a) * 0.5, 0.25 + Math.random() * 0.2, Math.sin(a) * 0.3), life: 0.4, size: [0.35, 0.8], spin: 0, fade: true });
     }
   }, wait + fly);
+}
+
+// ---------- a Grave Hulk's ----------
+
+/** What a Grave Hulk's moves throw about: its bone, grave-dirt, the pale green grave-light in it, and the dry dust and heat of Desiccation. */
+const HULK = { bone: "#ddd3b6", dirt: "#4a3b2c", light: "#b8f08a", pale: "#effbe0", dust: "#c9b48a", heat: "#e8c27a", steam: "#dfeef2" };
+/**
+ * A Grave Hulk's moves: how far Grave Roar's blast goes down its line (the ability's length) and round it (its `around`), how long
+ * the blast takes to roll out; and Desiccation's reach (two hexes and a little), how long the water is drawn up, how long its
+ * dry wave takes to go out, and its cracks.
+ */
+export const GRAVE_HULK_MOVES = {
+  roar: { reach: HEX * ((spread) => (spread?.shape === "line" ? spread.length : 4))(spreadOf(ENEMY_ABILITIES.grave_roar)), ring: HEX * (spreadOf(ENEMY_ABILITIES.grave_roar)?.around ?? 1) + 0.4, roll: 0.35 },
+  dry: { reach: HEX * 2.4, draw: 0.6, life: 0.5, cracks: 9, width: 0.12 },
+};
+
+/**
+ * A Grave Hulk's Grave Slam: both fists heaved up overhead and driven down on the target (figures.ts pound). Where they land
+ * the ground breaks: grave-dirt and chips of bone thrown up, cracks running out a little way, a dull ring of dust and a
+ * pale green flicker of the grave-light in it; the view shaken.
+ */
+function graveSlam(stage: MoveStage, { figure, hitAt, dir, crit, onImpact }: MoveCtx) {
+  const wait = figure.strike("pound");
+  if (wait <= 0) stage.lunge();
+  const feet = figure.root.getWorldPosition(new THREE.Vector3());
+  const floor = hitAt.clone().setY(feet.y + 0.05);
+  const flip = dir < 0;
+  stage.later(() => {
+    stage.spawnFx("burst", crit ? CRIT_GLINT : HULK.dirt, false, { from: hitAt, to: hitAt, life: 0.3, size: [1, 2.8], spin: 0.5, fade: true });
+    stage.later(() => stage.spawnFx("burst", HULK.light, true, { from: hitAt, to: hitAt, life: 0.24, size: [0.6, 1.6], spin: -0.5, fade: true }), 0.05);
+    stage.lay(groundCracks(floor, { count: 6, reach: HEX * 0.8, width: 0.1, step: 0.22, wander: 0.5, fork: 0.25, start: 0.15, grow: 0.15, hold: 0.6, fade: 0.5 }));
+    stage.wave({ at: floor, radius: HEX * 0.9, life: 0.35, color: crit ? CRIT_GLINT : HULK.dust, width: 0.14 });
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2 + Math.random() * 0.4;
+      const to = offset(floor, Math.cos(a) * (0.5 + Math.random() * 0.6), 0.1, Math.sin(a) * 0.4 * (0.5 + Math.random()));
+      const big = 0.2 + Math.random() * 0.2;
+      stage.spawnFx(i % 3 ? "rock" : "fleck", i % 3 === 0 ? HULK.bone : HULK.dirt, flip, { from: floor, to, life: 0.4 + Math.random() * 0.2, size: [big, big * 0.8], spin: (Math.random() - 0.5) * 10, fade: false, arc: 0.5 + Math.random() * 0.5 });
+    }
+    stage.shake?.(0.12, 0.3);
+    stage.jolt(2);
+    onImpact();
+  }, Math.max(0, wait));
+}
+
+/**
+ * A Grave Hulk's Grave Roar: it rears back, arms flung wide (figures.ts channel), the grave-light flaring in its chest and
+ * sockets, and roars. A ring of bone-dust and green shock bursts out all round it over the hexes beside it, and the blast drives
+ * on down the line it faces: rings of it rolling out along the ground one after another, streaks and dust driven before it.
+ * Everyone it catches, all round and down the line, is struck together as it rolls out: shaken, rings of pale green round
+ * their heads and flecks of bone rattling off them.
+ */
+function graveRoar(stage: MoveStage, { figure, hitAt, heads, crit, onImpact }: MoveCtx) {
+  const { reach, ring, roll } = GRAVE_HULK_MOVES.roar;
+  const peak = Math.max(0.3, figure.strike("channel") || figure.cast());
+  const { feet, ahead } = aheadOf(figure, hitAt);
+  const ground = feet.clone().setY(feet.y + 0.06);
+  const color = crit ? CRIT_GLINT : HULK.light;
+  // The grave-light flaring up as it draws breath.
+  for (let s = 0; s <= peak; s += 0.05) stage.later(() => figure.setGlow(1 + (s / peak) * 1.5), s);
+  stage.later(() => figure.setGlow(1), peak + roll + 0.3);
+  stage.later(() => {
+    const mouth = upFigure(figure, 0.9).addScaledVector(ahead, 0.4);
+    stage.spawnFx("burst", color, false, { from: mouth, to: mouth, life: 0.3, size: [0.8, 2.2], spin: 0.5, fade: true });
+    // All round it, over the hexes beside it.
+    stage.wave({ at: ground, radius: ring, life: roll, color: HULK.dust, width: 0.2 });
+    stage.wave({ at: upFigure(figure, 0.5), radius: ring * 0.9, life: roll, color, width: 0.08 });
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      const from = offset(ground, Math.cos(a) * 0.4, 0.2, Math.sin(a) * 0.4);
+      stage.spawnFx("dust", HULK.dust, Math.cos(a) < 0, { from, to: offset(ground, Math.cos(a) * ring, 0.3 + Math.random() * 0.3, Math.sin(a) * ring), life: roll + 0.15, size: [0.4, 0.9], spin: 0, fade: true });
+    }
+    // Down the line: rings rolling out along it, streaks and dust driven before the blast.
+    for (let n = 0; n < 4; n++) {
+      const at = ground.clone().addScaledVector(ahead, (reach * (n + 1)) / 4);
+      stage.later(() => stage.wave({ at, radius: HEX * (0.5 + n * 0.08), life: 0.35, color: n % 2 ? HULK.dust : color, width: 0.12 }), (roll * n) / 4);
+    }
+    for (let i = 0; i < 14; i++) {
+      const start = mouth.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.5));
+      stage.later(() => stage.spawnFx(i % 3 ? "streak" : "dust", i % 3 ? color : HULK.dust, ahead.x < 0, { from: start, to: start.clone().addScaledVector(ahead, reach).setY(feet.y + 0.3 + Math.random() * 0.8), life: roll, size: [1.6, 0.5], spin: 0, fade: true }), Math.random() * 0.12);
+    }
+    stage.shake?.(0.06, roll + 0.2);
+  }, peak);
+  // Everyone it catches struck together as the blast rolls out: rattled, rings round their heads, bone flecks shaken off them.
+  stage.later(() => {
+    for (const h of heads ?? []) {
+      stage.wave({ at: h, radius: 0.55, life: 0.3, color, width: 0.06 });
+      stage.later(() => stage.wave({ at: h, radius: 0.45, life: 0.3, color: HULK.pale, width: 0.05 }), 0.1);
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2;
+        stage.spawnFx("fleck", HULK.bone, Math.cos(a) < 0, { from: h, to: offset(h, Math.cos(a) * 0.5, 0.15, Math.sin(a) * 0.3), life: 0.3, size: [0.2, 0.1], spin: 10, fade: true, arc: 0.2 });
+      }
+    }
+    stage.jolt(2);
+    onImpact();
+  }, peak + roll * 0.6);
+}
+
+/**
+ * A Grave Hulk's Desiccation: it spreads its arms and draws, and the water all round it is pulled up off the ground in pale
+ * steam and drops, streaming in to the grave-light in its chest, which burns brighter as it drinks. Then a dry wave goes out
+ * from its feet two hexes all round: hot dust thrown up, the ground cracking dry as it passes, a shimmer of heat; and everyone
+ * in it is struck together as it reaches its edge, dust flung up round each and the wet drawn off them in steam.
+ */
+function desiccation(stage: MoveStage, { figure, hitAt, crit, onImpact, echo, alone }: MoveCtx) {
+  const { reach, draw, life, cracks, width } = GRAVE_HULK_MOVES.dry;
+  const feet = figure.root.getWorldPosition(new THREE.Vector3());
+  const ground = feet.clone().setY(feet.y + 0.06);
+  const peak = echo ? draw : Math.max(draw, figure.cast());
+  if (!echo) {
+    // The water drawn up off the ground all round and streaming in to its chest, its grave-light flaring as it drinks.
+    for (let s = 0; s < peak; s += 0.035) {
+      stage.later(() => {
+        const from = spotWithin(ground, reach, 0.05);
+        const chest = upFigure(figure, 0.55);
+        stage.spawnFx(Math.random() < 0.5 ? "drop" : "mote", Math.random() < 0.6 ? HULK.steam : "#8fc9e8", from.x < chest.x, { from, to: chest, life: 0.4, size: [0.3, 0.15], spin: 0, fade: false, arc: 0.4 });
+      }, s);
+      stage.later(() => figure.setGlow(1 + (s / peak) * 2), s);
+    }
+    stage.later(() => {
+      figure.setGlow(1);
+      const chest = upFigure(figure, 0.55);
+      stage.spawnFx("burst", crit ? CRIT_GLINT : HULK.light, false, { from: chest, to: chest, life: 0.3, size: [0.8, 2.4], spin: 0.5, fade: true });
+      // The dry wave going out from its feet: dust, heat and cracks.
+      stage.wave({ at: ground, radius: reach, life, color: HULK.heat, width: 0.22 });
+      stage.later(() => stage.wave({ at: ground, radius: reach * 0.92, life, color: HULK.dust, width: 0.14 }), 0.08);
+      stage.lay(groundCracks(ground, { count: cracks, reach, width, step: 0.3, wander: 0.45, fork: 0.35, start: 0.4, grow: life, hold: 0.9, fade: 0.7 }));
+      for (let i = 0; i < 18; i++) {
+        const a = (i / 18) * Math.PI * 2 + Math.random() * 0.3;
+        const far = reach * (0.5 + Math.random() * 0.45);
+        const to = offset(ground, Math.cos(a) * far, 0.2 + Math.random() * 0.4, Math.sin(a) * far);
+        stage.spawnFx("dust", i % 3 ? HULK.dust : HULK.heat, Math.cos(a) < 0, { from: offset(ground, Math.cos(a) * 0.5, 0.15, Math.sin(a) * 0.5), to, life: life + 0.2, size: [0.45, 1], spin: 0, fade: true });
+      }
+      stage.shake?.(0.04, life);
+    }, peak);
+  }
+  if (alone) return stage.later(onImpact, peak + life * 0.8);
+  // Everyone in it struck together as the wave reaches its edge: dust flung up round them and the wet drawn off them in steam.
+  stage.later(() => {
+    stage.spawnFx("burst", crit ? CRIT_GLINT : HULK.heat, false, { from: hitAt, to: hitAt, life: 0.25, size: [0.5, 1.5], spin: 0.4, fade: true });
+    for (let i = 0; i < 5; i++) {
+      const base = offset(hitAt, (Math.random() - 0.5) * 0.6, -0.2, (Math.random() - 0.5) * 0.3);
+      stage.spawnFx("mote", HULK.steam, i % 2 > 0, { from: base, to: offset(base, 0, 0.9, 0), life: 0.6, size: [0.35, 0.2], spin: 0.5, fade: true });
+    }
+    stage.jolt();
+    onImpact();
+  }, peak + life * 0.8);
 }
 
 /** What a Shambler is made of, as its moves draw it: dark wood, torn earth, moss, leaves, the pale green light in it, and thorns. */
@@ -5382,6 +5612,10 @@ export const SIGNATURE_MOVES: Record<string, SignatureMove> = {
   irritating_hairs: { who: "giant_tarantula", blurb: "Turns and sinks, arching its abdomen up as its hind legs rub over it and loose hairs lift off it; then a glinting cloud of barbed hairs is flicked out over the whole cone, haze and fine streaks pouring through it and settling glinting on the ground. Everyone in it is struck together as it reaches the far row, a ring spreading there, an itchy red sparkle prickling at their heads and eyes.", play: irritatingHairs },
   arcane_bolt: { who: "orbweaver", blurb: "Rears with arcane light gathering at its fangs and forelegs, swelling to a bright ball; then a bolt of magic flies quick and straight to the middle of the three hexes and bursts there in a flash of violet-blue light, rings of light rolling out over all three one after another and sparks flung every way. Everyone caught is struck together, a flare of light at each head.", play: arcaneBolt },
   venom_orb: { who: "orbweaver", blurb: "Rears with green-violet light gathering at its fangs into an orb, then lobs it high over the field: it bursts over the blast's hexes in a flash of green and violet, rings rolling out over every hex of it, a pool of poison spreading over the ground with bubbles rising off it. Everyone caught is struck together.", play: venomOrb },
+  bone_arrow: { who: "skeleton_archer", blurb: "Draws and looses a bone arrow in a faint halo of pale green grave-light that flies at the target in a low arc, green motes falling off it; where it lands bone splinters burst off it and a curl of green wisps rises off the target and is gone.", play: boneShot },
+  grave_slam: { who: "grave_hulk", blurb: "Heaves both fists up overhead and drives them down on the target: grave-dirt and chips of bone thrown up, cracks running out a little way, a dull ring of dust and a pale green flicker of grave-light, and the view shaken.", play: graveSlam },
+  grave_roar: { who: "grave_hulk", blurb: "Rears back with its arms flung wide, grave-light flaring in its chest and sockets, and roars: a ring of bone-dust and green shock bursts out over the hexes all round it while the blast drives on down the line it faces in rolling rings, streaks and dust. Everyone it catches is struck together, rings of pale green round their heads and flecks of bone shaken off them.", play: graveRoar },
+  desiccation: { who: "grave_hulk", blurb: "Spreads its arms and draws: the water all round is pulled up off the ground in steam and drops and streams into its chest, the grave-light burning brighter as it drinks. Then a dry wave goes out two hexes all round, hot dust thrown up and the ground cracking dry as it passes; everyone in it is struck together, dust round them and the wet drawn off them in steam.", play: desiccation },
   piercing_arrow: { who: "skeleton_archer", blurb: "Draws and looses a bone arrow wreathed in pale green grave-light that flies flat and fast down the whole line, green streaks and motes trailing it. Everyone along it is struck together as it passes the middle, a pale flare at each and green motes sinking off them as their strength drains away; it buries itself in the ground at the far end in a puff of dust and a dim ring, and stands there a moment before it fades.", play: piercingArrow },
   star_lance: { who: "orbweaver", blurb: "Rears as a long lance of white-violet light forms over its fangs, then fires it straight down the whole line, streaking through all six hexes with a trail of speed-lines and a ribbon of light laid along the ground. Everyone along it is struck together as it passes the middle, a flare at each head and slow, heavy motes dragging at their feet; it spends itself at the far end in a burst of light and a ring.", play: starLance },
   tarantula_drag: { who: "giant_tarantula", blurb: "Sinks its fangs in with a heavy plunge and does not let go: dust is thrown up at the target's feet and streaks of it pulled back along the way they go, then it scrabbles backward on its hurried legs with the target hauled along beside it, their heels dug in, the two of them moving as one.", play: tarantulaDrag, gait: { hurry: 2.2 } },
