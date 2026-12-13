@@ -9,13 +9,13 @@ import { boardingHexes, diveSpot, mastsOn } from "../voyage/voyage";
 import { hexDistance, hexNeighbors, hexSegment, posKey, type HexPos, type StatKey, type Stats } from "@heylets/core";
 import { ABILITIES, ENEMIES, onlyInFights, type AbilityDef, type Inflict } from "../content";
 import { tileAt, type Poi } from "../map";
-import { DEBUFFS, advantageDiceOf, blocked, windFrees, saveDcOf, rollGrows, inPlay, UNTIMED_KEEPS, attackMade, holds, inflictAll, inspireNearest, land, saveAgainst, addCondition, addPart, addUses, addShield, addStacks, healBack, inflict, attackContext, attackRoll, damage, turnLost, defenceOf, giveAway, has, heal, inWater, removeCondition, liveBudget, saveRoll, shieldOf, shieldUnit, strikeDown, unseen, type Blow, type Ctx } from "./engine";
+import { DEBUFFS, advantageDiceOf, blocked, windFrees, saveDcOf, rollGrows, inPlay, UNTIMED_KEEPS, attackMade, inflictAll, inspireNearest, land, saveAgainst, addCondition, addPart, addUses, addShield, addStacks, healBack, inflict, attackContext, attackRoll, damage, turnLost, defenceOf, giveAway, has, heal, inWater, removeCondition, liveBudget, saveRoll, shieldOf, shieldUnit, strikeDown, unseen, type Blow, type Ctx } from "./engine";
 import { kindsWith } from "./conditions";
+import { hooksOf } from "./passivehooks";
 import { react } from "./traitreactions";
 import { cratesOn, crateById, hurtCrate, isCrateId } from "./crates";
 import { ENEMY_ABILITIES } from "./enemyabilities";
 import { type Spread, bearing, big, caught, close, blast, blast as hexesWithin, blockerAt, courseShare, covers, directionToward, gap, gapTo, meet, nearOf, reaches, ringToward, elevOf, fetterBars, flies, heldAgainst, inFight, lineFrom, lineThrough, pathIn, traitOf, extraOf, pitAt, roomAt, roomFor, sameHex, sees, seesFor, solid, span, stepCost, strikes, inArmsReach, unitById, wallAt, leapCrosses, zoneReach, type Course, type Lean, type Pit, reachedByHand } from "./geometry";
-import { PASSIVE_TUNING } from "../gear";
 import { passiveDef, passiveDefs } from "../classpassives";
 import { ACTION_AP, CHAIN_HOP, CHART, CONSTELLATION, COMMON_ACTIONS, CONDITION_INFO, CORAL_ARMOR, ENEMY_EDGE, FORMS, SHANTY, SUMMON_CALLS, ENEMY_BURST, FLEE_RANGE, JUMP_DOWN, JUMP_UP, blinkRange, jumpRange, smuggledKind, THROWABLES, TORCH_GROUND_ROUNDS, abilityStrikes, enemySave, retortDamage, tacticOf, unitTier, unitStrike, unitStrikes, holdsShip, reactionStrike, throwReach, helpOf, shoveOf, weatherRule, type EnemyStrike, type Tactic } from "./kit";
 import { damageRange, savesAgainst, throwableFor, healRangeFor, tacticFor } from "./abilityscale";
@@ -110,8 +110,8 @@ function provoke(ctx: Ctx, unit: Unit, next: HexPos, budget: Budget | null, flus
     if (blow) enemyAct(ctx, foe, blow, unit);
     else {
       const ability = reactionStrike(foe.abilities);
-      // Hooked: a blow of opportunity that lands leaves the one walking away Slowed.
-      if (strike(ctx, foe, ABILITIES[ability], tacticFor(foe, ability), unit) && holds(foe, "hooked") && !unit.down) addCondition(ctx, unit, "slowed", PASSIVE_TUNING.hookedTurns);
+      // What the passives the foe holds do when it lands (PassiveHooks `opportunityLanded`: Hooked leaves the one walking away Slowed).
+      if (strike(ctx, foe, ABILITIES[ability], tacticFor(foe, ability), unit)) for (const { hook } of hooksOf(foe, "opportunityLanded")) hook(ctx, foe, unit);
       // A blow of opportunity is an attack too: a Rally goes into it, and it spends a use of any spur (SPURS).
       removeCondition(foe, "rallied");
       attackMade(ctx, foe);
@@ -389,9 +389,9 @@ export function force(ctx: Ctx, target: Unit, by: string, opts: { pulled?: boole
     },
     end() {
       flush();
-      // Off Balance: whoever is moved by force by one holding it is left Fumbling, once for the whole of it.
+      // What the passives the mover holds do for a move by force (PassiveHooks `forcedMove`: Off Balance leaves them Fumbling), once for the whole of it.
       const mover = unitById(ctx.state, by);
-      if (moved && !target.down && mover && mover.side !== target.side && holds(mover, "off_balance")) addUses(ctx, target, "fumbling", 1, mover);
+      if (moved && !target.down && mover && mover.side !== target.side) for (const { hook } of hooksOf(mover, "forcedMove")) hook(ctx, mover, target);
     },
   };
 }

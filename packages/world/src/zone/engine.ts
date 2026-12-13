@@ -11,15 +11,16 @@ import { STAT_LABEL } from "../progression";
 import { ENEMY_ABILITIES } from "./enemyabilities";
 import { GEAR_TRAITS, TRAITS, traitAdds, type FirstRoll, type GearTrait } from "../gearstats";
 import { react } from "./traitreactions";
-import { GEAR_PASSIVES, PASSIVE_TUNING, SHIELD_CUT, type GearPassive, type PassiveGrows } from "../gear";
+import { GEAR_PASSIVES, type GearPassive, type PassiveGrows } from "../gear";
 import { auraReachOf, passiveDef, passiveDefs, type PassiveId } from "../classpassives";
 import { grown } from "./abilityscale";
 import { drown } from "./drowning";
 import { endForm, formOf, soakForm } from "./forms";
-import { AQUEOUS, AURAS, AURA_GIVES, CONDITION_BONUS, CONDITION_INFO, type ConditionBonus, growsWith, dotStacks, ENEMY_KIT, SUMMONS, STONE_WALL, SHIELD_SET_ASIDE, THROWABLES, WEATHER, enemyDefence, enemyRegen, enemySave, enemyTick, tacticOf, unitTier, weatherRule } from "./kit";
+import { AQUEOUS, AURAS, AURA_GIVES, CONDITION_BONUS, CONDITION_INFO, type ConditionBonus, growsWith, dotStacks, ENEMY_KIT, SUMMONS, STONE_WALL, THROWABLES, WEATHER, enemyDefence, enemyRegen, enemySave, enemyTick, tacticOf, unitTier, weatherRule } from "./kit";
 import { BLOW_BONUSES, DEBUFFS, LOSES_TURN, ON_HURT, OUTLASTS_FIGHT, SPURS, UNTIMED, blocksKind, kindsWith, momentMods, ruleOf, type EdgeSlot } from "./conditions";
 import { inDark } from "./light";
-import { CRIT_BASE, HERO_ROLLS, STAT_EDGES, critMultiplier, d20, landing, rangeFor, heroDefence, rollLanded, rollShown, statEdge, statOf, type StatEdge } from "./rules";
+import { damageSharesOf, hooksOf } from "./passivehooks";
+import { CRIT_BASE, HERO_ROLLS, STAT_EDGES, critMultiplier, d20, landing, rangeFor, heroDefence, rollLanded, rollShown, statEdge, type StatEdge } from "./rules";
 
 /**
  * The base damage of the ability a blow is from, what the stats on how it lands are a share of (rules.ts STAT_EDGES):
@@ -318,9 +319,8 @@ export function inflict(ctx: Ctx, unit: Unit, what: Inflict, by?: Unit): void {
 export function addUses(ctx: Ctx, unit: Unit, kind: Condition, uses: number, by?: Unit): void {
   if (uses <= 0) return;
   const held = unit.conditions.find((c) => c.kind === kind);
-  // Close Harmony: a stack of Fumbling or Inspired given near at hand, to someone with none of it yet, is more than one.
-  if ((kind === "fumbling" || kind === "inspired") && !(held && usesLeft(held) > 0) && holds(by, "close_harmony") && gap(by!, unit) <= PASSIVE_TUNING.harmonyRange)
-    uses = Math.max(uses, PASSIVE_TUNING.harmonyStacks);
+  // What its giver holds (PassiveHooks `giveMore`: Close Harmony): a stack given near at hand, to someone with none of it yet, is more than one.
+  if (by && !(held && usesLeft(held) > 0)) for (const { hook } of hooksOf(by, "giveMore")) if (hook.kinds.includes(kind) && gap(by, unit) <= hook.within) uses = Math.max(uses, hook.stacks);
   addCondition(ctx, unit, kind, UNTIMED_KEEPS, (held ? usesLeft(held) : 0) + uses);
 }
 
@@ -399,7 +399,7 @@ export function defenceMods(unit: Unit, state?: Pick<ZoneState, "units" | "weath
   const wall = state ? wallDefence(state, unit) : 0;
   if (wall) out.push({ name: "Wall", n: wall });
   // Only a shield is set aside for a torch (a lantern or a drum in the off hand gives no Defence to lose).
-  if (unit.side === "hero" && unit.stats && (unit.torch ?? 0) > 0 && unit.outfit?.off_hand && holds(unit, "shield")) out.push({ name: "Shield set aside", n: -SHIELD_SET_ASIDE });
+  if (unit.side === "hero" && unit.stats && (unit.torch ?? 0) > 0 && unit.outfit?.off_hand) for (const { id, hook } of hooksOf(unit, "defenceSetAside")) out.push({ name: `${GEAR_PASSIVES[id].name} set aside`, n: -hook });
   // Coral Armor, Sundered, Coral Ward (ConditionRule `defence`).
   out.push(...momentMods(unit.conditions, "defence"));
   out.push(...bonusMods(unit, "defence"));
@@ -745,13 +745,20 @@ function soak(unit: Unit, amount: number): number {
 }
 
 /**
- * What a unit takes of `amount` of damage, from anything, for what it holds: a shield in the off hand takes SHIELD_CUT
- * percent off (rounding to the nearest). Never less than 1 of a hit that does any.
+ * What a unit takes of `amount` of damage, from anything, for what it holds (PassiveHooks `takesLessPct`: a shield in
+ * the off hand takes SHIELD_CUT percent off), rounding to the nearest. Never less than 1 of a hit that does any.
  */
 export function heldCut(unit: Pick<Unit, "passives">, amount: number): number {
-  if (amount <= 0 || !unit.passives?.includes("shield")) return amount;
-  return Math.max(1, Math.round((amount * (100 - SHIELD_CUT)) / 100));
+  if (amount <= 0) return amount;
+  for (const { hook } of hooksOf(unit, "takesLessPct")) amount = Math.max(1, Math.round((amount * (100 - hook)) / 100));
+  return amount;
 }
+
+/** The name of what a unit holds that takes a share off the damage it takes (heldCut), for the hit that tells of it; "" for nothing. */
+export const heldCutBy = (unit: Pick<Unit, "passives">): string => {
+  const first = hooksOf(unit, "takesLessPct")[0];
+  return first ? GEAR_PASSIVES[first.id].name : "";
+};
 
 /**
  * What the gear held by `by`, or by their side, adds to damage they deal to `target`, a percentage each (GEAR_PASSIVES):
@@ -760,13 +767,8 @@ export function heldCut(unit: Pick<Unit, "passives">, amount: number): number {
  * dealt it, if an ability did.
  */
 export function passiveShares(state: ZoneState, by: Unit, target: Unit, ability?: string): { name: string; pct: number }[] {
-  const out: { name: string; pct: number }[] = [];
-  if (has(target, "guiding_light") && state.units.some((u) => u.side === by.side && !u.down && holds(u, "starlit"))) out.push({ name: "Starlit", pct: PASSIVE_TUNING.starlitPct });
-  if (holds(by, "undertow")) {
-    const stacks = state.units.filter((u) => u.side !== by.side && !u.down).reduce((n, u) => n + (u.conditions.find((c) => c.kind === "drowning")?.amount ?? 0), 0);
-    if (stacks > 0) out.push({ name: "Undertow", pct: PASSIVE_TUNING.undertowPct * stacks });
-  }
-  if (holds(by, "point_blank") && ability && ABILITIES[ability] && tacticOf(ability).reach !== "melee" && gap(by, target) <= 1) out.push({ name: "Point Blank", pct: PASSIVE_TUNING.pointBlankPct });
+  // What passives add (PassiveHooks `damageShare`: Starlit, Undertow, Point Blank).
+  const out = damageSharesOf(state, by, target, ability);
   // What its gear adds to the damage it deals (TraitDef `adds` damage_pct: Last stand, while it is low enough).
   for (const t of GEAR_TRAITS.filter((t) => TRAITS[t].adds === "damage_pct" && traitOf(by, t) > 0)) {
     const low = TRAITS[t].whileHpAtMost;
@@ -820,7 +822,7 @@ export function damage(ctx: Ctx, target: Unit, amount: number, opts: { actor: st
     return to;
   };
   const whole = Math.max(weakly ? 0 : 1, Math.round(amount * weak));
-  let dealt = cutBy(GEAR_PASSIVES.shield.name, whole, heldCut(target, whole));
+  let dealt = cutBy(heldCutBy(target), whole, heldCut(target, whole));
   // And one that takes less (ConditionRule `takesLessPct`: Guarded).
   for (const kind of kindsWith("takesLessPct")) if (has(target, kind)) dealt = cutBy(CONDITION_INFO[kind].name, dealt, Math.ceil((dealt * (100 - ruleOf(kind).takesLessPct!)) / 100 - 1e-9));
   // A shield first, then a form's own HP (Water Elemental Form): what is left of the blow is the unit's own to take.
@@ -845,15 +847,8 @@ export function damage(ctx: Ctx, target: Unit, amount: number, opts: { actor: st
     if (ABILITIES[opts.what]) react(ctx, by, "ability_hurt", target, opts.what);
     if (ABILITIES[opts.what]) shieldHitter(ctx, by, had, opts.what);
   }
-  // Piper's Call: an ability that hurts an enemy inspires the ally nearest it, once.
-  if (by && holds(by, "pipers_call") && by.side !== target.side && dealt > 0) {
-    const key = `${by.id}:${opts.what}`;
-    ctx.piped ??= new Set();
-    if (!ctx.piped.has(key)) {
-      ctx.piped.add(key);
-      inspireNearest(ctx, by, target);
-    }
-  }
+  // What the passives its dealer holds do for it (PassiveHooks `dealtDamage`: Piper's Call).
+  if (by && by.side !== target.side && dealt > 0) for (const { hook } of hooksOf(by, "dealtDamage")) hook(ctx, by, target, opts.what, dealt);
   // North Star: whatever its bearer strikes on the other side catches fire (ConditionRule `strikeLeaves`).
   if (by && by.side !== target.side && !weakly) for (const c of by.conditions) if (ruleOf(c.kind).strikeLeaves) addStacks(ctx, target, ruleOf(c.kind).strikeLeaves!, 1, { tick: c.carried?.tick });
   // What its bearer's attacks are spurred on with (SPURS: a Frenzy's Bleeding) is left on whoever they draw blood from.
@@ -944,7 +939,7 @@ export function tick(ctx: Ctx, target: Unit, kind: Condition | "poison" | "fire"
   const whole = lessPct > 0 ? Math.max(1, Math.round((raw * (100 - lessPct)) / 100)) : raw;
   const held = heldCut(target, whole);
   const dealt = wound(ctx, target, held);
-  const cut: RollMod[] = [...(whole < raw ? overTimeCuts(target, raw - whole) : []), ...(held < whole ? [{ name: GEAR_PASSIVES.shield.name, n: whole - held }] : [])];
+  const cut: RollMod[] = [...(whole < raw ? overTimeCuts(target, raw - whole) : []), ...(held < whole ? [{ name: heldCutBy(target), n: whole - held }] : [])];
   ctx.events.push({ t: "tick", target: target.id, kind, amount: dealt, ...(weak > 1 && element ? { weak: element } : {}), ...(cut.length > 0 ? { cut } : {}), ...of });
   if (target.hp <= 0) fall(ctx, target);
 }
@@ -1011,11 +1006,13 @@ export function heal(ctx: Ctx, target: Unit, amount: number, opts: { actor: stri
   const healer = opts.actor ? ctx.state.units.find((u) => u.id === opts.actor && u.side === target.side) : undefined;
   let dice = opts.dice;
   const base = amount;
-  // Drenched Mending: more for an ally who is Wet or stands in water.
-  if (healer && amount > 0 && holds(healer, "drenched_mending") && (has(target, "wet") || wet(ctx.state, target))) {
-    const extra = Math.floor((amount * PASSIVE_TUNING.drenchedPct) / 100 + 1e-9);
-    amount += extra;
-    if (dice && extra > 0) dice = { ...dice, plus: dice.plus + extra, total: dice.total + extra, mods: [...(dice.mods ?? []), { name: "Drenched Mending", n: extra }] };
+  // What the passives its healer holds add to it (PassiveHooks `healMore`: Drenched Mending).
+  if (healer && amount > 0) {
+    for (const { id, hook } of hooksOf(healer, "healMore")) {
+      const extra = hook(ctx, healer, target, amount);
+      amount += extra;
+      if (dice && extra > 0) dice = { ...dice, plus: dice.plus + extra, total: dice.total + extra, mods: [...(dice.mods ?? []), { name: GEAR_PASSIVES[id].name, n: extra }] };
+    }
   }
   // Gear that adds a share to every heal its wearer gives (TraitDef `adds`: Healer).
   if (healer && base > 0) {
@@ -1032,11 +1029,12 @@ export function heal(ctx: Ctx, target: Unit, amount: number, opts: { actor: stri
     amount = cut;
   }
   // Hard Shell: a share of it kept as a heal, and a shield made of what is kept (PassiveDef `healShield`). Not a Help's hand up.
-  const shell = healer && opts.what !== "help" ? passiveDefs(healer.passives).find((d) => d.healShield)?.healShield : undefined;
+  const shellDef = healer && opts.what !== "help" ? passiveDefs(healer.passives).find((d) => d.healShield) : undefined;
+  const shell = shellDef?.healShield;
   let shieldOn = 0;
   if (shell && amount > 0) {
     const kept = Math.floor(amount * shell.heal + 1e-9);
-    if (dice && kept < amount) dice = { ...dice, plus: dice.plus + kept - amount, total: dice.total + kept - amount, mods: [...(dice.mods ?? []), { name: GEAR_PASSIVES.hard_shell.name, n: kept - amount }] };
+    if (dice && kept < amount) dice = { ...dice, plus: dice.plus + kept - amount, total: dice.total + kept - amount, mods: [...(dice.mods ?? []), { name: shellDef!.name, n: kept - amount }] };
     amount = kept;
     shieldOn = Math.round(kept * shell.shield);
   }
@@ -1065,7 +1063,7 @@ export function heal(ctx: Ctx, target: Unit, amount: number, opts: { actor: stri
     else if (mender.id !== target.id) healBack(ctx, mender, amount);
   }
   // It stacks: added to whatever shield they have already.
-  if (shieldOn > 0) addShield(ctx, target, shieldOn, [{ name: GEAR_PASSIVES.hard_shell.name, n: shieldOn }]);
+  if (shieldOn > 0) addShield(ctx, target, shieldOn, [{ name: shellDef!.name, n: shieldOn }]);
   return healed;
 }
 
@@ -1095,23 +1093,9 @@ export function healBack(ctx: Ctx, healer: Unit, amount: number): void {
   }
 }
 
-/** What the gear of a healer leaves on anyone of theirs they have just healed, themselves too: Heartwood, Coral Ward, Rousing Air. */
+/** What the passives of a healer leave on anyone of theirs they have just healed, themselves too (PassiveHooks `healed`: Heartwood, Coral Ward, Rousing Air). */
 function healedBy(ctx: Ctx, healer: Unit, target: Unit): void {
-  if (holds(healer, "heartwood")) {
-    const n = Math.max(1, Math.round(statOf(healer, "wis") * PASSIVE_TUNING.heartwoodWis));
-    addCondition(ctx, target, "heartwood", UNTIMED_KEEPS, 1);
-    const held = target.conditions.find((c) => c.kind === "heartwood");
-    // It does not stack: the stronger of the two is kept.
-    if (held) held.carried = { damage: Math.max(held.carried?.damage ?? 0, n) };
-  }
-  if (holds(healer, "coral_ward")) {
-    addCondition(ctx, target, "coral_ward", 1);
-    const held = target.conditions.find((c) => c.kind === "coral_ward");
-    if (held) held.until = healer.id;
-  }
-  // Rousing Air: only someone not Inspired already gets a stack; it does not pile more on.
-  const inspired = target.conditions.find((c) => c.kind === "inspired");
-  if (holds(healer, "rousing_air") && !(inspired && usesLeft(inspired) > 0)) addUses(ctx, target, "inspired", 1, healer);
+  for (const { hook } of hooksOf(healer, "healed")) hook(ctx, healer, target);
 }
 
 /** A unit's turn starts: whatever it left on others to last until then (UnitCondition `until`: a Coral Ward) is gone. */
@@ -1282,7 +1266,11 @@ export function attackContext(state: ZoneState, attacker: Unit, target: Unit, op
   if (!opts.harmless) for (const [kind, spur] of spursOn(attacker)) if (spur.advantage) adv(CONDITION_INFO[kind].name, `you are ${CONDITION_INFO[kind].name}`);
   edges("afterSpurs");
   for (const m of vsConditionOf(state, attacker, target, "advantage")) adv(m.name, `the target is ${CONDITION_INFO[m.condition].name}`);
-  if (holds(attacker, "flanking") && state.units.some((u) => u.side === attacker.side && u.id !== attacker.id && !u.down && gap(u, target) <= 1)) adv("Flanking", "an ally of yours is beside the target");
+  // What the passives the attacker holds give it (PassiveHooks `attackAdvantage`: Flanking).
+  for (const { hook } of hooksOf(attacker, "attackAdvantage")) {
+    const given = hook(state, attacker, target);
+    if (given) adv(given.name, given.why);
+  }
   // An ally beside the attacker, for what it holds, or its caller holds for the creatures they call (PassiveDef `allyBeside`: Schooling).
   const schooled = [...passiveDefs(attacker.passives), ...summonerDefs(state, attacker).filter((d) => d.allyBeside?.summons)].filter((d) => d.allyBeside);
   if (schooled.length > 0 && state.units.some((u) => u.side === attacker.side && u.id !== attacker.id && !u.down && gap(u, attacker) <= 1)) {
