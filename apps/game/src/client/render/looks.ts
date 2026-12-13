@@ -4,7 +4,7 @@
 
 export const HATS = ["helm", "wizard", "hood", "horns", "leaves", "feather", "tricorn", "circlet", "brim", "turban", "kerchief", "watchcap", "greathelm", "diver", "coral", "lamphelm", "none"] as const;
 export type Hat = (typeof HATS)[number];
-export const LOOK_WEAPONS = ["sword", "staff", "gutting_knives", "club", "bow", "lute", "orb", "lantern", "scroll", "pack", "basket", "axe_shield", "grimoire", "smith_hammer", "paddle", "cleaver", "dop", "magnifier", "cutlass", "dirk", "foghorn_axe", "blunderbuss", "pistol", "coral_staff", "mace", "ships_anchor", "driftwood_staff", "ritual_dagger", "sword_shield", "none"] as const;
+export const LOOK_WEAPONS = ["sword", "staff", "gutting_knives", "club", "bow", "lute", "orb", "lantern", "scroll", "pack", "basket", "axe_shield", "grimoire", "smith_hammer", "paddle", "cleaver", "dop", "magnifier", "cutlass", "dirk", "foghorn_axe", "blunderbuss", "pistol", "coral_staff", "mace", "ships_anchor", "driftwood_staff", "crooked_staff", "ritual_dagger", "sword_shield", "none"] as const;
 export type Weapon = (typeof LOOK_WEAPONS)[number];
 
 export interface Look {
@@ -75,6 +75,8 @@ export interface Look {
   tattoos?: number;
   /** Spikes of this colour studding its armour: a fan of them off each shoulder and gauntlet, down a great helm's sides, and all round a shield's rim (figures.ts spike). */
   spikes?: string;
+  /** Carried bent forward at the hips by this many radians (about 0.3 is a stoop), its head lifted to look ahead: an old crone's. Down, it lies flat like anyone. */
+  stoop?: number;
   /** A jeweller's loupe of this colour: a short tube with a glass in it over one eye, on a leather band round the brow. */
   loupe?: string;
 }
@@ -178,6 +180,10 @@ export const LOOKS: Record<string, Look> = {
   // and eyes alight.
   guardian: { skin: "#9aa4b2", hair: "#7b8494", body: "#6b7280", legs: "#4b5563", accent: "#7fe3ff", hat: "none", weapon: "none", barnacles: true, sash: "#3d6b2e", glowEyes: "#7fe3ff" },
   // The Hedge Witch: sallow and hook-nosed under a wide bent hat, in a ragged moss-green robe to the ankles, with a gnarled staff of root.
+  // The Hag is the covens' crone, kin to the Hedge Witch but older and worse: bent over at the hips under a ragged layered
+  // shawl and a hood pulled up over wild grey hair, with sallow green skin, a long crooked nose and narrow eyes, leaning on a
+  // crooked staff hung with charms.
+  hag: { skin: "#a3b283", hair: "#b9bdb2", hairStyle: "long", body: "#4a3f55", legs: "#2b2530", accent: "#a9d65a", hat: "hood", hatColor: "#5a4a63", hoodTrim: "#7d6b82", weapon: "crooked_staff", coat: true, coatColor: "#5d6b46", coatTrim: "#7b6a8a", sash: "#6b5a3e", teeth: "#e6e0cc", nose: "long", eyes: "narrow", stoop: 0.38, boots: "#2a2220" },
   witch: { skin: "#c3c79c", hair: "#9a9f8e", body: "#4c6134", legs: "#2c3122", accent: "#9fcb46", hat: "wizard", hatColor: "#33402a", weapon: "driftwood_staff", coat: true, nose: "hooked", eyes: "narrow" },
 };
 

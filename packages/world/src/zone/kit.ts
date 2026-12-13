@@ -1439,6 +1439,7 @@ export const ENEMY_KIT: Record<string, EnemyKit> = {
   snow_bear: {},
   wraith: { mind: SHOOTER },
   witch: { mind: SHOOTER },
+  hag: { mind: SHOOTER },
 };
 
 const minds = new Map<string, Mind>();

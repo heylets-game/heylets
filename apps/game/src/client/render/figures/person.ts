@@ -11,6 +11,7 @@ import { TOP_OVER, blockyBoots, blockyKilt, blockyLegs, blockyTop, blockyTopArm 
 import { lowBoots } from "./boots";
 import { hang } from "./braids";
 import { chestRings, onChest } from "./chest";
+import { stooped } from "./giants";
 import { drawHat, drawHead, drawHood, drawShield, drawTorch, spike } from "./draw";
 import { Pt } from "./geometry";
 import { lowHead, ringAt } from "./head";
@@ -628,5 +629,5 @@ export function person(top: THREE.Group, look: Look, outfit: Outfit | undefined,
   // How what is in hand strikes: by the weapon (its own, or the one it is drawn as), its icon, or the stock look's.
   const main = outfit?.main_hand;
   const light = outfit ? (main ? (LIGHT[main.ref] ?? LIGHT[WEAPONS[main.ref]?.looksLike ?? ""] ?? LIGHT[main.icon]) : LIGHT.none) : LIGHT[look.weapon];
-  return { parts, animate: b.animate, hands: [b.heldR.joint, b.heldL.joint], head: b.head.joint, carried: b.carried, loose: b.loose, acts: true, light, plays: b.plays(), twin: b.twin(), fires: b.fires(), long: b.longGun(), getUp: BIPED_GET_UP };
+  return { parts, animate: look.stoop ? stooped(b, look.stoop, 0) : b.animate, hands: [b.heldR.joint, b.heldL.joint], head: b.head.joint, carried: b.carried, loose: b.loose, acts: true, light, plays: b.plays(), twin: b.twin(), fires: b.fires(), long: b.longGun(), getUp: BIPED_GET_UP };
 }

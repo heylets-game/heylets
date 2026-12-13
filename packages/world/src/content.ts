@@ -44,7 +44,7 @@ export const EFFECT_INFO: Record<EffectKind, { name: string; blurb: string; colo
   slowed: { name: "Slowed", blurb: "Its next turns come half again later on the timeline.", color: "#4ade80" },
   hasted: { name: "Hasted", blurb: "Its next turn comes a third sooner on the timeline.", color: "#67e8f9" },
   fumbling: { name: "Fumbling", blurb: "Its next roll to hit, one for each stack, is made with disadvantage.", color: "#e879f9" },
-  exposed: { name: "Exposed", blurb: "Takes 3 more damage from every direct hit, for 2 of its turns.", color: "#facc15" },
+  exposed: { name: "Exposed", blurb: "Every attack against it has advantage.", color: "#facc15" },
   prone: { name: "Prone", blurb: "Knocked flat: standing up costs 1 AP.", color: "#cbd5e1" },
   sundered: { name: "Sundered", blurb: "Its armor is dented: 2 less Defence.", color: "#b0a48a" },
   memento_mori: { name: "Memento Mori", blurb: "Each time it takes damage it starts Fumbling, unless it is Fumbling already.", color: "#c4b5fd" },
@@ -860,6 +860,12 @@ export const ENEMIES: Record<string, EnemyDef> = {
   witch: {
     kind: "witch", name: "Hedge Witch", hp: 20, defence: 10, move: 2, save: 0, init: 0, xp: 15,
     abilities: ["weakening_hex", "witches_brew"],
+  },
+  // An old crone of the covens, the Hedge Witch's kin: a curse that saps a hero's guard from across the clearing, and an
+  // evil eye that leaves one marked, easy prey for the rest of her side.
+  hag: {
+    kind: "hag", name: "Hag", hp: 20, defence: 10, move: 2, save: 0, init: 0, xp: 15,
+    abilities: ["withering_curse", "evil_eye"],
   },
 };
 
