@@ -4,8 +4,7 @@
      Release-note: and Release-summary: lines are not read. Approved by the owner 2026-12-12 (one summary, grouped
      lines); enemies added since. Before merging, re-check it against anything merged into the branch since. -->
 
-Summary: All hands, a great refit has come to the Harbor: every hero now grows by stats alone, with Wisdom aboard as a sixth stat, every piece of gear gives stats and a trait and goes by tier, and enemies and islands go by tier too. Every class has ten abilities to choose from and a passive to pick at levels 10 and 20, the big weapons take both hands with a trick each, and the smith will now raise any piece of gear a rarity or make one to order.
-Summary: New faces have come ashore in every band, from Cutthroats and Dark Knights to Huntsman Spiders, Orbweavers and Hags.
+Summary: Progression overhauled, new abilities, and new enemies.
 
 ### Heroes and stats
 - Stats: Wisdom is a new stat, for Druids, Sages and Paladins above all
