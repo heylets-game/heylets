@@ -232,6 +232,7 @@ export function onFootprint(a: WorldAnchors, out: THREE.Vector3, scale = 1, inne
 export const CREATURE_ANCHORS: Readonly<Record<string, AnchorSpec>> = {
   // Beasts on four legs.
   wolf: anchorsOf("quadruped"),
+  scarred_wolf: anchorsOf("quadruped"),
   frost_wolf: anchorsOf("quadruped"),
   ember_hound: anchorsOf("quadruped"),
   pack_leader: anchorsOf("quadruped", { scale: [1.2, 1.15, 1.15] }),

@@ -2890,6 +2890,65 @@ function rimeBite(stage: MoveStage, ctx: MoveCtx) {
   }, ICE);
 }
 
+// ---------- a Scarred Wolf's ----------
+
+/** The sickly colours of a festering wound: dark dried red, bile green, and the rot between. */
+const FESTER_RED = "#5a1a1c";
+const FESTER_GREEN = "#8fae2f";
+const FESTER_ROT = "#3f4a17";
+
+/**
+ * A Scarred Wolf's Festering Bite: a snap forward heavier than a plain bite, its jaws (dark red) closing on the target
+ * and then WORRYING it, a second, shorter shut a moment after the first. As they meet, a dark red flash with a
+ * sickly green swell behind it, short dark streaks either side and a ring rolling out over the ground. The bite is left
+ * on the target as a festering wound: two dark arches (the marks of the jaws) that linger and fade slowly, bile-green
+ * motes lifting off them and a few dark drops sinking, and the target is jolted twice.
+ */
+function festeringBite(stage: MoveStage, ctx: MoveCtx) {
+  const { figure, hitAt, dir, crit, onImpact } = ctx;
+  const red = crit ? CRIT_GLINT : FESTER_RED;
+  const green = crit ? CRIT_GLINT : FESTER_GREEN;
+  const rot = crit ? CRIT_GLINT : FESTER_ROT;
+  stage.lunge();
+  // The wound: two arches where the jaws were, left on the target and fading slowly.
+  const wound = () => {
+    const flat = dir < 0 ? -Math.PI / 4 : Math.PI / 4;
+    for (const upper of [false, true]) {
+      const at = hitAt.clone().setY(hitAt.y + (upper ? 1 : -1) * 0.07);
+      stage.spawnFx("slash", upper ? red : rot, dir < 0, { from: at, to: at, life: 1.1, size: [1.5, 1.2], turn: upper ? flat : flat + Math.PI, spin: 0, fade: true });
+    }
+    for (let i = 0; i < 6; i++) {
+      stage.later(() => {
+        const from = offset(hitAt, (Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.3, 0);
+        stage.spawnFx("mote", green, Math.random() < 0.5, { from, to: offset(from, 0, 0.7 + Math.random() * 0.3, 0), life: 0.7, size: [0.3, 0.08], spin: 0, fade: true });
+      }, 0.1 + i * 0.1);
+    }
+    for (let i = 0; i < 3; i++) {
+      stage.later(() => {
+        const from = offset(hitAt, (Math.random() - 0.5) * 0.4, -0.1, 0);
+        stage.spawnFx("drop", red, Math.random() < 0.5, { from, to: offset(from, 0, -0.8, 0), life: 0.5, size: [0.2, 0.12], spin: 0, fade: true });
+      }, 0.15 + i * 0.16);
+    }
+  };
+  jaws(stage, ctx, LUNGE_BITE, 0.36, () => {
+    stage.spawnFx("burst", red, false, { from: hitAt, to: hitAt, life: 0.22, size: [0.7, 1.9], spin: 0.5, fade: true });
+    stage.later(() => stage.spawnFx("burst", green, true, { from: hitAt, to: hitAt, life: 0.4, size: [0.8, 2.2], spin: -0.4, fade: true }), 0.05);
+    for (const side of [false, true]) for (const [n, turn] of [-0.45, 0, 0.45].entries()) stage.spawnFx("streak", n === 1 ? green : red, side, { from: hitAt, to: hitAt, life: 0.2, size: [0.5, 1.5], turn: side ? -turn : turn, spin: 0, fade: true });
+    const feet = figure.root.getWorldPosition(new THREE.Vector3());
+    stage.wave({ at: hitAt.clone().setY(feet.y + 0.06), radius: 1.15, life: 0.42, color: red, width: 0.16 });
+    stage.jolt();
+    wound();
+    // Worried: it shakes the bite, and the jaws shut again, tighter, with the second jolt.
+    stage.later(() => {
+      jaws(stage, ctx, QUICK_BITE, 0.16, () => {
+        stage.spawnFx("burst", rot, true, { from: hitAt, to: hitAt, life: 0.2, size: [0.5, 1.3], spin: 0.5, fade: true });
+        stage.jolt();
+        onImpact();
+      }, red);
+    }, 0.16);
+  }, red);
+}
+
 /**
  * An Ember Burst: how far its fire rolls out (just past every hero its reach away: its reach's `range`, ENEMY_BURST
  * when not said), how long each ring takes, the seconds between them, and how bright its eyes and coat flare as it
@@ -4187,6 +4246,7 @@ export const SIGNATURE_MOVES: Record<string, SignatureMove> = {
   serrated_shield: { who: "dark_knight", blurb: "Braces behind its shield, the serrated rim flashing white and a pale steel shimmer settling on it as steel motes are drawn in; then a toothed ring of long and short steel and red streaks bursts out of it, a black ring and a red one rolling out over the ground, and every hero beside it is caught together as the first ring reaches them, a red burst and jagged streaks at their feet, and jolted. The shield it gains shows on its bar.", play: serratedShield },
   binding_chains: { who: "dark_knight", blurb: "Hurls a hooked chain at the target with its arm thrown up, link after link paying out through the air to the hook; it bites in a red flash and a scatter of steel, the chain drawn taut and the target jolted, and the chain reels back into its hand as the target is hauled in along it.", play: bindingChains },
   searing_bite: { who: "ember_hound", blurb: "A snap forward, smoke and embers trailing from its jaws, jaws of glowing embers closing on the target as two orange arches: a white-hot flash and a burst of fire, heat streaks either side, flames licking up off the target, embers flung off, smoke curling up and a ring of fire at their feet.", play: searingBite },
+  festering_bite: { who: "scarred_wolf", blurb: "A snap forward heavier than a plain bite, dark red jaws closing on the target and then worrying it, a second tighter shut after the first: a dark red flash with a sickly green swell behind it, streaks either side and a ring rolling out over the ground. The bite is left as a festering wound, two dark arches that linger and fade slowly, green motes lifting off them and dark drops sinking; the target is jolted twice.", play: festeringBite },
   rime_bite: { who: "frost_wolf", blurb: "A snap forward, cold breath trailing from its jaws, jaws of ice closing on the target as two pale blue arches: a cold flash and a deeper blue one, frost streaks either side, shards of ice flung off, frost drifting down and a ring of frost at their feet.", play: rimeBite },
   ghastly_fetter: { who: "haunt", blurb: "Rises with its arms raised overhead as violet motes gather to its hands, then flings a chain of grave-iron at the target, link after link: a stake comes down into the ground at their feet with a violet flash and a ring, a loop of chain pulls tight round them, and the thrown chain fades from the Haunt's end.", play: ghastlyFetter },
   venomous_bite: { who: "spider", blurb: "Rears up, front legs thrown up wide and fangs spread, venom dripping off them, then plunges and drives its fangs in: two pale fang streaks stab down, a green flash, venom splashes out either side, green bubbles rise off the target and drops run down to a green ring at their feet.", play: venomousBite },
@@ -4230,7 +4290,7 @@ export const SIGNATURE_MOVES: Record<string, SignatureMove> = {
   rending_swipe: { who: "bear", only: BEARS, blurb: "Rears back on its hind legs and rakes a forepaw down across the target, its claws leaving a red swoosh, and three red claw marks torn across it.", play: rendingSwipe },
   chomp: { who: "troll", blurb: "A snap forward, jaws closing on the target as two red arches.", play: trollChomp },
   rake: { who: "troll", blurb: "A swing of a long clawed arm, leaving a red swoosh across the target.", play: trollRake },
-  wolf_bite: { who: "wolf", blurb: "A snap forward, jaws closing on the target as two white arches.", play: wolfBite },
+  wolf_bite: { who: "wolf", only: ["wolf", "scarred_wolf"], blurb: "A snap forward, jaws closing on the target as two white arches.", play: wolfBite },
   pistol_shot: { who: "gunner", ownSound: true, blurb: "Levels its pistol at arm's length and fires: the pistol kicks and its smoke hangs, a flare of fire at the muzzle, a pale tracer streaking at the target with sparks thrown off it, and a flash with sparks and dust flung back where it lands; the target is jolted.", play: pistolShot },
   headshot: { who: "gunner", ownSound: true, blurb: "Steadies first: a glint comes up on the target's head, then it raises the pistol and a dotted line of light is laid from the muzzle to the head. Then a heavy shot: a big flare, a fat tracer, a hard burst at the head, the target jolted hard, and a dizzy swirl of pale motes turning round its head.", play: headshot },
   cheap_shot: { who: "bandit", blurb: "Two quick side slashes, a forehand then a backhand: the sword leaves a red trail, and each cut a flat red swipe across the target.", play: cheapShot },

@@ -41,7 +41,7 @@ export const PNG_MAX_BYTES = 4096;
 export const ICON_SIZE = { w: 16, h: 16 };
 export const SPRITE_SIZE = { w: 18, h: 22 };
 /** Kinds drawn by their own functions rather than from LOOKS; a whole-sprite override may still replace them. */
-const SPRITE_ONLY_KINDS = ["wolf", "pack_leader", "bear", "great_bear", "dummy", "squid", "shade", "haunt", "bat", "skeleton", "slime", "ogre", "troll", "spider", "broodmother", "spiderling", "sea_imp", "frost_wolf", "ember_hound", "snow_bear", "wraith", "kraken", "kraken_arm"];
+const SPRITE_ONLY_KINDS = ["wolf", "scarred_wolf", "pack_leader", "bear", "great_bear", "dummy", "squid", "shade", "haunt", "bat", "skeleton", "slime", "ogre", "troll", "spider", "broodmother", "spiderling", "sea_imp", "frost_wolf", "ember_hound", "snow_bear", "wraith", "kraken", "kraken_arm"];
 
 // ---------- who is an admin ----------
 

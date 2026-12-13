@@ -213,6 +213,10 @@ export const ENEMY_ABILITIES: Record<string, EnemyAbilityDef> = {
   // It is gone, and back beside someone up to 3 hexes off with the knife already going in. It needs a few turns to slip
   // away again. As hard as its Stab.
   shadowstep: { id: "shadowstep", name: "Shadowstep", reach: blinkAt(3), lands: HIT, damage: 8, potency: 3, cooldown: 3, weight: 2.15 },
+  // ---- the scarred wolf ----
+  // Its Bite worrying the target open: harder than a Dire Wolf's, and every hit leaves the wound Festering for 2 turns
+  // (no save), so the target gets half the healing. As often as a Lunge.
+  festering_bite: { id: "festering_bite", name: "Festering Bite", reach: BY_HAND, lands: HIT, damage: 10, potency: 3, byHit: { full: { effect: "festering", turns: 2 }, crit: { effect: "festering", turns: 2 } }, cooldown: 3, weight: 1.65 },
   // ---- the fanatic ----
   // Its everyday blow: a ceremonial dagger, as hard as a Bandit's Slash.
   ritual_cut: { id: "ritual_cut", name: "Ritual Cut", reach: BY_HAND, lands: HIT, damage: 8, potency: 3, weight: 1.05 },
