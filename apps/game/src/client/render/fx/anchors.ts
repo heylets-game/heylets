@@ -237,8 +237,15 @@ export const CREATURE_ANCHORS: Readonly<Record<string, AnchorSpec>> = {
   ember_hound: anchorsOf("quadruped"),
   pack_leader: anchorsOf("quadruped", { scale: [1.2, 1.15, 1.15] }),
   bear: anchorsOf("quadruped", { scale: [1.3, 1.25, 1.1] }),
-  // Lower and broader than the bear, and as long.
-  giant_wolverine: anchorsOf("quadruped", { scale: [1.4, 1.05, 1.15] }),
+  // Longer and much lower than the bear: the back arches to about 10 over the hips, and the head is carried low and forward.
+  giant_wolverine: anchorsOf("quadruped", {
+    height: 10,
+    head: [0, 8.6, 6.8],
+    core: [0, 6.1, -0.6],
+    bodyRadius: 4.3,
+    ground: { rx: 4, rz: 7.2 },
+    spots: [[0, 9.6, -3], [0, 8.9, 0], [0, 8.5, 3], [-3.5, 5.8, -2], [3.5, 5.8, -2], [-3.5, 5.6, 2.5], [3.5, 5.6, 2.5], [0, 6.2, 6.4]],
+  }),
   snow_bear: anchorsOf("quadruped", { scale: [1.3, 1.25, 1.1] }),
   great_bear: anchorsOf("quadruped", { scale: [1.3, 1.25, 1.1] }),
   // Many legs, low.
