@@ -12753,22 +12753,27 @@ const SCUTTLE = { stride: 1.9, lift: 2.2 };
  * stand and the leg bent to reach it (see kneeHigh), so the body can sink, sway and lunge over planted feet.
  * `look`: a Giant Spider (`hunter`, three pale diamonds down its back); the Broodmother (`brood`), a little bigger (a
  * boss is drawn larger besides) and much heavier, spined, and an hourglass for its marking; or one of her Spiderlings
- * (`hatchling`), with no marking at all (it is drawn small: WorldRenderer enemySize).
+ * (`hatchling`), with no marking at all (it is drawn small: WorldRenderer enemySize); or a Huntsman (`huntsman`): flat and
+ * slim-bodied, its legs longer and spread far out and banded, mottled rather than marked, with a row of eyes across its brow.
  */
-function spider(top: THREE.Group, shell = "#24332b", dark = "#121a16", back = "#3f7d3c", mark = "#dbe6b4", glow = "#9dff5a", look: "hunter" | "brood" | "hatchling" = "hunter"): Rig {
+function spider(top: THREE.Group, shell = "#24332b", dark = "#121a16", back = "#3f7d3c", mark = "#dbe6b4", glow = "#9dff5a", look: "hunter" | "brood" | "hatchling" | "huntsman" = "hunter"): Rig {
   const brood = look === "brood";
+  const huntsman = look === "huntsman";
+  /** How flat its body is drawn (1: a hunter's), how far out its legs are spread, and how much longer they are. */
+  const [flat, sprawl, lanky] = huntsman ? [0.62, 1.3, 1.18] : [1, 1, 1];
   const parts: Part[] = [];
   // Modelled at a hound's size, and drawn `k` times that: each part's meshes are scaled, and its joints set as far apart.
   const k = brood ? 1.08 : 1;
-  const stout = brood ? 1.22 : 1;
+  const stout = brood ? 1.22 : huntsman ? 0.8 : 1;
   const part = (parent: THREE.Object3D, x: number, y: number, z: number) => {
     const p = (parts[parts.length] = new Part(parent, x * k, y * k, z * k));
     p.skin.scale.setScalar(k);
     return p;
   };
   /** The middle of the head-and-chest, above the ground and ahead of the figure's own middle. */
-  const [cy, cz] = [4.2, 1.6];
+  const [cy, cz] = [huntsman ? 3.4 : 4.2, 1.6];
   const chest = part(top, 0, cy, cz);
+  chest.skin.scale.y *= flat;
   // A low shield, widest behind its middle and blunt in front, its back coloured and the plate under it dark.
   const carapace: Span[] = [[-2.7, 1, 0.85, 0.15], [-1.9, 2.1, 1.5, 0.3], [-0.3, 2.65, 1.9, 0.4], [1.1, 2.45, 1.8, 0.3], [2.2, 1.95, 1.5, 0.15], [2.9, 1.45, 1.15, 0.05], [3.2, 0.75, 0.65, 0]];
   lengthwise(chest, shell, carapace, 10);
@@ -12783,6 +12788,8 @@ function spider(top: THREE.Group, shell = "#24332b", dark = "#121a16", back = "#
     chest.glowBall(glow, 0.24, s * 0.5, 1.52, 2.55);
     chest.glowBall(glow, 0.22, s * 1.2, 1.42, 1.95);
   }
+  // A huntsman's row of eyes across its brow, small and glinting.
+  if (huntsman) for (const x of [-1.05, -0.35, 0.35, 1.05]) chest.glowBall(glow, 0.2, x, 1.5, 2.85);
   // The jaws: a stout dark base hung under the eyes, and a long pale fang curving down and in from it.
   const fangs = [-1, 1].map((s) => {
     const jaw = part(chest.joint, s * 0.66, -0.3, 2.7);
@@ -12800,6 +12807,7 @@ function spider(top: THREE.Group, shell = "#24332b", dark = "#121a16", back = "#
   });
   // The abdomen, hung from the waist: far bigger than the chest, highest behind its middle, its back coloured.
   const belly = part(chest.joint, 0, 0.2, -2.5);
+  belly.skin.scale.y *= flat;
   const sac: Span[] = [[-8.1, 0.7, 0.65, 0.8], [-7.5, 1.8 * stout, 1.6 * stout, 1], [-6.3, 2.9 * stout, 2.6 * stout, 1.35], [-4.5, 3.5 * stout, 3.1 * stout, 1.5], [-2.5, 3.3 * stout, 2.9 * stout, 1.2], [-0.7, 2.3 * stout, 2 * stout, 0.6], [0.4, 0.9, 0.8, 0.1]];
   lengthwise(belly, shell, sac, 10);
   hide(belly, back, sac, 10, -7.3, -1, -1, 1, 0.12);
@@ -12819,6 +12827,11 @@ function spider(top: THREE.Group, shell = "#24332b", dark = "#121a16", back = "#
       const z = -1.5 - i * 1.05;
       for (const s of [-1, 1]) belly.shape(dark, [onHide(sac, z + 0.4, s * 0.8, -0.1), onHide(sac, z - 0.4, s * 0.8, -0.1), onHide(sac, z, s * 0.98, -0.1), onHide(sac, z, s * 0.62, -0.1), onHide(sac, z - 0.7, s * 0.86, 1.3 - Math.abs(i - 2) * 0.16)]);
     }
+  } else if (huntsman) {
+    // Mottled: blotches of the dark and of the pale scattered over the back, none the same.
+    ([[-1.6, 0.5, 0.3, dark], [-2.7, -0.55, 0.36, mark], [-3.6, 0.2, 0.3, dark], [-4.4, -0.45, 0.28, dark], [-5.2, 0.5, 0.32, mark], [-6, -0.2, 0.26, dark]] as const).forEach(([z, a, size, color]) =>
+      patch(color, [[z + size, a], [z, a + size * 0.7], [z - size, a], [z, a - size * 0.7]]),
+    );
   } else if (look === "hunter") {
     // Three pale diamonds down the back, each smaller than the last, a lit speck either side of each.
     ([[-2.5, 1, 0.34], [-4.6, 0.85, 0.3], [-6.3, 0.6, 0.26]] as const).forEach(([z, half, wide]) => {
@@ -12829,8 +12842,10 @@ function spider(top: THREE.Group, shell = "#24332b", dark = "#121a16", back = "#
   // The legs. Each is made as it stands (thigh up and out to the knee, shin out and over to a second bend and
   // down to a point), in its own frame: +z out along the ground the way it points, so it lies in y and z.
   const hipY = cy - 0.45;
-  const legs = SPIDER_LEGS.flatMap(([z, x, yaw, reach, long], i) =>
+  const legs = SPIDER_LEGS.flatMap(([z, x0, yaw, reach0, long0], i) =>
     [1, -1].map((s) => {
+      // A huntsman's are longer, and set down further out.
+      const [x, reach, long] = [x0 * sprawl, reach0 * sprawl, long0 * lanky];
       const [thigh, shin] = [5.4 * long, 9.4 * long];
       const [e1, e2] = kneeHigh(reach, -hipY, thigh, shin);
       const knee = [Math.sin(e1) * thigh, Math.cos(e1) * thigh];
@@ -12840,9 +12855,12 @@ function spider(top: THREE.Group, shell = "#24332b", dark = "#121a16", back = "#
       const upper = part(top, s * x, hipY, cz + z);
       upper.joint.rotation.order = "YXZ";
       strut(upper, limb, [0, 0, 0], [0, knee[0], knee[1]], 0.68 * stout, 0.5 * stout, 6);
+      // Banded: a dark ring part-way along the thigh, and another along the shin below.
+      if (huntsman) strut(upper, dark, [0, knee[0] * 0.55, knee[1] * 0.55], [0, knee[0] * 0.72, knee[1] * 0.72], 0.6 * stout, 0.56 * stout, 6);
       const lower = part(upper.joint, 0, knee[0], knee[1]);
       lower.ball(dark, 0.66 * stout, 0, 0, 0, 1);
       strut(lower, limb, [0, 0, 0], [0, bend[0], bend[1]], 0.5 * stout, 0.4 * stout, 6);
+      if (huntsman) strut(lower, dark, [0, bend[0] * 0.3, bend[1] * 0.3], [0, bend[0] * 0.55, bend[1] * 0.55], 0.52 * stout, 0.48 * stout, 6);
       lower.ball(dark, 0.5 * stout, 0, bend[0], bend[1], 1);
       strut(lower, dark, [0, bend[0], bend[1]], [0, foot[0], foot[1]], 0.38 * stout, 0.07, 6);
       // Where the foot stands, in the figure's space; which of the two sets of four it walks with.
@@ -13412,6 +13430,9 @@ function rigBody(kind: string, top: THREE.Group, look: Look, outfit: Outfit | un
       return spider(top, "#2b1d3a", "#140d1f", "#3d2857", "#e23a30", "#ff3b3b", "brood");
     case "sea_imp":
       return seaImp(top);
+    case "huntsman_spider":
+      // Mottled brown-grey, flat to the ground on long, banded legs, a row of pale eyes glinting across its brow.
+      return spider(top, "#6b5d4d", "#2e261e", "#8b7d69", "#cfc4ac", "#ffe9a0", "huntsman");
     case "spiderling":
       return spider(top, "#1b1b1f", "#0b0b0d", "#232328", "#1b1b1f", "#c8463a", "hatchling");
     case "scarred_wolf":
@@ -13489,7 +13510,7 @@ function castShape(top: THREE.Group, made: THREE.BufferGeometry[]): THREE.Mesh |
 }
 
 /** What is slung too low to show much from the side: in a portrait it is tipped toward the viewer, to show its back. */
-export const SEEN_FROM_ABOVE = new Set(["spider", "broodmother", "spiderling"]);
+export const SEEN_FROM_ABOVE = new Set(["spider", "huntsman_spider", "broodmother", "spiderling"]);
 
 /** The animals that stand side-on in a portrait, as they did in their sprites. */
 export const FOUR_LEGGED = new Set(["wolf", "scarred_wolf", "pack_leader", "bear", "giant_wolverine", "great_bear", "frost_wolf", "ember_hound", "snow_bear"]);

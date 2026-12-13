@@ -6,7 +6,7 @@
 // (`scales`), before the edge every enemy has (kit.ts ENEMY_EDGE) and the map's modifiers are added (kit.ts
 // enemyStrikes). Nothing about it is tied to a kind, so any enemy can be given any of them.
 
-import type { Element, ByLanding, Inflict } from "../content";
+import { VENOM_TURNS, type Element, type ByLanding, type Inflict } from "../content";
 import type { Effect, Landing, Reach } from "./spec";
 import type { Spread } from "./geometry";
 
@@ -302,6 +302,13 @@ export const ENEMY_ABILITIES: Record<string, EnemyAbilityDef> = {
   terror_aura: { id: "terror_aura", name: "Terror Aura", reach: ALONE, lands: SURE, damage: 0, potency: 0, aura: { radius: 2, saves: "disadvantage" }, weight: 0 },
   venomous_bite: { id: "venomous_bite", name: "Venomous Bite", reach: BY_HAND, lands: HIT, effects: [{ kind: "ground", surface: "poison", rounds: 2 }], damage: 9, potency: 4, weight: 2.25 },
   spider_web_spit: { id: "spider_web_spit", name: "Web Spit", reach: onto({ shape: "cluster", size: 3 }, 4), lands: SAVE, effects: [{ kind: "ground", surface: "slime", rounds: 2 }], damage: 8, potency: 3, saveOr: { effect: "slowed", turns: 2 }, cooldown: 3, weight: 2.4 },
+  // ---- the huntsman spider ----
+  // Its bite: as hard as a Giant Spider's Venomous Bite, with no poison left on the ground. Whoever it hits saves, and on a
+  // failure is left a stack of Venom (5% of their most HP at the start of each of their turns, 3 turns) and Slowed for 2 turns.
+  huntsman_bite: { id: "huntsman_bite", name: "Huntsman's Bite", reach: BY_HAND, lands: HIT, damage: 9, potency: 4, bySave: { full: [{ effect: "venom", turns: VENOM_TURNS }, { effect: "slowed", turns: 2 }] }, weight: 2.25 },
+  // It runs up to 4 hexes over the ground, through whoever stands in the way (never ending on a hex with no room for it), and
+  // draws no blows from whoever it leaves. It does no harm itself: it is for getting to someone else. Two AP, ready again in 3 turns.
+  skitter: { id: "skitter", name: "Skitter", reach: ALONE, lands: SURE, effects: [{ kind: "scuttle", hexes: 4, through: true }], damage: 0, potency: 0, cost: 2, cooldown: 3, weight: 2 },
   impaling_fang: { id: "impaling_fang", name: "Impaling Fang", reach: BY_HAND, lands: HIT, damage: 14, potency: 5, saveOr: { effect: "sundered", turns: 2 }, weight: 3.5 },
   // Silk thrown over a wide patch of ground, hurting nobody: the web it leaves slows whoever is not a spider and speeds
   // whoever is (surfaces.ts).

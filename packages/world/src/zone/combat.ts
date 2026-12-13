@@ -13,7 +13,7 @@ import { DEBUFFS, advantageDiceOf, saveDcOf, rollGrows, inPlay, UNTIMED_KEEPS, a
 import { react } from "./traitreactions";
 import { cratesOn, crateById, hurtCrate, isCrateId } from "./crates";
 import { ENEMY_ABILITIES } from "./enemyabilities";
-import { type Spread, bearing, big, caught, close, blast, blast as hexesWithin, blockerAt, courseShare, covers, directionToward, gap, gapTo, meet, nearOf, reaches, ringToward, elevOf, fetterBars, flies, heldAgainst, inFight, lineFrom, lineThrough, pathIn, traitOf, extraOf, pitAt, roomAt, roomFor, sameHex, sees, seesFor, solid, span, stepCost, strikes, inArmsReach, unitById, wallAt, leapCrosses, zoneReach, type Course, type Lean, type Pit, reachedByHand } from "./geometry";
+import { type Spread, bearing, big, caught, close, blast, blast as hexesWithin, blockerAt, courseShare, covers, directionToward, gap, gapTo, meet, nearOf, reaches, ringToward, elevOf, fetterBars, flies, heldAgainst, inFight, lineFrom, lineThrough, pathIn, traitOf, extraOf, pitAt, roomAt, roomFor, sameHex, sees, seesFor, solid, span, stepCost, strikes, inArmsReach, unitById, wallAt, leapCrosses, zoneReach, type Course, type Reached, type Lean, type Pit, reachedByHand } from "./geometry";
 import { PASSIVE_TUNING } from "../gear";
 import { passiveDef, passiveDefs } from "../classpassives";
 import { ACTION_AP, CHAIN_HOP, CHART, CONSTELLATION, COMMON_ACTIONS, CONDITION_INFO, CORAL_ARMOR, ENEMY_EDGE, FORMS, SHANTY, SUMMON_CALLS, ENEMY_BURST, FLEE_RANGE, JUMP_DOWN, JUMP_UP, blinkRange, jumpRange, smuggledKind, THROWABLES, TORCH_GROUND_ROUNDS, abilityStrikes, enemySave, retortDamage, tacticOf, unitTier, unitStrike, unitStrikes, holdsShip, reactionStrike, throwReach, helpOf, shoveOf, weatherRule, type EnemyStrike, type Tactic } from "./kit";
@@ -193,7 +193,7 @@ export function walk(ctx: Ctx, unit: Unit, path: HexPos[], budget: Budget | null
   };
   for (const next of path) {
     if (unit.down) break;
-    const step = stepCost(ctx.state, unit, unit.pos, next);
+    const step = stepCost(budget?.through ? { ...ctx.state, units: [unit] } : ctx.state, unit, unit.pos, next);
     if (!Number.isFinite(step.cost)) break;
     const shareOf = () => (course ? courseShare(course, unit.pos, next, step.cost) : 0);
     while (budget && step.cost - shareOf() > budget.move && buyStride(budget, course));
@@ -735,6 +735,29 @@ function blinkWrong(state: ZoneState, unit: Unit, at: HexPos | undefined, range:
   if (hexDistance(unit.pos, at) > range) return "Too far.";
   if (fetterBars(unit, unit.pos, at)) return "The chain will not reach.";
   return standable(state, at, unit) ? null : "There is nowhere to stand there.";
+}
+
+/**
+ * The way `unit` runs to `to` as a `scuttle` effect takes it: the hexes of the shortest walk there (the start left out)
+ * that costs no more than `hexes` of movement, ending where it has room to stand. Null: there is no such way, or it is
+ * where it is.
+ */
+export function scuttleWay(state: ZoneState, unit: Unit, to: HexPos | undefined, hexes: number, through = false): HexPos[] | null {
+  if (!to || sameHex(to, unit.pos) || !tileAt(state.map, to)) return null;
+  const reach = scuttleReach(state, unit, hexes, through);
+  return reach.has(posKey(to)) ? pathIn(reach.get(posKey(to))!.reach, to) : null;
+}
+
+/**
+ * Every hex `unit` could scuttle to within `hexes` of movement (a `scuttle` effect; its own hex left out), each with the
+ * flood it was found in, for pathIn. `through`: nobody bars the way (the ground is read as if empty of everyone else),
+ * but it must still have room to end on (roomAt).
+ */
+export function scuttleReach(state: ZoneState, unit: Unit, hexes: number, through = false): Map<string, Reached & { reach: Map<string, Reached> }> {
+  const reach = zoneReach(through ? { ...state, units: [unit] } : state, unit, hexes);
+  const out = new Map<string, Reached & { reach: Map<string, Reached> }>();
+  for (const [key, r] of reach) if (r.stop && !sameHex(r.pos, unit.pos) && (!through || roomAt(state, r.pos, unit))) out.set(key, { ...r, reach });
+  return out;
 }
 
 /**
@@ -1931,7 +1954,7 @@ function forOne(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, who: Unit, 
 
 /** The order forOne does an ability's effects in: "leave" is what it leaves on the one it is for (Numbers `hitLeaves`). */
 const SELF_STEPS = [
-  "field", "summon", "hull", "dive", "quake", "callAlly", "chart", "newMoon", "blink", "swap", "beside",
+  "field", "summon", "hull", "dive", "quake", "callAlly", "chart", "newMoon", "scuttle", "blink", "swap", "beside",
   "mend", "ripple", "soothe", "northStar", "regen", "starlit", "sicken", "standStrong", "coralArmor", "shanty", "leave",
   "aura", "steady", "tailwind", "vigor", "motes", "form", "ward", "shieldAllies", "cleanse", "clearWay", "taunt", "rally", "hide", "smuggle",
 ] as const satisfies readonly (Effect["kind"] | "leave")[];
@@ -1977,6 +2000,15 @@ function forOneStep(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, who: Un
       const rolled = rollDamage(ctx, user, n.dice);
       for (const victim of lit) removeCondition(victim, "guiding_light");
       for (const victim of lit) damage(ctx, victim, rolled.total, { ...n.blow, dice: rolled });
+      return;
+    }
+    // A scuttle: a walk of its own, quick enough to draw no blows (Budget `disengaged`), told as moved by this ability.
+    case "scuttle": {
+      const way = scuttleWay(state, user, at, e.hexes, e.through);
+      if (!way) return;
+      const told = ctx.events.length;
+      walk(ctx, user, way, { ap: 0, move: e.hexes, stride: 0, disengaged: true, ...(e.through ? { through: true } : {}) });
+      for (const ev of ctx.events.slice(told)) if (ev.t === "moved" && ev.id === user.id) ev.via = spec.id;
       return;
     }
     case "blink": {

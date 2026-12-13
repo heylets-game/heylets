@@ -16,10 +16,10 @@
 
 import { hexDistance, hexNeighbors, posKey, type HexPos } from "@heylets/core";
 import { tileAt } from "../map";
-import { alliesReached, dashWay, leaps, leavesReach, lungeLanding, mendedBy, shiftInto, shoveDest, spreadHexes } from "./combat";
+import { alliesReached, dashWay, scuttleReach, leaps, leavesReach, lungeLanding, mendedBy, shiftInto, shoveDest, spreadHexes } from "./combat";
 import { has, turnLost, unseen } from "./engine";
 import { blast, covers, gap, inFight, meet, nearOf, reaches, sameHex, seesFor, span, strikes, type Spread } from "./geometry";
-import { BACKLINE_MOST, FAR_MOST, FAR_SHARE, SPLASH_SHARE, type EnemyStrike, type Mind } from "./kit";
+import { ACTION_AP, BACKLINE_MOST, FAR_MOST, FAR_SHARE, SPLASH_SHARE, unitStrikes, type EnemyStrike, type Mind } from "./kit";
 import { harms } from "./surfaces";
 import { kinSpots } from "./summon";
 import { blinksAt, dashes, dashWide, effectOf, spreadOf } from "./spec";
@@ -506,7 +506,41 @@ const dive: Behaviour = {
   },
 };
 
-export const BEHAVIOURS = { strike, burst, shove, rally, field, summon, mend, hull, dive } satisfies Record<string, Behaviour>;
+/**
+ * A run to somewhere else (behaviour `scuttle`, a `scuttle` effect: a Huntsman Spider's Skitter), worth what the best of
+ * its other abilities, ready and with the AP left after it, would be from where it comes out, aimed only at those it
+ * could not strike from where it stands. So it is for getting to a hero it could not otherwise reach, or getting off the
+ * one it is on for another it likes better, without a blow drawn; and it is taken only when that beats what it could do
+ * where it is (ai.ts bestAttack, with its liking for the run beside the rest: `weight`). Worth nothing where it would
+ * have no AP left for anything after it. Asked of where it stands now only: it has to know the AP it really has.
+ */
+const scuttle: Behaviour = {
+  reaches: () => false,
+  value(look, from, attack, targets) {
+    const run = effectOf(attack.spec, "scuttle");
+    const { state, enemy } = look;
+    const ap = state.encounter?.budgets[enemy.id]?.ap;
+    if (!run || ap === undefined || !sameHex(from, enemy.pos)) return null;
+    const blows = unitStrikes(state, enemy);
+    const heaviest = Math.max(...blows.map((b) => b.weight));
+    const follow = blows.filter((b) => b.id !== attack.id && behaviourOf(b) !== scuttle && b.cost <= ap - attack.cost);
+    // Those it can strike from here already are no reason to go.
+    const others = targets.filter((h) => !follow.some((b) => behaviourOf(b).reaches(look, from, b, [h])));
+    if (follow.length === 0 || others.length === 0) return null;
+    let best: { worth: number; target: Unit | null; at: HexPos; cost: number } | null = null;
+    for (const spot of scuttleReach(state, enemy, run.hexes, run.through).values()) {
+      if (harms(enemy, state.surfaces[posKey(spot.pos)]?.kind)) continue;
+      for (const b of follow) {
+        const use = behaviourOf(b).value(look, spot.pos, b, others);
+        const worth = use ? use.worth * (ACTION_AP / b.cost) * (b.weight / heaviest) : 0;
+        if (worth > 0 && (!best || worth > best.worth || (worth === best.worth && spot.cost < best.cost))) best = { worth, target: use!.target, at: spot.pos, cost: spot.cost };
+      }
+    }
+    return best ? { attack, target: best.target, at: best.at, worth: best.worth } : null;
+  },
+};
+
+export const BEHAVIOURS = { strike, burst, shove, rally, field, summon, mend, hull, dive, scuttle } satisfies Record<string, Behaviour>;
 
 /**
  * The behaviour that judges an ability, from what it does (its spec): what it does for its own side (a call to Frenzy,
@@ -523,6 +557,7 @@ export function behaviourOf(attack: EnemyStrike): Behaviour {
   if (does("heal")) return mend;
   if (does("hull")) return hull;
   if (does("dive")) return dive;
+  if (does("scuttle")) return scuttle;
   if (spec.reach.kind === "around" || does("quake")) return burst;
   if (!spec.attack && does("push") && spec.reach.kind === "single") return shove;
   return strike;

@@ -648,6 +648,8 @@ interface Unit {
   nextGhost?: number;
   /** How fast it walks, as a share of a hero's pace (see RenderHero.pace). */
   pace?: number;
+  /** A hurried walk (walkUnit `gait`): this many times its pace, leaving afterimages and dust as it goes, until its path is walked. */
+  hurry?: number;
   /** Knocked across the ground (a shove): moved this many times faster than a walk, without steps, until it arrives. */
   rush?: number;
   /** Its rush is a dash of its own through the air (dashUnit), not a knock: it throws up no dust. */
@@ -895,6 +897,9 @@ const UNSEEN_FADE = 0.4;
 /** A walker in Phase Treads leaves an afterimage this often (seconds), in this colour. */
 const PHASE_TRAIL_EVERY = 0.22;
 const PHASE_TRAIL_COLOR = "#b98cff";
+/** The faint afterimages a hurried walk (walkUnit `gait`) leaves, a dusty brown, and how often. */
+const HURRY_TRAIL_COLOR = "#a89a82";
+const HURRY_TRAIL_EVERY = 0.07;
 
 /** XP motes: gold and pale blue, like the XP bar lighting up. */
 const XP_MOTES = ["#ffd23f", "#ffe98a", "#bfe6ff", "#8fd3ff"];
@@ -2029,11 +2034,13 @@ export class WorldRenderer {
 
   /**
    * Walk a unit along these hexes, after whatever it is already walking. Any unit, not only a hero. A step
-   * onto a hex a level higher or lower than the one before is jumped, not walked (see leapUnit).
+   * onto a hex a level higher or lower than the one before is jumped, not walked (see leapUnit). `gait`: a hurried run
+   * (an ability's own: signatureMoves.ts gaitOf), `hurry` times as fast, its feet still stepping.
    */
-  walkUnit(id: string, path: HexPos[]) {
+  walkUnit(id: string, path: HexPos[], gait?: { hurry: number }) {
     const unit = this.units.get(id);
     if (!unit) return;
+    if (gait && path.length > 0) unit.hurry = gait.hurry;
     if (path.length > 0) this.fight.setOff(id);
     const map = this.state?.map;
     const level = (pos: HexPos) => (map ? (tileAt(map, pos)?.elev ?? 0) : 0);
@@ -7037,7 +7044,7 @@ export class WorldRenderer {
           if (acted) this.pending.push({ at: Math.max(this.clock, land - LEAP.thud), run: () => sounds.zone("jump", spot) });
         }
         const leap = unit.leap;
-        const step = 4.2 * (unit.rush ?? unit.pace ?? 1) * dt;
+        const step = 4.2 * (unit.rush ?? unit.pace ?? 1) * (unit.hurry ?? 1) * dt;
         if (leap) {
           const k = (this.clock - leap.at) / leap.air;
           if (k >= 1) {
@@ -7063,13 +7070,13 @@ export class WorldRenderer {
           if (Math.hypot(next.x - p.x, next.z - p.z) > 1e-4) unit.turnGoal = Math.atan2(next.x - p.x, next.z - p.z);
         }
         // Knocked across the ground, it is followed by the dust it throws up (see trailDust).
-        const slid = unit.rush && !leap && !unit.glide ? p.clone() : null;
+        const slid = (unit.rush && !leap && !unit.glide) || (unit.hurry && !leap) ? p.clone() : null;
         if (leap) {
           // Carried by the jump, above.
         } else if (p.distanceTo(next) <= step) {
           p.copy(next);
           unit.path.shift();
-          if (unit.path.length === 0) unit.rush = unit.glide = undefined;
+          if (unit.path.length === 0) unit.rush = unit.glide = unit.hurry = undefined;
         } else {
           p.add(next.sub(p).setLength(step));
         }
@@ -7310,9 +7317,9 @@ export class WorldRenderer {
 
     // Phase Treads leave a faint afterimage behind a walker every few strides, fading where they stepped.
     for (const unit of this.units.values()) {
-      if (!unit.phase || unit.path.length === 0 || unit.lying || !unit.root.visible || this.clock < (unit.nextGhost ?? 0)) continue;
-      unit.nextGhost = this.clock + PHASE_TRAIL_EVERY;
-      this.ghostOf(unit, unit.root.position.clone(), PHASE_TRAIL_COLOR, 0.22, 0.4);
+      if (!(unit.phase || unit.hurry) || unit.path.length === 0 || unit.lying || !unit.root.visible || this.clock < (unit.nextGhost ?? 0)) continue;
+      unit.nextGhost = this.clock + (unit.hurry ? HURRY_TRAIL_EVERY : PHASE_TRAIL_EVERY);
+      this.ghostOf(unit, unit.root.position.clone(), unit.hurry ? HURRY_TRAIL_COLOR : PHASE_TRAIL_COLOR, 0.22, 0.4);
     }
 
     // Sleepers breathe out a z now and then: small, small, then a big one.

@@ -292,6 +292,8 @@ export interface Budget {
   stride: number;
   /** Disengaged: moving away from an enemy draws no opportunity attack this turn. */
   disengaged: boolean;
+  /** Its walk passes through any hex, whoever holds it or however full (combat.ts walk): only the ground bars it. A `scuttle` effect with `through`. */
+  through?: boolean;
   /**
    * How many more AP may go on movement this turn, for one that is held to so many: an enemy, to ENEMY_MOVE_AP (kit.ts).
    * Missing: as many as it has (a hero, and what a hero calls). Each stride bought takes one from it.
@@ -812,7 +814,8 @@ export type HeroJoinCause = { kind: "near"; near: string } | { kind: "acted"; on
 export type ZoneEvent =
   | { t: "joined"; id: string }
   /** `cut`: the walk before this one was called off at this hex, and this one sets off from it. */
-  | { t: "moved"; id: string; path: HexPos[]; cut?: HexPos }
+  /** `via`: the ability it was walked by, for one that moves its user by a walk of its own (a `scuttle`: told with a gait of its own). */
+  | { t: "moved"; id: string; path: HexPos[]; cut?: HexPos; via?: string }
   /** A band has noticed the party and is in the fight: these of it (`units`), and why (`why`). */
   | { t: "alert"; group: string; units: string[]; why: JoinCause }
   | { t: "fight_start"; units: string[] }

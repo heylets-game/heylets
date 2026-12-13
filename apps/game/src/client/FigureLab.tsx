@@ -26,7 +26,7 @@ import { fxTexture, lookFor } from "./render/sprites";
 import "./figureLab.css";
 
 /** The kinds drawn as creatures, with a body of their own: they wear no gear (dressed, a kind is drawn as a person). */
-const CREATURES = new Set(["wolf", "scarred_wolf", "pack_leader", "bear", "giant_wolverine", "great_bear", "dummy", "shade", "haunt", "bat", "skeleton", "slime", "ogre", "troll", "spider", "broodmother", "spiderling", "sea_imp", "frost_wolf", "ember_hound", "snow_bear", "wraith", "kraken", "kraken_arm"]);
+const CREATURES = new Set(["wolf", "scarred_wolf", "pack_leader", "bear", "giant_wolverine", "great_bear", "dummy", "shade", "haunt", "bat", "skeleton", "slime", "ogre", "troll", "spider", "huntsman_spider", "broodmother", "spiderling", "sea_imp", "frost_wolf", "ember_hound", "snow_bear", "wraith", "kraken", "kraken_arm"]);
 const HEROES = HERO_CLASSES.map((c) => c.id);
 const FOES = Object.keys(ENEMIES);
 const TOWNSFOLK = Object.keys(LOOKS).filter((k) => !HEROES.includes(k) && !FOES.includes(k));

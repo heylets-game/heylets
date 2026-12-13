@@ -25,7 +25,15 @@ export const FESTERING_HEAL_PCT = 50;
  */
 export const DEEP_CUTS_DAMAGE = 2;
 
-export type EffectKind = "bleeding" | "burning" | "stunned" | "guarded" | "taunting" | "slowed" | "hasted" | "fumbling" | "exposed" | "prone" | "sundered" | "reeling" | "memento_mori" | "weakened" | "frozen" | "blinded" | "poisoned" | "festering" | "deep_cuts";
+/**
+ * What each stack of Venom takes off its bearer at the start of each of its turns, as a percentage of its most HP (rounded,
+ * at least 1 a stack: zone/engine.ts venomOf). The same at every tier: it is a share of whatever HP the bearer has.
+ */
+export const VENOM_PCT = 5;
+/** The turns Venom lasts, the same as a stack of Bleeding does (STACK_TURNS): a new stack starts every stack's count over. */
+export const VENOM_TURNS = 3;
+
+export type EffectKind = "bleeding" | "burning" | "stunned" | "guarded" | "taunting" | "slowed" | "hasted" | "fumbling" | "exposed" | "prone" | "sundered" | "reeling" | "memento_mori" | "weakened" | "frozen" | "blinded" | "poisoned" | "festering" | "deep_cuts" | "venom";
 
 export const EFFECT_INFO: Record<EffectKind, { name: string; blurb: string; color: string }> = {
   bleeding: { name: "Bleeding", blurb: "Loses HP at the start of each turn.", color: "#f87171" },
@@ -47,6 +55,7 @@ export const EFFECT_INFO: Record<EffectKind, { name: string; blurb: string; colo
   poisoned: { name: "Poisoned", blurb: "Its attacks are rolled with disadvantage.", color: "#a3e635" },
   festering: { name: "Festering", blurb: `A wound that will not close: it gets ${FESTERING_HEAL_PCT}% less healing, from every source.`, color: "#7a8f2a" },
   deep_cuts: { name: "Deep Cuts", blurb: `Opened up by claws: every blow from whoever cut it hurts more for each stack of this it bears (${DEEP_CUTS_DAMAGE} a stack at tier 1, more at higher tiers). It lasts as long as the fight does.`, color: "#c2403a" },
+  venom: { name: "Venom", blurb: `A venom that eats at it: it loses ${VENOM_PCT}% of its most HP for each stack at the start of each of its turns. A new stack starts them all over, and they last ${VENOM_TURNS} turns.`, color: "#9be15d" },
 };
 
 /** Sundered targets have this much less Defence. */
@@ -710,6 +719,14 @@ export const ENEMIES: Record<string, EnemyDef> = {
   giant_wolverine: {
     kind: "giant_wolverine", name: "Giant Wolverine", hp: 46, defence: 10, move: 2, save: 2, init: -1, xp: 20,
     abilities: ["maul", "deep_cuts", "barrel_through"],
+  },
+  // A flat, long-legged cousin of the Giant Spider (its stats, and as untroubled by poison and web): its bite leaves Venom as well as
+  // Slowed on whoever fails to shake it off, and its Skitter slips it from hero to hero without a blow drawn.
+  huntsman_spider: {
+    kind: "huntsman_spider", name: "Huntsman Spider", hp: 17, defence: 11, move: 3, save: 0, init: 1, xp: 11,
+    abilities: ["huntsman_bite", "skitter"],
+    groundImmune: ["poison", "slime"],
+    homeGround: ["web"],
   },
   // A cultist who fights with a knife, and bleeds itself to hurt all beside it (its Blood Rite: spec.ts `selfHarm`).
   fanatic: {

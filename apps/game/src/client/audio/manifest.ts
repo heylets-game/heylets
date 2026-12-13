@@ -364,7 +364,7 @@ function bladeImpacts(): Record<string, SoundEvent> {
 function effectTells(): Record<string, SoundEvent> {
   const tell = (e: EffectKind) => (e === "bleeding" ? "bleed" : e === "burning" ? "burn" : e === "stunned" || e === "frozen" ? "stun" : e === "guarded" || e === "taunting" || e === "hasted" ? "buff" : "debuff");
   const out: Record<string, SoundEvent> = { effect: { files: "sfx/combat/effect_#", fallback: built("debuff"), gainDb: -4 } };
-  const all: EffectKind[] = ["bleeding", "burning", "stunned", "guarded", "taunting", "slowed", "hasted", "fumbling", "exposed", "prone", "sundered", "reeling", "memento_mori", "weakened", "frozen", "blinded", "festering", "deep_cuts"];
+  const all: EffectKind[] = ["bleeding", "burning", "stunned", "guarded", "taunting", "slowed", "hasted", "fumbling", "exposed", "prone", "sundered", "reeling", "memento_mori", "weakened", "frozen", "blinded", "festering", "deep_cuts", "venom"];
   for (const e of all) out[`effect.${e}`] = { files: `sfx/combat/effect_${e}_#`, fallback: built(tell(e)), gainDb: -4 };
   return out;
 }

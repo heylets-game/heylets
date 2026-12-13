@@ -6,7 +6,7 @@ import { hexDistance, posKey, type HexPos, type StatKey } from "@heylets/core";
 import { tileAt } from "../map";
 import type { Rng } from "../rng";
 import { covers, elevOf, extraOf, gap, gapTo, inFight, meet, nearOf, traitOf, span } from "./geometry";
-import { ABILITIES, ENEMIES, EFFECT_TICK, DEEP_CUTS_DAMAGE, FESTERING_HEAL_PCT, FROZEN_MORE_PCT, GUARDED_CUT_PCT, type Element, STACKING, STACK_TURNS, SUNDERED_DEFENCE, WEAKENED_SAVES, isSpent, isStacking, type Inflict, type SpentEffect, type StackingEffect } from "../content";
+import { ABILITIES, ENEMIES, EFFECT_TICK, DEEP_CUTS_DAMAGE, FESTERING_HEAL_PCT, FROZEN_MORE_PCT, VENOM_PCT, GUARDED_CUT_PCT, type Element, STACKING, STACK_TURNS, SUNDERED_DEFENCE, WEAKENED_SAVES, isSpent, isStacking, type Inflict, type SpentEffect, type StackingEffect } from "../content";
 import { STAT_LABEL } from "../progression";
 import { ENEMY_ABILITIES } from "./enemyabilities";
 import { GEAR_TRAITS, TRAITS, traitAdds, type FirstRoll, type GearTrait } from "../gearstats";
@@ -245,6 +245,18 @@ export function tickStacks(ctx: Ctx, unit: Unit): void {
     const c = unit.conditions.find((x) => x.kind === kind);
     if (c) tick(ctx, unit, kind, dotOf(unit, kind), { parts: dotStacks(c).map((s) => ({ id: s.id, tick: s.tick })) });
   }
+  // Venom: its stacks together, a share of its bearer's most HP each.
+  const venom = unit.conditions.find((x) => x.kind === "venom");
+  if (venom) tick(ctx, unit, "venom", venomOf(unit), { stacks: venom.amount ?? 1 });
+}
+
+/**
+ * What a unit's Venom takes off it at the start of its turn: VENOM_PCT of its most HP for each stack, each rounded and at
+ * least 1, so the same share of whatever HP it has at any tier. 0 without it.
+ */
+export function venomOf(unit: Unit): number {
+  const c = unit.conditions.find((x) => x.kind === "venom");
+  return c ? (c.amount ?? 1) * Math.max(1, Math.round((unit.maxHp * VENOM_PCT) / 100)) : 0;
 }
 
 /**
@@ -284,6 +296,12 @@ const PILING_EACH: Partial<Record<Condition, (by: Unit) => number>> = {
   deep_cuts: (by) => Math.max(1, Math.round(scaled(DEEP_CUTS_DAMAGE, unitTier(by)))),
 };
 
+/**
+ * The timed conditions that pile up, a stack more each time one is left (its `amount`), every stack lasting the turns the
+ * latest says: Venom. Unlike PILING_EACH's they need no maker, and stacks from anyone mix.
+ */
+const PILES_UP: ReadonlySet<Condition> = new Set<Condition>(["venom"]);
+
 export function inflict(ctx: Ctx, unit: Unit, what: Inflict, by?: Unit): void {
   const stacks = "stacks" in what ? (what.stacks ?? 1) : 1;
   if (isStacking(what.effect)) addStacks(ctx, unit, what.effect, stacks, { tick: "tick" in what ? what.tick : undefined });
@@ -302,6 +320,10 @@ export function inflict(ctx: Ctx, unit: Unit, what: Inflict, by?: Unit): void {
       laid.rounds = UNTIMED_KEEPS;
       laid.carried = { each: PILING_EACH[what.effect]!(by) };
     }
+  } else if ("turns" in what && PILES_UP.has(what.effect)) {
+    // One more stack, and the count of all of them started over (addCondition keeps the longer of the turns).
+    if (unit.down || !takesHold(ctx, unit, what.effect)) return;
+    addCondition(ctx, unit, what.effect, what.turns, (unit.conditions.find((c) => c.kind === what.effect)?.amount ?? 0) + 1);
   } else if ("turns" in what) {
     if (what.resist !== undefined && !unit.down && takesHold(ctx, unit, what.effect) && saveRoll(ctx, unit, what.resist, `Resist ${CONDITION_INFO[what.effect].name}`, { against: what.effect, by: by?.id }).ok) return;
     addCondition(ctx, unit, what.effect, what.turns, what.amount);
@@ -363,7 +385,7 @@ export function markedBy(state: ZoneState, unit: Unit): { name: string; conditio
 }
 
 /** The conditions that count as wounds, for abilities that grow with them. */
-export const DEBUFFS: readonly Condition[] = ["bleeding", "burning", "stunned", "slowed", "fumbling", "exposed", "poisoned", "prone", "sundered", "reeling", "memento_mori", "fettered", "weakened", "frozen", "blinded", "festering", "deep_cuts"];
+export const DEBUFFS: readonly Condition[] = ["bleeding", "burning", "stunned", "slowed", "fumbling", "exposed", "poisoned", "prone", "sundered", "reeling", "memento_mori", "fettered", "weakened", "frozen", "blinded", "festering", "deep_cuts", "venom"];
 
 /**
  * The conditions that take their bearer's next turn (zone.ts takes it), and until then keep it from striking at anyone

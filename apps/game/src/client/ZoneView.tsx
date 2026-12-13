@@ -198,7 +198,7 @@ import { LEAVE } from "./ui/menuIcons";
 import * as THREE from "three";
 import { SpellFx, WAVE_PACE } from "./render/SpellFx";
 import { blinkLookFor } from "./render/fx/blinkLooks";
-import { COIL, DREAD, FETTER, FIELD_LOOKS, fieldReach } from "./render/signatureMoves";
+import { COIL, DREAD, FETTER, FIELD_LOOKS, fieldReach, gaitOf } from "./render/signatureMoves";
 import { TacticsLayer, type Overlay } from "./render/TacticsLayer";
 import { useVoyage, type VoyageHooks } from "./zone/Voyage";
 import { spriteDataUrl } from "./render/sprites";
@@ -475,7 +475,7 @@ const BELL_PAN_MS = 500;
 function dwell(ev: ZoneEvent, many: boolean, next: ZoneEvent | undefined, carried = false): number {
   const follows = (id: string) => !!next && ((next.t === "down" && next.id === id) || (next.t === "condition" && !next.spent && next.target === id));
   switch (ev.t) {
-    case "moved": return Math.min(2400, ev.path.length * 400);
+    case "moved": return Math.min(2400, (ev.path.length * 400) / (gaitOf(ev.via)?.hurry ?? 1));
     // A roll a blow carries is read as the blow lands: the blow's own dwell is the time to read it.
     case "roll": return ev.roll.kind === "initiative" ? 110 : many || carried ? 0 : 440;
     case "used": return ev.what.startsWith("throw:") ? 620 : 280;
@@ -1109,7 +1109,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
           // A walk that calls off the one before it part of the way sets off from there (unless that is already shown).
           const go = () => {
             if (ev.cut && already === 0) renderer.current?.stopWalkAt(ev.id, ev.cut);
-            renderer.current?.walkUnit(ev.id, rest);
+            renderer.current?.walkUnit(ev.id, rest, gaitOf(ev.via));
           };
           unwalked.current.add(go);
           later(() => unwalked.current.delete(go) && go());

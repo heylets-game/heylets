@@ -201,6 +201,11 @@ export interface SignatureMove {
   ownSound?: boolean;
   play(stage: MoveStage, ctx: MoveCtx): void;
   /**
+   * It moves its user by a walk of its own (a `scuttle` effect: the fight tells the walk as moved `via` this ability): how
+   * that walk is gaited, `hurry` times a walk's pace, leaving afterimages and dust as it goes (WorldRenderer.walkUnit).
+   */
+  gait?: { hurry: number };
+  /**
    * Its second part, played on a later turn (an Earthquake's heave, told as the ability used `again`): the lab has a
    * button for it too.
    */
@@ -2246,6 +2251,79 @@ function venomousBite(stage: MoveStage, { figure, hitAt, dir, crit, onImpact }: 
       stage.later(() => stage.wave({ at: floor, radius: 0.8, life: 0.7, color: VENOM_DEEP, width: 0.45 }), 0.08);
     }, 0.3);
   }, lands);
+}
+
+/** What a Huntsman Spider's venom is made of: a violet under the green. */
+const HUNTSMAN_VIOLET = "#7a4fb8";
+const HUNTSMAN_DUST = "#a89a82";
+
+/**
+ * A Huntsman Spider's Bite: as a Giant Spider's (it rears, front legs thrown wide, fangs beaded with venom, then plunges),
+ * but the venom is a sickly violet-green: a violet-and-green flash as the two pale fang streaks go in, venom splashed
+ * out either side, and thin veins of it creeping out over the target. It slows what it catches: a shimmer ring rolls
+ * out at the target's feet with slow violet motes drifting up off it. The blow is told as the fangs go in.
+ */
+function huntsmanBite(stage: MoveStage, { figure, hitAt, dir, crit, onImpact }: MoveCtx) {
+  const wait = figure.strike("fang");
+  if (wait <= 0) stage.lunge();
+  const lands = Math.max(0.12, wait);
+  const green = crit ? CRIT_GLINT : VENOM;
+  const violet = crit ? CRIT_GLINT : HUNTSMAN_VIOLET;
+  // Rearing: venom beading on the fangs and dripping off them.
+  for (let s = 0.04; s < lands - 0.06; s += 0.05) {
+    stage.later(() => {
+      const from = offset(fangsOf(figure, hitAt), (Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.15, 0.05);
+      stage.spawnFx("fleck", Math.random() < 0.5 ? VENOM : HUNTSMAN_VIOLET, Math.random() < 0.5, { from, to: offset(from, 0, -0.55, 0), life: 0.28, size: [0.28, 0.16], spin: 0, fade: true });
+    }, s);
+  }
+  const stab = 0.08;
+  stage.later(() => {
+    for (const side of [-1, 1]) {
+      const from = offset(hitAt, side * 0.26 * dir, 0.6, 0.06);
+      stage.spawnFx("streak", crit ? CRIT_GLINT : FANG_BONE, dir < 0, { from, to: offset(hitAt, side * 0.1 * dir, -0.08, 0.06), life: stab, size: [0.5, 0.9], turn: Math.PI / 2 - side * 0.3, spin: 0, fade: false });
+    }
+  }, lands - stab);
+  stage.later(() => {
+    const feet = figure.root.getWorldPosition(new THREE.Vector3());
+    const floor = hitAt.clone().setY(feet.y + 0.06);
+    stage.spawnFx("burst", crit ? CRIT_GLINT : VENOM_PALE, false, { from: hitAt, to: hitAt, life: 0.18, size: [0.6, 1.7], spin: 0.5, fade: true });
+    stage.spawnFx("burst", violet, true, { from: hitAt, to: hitAt, life: 0.34, size: [0.7, 2], spin: -0.4, fade: true });
+    for (const side of [-1, 1]) for (const up of [0.05, 0.3]) stage.spawnFx("splash", up > 0.1 ? violet : green, side < 0, { from: hitAt, to: offset(hitAt, side * 0.6, up, 0), life: 0.28, size: [0.5, 1], spin: 0, fade: true });
+    // Veins of it creeping out over them: thin streaks slanting every way.
+    for (let i = 0; i < 6; i++) {
+      const at = offset(hitAt, (Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.5, 0.06);
+      stage.spawnFx("streak", i % 2 ? green : violet, i % 2 === 0, { from: at, to: at, life: 0.5, size: [0.5, 0.7], turn: (Math.random() - 0.5) * 2.2, spin: 0, fade: true });
+    }
+    stage.jolt();
+    onImpact();
+    // The slowing shimmer at their feet: two rings and slow violet motes drifting up.
+    stage.wave({ at: floor, radius: 1.1, life: 0.55, color: green, width: 0.18 });
+    stage.later(() => stage.wave({ at: floor, radius: 0.75, life: 0.65, color: HUNTSMAN_VIOLET, width: 0.3 }), 0.08);
+    for (let i = 0; i < 8; i++) {
+      stage.later(() => {
+        const from = offset(floor, (Math.random() - 0.5) * 0.9, 0.05, (Math.random() - 0.5) * 0.4);
+        stage.spawnFx("mote", i % 2 ? VENOM_PALE : HUNTSMAN_VIOLET, Math.random() < 0.5, { from, to: offset(from, 0, 0.5 + Math.random() * 0.3, 0), life: 0.7, size: [0.26, 0.08], spin: 0, fade: true });
+      }, 0.05 + i * 0.07);
+    }
+  }, lands);
+}
+
+/**
+ * A Huntsman Spider's Skitter, as it sets off: it flattens to the ground and a ring of dust is kicked up under its legs,
+ * with low streaks flung out along the ground either way. The run itself is a quick, low, jittery scuttle along its path
+ * (`gait`: WorldRenderer.walkUnit), faint afterimages and little dust puffs left behind it as it goes.
+ */
+function skitter(stage: MoveStage, { figure, onImpact }: MoveCtx) {
+  const at = figure.root.getWorldPosition(new THREE.Vector3());
+  const ground = at.clone().setY(at.y + 0.1);
+  stage.wave({ at: ground, radius: 0.9, life: 0.3, color: HUNTSMAN_DUST, width: 0.2 });
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 + Math.random() * 0.4;
+    const from = offset(ground, Math.cos(a) * 0.3, 0.05, Math.sin(a) * 0.2);
+    stage.spawnFx("dust", HUNTSMAN_DUST, Math.cos(a) < 0, { from, to: offset(from, Math.cos(a) * 0.5, 0.25, 0), life: 0.35, size: [0.4, 0.9], spin: 0, fade: true });
+  }
+  for (const side of [false, true]) stage.spawnFx("streak", STREAK_PALE, side, { from: ground, to: ground, life: 0.16, size: [0.5, 1.2], turn: side ? -1.45 : 1.45, spin: 0, fade: true });
+  stage.later(onImpact, 0.18);
 }
 
 /** An Impaling Fang: the Broodmother's red and the dark violet of her shell, the grey of dented armour, and how far its point goes through. */
@@ -4380,6 +4458,8 @@ export const SIGNATURE_MOVES: Record<string, SignatureMove> = {
   rime_bite: { who: "frost_wolf", blurb: "A snap forward, cold breath trailing from its jaws, jaws of ice closing on the target as two pale blue arches: a cold flash and a deeper blue one, frost streaks either side, shards of ice flung off, frost drifting down and a ring of frost at their feet.", play: rimeBite },
   ghastly_fetter: { who: "haunt", blurb: "Rises with its arms raised overhead as violet motes gather to its hands, then flings a chain of grave-iron at the target, link after link: a stake comes down into the ground at their feet with a violet flash and a ring, a loop of chain pulls tight round them, and the thrown chain fades from the Haunt's end.", play: ghastlyFetter },
   venomous_bite: { who: "spider", blurb: "Rears up, front legs thrown up wide and fangs spread, venom dripping off them, then plunges and drives its fangs in: two pale fang streaks stab down, a green flash, venom splashes out either side, green bubbles rise off the target and drops run down to a green ring at their feet.", play: venomousBite },
+  huntsman_bite: { who: "huntsman_spider", blurb: "Rears up, front legs thrown up wide and fangs spread, sickly violet-green venom dripping off them, then plunges and drives its fangs in: two pale fang streaks stab down, a violet-and-green flash, venom splashes out either side and thin veins of it creep out over the target. A shimmer of green and violet rolls out at the target's feet, slow violet motes drifting up off it, the slow it leaves.", play: huntsmanBite },
+  skitter: { who: "huntsman_spider", blurb: "Flattens to the ground and kicks up a ring of dust with low streaks flung out along the ground, then runs its whole path at once: a quick, low, jittery scuttle that leaves faint afterimage streaks and little puffs of dust behind it, past or between anyone in the way.", play: skitter, gait: { hurry: 3.4 } },
   spider_web_spit: { who: "spider", blurb: "Sinks on braced legs and arches its abdomen up over its back, then throws a spinning ball of silk in a high arc, a thread trailing behind it: it bursts where it lands into a web thrown out flat over the hexes, a pale ring rolling out under it, threads flung out round the edge and wisps of silk drifting down.", play: throwWeb(WEB_SPIT) },
   impaling_fang: { who: "broodmother", blurb: "Rears up high, front legs thrown wide and fangs spread, red glints running down them, then plunges and drives both fangs down into the target and through: long red and violet streaks, a dark flash, the points coming out behind them, grey chips and sparks off their dented armour and a ring crumpling in over them.", play: impalingFang },
   spin_web: { who: "broodmother", blurb: "Rears and arches its abdomen high, silk gathering at its tip, then shoots a fan of lines out to the far edge of where it is aimed; between them a great web opens out high over the middle and comes down flat over all of it, a ring of silk and dust rolling out as it settles and wisps drifting down.", play: spinWeb },
@@ -4431,3 +4511,6 @@ export const SIGNATURE_MOVES: Record<string, SignatureMove> = {
   great_lunge: { who: "pack_leader", blurb: "A Lunge with more weight behind it: thicker speed lines, red among them, and where it lands a shock rolling over the ground, dust and grit thrown up all round, and a second, bigger red flash.", carries: true, play: greatLunge },
   wolf_lunge: { who: "wolf", blurb: "A crouch and a leap through the air (from up to 3 hexes off, taking the hex beside its target), dust kicked back and speed lines streaming off it the whole way, jaws snapping shut on the target with a flash as it lands.", carries: true, play: wolfLunge },
 };
+
+/** How the walk an ability gives its user (a `scuttle`, told as moved `via` it) is gaited, if its move says (SignatureMove `gait`). */
+export const gaitOf = (via: string | undefined): { hurry: number } | undefined => (via ? SIGNATURE_MOVES[via]?.gait : undefined);

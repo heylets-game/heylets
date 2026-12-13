@@ -217,6 +217,12 @@ export type Effect =
    * that much shield, added to any they have, for each hex it carried them (grown: "blink.shieldPerHex").
    */
   | { kind: "blink"; range: number; carry?: boolean; leap?: boolean; shieldPerHex?: number }
+  /**
+   * Its user runs to the hex aimed at, up to `hexes` of open ground away, by the way a walk would take (combat.ts scuttleWay):
+   * across the ground, never over a wall or a drop as a blink goes, and it draws no blows from whoever it leaves the reach of
+   * on the way (a Huntsman Spider's Skitter). `through`: nor does anyone in the way bar it. A walk like any other for what lies on the ground it crosses.
+   */
+  | { kind: "scuttle"; hexes: number; /** It passes through hexes held by anyone, or full, never ending on one it has no room on. */ through?: boolean }
   /** Its user and the one it is for trade places, drawing no blows (combat.ts swapPlaces); only one of `side`, if it says. */
   | { kind: "swap"; side?: SideOf }
   /** Its user blinks to the open hex beside the one it is for nearest where it stood (combat.ts besideSpot); only one of `side`, if it says. */
@@ -338,6 +344,9 @@ export const dashes = (spec: { readonly reach: Reach }): boolean => spec.reach.k
 /** How many hexes either side of its line a dash also catches (a `dash` reach's `wide`): 0 for a plain line, or an ability that does not dash. */
 export const dashWide = (spec: { readonly reach: Reach }): number => (spec.reach.kind === "dash" ? spec.reach.wide ?? 0 : 0);
 
+/** The hexes an ability runs its user (a `scuttle` effect), or 0 for one that does not: how far it may be aimed. */
+export const scuttleHexes = (spec: { readonly effects?: readonly Effect[] }): number => effectOf(spec, "scuttle")?.hexes ?? 0;
+
 /** Whether an ability is a leap at one target, to beside them, before the blow (a `single` reach with `leap`). */
 export const leapsAt = (spec: { readonly reach: Reach }): boolean => spec.reach.kind === "single" && !!spec.reach.leap;
 /** Whether that leap is a blink: gone and back beside them, crossing nothing (Reach `single` `leap` "blink"). */
@@ -355,7 +364,7 @@ export const effectOf = <K extends Effect["kind"]>(spec: { readonly effects?: re
 export const EFFECT_ORDER: readonly Effect["kind"][] = [
   "selfHarm", "brace", "overwhelm", "bind", "vsWet", "edge", "wading", "against", "bulwark", "drain",
   "guide", "drown", "goad", "kindle", "spray", "splash", "tether", "ignite", "weather", "mark", "unholy", "mendSplash", "chorus", "sweep", "ground", "chill",
-  "push", "launch", "pull", "lure", "steal", "inspire", "laugh", "curse", "rouse", "blink", "swap", "beside",
+  "push", "launch", "pull", "lure", "steal", "inspire", "laugh", "curse", "rouse", "scuttle", "blink", "swap", "beside",
   "starStrike", "newMoon", "callAlly", "chart", "frenzy", "field", "summon", "heal", "hull", "dive", "quake",
   "mend", "ripple", "soothe", "northStar", "regen", "starlit", "sicken", "standStrong", "coralArmor", "shanty", "aura", "steady", "tailwind", "vigor", "motes",
   "form", "ward", "shieldAllies", "cleanse", "clearWay", "taunt", "rally", "hide", "smuggle",

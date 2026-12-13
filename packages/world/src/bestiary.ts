@@ -8,8 +8,9 @@
 //     more work than adding it to those tables;
 //   - what one step of a map adds to whose book (`bestiaryMarks`), for the map's room to write down.
 
-import { EFFECT_INFO, EFFECT_TICK, ENEMIES, isStacking, type Inflict } from "./content";
+import { EFFECT_INFO, EFFECT_TICK, ENEMIES, VENOM_PCT, VENOM_TURNS, isStacking, type Inflict } from "./content";
 import { enemyTraits } from "./enemytraits";
+import { leavesOn } from "./zone/abilityscale";
 import { ENEMY_ABILITIES, type EnemyAbilityDef } from "./zone/enemyabilities";
 import { effectOf } from "./zone/spec";
 import { UNTIMED } from "./zone/engine";
@@ -84,6 +85,8 @@ const hexes = (n: number) => plural(n, "hex", "hexes");
 /** "Bleeding", "Prone for 1 turn": what an ability leaves on whoever fails to save. */
 function inflictText(inflict: Inflict): string {
   const name = EFFECT_INFO[inflict.effect].name;
+  // Venom is told by what it takes: a share of the bearer's most HP a stack (content.ts VENOM_PCT).
+  if (inflict.effect === "venom") return `a stack of ${name} (${VENOM_PCT}% of its most HP a turn, ${plural("turns" in inflict ? inflict.turns : VENOM_TURNS, "turn")})`;
   // One that lasts the fight (zone/engine.ts UNTIMED: Deep Cuts) is told by that, not by turns it does not count.
   if ("turns" in inflict && UNTIMED.has(inflict.effect)) return `a stack of ${name}, kept until the fight ends`;
   if ("turns" in inflict) return `${name} for ${plural(inflict.turns, "turn")}`;
@@ -118,6 +121,7 @@ function moveText(def: EnemyAbilityDef, strike: EnemyStrike | undefined): string
   const quake = effectOf(def, "quake");
   const tether = effectOf(def, "tether");
   const push = effectOf(def, "push");
+  const scuttle = effectOf(def, "scuttle");
   const pull = effectOf(def, "pull");
   const brace = effectOf(def, "brace");
   const ground = effectOf(def, "ground");
@@ -132,6 +136,7 @@ function moveText(def: EnemyAbilityDef, strike: EnemyStrike | undefined): string
   if (field) parts.push(`a field ${hexes(field.radius)} round it for ${plural(field.rounds, "turn")}`);
   else if (reach.kind === "dash") parts.push(reach.wide ? `charges up to ${hexes(range)}, through everyone in the way and ${hexes(reach.wide)} either side of it` : `dashes up to ${hexes(range)}, through everyone in the way`);
   else if (reach.kind === "spread" && reach.spread) parts.push(SPREAD_TEXT[(reach.spread as AbilitySpread).shape](reach.spread as never, range));
+  else if (scuttle) parts.push(`runs up to ${hexes(scuttle.hexes)}${scuttle.through ? ", through anyone in the way," : ""} and draws no blows from whoever it leaves`);
   else if (quake) parts.push(`the ground within ${hexes(range)} of it`);
   else if (strike?.burst) parts.push(`everyone within ${hexes(range)}`);
   else if (reach.kind === "single" && reach.leap === "blink") parts.push(`vanishes and strikes from beside a target up to ${hexes(range)} off`);
@@ -139,8 +144,9 @@ function moveText(def: EnemyAbilityDef, strike: EnemyStrike | undefined): string
   else if (!summon && !frenzy) parts.push(range > 1 ? `range ${range}` : "up close");
   // What it leaves.
   if (field?.slows) parts.push(`whoever it catches is ${EFFECT_INFO.slowed.name} for that turn`);
-  const left = strike?.saveOr ?? def.saveOr;
-  if (left) parts.push(`save or ${inflictText(left)}`);
+  // Everything a failed save leaves (saveOr, or a list in bySave), told together.
+  const left = leavesOn(strike?.saveOr ?? def.saveOr, strike?.bySave ?? def.bySave, "full");
+  if (left.length > 0) parts.push(`save or ${left.map(inflictText).join(" and ")}`);
   // What a hit leaves with no save (`byHit`), told with what the condition does.
   for (const on of [(strike?.byHit ?? def.byHit)?.full].flat()) if (on) parts.push(`a hit leaves ${inflictText(on)}, no save: ${EFFECT_INFO[on.effect].blurb.replace(/\.$/, "").replace(/^./, (x) => x.toLowerCase())}`);
   if (tether) parts.push(`held within ${hexes(tether.reach)} for ${plural(tether.turns, "turn")}`);

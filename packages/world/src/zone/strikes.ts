@@ -4,8 +4,8 @@
 
 import type { HexPos } from "@heylets/core";
 import { aimReaches, strikeReaches } from "./behaviours";
-import { alliesReached, burstHexes, dashWay, spreadHexes } from "./combat";
-import { dashes, dashWide, effectOf, spreadOf } from "./spec";
+import { alliesReached, burstHexes, dashWay, scuttleWay, spreadHexes } from "./combat";
+import { dashes, dashWide, effectOf, scuttleHexes, spreadOf } from "./spec";
 import { sameHex, span } from "./geometry";
 import { ENEMY_BURST, type EnemyStrike } from "./kit";
 import { quakeHexes } from "./weather";
@@ -21,7 +21,8 @@ export type StrikeAim = "self" | "hex" | "unit";
 
 export const strikeAim = (attack: EnemyStrike): StrikeAim => {
   const { kind } = attack.spec.reach;
-  return kind === "single" ? "unit" : kind === "spread" || kind === "dash" ? "hex" : "self";
+  // A scuttle is run to a hex, though its reach is its user alone.
+  return kind === "single" ? "unit" : kind === "spread" || kind === "dash" || scuttleHexes(attack.spec) > 0 ? "hex" : "self";
 };
 
 /** Why `enemy` cannot use `attack` on this aim from where it stands, in words, or null if it can. `anywhere`: range and line of sight are not asked. */
@@ -33,6 +34,8 @@ export function checkStrike(state: ZoneState, enemy: Unit, attack: EnemyStrike, 
   }
   if (kind === "hex") {
     if (!aim.at) return "Pick a hex.";
+    const run = effectOf(attack.spec, "scuttle");
+    if (run) return scuttleWay(state, enemy, aim.at, run.hexes, run.through) ? null : "It cannot run there from here.";
     const spread = spreadOf(attack.spec);
     if (spread && ["sweep", "cone", "line"].includes(spread.shape)) return sameHex(aim.at, enemy.pos) ? "Pick a hex to aim toward." : null;
     if (dashes(attack.spec)) {
@@ -56,6 +59,8 @@ export function strikeHexes(state: ZoneState, enemy: Unit, attack: EnemyStrike, 
   if (summon) return kinSpots(state, enemy, summon.call);
   if (strikeAim(attack) === "self") return burstHexes(state, enemy, attack.range);
   if (!at) return [];
+  const run = effectOf(spec, "scuttle");
+  if (run) return scuttleWay(state, enemy, at, run.hexes, run.through) ?? [];
   const spread = spreadHexes(state, spec, enemy.pos, at);
   if (spread) return spread;
   if (dashes(spec)) {

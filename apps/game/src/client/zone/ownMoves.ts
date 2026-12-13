@@ -3,7 +3,7 @@
 // ability (a bolt, a ring, a lob: zone/abilityFx.ts) must not get in first. So the way is decided here, once, from
 // the ability's shape, before its look is thought of (ZoneView's used and hit):
 //
-// - "burst": round its user, everyone near caught (an Ogre's Slam), a call to its own side (a Pack Leader's
+// - "burst": (a run of its own, a Huntsman Spider's Skitter, is played round it as it sets off too) round its user, everyone near caught (an Ogre's Slam), a call to its own side (a Pack Leader's
 //   Howl), a field raised round it (a Guardian's Slowing Field), or a call for more of it (a Broodmother's Brood Swarm). Played round it as it is used (WorldRenderer.burst); each hero caught just flinches as their hit is told.
 // - "at": thrown at a spot, landing on the hexes round it (a Cultist's Immolate, a Broodmother's Spin Web), or swept toward one through the
 //   hexes in front of its user (a Great Bear's Rending Cleave), or reached out over a cone or down a line toward it
@@ -47,7 +47,7 @@ export function ownRoute(name: string, kind?: string, ability?: string): OwnRout
   if (!def) return null;
   const { reach } = def;
   // Round its user: a burst, a quake, a call to its own side or for more of it, a field.
-  if (reach.kind === "around" || reach.kind === "allies" || effectOf(def, "quake") || effectOf(def, "field") || effectOf(def, "summon")) return "burst";
+  if (reach.kind === "around" || reach.kind === "allies" || effectOf(def, "quake") || effectOf(def, "field") || effectOf(def, "summon") || effectOf(def, "scuttle")) return "burst";
   if (reach.kind === "dash") return "dash";
   const shape = reach.kind === "spread" ? reach.spread?.shape : undefined;
   return shape === "cluster" || shape === "blast" || shape === "cone" || shape === "line" || (shape === "sweep" && !SIGNATURE_MOVES[def.id]?.sweeps) ? "at" : "blow";
