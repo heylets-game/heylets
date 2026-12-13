@@ -9,7 +9,7 @@ import { makeRng, seedFromString } from "../rng";
 import type { Ctx } from "./engine";
 import { freeHexNear } from "./gen";
 import { tileAt } from "../map";
-import { has } from "./engine";
+import { has } from "./unitstate";
 import { big, solid, zoneReach, type Reached } from "./geometry";
 import type { Budget, Unit, ZoneState } from "./types";
 

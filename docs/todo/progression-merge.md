@@ -46,11 +46,15 @@ The owner has been checking everything in the browser as it was built (2026-12-1
 ## Phase 4: merge and release
 
 - One squash PR for the whole branch (the owner, 2026-12-12).
-- The notes are drafted and approved: [progression-release-notes.md](progression-release-notes.md) (one summary, 225 lines). Use them as the squash message, after checking for anything merged since. Background, from [release-notes.md](release-notes.md): the branch's ~338 `Release-note:`
-  lines are partly out of date or contradict each other. Draft the list as a player would read it, grouped by area,
-  plus one `Release-summary:`, for the owner to approve, then merge with
-  `gh pr merge --squash --subject "…" --body "Release-note: …"` (or override the squash commit afterwards in
-  `release-note-overrides.ts`).
+- The notes are drafted and approved (the owner, 2026-12-12), as the branch's notes file:
+  [`apps/game/release-notes/next/progression-and-item-reworks.md`](../../apps/game/release-notes/next/progression-and-item-reworks.md)
+  (one summary, about 235 lines, the enemies added since included). The squash commit brings that file, so the branch's
+  ~338 `Release-note:` lines (partly out of date or contradicting each other) are not read: nothing to override.
+  Before merging, check the file against anything merged into the branch since 2026-12-12 (`git log --since=2026-12-12`)
+  and bring it up to date. The owner settled: one Enemies line for tiers (no separate line for harder hits or more
+  health); dev tools, combat engine, animation-and-sound, Logbook layout, tests, migrations and the id rename left off;
+  the level-20 passive wording as written; no line for new heroes' shops selling tier 1 gear. The enemies' lines and
+  the second `Summary:` line (new faces in every band) were added after that, for the owner to read over.
 - Open the PR with the checks from phases 1–3 listed; tests run then (as the repo's rules say).
 - **(owner, decided)** A short maintenance break for the deploy: 0078 renames columns (`int_stat`, `stone`), so the old
   Worker breaks from the migrate step until the new Worker is live. Announce it, and deploy at a quiet hour.
@@ -59,13 +63,17 @@ The owner has been checking everything in the browser as it was built (2026-12-1
   the checkout: delete `apps/game/.wrangler/state` and run `pnpm --filter @heylets/game db:migrate:local`.
 - After merge: try it on staging, check "Coming next" on its notice board, then the owner tags production.
 
-## Phase 5: refactors after the merge
+## Phase 5: refactors (done 2026-12-12/13, before the merge, at the owner's word)
 
-Each its own PR off `main`, after the release, with no change to how a fight plays. The golden recordings may be
-used locally as a before-and-after check for these, if the owner agrees (see [combat.md](combat.md)).
+All done on the branch, with both suites green after each, and no change to how a fight plays:
 
-- Split `client/render/figures.ts` (14.2k lines) by creature and by part.
-- Pull the fight-event handling and aiming out of `client/ZoneView.tsx` (4.7k lines) into their own modules.
-- Redraw the lines between `zone/combat.ts`, `zone/kit.ts` and `zone/engine.ts` now that the engine merge is done.
-- Move `FightRow` out of `server/metricsRow` into `@heylets/world`, so the metrics page does not import from the server.
-- Split `zone/zone.test.ts` (7.1k lines) by class and by system.
+- `client/render/figures.ts` split into `client/render/figures/` by creature and by part (output hashed identical).
+- Fight-event playback and aiming out of `client/ZoneView.tsx` into `client/zone/` (`playOut.tsx`, `aiming.ts`, …).
+- Conditions as a table (`zone/conditions.ts`) and passive hooks (`zone/passivehooks.ts`).
+- `zone/combat.ts`, `kit.ts` and `engine.ts` redrawn into `kit`, `conditiontext`, `enemystats`, `unitstate`,
+  `engine`, `aim`, `movement`, `combat` (one function-only cycle left, documented in their headers).
+- The gear rules into `gear/`, one job to a file; the dead re-roll branches removed.
+- `FightRow` in `@heylets/world` (`zone/metrics.ts`).
+- `zone/zone.test.ts` split by class and by system, the shared setup in `zone/testkit.ts`.
+
+Not done: the browser check of the fight screen after the ZoneView split (aiming, previews, the fight log).

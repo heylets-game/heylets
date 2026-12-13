@@ -3,7 +3,8 @@ import { at, flatBoard, must, standEnemy as enemy, standHero, unit } from "../te
 import { makeRng } from "../rng";
 import { ABILITIES } from "../content";
 import { ENEMY_ABILITIES } from "./enemyabilities";
-import { addUses, attackContext, attackRoll, countDown, inflict, leaveFight, usesLeft, type Ctx } from "./engine";
+import { addUses, attackRoll, inflict, type Ctx } from "./engine";
+import { attackContext, countDown, leaveFight, usesLeft } from "./unitstate";
 import { loadZone } from "./zone";
 import type { Condition, ZoneState } from "./types";
 

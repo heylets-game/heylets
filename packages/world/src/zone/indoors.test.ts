@@ -8,7 +8,7 @@ import { hexDistance, posKey, type HexPos } from "@heylets/core";
 import { ENEMIES } from "../content";
 import { ALERT_RANGE, zoneOptions } from "./gen";
 import { HEX_DIRS, HEX_ROOM, blockerAt, flies, isDead, solid, zoneReach, type Reached } from "./geometry";
-import { ENEMY_MOVE_AP, enemyMove } from "./kit";
+import { ENEMY_MOVE_AP, enemyMove } from "./enemystats";
 import { modsOf } from "./mods";
 import { LAY_GRIDS, layZone, type Laid } from "./lay";
 import { PROPS, propOf } from "./props";

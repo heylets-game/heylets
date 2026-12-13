@@ -7,9 +7,12 @@
 import { EFFECT_TICK, isStacking, type AbilityDef, type Inflict } from "../content";
 import type { StatKey } from "@heylets/core";
 import { damageRange, firstSaveAgainst, healAmount, healRangeFor, grown, hitLeaves, leavesOn, saveLeaves, savesAgainst, scalesOf, type AbilityScale } from "./abilityscale";
-import { GROUND } from "./surfaces";
-import { saveDcOf, spursOn, type Blow, type Ctx } from "./engine";
-import { CONDITION_INFO, DAMAGE_PCT_CONDITIONS, RALLY, strikeDc, type EnemyStrike, type Tactic } from "./kit";
+import { GROUND } from "./kit";
+import { saveDcOf, spursOn, type Blow } from "./unitstate";
+import { type Ctx } from "./engine";
+import { CONDITION_INFO } from "./conditiontext";
+import { DAMAGE_PCT_CONDITIONS, RALLY, type Tactic } from "./kit";
+import { strikeDc, type EnemyStrike } from "./enemystats";
 import { HERO_ROLLS, STAT_GROWTH, rangeFor, rollRange, rollShown, type RollRange } from "./rules";
 import { shantyOf, shantyRadius, songDamagePct } from "./song";
 import { passiveDefs } from "../classpassives";

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { hexDistance, posKey } from "@heylets/core";
 import { at, flatBoard } from "../test/zoneBoard";
-import { arcHexes } from "./combat";
+import { arcHexes } from "./aim";
 import { lineFrom } from "./geometry";
 
 // A line can be more than one hex wide (Spread `width`): a band of runs side by side, aimed any way, not only along

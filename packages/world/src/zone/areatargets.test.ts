@@ -3,9 +3,10 @@ import { hexDistance } from "@heylets/core";
 import { at, flatBoard, must, standEnemy as enemy, standHero, unit } from "../test/zoneBoard";
 import { makeRng } from "../rng";
 import { enemyAct } from "./combat";
-import { unseen, type Ctx } from "./engine";
+import { unseen } from "./unitstate";
+import { type Ctx } from "./engine";
 import { inFight } from "./geometry";
-import { abilityStrikes } from "./kit";
+import { abilityStrikes } from "./enemystats";
 import type { ZoneEvent, ZoneState } from "./types";
 
 // An enemy's area attacks (a burst, a rain of arrows, a dash, a Club Smash's shock) hit whoever stands under them, a

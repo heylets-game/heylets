@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { at, fails, flatBoard, has, inAFight, must, standEnemy as enemy, standHero, unit } from "../test/zoneBoard";
 import { ABILITIES, onlyInFights } from "../content";
 import { AP_TURN } from "./kit";
-import { FIGHTS_ONLY, checkAbility } from "./combat";
+import { FIGHTS_ONLY, checkAbility } from "./aim";
 import type { ZoneEvent } from "./types";
 
 // Out of a fight, no condition takes hold but Lucky, and the abilities for the user or an ally (onlyInFights) wait

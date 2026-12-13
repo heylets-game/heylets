@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { at, flatBoard, must, standEnemy as enemy, standHero, unit } from "../test/zoneBoard";
 import { makeRng } from "../rng";
-import { dashWay, enemyAct } from "./combat";
-import { enemyStrikes, mindOf } from "./kit";
+import { dashWay } from "./aim";
+import { enemyAct } from "./combat";
+import { enemyStrikes } from "./enemystats";
+import { mindOf } from "./kit";
 import { ENEMIES } from "../content";
 import { ENEMY_ABILITIES } from "./enemyabilities";
 import { HIT_WORTH, behaviourOf } from "./behaviours";

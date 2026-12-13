@@ -1,4 +1,4 @@
-import { forceDamage, KNOCK_DAMAGE } from "./combat";
+import { forceDamage, KNOCK_DAMAGE } from "./movement";
 import { STAT_GROWTH, scaled } from "./rules";
 import { describe, expect, it } from "vitest";
 import { posKey } from "@heylets/core";
@@ -7,12 +7,14 @@ import { makeRng } from "../rng";
 import { rangeAverage, rangeFor } from "./rules";
 import { throwableFor, tacticFor } from "./abilityscale";
 import { THROWABLES, TACTICS } from "./kit";
-import { GROUND, groundBonusText, placeSurface, standInSurface, tierPower } from "./surfaces";
+import { GROUND } from "./kit";
+import { groundBonusText, placeSurface, standInSurface, tierPower } from "./surfaces";
 import { createZone } from "./zone";
 import { DEFAULT_ZONE_OPTIONS } from "./gen";
 import { EFFECT_TICK } from "../content";
-import { enemyTick, hpScale } from "./kit";
-import { burnOf, type Ctx } from "./engine";
+import { enemyTick, hpScale } from "./enemystats";
+import { burnOf } from "./unitstate";
+import { type Ctx } from "./engine";
 import type { ZoneEvent, ZoneState } from "./types";
 
 // Ground can be grown by whoever lays it (GroundSurface `power`): more damage, more of what it leaves, a harder save.

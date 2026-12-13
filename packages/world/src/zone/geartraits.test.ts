@@ -15,7 +15,8 @@ import { makeRng } from "../rng";
 import { addCondition, attackRoll, heal, saveRoll, type Ctx } from "./engine";
 import { standInSurface } from "./surfaces";
 import { stepCost } from "./geometry";
-import { AP_TURN, COMMON_ACTIONS, JUMP_RANGE, enemyStrikes } from "./kit";
+import { AP_TURN, COMMON_ACTIONS, JUMP_RANGE } from "./kit";
+import { enemyStrikes } from "./enemystats";
 import { enemyAct } from "./combat";
 import type { SurfaceKind, Unit, ZoneAction, ZoneEvent, ZoneState } from "./types";
 

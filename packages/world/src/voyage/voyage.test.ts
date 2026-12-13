@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { hexDistance } from "@heylets/core";
 import { HAUL_XP, createZone, standInHero, stepZone, zoneCleared, zoneOptions } from "../zone";
 import { nextTick } from "../zone/clock";
-import { shift } from "../zone/combat";
+import { shift } from "../zone/movement";
 import { makeRng } from "../rng";
 import type { ZoneAction, ZoneEffect, ZoneEvent, ZoneState } from "../zone/types";
 import { must, fails, unit } from "../test/zoneBoard";

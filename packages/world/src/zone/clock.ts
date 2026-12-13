@@ -15,7 +15,9 @@
 // In a fight, rounds are the fight's own, and the clock only keeps up.
 
 import { ENEMIES } from "../content";
-import { LOSES_TURN, UNTIMED, countDown, has, heal, regenOf, regrow, removeCondition, tickStacks, type Ctx } from "./engine";
+import { LOSES_TURN, UNTIMED } from "./conditions";
+import { countDown, regenOf, removeCondition } from "./unitstate";
+import { heal, regrow, tickStacks, type Ctx } from "./engine";
 import { EXPLORE_ROUND_MS, TORCH_ROUND_MS } from "./kit";
 import { tickWeather } from "./weather";
 import { standInSurface, tickLights, tickSurfaces } from "./surfaces";

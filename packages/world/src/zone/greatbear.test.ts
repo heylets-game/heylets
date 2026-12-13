@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { at, flatBoard, must, standEnemy as enemy, standHero, unit } from "../test/zoneBoard";
 import { makeRng } from "../rng";
-import { enemyAct, sweepHexes } from "./combat";
-import { enemyStrikes } from "./kit";
+import { enemyAct } from "./combat";
+import { sweepHexes } from "./aim";
+import { enemyStrikes } from "./enemystats";
 import { ENEMIES } from "../content";
 import { ENEMY_ABILITIES } from "./enemyabilities";
 import type { Ctx } from "./engine";

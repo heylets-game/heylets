@@ -45,7 +45,7 @@ export const FACTIONS = {
   dead: { front: ["skeleton", "skeleton", "shade"], shot: ["shade"], heavy: [] },
   frost: { front: ["frost_wolf"], shot: ["wraith"], heavy: ["snow_bear"] },
   frostdead: { front: ["skeleton", "shade"], shot: ["wraith"], heavy: [] },
-  fen: { front: ["spider", "slime"], shot: ["witch", "hag"], heavy: ["troll", "ogre", "shambler"] },
+  fen: { front: ["spider", "slime"], shot: ["witch", "hag"], heavy: ["troll", "shambler"] },
   ash: { front: ["ember_hound"], shot: ["cultist", "acolyte"], heavy: ["ogre", "brute"] },
   giants: { front: ["bandit", "cutthroat"], shot: ["archer", "gunner"], heavy: ["ogre", "troll"] },
   deep: { front: ["spider", "slime"], shot: ["shade"], heavy: ["troll", "bear"] },

@@ -8,7 +8,7 @@
 
 import { describe, expect, it } from "vitest";
 import { hexDistance, type HexPos } from "@heylets/core";
-import { moveLeft } from "./combat";
+import { moveLeft } from "./movement";
 import { zoneOptions } from "./gen";
 import { zoneReach } from "./geometry";
 import { createZone, standInHero, stepZone } from "./zone";

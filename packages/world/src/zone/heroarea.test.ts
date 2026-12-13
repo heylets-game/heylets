@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { posKey } from "@heylets/core";
 import { at, flatBoard, standHero } from "../test/zoneBoard";
-import { abilityArea, spreadOver } from "./combat";
+import { abilityArea, spreadOver } from "./aim";
 import type { Spread } from "./geometry";
 
 // No area covers a hex with no ground under it, whatever its shape, a hero's or an enemy's (combat.ts spreadOver).

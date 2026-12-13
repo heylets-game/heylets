@@ -5,10 +5,11 @@
 
 import { passiveDef } from "../classpassives";
 import { GEAR_TRAITS, LOW_ALLY_SHARE, TRAITS, type TraitDeed, type TraitReaction, type TraitTrigger } from "../gear/traits";
-import { knockBack } from "./combat";
+import { knockBack } from "./movement";
 import { EFFECT_TICK } from "../content";
 import { grown } from "./abilityscale";
-import { addCondition, addStacks, addUses, damage, grownBy, heal, regenerate, saveDcOf, saveRoll, type Ctx } from "./engine";
+import { addCondition, addStacks, addUses, damage, heal, regenerate, saveRoll, type Ctx } from "./engine";
+import { grownBy, saveDcOf } from "./unitstate";
 import { dotScales } from "./kit";
 import { gap, inFight, meet, seesFor, traitOf } from "./geometry";
 import { rangeFor, rollShown } from "./rules";

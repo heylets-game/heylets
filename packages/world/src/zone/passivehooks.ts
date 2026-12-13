@@ -18,7 +18,8 @@ import { statOf } from "./rules";
 import { GEAR_PASSIVES, PASSIVE_TUNING, SHIELD_CUT, type GearPassive } from "../gear/passives";
 import { gap } from "./geometry";
 import { SHIELD_SET_ASIDE, tacticOf } from "./kit";
-import { UNTIMED_KEEPS, addCondition, addUses, has, inspireNearest, usesLeft, wet, type Ctx } from "./engine";
+import { UNTIMED_KEEPS, has, usesLeft, wet } from "./unitstate";
+import { addCondition, addUses, inspireNearest, type Ctx } from "./engine";
 import type { Condition, Unit, ZoneState } from "./types";
 
 /** What a hook that gives a share more damage returns: the percent more, for a blow of `ability` by `by` at `target`. */

@@ -15,7 +15,7 @@ import { THROWABLES, tacticOf, throwReach, type Tactic, type ThrowableDef } from
 import { STAT_GROWTH, rangeFor, reachBlinded, statOf, type RollRange } from "./rules";
 import type { GroundPower, Landed, Unit } from "./types";
 import { effectOf, type Effect } from "./spec";
-import { GROUND } from "./surfaces";
+import { GROUND } from "./kit";
 import { lentStats } from "./forms";
 
 /**

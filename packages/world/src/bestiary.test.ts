@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { BESTIARY_KINDS, bestiaryEntry, bestiaryMarks, bestiaryMet, bestiaryProgress, type BestiaryRecord } from "./bestiary";
 import { ENEMIES } from "./content";
 import { ENEMY_ABILITIES } from "./zone/enemyabilities";
-import { enemyHp } from "./zone/kit";
+import { enemyHp } from "./zone/enemystats";
 import { hiddenEnemies } from "./zone/light";
 import { at, flatBoard, must, standEnemy, standHero } from "./test/zoneBoard";
 import type { ZoneEvent, ZoneState } from "./zone/types";

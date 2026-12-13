@@ -3,10 +3,11 @@ import { spreadOf } from "./spec";
 import { at, flatBoard, has, must, standEnemy as enemy, standHero, unit } from "../test/zoneBoard";
 import { posKey, type HexPos } from "@heylets/core";
 import { makeRng } from "../rng";
-import { coneHexes, enemyAct } from "./combat";
+import { coneHexes } from "./aim";
+import { enemyAct } from "./combat";
 import { ENEMIES } from "../content";
 import { ENEMY_ABILITIES } from "./enemyabilities";
-import { enemyStrikes } from "./kit";
+import { enemyStrikes } from "./enemystats";
 import type { Ctx } from "./engine";
 import type { ZoneEvent, ZoneState } from "./types";
 

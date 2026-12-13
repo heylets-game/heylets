@@ -3,12 +3,15 @@ import { spreadOf } from "./spec";
 import { at, flatBoard, has, must, standEnemy as enemy, standHero, unit } from "../test/zoneBoard";
 import { hexDistance, posKey, type HexPos } from "@heylets/core";
 import { makeRng } from "../rng";
-import { checkCommon, coneHexes, enemyAct } from "./combat";
+import { checkCommon, coneHexes } from "./aim";
+import { enemyAct } from "./combat";
 import { lineFrom, noWayThere, zoneReach } from "./geometry";
 import { behaviourOf } from "./behaviours";
 import { ENEMIES } from "../content";
-import { DEFAULT_MIND, enemyStrikes } from "./kit";
-import { dreadOver, saveRoll, type Ctx } from "./engine";
+import { DEFAULT_MIND } from "./kit";
+import { enemyStrikes } from "./enemystats";
+import { dreadOver } from "./unitstate";
+import { saveRoll, type Ctx } from "./engine";
 import type { ZoneEvent, ZoneState } from "./types";
 
 // A Haunt: an icy hand reaching out over a cone, a spear of ice down a line, a chain that holds a hero to a spot, and

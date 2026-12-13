@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { hexDistance, posKey, type HexPos } from "@heylets/core";
 import { at, flatBoard } from "../test/zoneBoard";
 import { leanWithin, nearestHexes } from "./geometry";
-import { clusterHexes } from "./weather";
+import { clusterHexes } from "./aim";
 
 const board = flatBoard({ rng: 1, start: at(1, 1) });
 const aimed = at(6, 6);
