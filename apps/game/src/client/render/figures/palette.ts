@@ -23,6 +23,11 @@ export function darker(hex: string, k: number): string {
 export function tone(hex: string, k: number): string {
   return `#${new THREE.Color(hex).offsetHSL(0, 0, k).getHexString()}`;
 }
+/** `a` blended `t` of the way toward `b`, as they are written (in sRGB): a shade between two colours that keeps its hue, which tone, lightening in linear space, does not keep for a dark one. */
+export function mix(a: string, b: string, t: number): string {
+  const [x, y] = [a, b].map((hex) => new THREE.Color(hex).getRGB({ r: 0, g: 0, b: 0 }, THREE.SRGBColorSpace));
+  return `#${new THREE.Color().setRGB(x.r + (y.r - x.r) * t, x.g + (y.g - x.g) * t, x.b + (y.b - x.b) * t, THREE.SRGBColorSpace).getHexString()}`;
+}
 /** What the new tops are made of. */
 export const JERSEY = "#f2efe6";
 export const JERSEY_BLUE = "#2d4f8a";

@@ -2,10 +2,10 @@
 
 import * as THREE from "three";
 import { BEAST_GET_UP } from "./acts";
-import { Span, domed, fourLegs, jitter, lengthwise, pawOf, pelt, tuft } from "./beastKit";
+import { Span, domed, fourLegs, jitter, lengthwise, pawOf, pelt, stripe, tuft } from "./beastKit";
 import { Pt, Ring, sym } from "./geometry";
 import { ringAt } from "./head";
-import { GEAR, HALF_PI, OUTLINE, tone } from "./palette";
+import { GEAR, HALF_PI, OUTLINE, mix, tone } from "./palette";
 import { Part } from "./part";
 import { Rig } from "./rig";
 import { onHide } from "./spider";
@@ -216,84 +216,84 @@ export function bear(top: THREE.Group, fur = "#7a5232", dark = "#4f3420", muzzle
   return { parts, animate: fourLegs(top, legs, head, null, 3.6, 12, 0, paws), getUp: BEAST_GET_UP, claws: true, breathes: true, flares: true };
 }
 /**
- * A Giant Wolverine on all fours, as long and low as a mustelid (a weasel, a badger, a wolverine) is: a stocky body
- * on short thick legs with its back arched, highest over the hips, and the broad blunt head carried low, under the
- * line of the back. Chestnut fur over dark legs, chest and belly, a pale band down each flank from the shoulder to
- * the base of the tail, a dark mask over a tan face, small round ears set wide, a long shaggy tail dark at its
- * tip, and broad paws with long, curved, pale claws. `fur` is the coat, `dark` the legs, belly and mask, `band` the
- * flank stripe and the face. The shape is built from the numbers in `trunk`, `skull` and `legs`, so another long-bodied
- * beast can borrow them.
+ * A Giant Wolverine on all fours: built like a small, long bear. A thick, rounded body with its back arched, highest
+ * over the hips, on short, thick legs with broad paws and long pale claws; a broad round head carried low on a short
+ * neck, a short dark muzzle, small round ears; and a bushy tail hanging down behind. Its coat is dark brown, darkest
+ * on the legs, belly and face, with a darker saddle down the back, a pale band running from each shoulder back along
+ * the flank and up over the hips to meet the other at the root of the tail, and a paler band across the brow from
+ * ear to ear. `fur` is the coat, `dark` the legs, belly and face, `band` the flank stripe, `brow` the band over the
+ * head. The colouring is all in the arguments, so another mustelid (a badger, a giant weasel) can be drawn with it.
  */
-export function wolverine(top: THREE.Group, fur = "#5b3a25", dark = "#241610", band = "#c8a56a", eye = "#e8a23a", claw: string = GEAR.paper): Rig {
+export function wolverine(top: THREE.Group, fur = "#6a4329", dark = "#452e1f", band = "#c89a60", brow = "#8a6c52", eye = "#e8a23a", claw: string = GEAR.paper): Rig {
   const parts: Part[] = [];
   const part = (parent: THREE.Object3D, x: number, y: number, z: number) => (parts[parts.length] = new Part(parent, x, y, z));
   const body = part(top, 0, 0, 0);
-  // A long, stocky barrel slung low: deepest at the chest, the back rising to an arch over the hips and sloping
-  // down to the shoulders, the rump rounding off to the tail.
-  const trunk: Span[] = [[-6, 2.1, 2.1, 5.3], [-5.1, 3.1, 2.9, 6.2], [-3, 3.6, 3.2, 6.6], [-0.6, 3.7, 3.3, 6.2], [1.6, 3.9, 3.5, 5.7], [3.5, 3.7, 3.4, 5.4], [4.8, 2.8, 2.8, 5.1]];
-  lengthwise(body, fur, trunk);
-  // Dark underneath, and the chest and shoulders dark too.
-  pelt(body, dark, trunk, -4.6, 4.4, Math.PI - 0.95, Math.PI + 0.95, 0.12);
-  pelt(body, dark, trunk, 2, 4.9, Math.PI - 1.7, Math.PI + 1.7, 0.1);
-  // The signature stripe: a pale band along each flank from the shoulder back over the haunch, widening toward
-  // the rump and running on into the root of the tail.
+  const saddle = mix(fur, dark, 0.45);
+  // A thick barrel, rounded all over: the back rising from the shoulders to an arch over the hips, the rump rounding
+  // off steeply to the tail, the chest deep between the forelegs.
+  const trunk: Span[] = [[-6.6, 1.4, 1.5, 7.3], [-5.8, 2.8, 2.9, 7.2], [-3.9, 3.4, 3.35, 7.15], [-1.5, 3.35, 3.05, 6.7], [0.9, 3.15, 2.8, 6.2], [3, 2.95, 2.65, 5.9], [4.6, 2.3, 2.25, 5.95]];
+  lengthwise(body, fur, trunk, 10);
+  // Dark under the belly and up over the chest and the shoulders where the forelegs come out.
+  pelt(body, dark, trunk, -5.6, 3.6, Math.PI - 1, Math.PI + 1, 0.1);
+  pelt(body, dark, trunk, 1.6, 4.8, Math.PI - 1.75, Math.PI + 1.75, 0.12);
+  // The saddle: darker down the middle of the back, from the neck to the rump.
+  stripe(body, saddle, trunk, [[4.5, -0.55, 0.55], [2.5, -0.95, 0.95], [-0.5, -0.95, 0.95], [-3.5, -0.7, 0.7], [-5.4, -0.35, 0.35]], 0.1);
+  // The pale band: low on the flank at the shoulder, running back and rising over the hip, the two meeting over the
+  // rump at the root of the tail.
   for (const s of [-1, 1]) {
-    pelt(body, band, trunk, -5.7, 1.2, s * (HALF_PI - 0.75), s * (HALF_PI + 0.25), 0.1);
-    pelt(body, tone(band, 0.06), trunk, -5.8, -2.6, s * (HALF_PI - 0.9), s * (HALF_PI + 0.1), 0.14);
+    const run = [[3.1, 1.6, 1.95], [2, 1.38, 1.98], [1, 1.22, 1.95], [-0.1, 1.06, 1.9], [-1.2, 0.92, 1.85], [-2.3, 0.78, 1.8], [-3.4, 0.62, 1.72], [-4.3, 0.42, 1.6], [-5.1, 0.22, 1.42], [-5.8, 0.06, 1.2], [-6.4, 0, 0.9]] as const;
+    stripe(body, band, trunk, run.map(([z, a0, a1]) => [z, s * a0, s * a1] as const), 0.07);
+    // Its lower edge softens into the coat.
+    stripe(body, mix(band, fur, 0.5), trunk, run.map(([z, , a1]) => [z, s * (a1 - 0.08), s * (a1 + 0.2)] as const), 0.05);
   }
-  // Shaggy fur lying back over the shoulders, back and flanks in rows, the flank rows pale where the band is, and a
-  // ragged dark fringe hanging off the belly and the chest.
-  for (let row = 0; row < 11; row++) {
-    const z = 4.4 - row * 0.95;
-    for (let i = 0; i < 9; i++) {
-      const a = -1.9 + (3.8 * (i + (row % 2) * 0.5)) / 9;
-      const pale = z < 1.2 && Math.abs(a) > 0.95 && Math.abs(a) < 1.9;
-      furTuft(body, pale ? tone(band, row % 2 ? -0.05 : 0.04) : row % 2 ? dark : tone(fur, 0.05), trunk, z, a, 1.2 + ((i + row) % 3) * 0.3);
+  // A ragged fringe of dark fur hanging under the belly and the chest.
+  for (let i = 0; i < 12; i++) {
+    const z = 3.4 - i * 0.75;
+    for (const s of [-1, 1]) for (const a of [2.3, 2.7]) {
+      const k = jitter(i * 2 + (a > 2.5 ? 1 : 0), s + 3);
+      tuft(body, k > 0.5 ? dark : mix(dark, fur, 0.3), onHide(trunk, z, s * a, -0.25), [s * Math.sin(a) * 0.5, -1], 0.5 + k * 0.5, 0.9, 0.9);
     }
-    for (const s of [-1, 1]) for (const a of [2.1, 2.5]) furTuft(body, dark, trunk, z + 0.3, s * a, 1.4 + ((row + (a > 2.3 ? 1 : 0)) % 3) * 0.35);
   }
-  // The head, carried low and forward on a thick neck, about level with the shoulders. It is built from flat faces and
-  // hard edges, not rounds: a low, flat-topped skull, wide across the brow, and a wedge of a muzzle tapering from it.
-  const head = part(top, 0, 6.3, 5.2);
-  const crown = tone(fur, 0.04);
-  const face = tone(band, -0.28);
-  // The neck, thick, running back into the shoulders.
-  head.box(fur, 5.4, 4, 3.4, 0, -0.5, -2.6);
-  head.box(dark, 4.6, 1.4, 3, 0, -1.9, -2.4);
-  // The skull: a flat-topped block, the crown in the coat's colour, a paler band across the brow, and tan down the sides to the cheeks.
-  head.box(crown, 6.2, 3.4, 4.2, 0, 0, 0.6);
-  head.box(band, 6.3, 0.3, 1.5, 0, 1.6, 1.7);
-  for (const s of [-1, 1]) head.box(face, 0.3, 2.9, 3.6, s * 3.1, -0.1, 0.4);
-  // The mask: one wedge of dark from the brow down to the nose, narrowing from the full width of the skull to a blunt tip. The nose is black.
-  head.shape(dark, [[-3.15, 1.5, 1.7], [3.15, 1.5, 1.7], [-3.15, -1.75, 1.7], [3.15, -1.75, 1.7], [-1.5, 0.8, 5.3], [1.5, 0.8, 5.3], [-1.4, -1, 5.3], [1.4, -1, 5.3]]);
-  head.box(OUTLINE, 1.7, 1, 0.5, 0, 0.1, 5.4);
-  // The jaw: a dark wedge under the muzzle, a line of shadow between.
-  head.shape(OUTLINE, [[-2.6, -1.7, 1.2], [2.6, -1.7, 1.2], [-1.2, -1.3, 5], [1.2, -1.3, 5], [-1.1, -1.9, 5], [1.1, -1.9, 5], [-2.4, -2.3, 1.4], [2.4, -2.3, 1.4]]);
+  // The head: broad and round, carried low on a short, thick neck, its crown below the line of the back.
+  const head = part(top, 0, 6.3, 5.3);
+  const skull: Span[] = [[-1.8, 2.3, 2.3, 0.1], [-0.5, 2.45, 2.25, 0.2], [0.6, 2.55, 2.15, 0.3], [1.7, 2.35, 1.95, 0.2], [2.6, 1.75, 1.5, -0.05]];
+  lengthwise(head, fur, skull, 10);
+  // The face dark, from the eyes down; the brow pale from ear to ear across the top of the head.
+  pelt(head, dark, skull, 1.3, 2.65, -2.5, 2.5, 0.06);
+  pelt(head, mix(dark, fur, 0.4), skull, 0.4, 1.4, Math.PI - 1.4, Math.PI + 1.4, 0.06);
+  stripe(head, brow, skull, [[-0.6, -1.5, 1.5], [0.4, -1.75, 1.75], [1.1, -1.6, 1.6], [1.5, -1.1, 1.1]], 0.08);
+  // A short, blunt muzzle, the black nose at its end and the mouth a dark line beneath.
+  lengthwise(head, dark, [[1.9, 1.45, 1.25, -0.45], [3.3, 1.15, 0.95, -0.55], [4.1, 0.85, 0.7, -0.6], [4.4, 0.4, 0.4, -0.6]], 8);
+  head.ball(OUTLINE, 0.55, 0, -0.35, 4.25, 0, [1.25, 0.8, 0.8]);
+  lengthwise(head, OUTLINE, [[2.6, 0.75, 0.1, -1.3], [3.9, 0.5, 0.1, -1.22]], 6);
   for (const s of [-1, 1]) {
-    // Small round ears set low and wide on the sides of the skull, pale at the rim.
-    head.ball(dark, 0.9, s * 3.1, 1.2, -0.6, 0, [0.6, 1, 0.9]);
-    head.ball(tone(band, -0.15), 0.55, s * 3.3, 1.2, -0.45, 0, [0.5, 1, 0.8]);
-    // Small eyes set toward the front, in the mask.
-    head.glowBall(eye, 0.3, s * 2.1, 0.6, 2.1);
-    // Short fangs showing at the corner of the lip.
-    head.shape(GEAR.paper, [[s * 0.9, -1.2, 4.7], [s * 1.3, -1.2, 4.7], [s * 1.1, -2.1, 4.85]]);
+    // Small round ears set wide on top of the head, pale round the rim.
+    head.ball(brow, 0.85, s * 2, 1.9, 0, 1, [1, 1, 0.45]);
+    head.ball(dark, 0.6, s * 2, 1.8, 0.24, 1, [1, 1, 0.4]);
+    // Small eyes set forward, in the dark of the face.
+    head.glowBall(eye, 0.3, s * 1.15, 0.85, 2.7);
+    // Short fangs at the corner of the mouth.
+    head.shape(GEAR.paper, [[s * 0.5, -1.15, 3.7], [s * 0.8, -1.15, 3.7], [s * 0.65, -1.15, 3.95], [s * 0.62, -1.75, 3.85]]);
   }
-  // A long, bushy tail trailing back and down from the hips, pale where it leaves the stripe, dark and ragged toward its tip.
-  const tail = part(top, 0, 8.4, -5.6);
-  lengthwise(tail, fur, [[0.5, 1, 1], [-0.8, 1.6, 1.6], [-3, 1.9, 1.8], [-5.2, 1.6, 1.5], [-6.6, 1.1, 1]], 7, 0, 0, 0, 0.5);
-  lengthwise(tail, band, [[0.3, 1.1, 1.1], [-0.8, 1.7, 1.7], [-2.2, 2, 1.9], [-3, 2, 1.85]], 7, 0, 0, 0, 0.5);
-  lengthwise(tail, dark, [[-4.6, 1.7, 1.6], [-6.4, 1.3, 1.2], [-7.6, 0.8, 0.7], [-8.2, 0.2, 0.2]], 6, 0, 0, 0, 0.5);
-  // Short, thick legs: the forelegs stouter, and each ending in a broad paw (the soles are 3.6 down from the hip).
-  const legs = [[-2.6, 3.3], [2.6, 3.3], [-2.5, -3.8], [2.5, -3.8]].map(([x, z]) => {
-    const leg = part(top, x, 3.6, z);
-    const rings: Ring[] = z > 0 ? [[1.6, 1.8, 2.1, -0.1], [-0.4, 1.55, 1.75, 0.1], [-2.2, 1.4, 1.6, 0.25], [-3.3, 1.8, 2.15, 0.5]] : [[1.8, 1.9, 2.3, -0.3], [-0.3, 1.55, 1.85, -0.3], [-2, 1.35, 1.6, -0.1], [-3.3, 1.7, 2, 0.35]];
+  // A bushy tail hanging down and back from the top of the rump, dark toward its tip.
+  const tail = part(top, 0, 8.2, -6.2);
+  lengthwise(tail, fur, [[0.6, 0.75, 0.75], [-0.6, 1, 1], [-2.6, 1.25, 1.2]], 8, 0, 0, 0, 0.95);
+  lengthwise(tail, mix(dark, fur, 0.2), [[-2.3, 1.27, 1.22], [-4, 1.15, 1.1], [-5.2, 0.7, 0.65], [-5.7, 0.2, 0.2]], 8, 0, 0, 0, 0.95);
+  // Short, thick legs, dark, the hind ones with big haunches; broad paws, the soles 4.6 down from the hip.
+  const legs = [[-2.1, 3.2], [2.1, 3.2], [-2.2, -3.9], [2.2, -3.9]].map(([x, z]) => {
+    const fore = z > 0;
+    const leg = part(top, x, 4.6, z);
+    const rings: Ring[] = fore
+      ? [[1.6, 1.75, 2.1, 0], [-0.4, 1.5, 1.75, 0.05], [-2.4, 1.1, 1.3, 0.15], [-3.5, 1.05, 1.25, 0.2], [-4.1, 1.3, 1.65, 0.5], [-4.6, 1.35, 1.75, 0.6]]
+      : [[1.8, 2, 2.6, -0.2], [-0.4, 1.75, 2.15, -0.45], [-2.2, 1.2, 1.4, -0.55], [-3.5, 1.05, 1.25, -0.3], [-4.1, 1.3, 1.6, 0.3], [-4.6, 1.3, 1.7, 0.4]];
+    // Each ends in a broad, flat paw.
     leg.loft(dark, domed(rings), 8);
-    leg.shape(tone(dark, -0.05), sym([[1.55, -3.6, -1.2], [1.65, -3.6, 1.2], [1.25, -3.6, 2.3], [0, -3.6, 2.6], [1.5, -2.8, -1.1], [1.55, -2.8, 1.2], [0, -2.8, 2.2]]));
-    // Five long claws fanned across the paw, each curving down at its tip.
-    for (const cx of [-1.1, -0.55, 0, 0.55, 1.1]) leg.shape(claw, [[cx - 0.22, -3.2, 2.2], [cx + 0.22, -3.2, 2.2], [cx * 1.1, -3.1, 3], [cx * 1.2, -3.75, 3.65]]);
+    // Five pale claws across the front of the paw, curving down to the ground; the forepaws' longer.
+    const long = fore ? 1 : 0.65;
+    for (const cx of [-1, -0.5, 0, 0.5, 1]) leg.shape(claw, [[cx - 0.18, -4.1, 1.75], [cx + 0.18, -4.1, 1.75], [cx * 1.05, -4.05, 1.75 + 0.7 * long], [cx * 1.1, -4.6, 1.85 + 1 * long]]);
     return leg;
   });
-  const paws = [legs[0], legs[1]].map((leg) => pawOf(leg, new THREE.Vector3(0, -3.75, 3.65)));
-  // The head stooped a little more than a bear's, to keep it low.
-  return { parts, animate: fourLegs(top, legs, head, tail, 3.8, 9.8, 0.25, paws), getUp: BEAST_GET_UP, claws: true, breathes: true, flares: true };
+  const paws = [legs[0], legs[1]].map((leg) => pawOf(leg, new THREE.Vector3(0, -4.6, 2.85)));
+  // The head carried a little nose-down.
+  return { parts, animate: fourLegs(top, legs, head, tail, 3.4, 10.2, 0.12, paws), getUp: BEAST_GET_UP, claws: true, breathes: true, flares: true };
 }
