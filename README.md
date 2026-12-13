@@ -98,7 +98,7 @@ The game has two environments, both set in `apps/game/wrangler.jsonc`:
 
 `.github/workflows/deploy-game.yml` deploys the game. For each environment it writes the config, runs the tests, takes a D1 Time Travel bookmark, applies and confirms migrations, builds, deploys and smoke-tests.
 
-- **Staging** deploys automatically on every push to `main` that touches the game (`apps/game`, `packages/world`, `packages/core`, the lockfile or the workflow). The repo variable `GAME_STAGING_AUTODEPLOY=true` turns this on. To deploy staging by hand: `gh workflow run deploy-game.yml --ref main -f target=staging`.
+- **Staging** deploys automatically on every push to `main` that touches the game (`apps/game`, `packages/world`, `packages/core`, the lockfile or the workflow). The repo variable `GAME_STAGING_AUTODEPLOY=true` turns this on. To deploy staging by hand: `gh workflow run deploy-game.yml --ref main -f target=staging`. Add `-f reset_staging_db=true` to empty the staging database first, so every migration runs again from 0001 (after migrations it ran were renumbered or folded); its players and heroes are lost.
 - **Production** deploys when you push a `game-v*` tag. Tag a commit that is already green on staging, named for the day; a second release the same day gets a suffix (`game-v2026.11.13.2`):
   ```bash
   git fetch origin && git tag game-v2026.11.13 origin/main && git push origin game-v2026.11.13
