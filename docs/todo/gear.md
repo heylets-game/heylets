@@ -9,10 +9,9 @@ See [TODO.md](../../TODO.md) for how these lists are kept.
   (`WEAPON_TRAITS` in `gear/weapons.ts`). Weapons and rings draw from only two or three at uncommon (Healer, Wary, Resolute, Group Therapy).
 - The traits that react in a fight (Riposte, Arc of Lightning, Group Therapy, Martyr and the rest: `reactions` in
   `TRAITS`, `zone/traitreactions.ts`) show in the fight log only as the hit, heal or stack they give, named for the
-  trait, with no line saying why; Arc of Lightning has no look of its own (whoever it reaches just flinches). Nobody
-  has tried them in the browser yet.
+  trait, with no line saying why; Arc of Lightning has no look of its own (whoever it reaches just flinches).
 - The ten traits added after the pools (Alert, Point blank, Revenge, Last stand, Rest, Immolate, Secret entrance,
-  Lifesteal, Stony Skin, Summoner) are tested in `zone/moretraits.test.ts` but not tried in the browser. Rest, Immolate,
+  Lifesteal, Stony Skin, Summoner) are tested in `zone/moretraits.test.ts`. Rest, Immolate,
   Lifesteal and Stony Skin show in the fight log only as the heal, hit or save they give; Immolate has no look of its own.
 - The two-handed passives (`GEAR_PASSIVES` in `gear/passives.ts`) have only the item card's plain line: the fight log shows
   their share of damage and heals in the roll, but Flanking's advantage, Hooked's Slowed and the rest show only as

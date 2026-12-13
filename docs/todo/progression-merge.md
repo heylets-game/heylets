@@ -13,8 +13,7 @@ and the whole file once the branch has shipped and phase 5 has its own lines els
 - `@heylets/world` and `@heylets/game` typecheck clean. Code hygiene is good: no `console.log`, almost no `any`.
 - All 66 worktree branches are merged into it and none has uncommitted changes, so nothing is waiting outside it.
 - 11 new migrations (0071–0081, folded down from 16 and renumbered after `origin/main`'s 0070_bestiary). Several rewrite player data and cannot be undone (see phase 3).
-- About 10 features were built with typecheck only and still need a browser check (phase 2). Both test suites are
-  green on the tip (phase 1).
+- Every feature has had its browser check (phase 2). Both test suites are green on the tip (phase 1).
 
 Decisions only the owner can make are marked **(owner)**: numbers and designs for gameplay are not an agent's call.
 
@@ -33,7 +32,7 @@ for more than 120 of 200 boards (the rule gives about 70%; the owner kept the nu
 
 ## Phase 2: try it in the browser (done)
 
-The owner has been checking everything in the browser as it was built (2026-12-12).
+The owner has checked everything in the browser, the fight screen after the ZoneView split included (2026-12-13).
 
 ## Phase 3: the migrations (done)
 
@@ -76,4 +75,3 @@ All done on the branch, with both suites green after each, and no change to how 
 - `FightRow` in `@heylets/world` (`zone/metrics.ts`).
 - `zone/zone.test.ts` split by class and by system, the shared setup in `zone/testkit.ts`.
 
-Not done: the browser check of the fight screen after the ZoneView split (aiming, previews, the fight log).

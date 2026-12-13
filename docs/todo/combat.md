@@ -4,37 +4,10 @@ See [TODO.md](../../TODO.md) for how these lists are kept.
 
 ## Combat
 
-- Browser check of the ability-move and condition-look groundwork (`render/moves`, `render/conditions`, `render/fx`, the dev
-  toolbox's Animations tab): it was built with typecheck only. Play a test move, an area save together, a lasting
-  look and a condition look on a walking, knocked and dying unit.
-- Check the class passives in the browser (built 2026-12-12 with typechecks only, tests not run): the Logbook's
-  "Class passives" section with its two slots (levels 10 and 20), and in a fight the level-20 ones: Insurmountable
-  Advantage's third die in the log, Discount's price on the bar, Entangle, Natural Regeneration, Never Forget, You're
-  Going Down, the five omens of Read the Stars (badges fall back to the default look), Protective Guidance, Excessive
-  Force, Phalanx, Dark Rituals and Potent Curses.
 - Frozen comes from the Mage's Snowstorm and Sleet, as a second save (`Inflict` `resist`, DC 1, 2 on a critical fail)
   after a failed one. An ability's DC as the client shows it before use is the first save's, and leaves Sheer Cold's +2
   on the second out; Frozen has no sound of its own (it falls back to Stunned's).
-- Check the Mage's ice abilities in the browser (built 2026-12-10 with typechecks only, tests written but not run):
-  the Snowstorm's falling snow and its blows played as the weather's, the three new icons, Sleet's lob and ice, Ice
-  Armor's ward, and the Resolute condition's badge and text.
-- Check the Rogue's Bait and Switch in the browser (built 2026-12-10 with typechecks and its own tests only): aiming at
-  an ally or an enemy (green or red, with the hex you would end up on in violet), the swap's two puffs, its icon,
-  and a click on a hex an ally and an enemy share.
-- Check the Rogue's Throwing Knife in the browser: its icon, the knife's flight (it borrows the arrow's for now), and
-  its range in the tooltip growing with throw range.
-- Check the Druid's Summon Sea Snake, Sea Anemone and Water Elemental Form in the browser (built 2026-12-10 with
-  typechecks and their own tests only): the snake's figure and slither, the anemone on its hex (it should show round
-  whoever stands on it), the water elemental drawn in place of a hero in the form and back again when it ends, the form's
-  HP shown as a shield, the seven new icons, and Whirlpool's and Water Whip's effects.
-- Check the Warden's Stone Wall (laid hex by hex: right-click and a click on a laid hex take one back, Enter goes early) and Depth Charge in the browser (built 2026-12-10 with typechecks and their own
-  tests only): the wall drawn as one run of stone from hex to hex with piers and merlons (on flat ground and over a
-  slope), the mine's figure, its icon and its lob, its blast when an enemy is shoved into it, and the mines going when
-  the fight ends.
 - A blink (Phase Treads, Smuggler's Route) still goes past a wall or a mine: only a leap is stopped by them.
-- Check the Bard's Revitalizing Shanty, Tomfoolery and Go for it! in the browser (built 2026-12-10 with typechecks
-  only; their tests in `zone.test.ts` not run yet): the three icons, the swaying green notes, the "Ha!" over each
-  hero who laughs, "+2 AP" as a Spurred hero's turn starts, and the Join tooltip.
 - A crewmate's hero sheet (`client/HeroSheet.tsx`) works out their max HP from gear alone: `PublicHero` carries no
   passive loadout, so a class passive's `extras` don't show there.
 - Set ability bases (`damage`, `heal` in `packages/world/src/content.ts`; any number) now that growth is a share of them.
@@ -43,10 +16,6 @@ See [TODO.md](../../TODO.md) for how these lists are kept.
   Coral Field, the two-stat heals) and high ones more (Soothing Rain, Falling Star).
 - Tune what each stat does on how blows land (`STAT_EDGES`, `zone/rules.ts`): a share of the ability's base damage a point, set to
   match the old flat rates at tier 1. An Earthquake's aftershock counts as the Earthquake's base (`engine.ts` blowBase).
-- Check the fight screen in the browser after the engine merge (docs/combat-effects-design.md, built 2026-12-04 with
-  typechecks and tests only): enemy moves and the fight log since events name abilities by id, and aiming every shape,
-  a blink (Smuggler's Route carrying an ally, Tactical Retreat), a summon, Chart a Course, North Star, the Constellation,
-  Stone Wall and Soothing Rain, with their reach labels and previews, and a second player.
 - The golden combat recordings (`packages/world/src/zone/golden.test.ts`) are off and not kept in git. Do not record
   or rely on them for balance work until the progression and item reworks are finalized (not only the
   progression-and-item-reworks branch merging: more of that work may follow). The one exception, agreed on
