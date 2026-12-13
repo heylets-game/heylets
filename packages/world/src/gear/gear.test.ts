@@ -11,7 +11,7 @@ import { heldCut } from "../zone/engine";
 import { abilityChecks } from "../zone/combat";
 import { tacticOf } from "../zone/kit";
 import { RENAMED_IDS } from "../oldids";
-import { canReroll, fillBare, isBare, rerollItem } from "./reroll";
+import { canReroll, rerollItem } from "./reroll";
 import { GEAR_SHAPES, expectedSplit, fitsBuild, profileStats, type GearProfile } from "./profile";
 import { GEAR_TRAITS, TRAITS, comesAt, traitName, traitRarities, traitStrength, traitsFrom, type GearTrait } from "./traits";
 import { GEAR_TUNING, gearRating } from "./tuning";
@@ -654,7 +654,6 @@ describe("old gear made again from its profile", () => {
 });
 
 describe("starting gear", () => {
-  const total = (i: ItemDef) => Object.values(i.statBonus).reduce((a, v) => a + (v ?? 0), 0);
   const tier1 = gearRating(rarityIndex("common"), STARTER_TIER);
 
   it("is made with the stats of a common piece of tier 1: the weapon from its profile, the clothes evenly", () => {
@@ -673,23 +672,6 @@ describe("starting gear", () => {
     expect(starterGarb("sage", makeRng(3)).map((i) => i.statBonus)).not.toEqual(starterGarb("sage", makeRng(4)).map((i) => i.statBonus));
   });
 
-  it("from before it had stats is given them, anything else is left as it is", () => {
-    const bare = weaponItem("staff");
-    expect(isBare(bare)).toBe(true);
-    const filled = fillBare(bare, 9);
-    expect(ratingSpent(filled)).toBe(profileRating(profileOfRef("staff"), 0, STARTER_TIER));
-    expect(fillBare(bare, 9)).toEqual(filled);
-    // A starting tunic with nothing on it is given the rest.
-    const garb = { ...starterGarb("paladin", makeRng(1))[1], statBonus: {} };
-    expect(isBare(garb)).toBe(true);
-    expect(total(fillBare(garb, 5))).toBe(tier1);
-    // Gear that was made with its stats is never touched.
-    const made = starterWeapon(makeRng(2), "staff");
-    expect(isBare(made)).toBe(false);
-    expect(fillBare(made, 9)).toBe(made);
-    const dropped = item({ ref: "barnacle_mail", slot: "body", kind: "armor", rarity: "common", tier: 1, statBonus: { str: 5 } });
-    expect(fillBare(dropped, 9)).toBe(dropped);
-  });
 });
 
 describe("traitName", () => {

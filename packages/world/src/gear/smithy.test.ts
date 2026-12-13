@@ -4,20 +4,11 @@ import { makeRng } from "../rng";
 import { ratingSpent, profileRating } from "./roll";
 import { listPrice } from "./shop";
 import { profileOfRef } from "./refs";
-import { SMITHY_TUNING, craftCost, craftItem, craftOdds, craftTraits, craftTypeBonus, craftable, smithyCraftProblem, smithyUpgradeProblem, unsmithied, upgradeCost, upgradePreview, upgradeRarity } from "./smithy";
+import { SMITHY_TUNING, craftCost, craftItem, craftOdds, craftTraits, craftTypeBonus, craftable, smithyCraftProblem, smithyUpgradeProblem, upgradeCost, upgradePreview, upgradeRarity } from "./smithy";
 import { rarityOdds, rollRarity } from "./rarity";
 
 const made = (ref: string, rarity: ItemDef["rarity"], tier: number, seed = 1): ItemDef => itemOfRef(makeRng(seed), "", ref, rarity, tier)!;
 const rich = { built: true, gold: 100000, resources: { iron: 1000, gem: 1000, cloth: 1000, wood: 1000, fur: 1000, bone: 1000, glass: 1000, precious_metal: 1000 } };
-
-describe("taking the old smithy's steps off", () => {
-  it("takes a point from the best stat a step, the first of them on a tie, never below 0", () => {
-    expect(unsmithied({ kind: "armor", ref: "hauberk", statBonus: { vit: 3, str: 1 } }, 2)).toEqual({ vit: 1, str: 1 });
-    expect(unsmithied({ kind: "weapon", ref: "mace", statBonus: { dex: 2, str: 2 } }, 1)).toEqual({ dex: 2, str: 1 });
-    expect(unsmithied({ kind: "armor", ref: "cap", statBonus: { vit: 1 } }, 3)).toEqual({});
-    expect(unsmithied({ kind: "weapon", ref: "mace", statBonus: {} }, 2)).toEqual({});
-  });
-});
 
 describe("the price of the smith's work", () => {
   it("is 20 gold, a gem and a material for a tier 1 piece raised to uncommon, and climbs with the tiers as income does", () => {

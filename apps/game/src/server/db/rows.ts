@@ -87,7 +87,7 @@ export interface InventoryRow {
   equipped: number;
   /** The container at home it is kept in, or null while it is worn or carried. */
   stored_in: number | null;
-  /** Steps of work the old smithy did, taken off again by rerollOldGear (db/reroll.ts); nothing else reads it. */
+  /** Steps of work the old smithy did: rerollOldGear (db/reroll.ts) sets it to 0 when it makes the piece again; nothing reads it. */
   upgrades?: number;
   /** 1 once the smith has raised its rarity (ItemDef.rarityRaised). */
   rarity_raised?: number;

@@ -11,8 +11,7 @@
 // uncommon piece of the same base and tier (SMITHY_TUNING.craft.priceAs); the gems and material are a flat few at every tier and rarity. A raise's gold, gems and material are all times the piece's rating scale (a two-handed weapon asks double of each); a craft's gold is the stall's price, which has the scale in it already.
 // Every number is in SMITHY_TUNING.
 
-import type { StatKey, Stats } from "@heylets/core";
-import { ABILITIES, WEAPONS, abilitiesFor } from "../content";
+import { WEAPONS } from "../content";
 import { GEAR_BASES, madeIn } from "./bases";
 import { RARITIES, RARITY_PREFIX, rarityIndex, rarityOdds, rollRarity, type Rarity } from "./rarity";
 import { SHOP_TOP_RARITY, listPrice } from "./shop";
@@ -26,7 +25,6 @@ import { profileRating, ratingSpent, rollTrait, spendStats } from "./roll";
 import { typeBonusAt, type Extras } from "./extras";
 import type { GearProfile } from "./profile";
 import { RESOURCE_LABEL, type ResourceKind, type Resources } from "../hut";
-import { STAT_KEYS } from "../progression";
 import type { Rng } from "../rng";
 
 /** The project id the smithy is built under (see PROJECTS). */
@@ -310,35 +308,4 @@ export function craftTypeBonus(ref: string): Partial<Record<Rarity, Extras>> {
 export function craftTraits(ref: string): Partial<Record<Rarity, { own?: GearTrait; pool: GearTrait[] }>> {
   const profile = profileOfRef(ref);
   return Object.fromEntries(CRAFT_RARITIES.map((r) => [r, traitOptions(profile, r)] as const).filter(([, t]) => t.own || t.pool.length > 0));
-}
-
-// ---------- taking the old work off ----------
-
-/**
- * The stat the old smithy's step added a point to: the one a piece carried most of (the first in STAT_KEYS on a tie),
- * or for a piece that carried none, its weapon's first ability's stat, or Vitality for armor. A copy of the rule from
- * before the smithy was reworked, here only for unsmithied.
- */
-function oldSmithyStat(item: Pick<ItemDef, "kind" | "ref" | "statBonus">): StatKey {
-  const best = STAT_KEYS.reduce<StatKey | null>((b, k) => ((item.statBonus[k] ?? 0) > (b ? item.statBonus[b] ?? 0 : 0) ? k : b), null);
-  if (best) return best;
-  if (item.kind === "weapon") return ABILITIES[abilitiesFor(item.ref)[0]]?.stat ?? "str";
-  return "vit";
-}
-
-/**
- * A piece's stat points with `steps` of the old smithy's sharpening and reinforcing taken off: each step is undone by
- * taking a point from the stat it would have added to (a step never leaves the best stat, so this is the current best,
- * the first in STAT_KEYS on a tie), never below 0. Only for the migration that removes those steps: nothing else
- * works with them now.
- */
-export function unsmithied(item: Pick<ItemDef, "kind" | "ref" | "statBonus">, steps: number): Partial<Stats> {
-  let statBonus: Partial<Stats> = { ...item.statBonus };
-  for (let i = 0; i < Math.floor(steps); i++) {
-    const stat = oldSmithyStat({ ...item, statBonus });
-    const left = Math.max(0, (statBonus[stat] ?? 0) - 1);
-    const { [stat]: _gone, ...rest } = statBonus;
-    statBonus = left > 0 ? { ...rest, [stat]: left } : rest;
-  }
-  return statBonus;
 }
