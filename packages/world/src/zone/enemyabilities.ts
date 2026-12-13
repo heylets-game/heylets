@@ -229,9 +229,10 @@ export const ENEMY_ABILITIES: Record<string, EnemyAbilityDef> = {
   // ---- the giant wolverine ----
   // A crushing bite, heavier than a Cave Bear's maul but not as heavy: whoever it hits saves or is Slowed for 2 turns.
   wolverine_maul: { id: "wolverine_maul", name: "Crushing Maul", reach: BY_HAND, lands: HIT, damage: 13, potency: 4, saveOr: { effect: "slowed", turns: 2 }, weight: 1.9 },
-  // A quick rake that does no harm of its own: each hit leaves a stack of Deep Cuts (no save), which lasts the fight and adds
-  // flat damage to every blow of the wolverine on them. Cheap: 1 AP, ready again after a turn.
-  deep_cuts: { id: "deep_cuts", name: "Deep Cuts", reach: BY_HAND, lands: HIT, damage: 0, potency: 4, byHit: { full: { effect: "deep_cuts", turns: 1 }, crit: { effect: "deep_cuts", turns: 1 } }, cost: 1, cooldown: 1, weight: 1.2 },
+  // A quick rake that does only a little harm (as light as the Dark Knight's Binding Chains): each hit does its damage first, then
+  // leaves a stack of Deep Cuts (no save), so the rake that lays a stack does not yet count it. The stack lasts the fight and adds
+  // a share more damage to every blow of the wolverine on them. Cheap: 1 AP, ready again after a turn.
+  deep_cuts: { id: "deep_cuts", name: "Deep Cuts", reach: BY_HAND, lands: HIT, damage: 5, potency: 4, byHit: { full: { effect: "deep_cuts", turns: 1 }, crit: { effect: "deep_cuts", turns: 1 } }, cost: 1, cooldown: 1, weight: 1.2 },
   // It lowers its head and charges 4 hexes on: everyone of the other side in the line, or a hex either side of it (a band three
   // hexes wide), saves against a moderate hit and, failing, Bleeds. Three turns before it can again.
   barrel_through: { id: "barrel_through", name: "Barrel Through", reach: dashUpTo(4, { wide: 1 }), lands: SAVE, damage: 9, potency: 4, saveOr: { effect: "bleeding" }, cost: 3, cooldown: 3, weight: 2.2 },
