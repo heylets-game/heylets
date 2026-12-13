@@ -17,7 +17,7 @@
 import { hexDistance, hexNeighbors, posKey, type HexPos } from "@heylets/core";
 import { tileAt } from "../map";
 import { alliesReached, dashWay, scuttleReach, leaps, leavesReach, lungeLanding, mendedBy, shiftInto, shoveDest, spreadHexes } from "./combat";
-import { has, turnLost, unseen } from "./engine";
+import { blocked, has, unseen } from "./engine";
 import { blast, covers, gap, inFight, meet, nearOf, reaches, sameHex, seesFor, span, strikes, type Spread } from "./geometry";
 import { ACTION_AP, BACKLINE_MOST, FAR_MOST, FAR_SHARE, SPLASH_SHARE, unitStrikes, type EnemyStrike, type Mind } from "./kit";
 import { harms } from "./surfaces";
@@ -232,7 +232,7 @@ export function leapRisk(state: ZoneState, enemy: Unit, from: HexPos, land: HexP
   if (from.q === land.q && from.r === land.r) return 1;
   const reacted = state.encounter?.reacted ?? [];
   const strikers = blink ? 0 : state.units.filter(
-    (u) => u.side !== enemy.side && !u.down && !unseen(u) && inFight(state, u.id) && !reacted.includes(u.id) && !turnLost(u) && !has(u, "prone") && leavesReach(state, u, enemy, from, land),
+    (u) => u.side !== enemy.side && !u.down && !unseen(u) && inFight(state, u.id) && !reacted.includes(u.id) && !blocked(u, "reacting") && leavesReach(state, u, enemy, from, land),
   ).length;
   const kind = state.surfaces[posKey(land)]?.kind;
   return 0.5 ** strikers * (harms(enemy, kind) ? 0.5 : 1);

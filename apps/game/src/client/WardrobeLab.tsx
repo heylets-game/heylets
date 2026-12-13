@@ -1,4 +1,4 @@
-// The wardrobe lab: a dev-only page for looking at every armor and trinket piece (gear.ts GEAR_BASES), each on a hero
+// The wardrobe lab: a dev-only page for looking at every armor and trinket piece (gear/bases.ts GEAR_BASES), each on a hero
 // (render/figures.ts) beside its icons (itemArt.ts and its little model, render/gearModels.ts), so the look can be
 // held up against the name. Pick the slot to show; click a piece to see it on one large hero, pick how large, and
 // step through the rest with Prev and Next.

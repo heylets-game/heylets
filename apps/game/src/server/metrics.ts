@@ -7,7 +7,8 @@
 import type { FightRecord } from "@heylets/world";
 import { BUILD_COMMIT } from "virtual:build-commit";
 import { BUILD_ID } from "../build";
-import { fightFromRow, type FightRow, type FightRowSql } from "./metricsRow";
+import type { FightRow } from "@heylets/world";
+import { fightFromRow, type FightRowSql } from "./metricsRow";
 
 export type { FightRow };
 

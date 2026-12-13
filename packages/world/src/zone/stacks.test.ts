@@ -3,7 +3,7 @@ import { at, flatBoard, inAFight, standEnemy } from "../test/zoneBoard";
 import { ABILITIES, EFFECT_TICK, STACK_TURNS, isStacking, type Inflict } from "../content";
 import { makeRng } from "../rng";
 import { addCondition, addStacks, burnOf, countDown, heal, heldCut, tickStacks, type Ctx } from "./engine";
-import { GEAR_PASSIVES } from "../gear";
+import { GEAR_PASSIVES } from "../gear/passives";
 import { ENEMY_ABILITIES } from "./enemyabilities";
 import { abilityStrikes } from "./kit";
 import { FIRE_TILE_DAMAGE, placeSurface, standInSurface } from "./surfaces";

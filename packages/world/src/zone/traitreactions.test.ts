@@ -1,10 +1,11 @@
 // The traits of gear that react to what happens in a fight (zone/traitreactions.ts), and the other traits added with
-// them: Spellcraft, Throwing Arm, Constitution, Evasive and No Escape (gearstats.ts TRAITS).
+// them: Spellcraft, Throwing Arm, Constitution, Evasive and No Escape (gear/traits.ts TRAITS).
 
 import { describe, expect, it } from "vitest";
 import type { HexPos } from "@heylets/core";
 import { at, flatBoard, inAFight, standEnemy, standHero } from "../test/zoneBoard";
-import { comesAt, rollTrait, traitStrength, type GearTrait, type Traits } from "../gearstats";
+import { comesAt, traitStrength, type GearTrait, type Traits } from "../gear/traits";
+import { rollTrait } from "../gear/roll";
 import { makeRng } from "../rng";
 import { attackRoll, damage, heal, saveRoll, tick, usesLeft, type Ctx } from "./engine";
 import { THROW_RANGE, commonCostFor, enemyStrikes, throwReach } from "./kit";

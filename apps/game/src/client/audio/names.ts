@@ -8,6 +8,8 @@
 
 import { ABILITIES, ENEMIES, ENEMY_ABILITIES, RARITIES, RESOURCE_KINDS, WEAPONS, type Biome, type EffectKind } from "@heylets/world";
 import { slug } from "./select";
+import { lookEvents } from "../render/conditions";
+import { moveEvents } from "../render/moves";
 
 /** How an attack travels, which the renderer already decides for its effects. */
 export type AttackStyle = "melee" | "ranged" | "magic";
@@ -167,5 +169,7 @@ export function soundNames(): Set<string> {
   for (const t of TABLE_SOUNDS) add(soundName.table(t));
   for (const s of SEA_SOUNDS) add(soundName.sea(s));
   add(soundName.tableWin());
+  // What a move or a condition's look plays itself: `<ability id>.<cue>` and `look.<kind>.<cue>`, named by the file that declares it (render/moves, render/conditions).
+  add([...Object.keys(moveEvents), ...Object.keys(lookEvents)]);
   return names;
 }

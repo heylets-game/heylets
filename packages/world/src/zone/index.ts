@@ -4,7 +4,7 @@
 // stays inside.
 
 export * from "./types";
-export { TALLY_VERSION, tallyStep, type AbilityTally, type CrewMember, type FightRecord, type FightTally, type TurnBegun, type UnitTally } from "./metrics";
+export { TALLY_VERSION, tallyStep, type AbilityTally, type CrewMember, type FightRecord, type FightRow, type FightTally, type TurnBegun, type UnitTally } from "./metrics";
 export type { Unless, Drain } from "./unless";
 export { stopped } from "./unless";
 export { createZone, ensureEnemyAbilities, ensureMouth, loadZone, stepZone, zoneView, zoneAwaiting, zoneUntimed, zoneHero, standInHero, growGroups, MAX_PARTY, MAP_FULL } from "./zone";
@@ -119,7 +119,7 @@ export {
 } from "./kit";
 export { heroMove, heroDefence, WEAK_SHARE, STAT_EDGES, statEdge, statEdgePct, type StatEdge, landing, gotThrough, rollLanded, fixedRoll, HERO_ROLLS, rangeFor, rangeText, rangeAverage, hitChance, rollShown, swingsOf, scaled, TIER_GROWTH, type RollRange, type Swing } from "./rules";
 export { SPURS, UNTIMED, attackContext, defenceOf, has as hasCondition, shieldOf, unseen, usesLeft, type AttackContext } from "./engine";
-export { FIGHTS_ONLY, abilityArea, abilityChecks, goldPrice, damageRoll, healRoll, besideSpot, heroLeapLanding, carrySpot, checkAbility, checkCommon, checkDrink, checkLight, itemsHeld, checkThrow, courseFor, crateBlow, isBlink, moveLeft, walkAp, apForMove, payMove, previewAttack, leavesReach, slipsAway, strikesAsLeaving,shiftInto, shoveDest, edgeDc, EDGE_DC, type Aim, type Shift } from "./combat";
+export { FIGHTS_ONLY, abilityArea, abilityChecks, goldPrice, damageRoll, healRoll, besideSpot, heroLeapLanding, carrySpot, checkAbility, checkCommon, checkDrink, checkLight, itemsHeld, checkThrow, courseFor, crateBlow, isBlink, moveLeft, walkAp, apForMove, payMove, previewAttack, leavesReach, slipsAway, strikesAsLeaving,shiftInto, shoveDest, shoveStep, edgeDc, EDGE_DC, type Aim, type Shift } from "./combat";
 export { chartOf, constellationHexes, constellationLinks, courseMarks, litFoes } from "./stars";
 export { GROUND, SURFACE_INFO, HARMFUL as HARMFUL_SURFACES, groundBonusText, groundQuiet } from "./surfaces";
 export { WEATHER_INFO, clusterHexes } from "./weather";

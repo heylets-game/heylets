@@ -13,7 +13,7 @@ import {
   type Stats,
 } from "@heylets/core";
 import { STAT_EDGES, type StatEdge } from "./zone/rules";
-import type { Extras } from "./gearstats";
+import type { Extras } from "./gear/extras";
 
 export const STAT_KEYS: StatKey[] = ["str", "int", "vit", "agi", "dex", "wis"];
 

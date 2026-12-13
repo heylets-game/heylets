@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { hexNeighbors, posKey, type HexPos } from "@heylets/core";
 import { GRID, at, flatBoard, standEnemy as enemy, standHero } from "../test/zoneBoard";
-import { enemyStrikes } from "./kit";
+import { enemyStrikes, mindOf } from "./kit";
 import { BEHAVIOURS } from "./behaviours";
 import { spreadHexes } from "./combat";
 import { covers } from "./geometry";
@@ -26,7 +26,7 @@ function board(heroes: HexPos[], allies: HexPos[]) {
 
 /** Where it would throw it, and who of each side that clump covers. */
 function thrown(state: ZoneState, cultist: Unit, targets: Unit[], own: Unit[]) {
-  const use = BEHAVIOURS.strike.value({ state, enemy: cultist } as never, cultist.pos, immolate, targets);
+  const use = BEHAVIOURS.strike.value({ state, enemy: cultist, mind: mindOf("cultist") }, cultist.pos, immolate, targets);
   if (!use?.at) return null;
   const hexes = spreadHexes(state, immolate.spec, cultist.pos, use.at)!;
   const on = (us: Unit[]) => us.filter((u) => hexes.some((p) => covers(u, p))).length;
@@ -37,7 +37,7 @@ describe("Immolate's fire and the Cultist's own side", () => {
   it("keeps an ally beside its target out of the fire", () => {
     // Where it throws with nobody of its own about; then an ally stands on one of those hexes, beside the hero.
     const alone = board([at(7, 6)], []);
-    const use = BEHAVIOURS.strike.value({ state: alone.state, enemy: alone.cultist } as never, cultAt, immolate, alone.targets)!;
+    const use = BEHAVIOURS.strike.value({ state: alone.state, enemy: alone.cultist, mind: mindOf("cultist") }, cultAt, immolate, alone.targets)!;
     const spot = spreadHexes(alone.state, immolate.spec, cultAt, use.at!)!.find((p) => posKey(p) !== posKey(at(7, 6)))!;
     const { state, cultist, targets, own } = board([at(7, 6)], [spot]);
     expect(thrown(state, cultist, targets, own)).toEqual({ heroes: 1, allies: 0 });

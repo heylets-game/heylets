@@ -4,7 +4,7 @@
 // rules keep using ids and never read from here.
 
 import { ABILITIES, EFFECT_INFO, ENEMIES, HERO_CLASSES, WEAPONS } from "./content";
-import { GEAR_BASES } from "./gear";
+import { GEAR_BASES } from "./gear/bases";
 import { FURNISHINGS, RESOURCE_LABEL } from "./hut";
 import { PROJECTS } from "./projects";
 import { PUB_MENU } from "./pub";

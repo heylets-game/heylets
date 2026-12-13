@@ -12,10 +12,10 @@ let db: D1Database;
 const picksOf = (id: string) => JSON.parse((sql.prepare("SELECT passive_loadout FROM characters WHERE player_id = ?").get(id) as { passive_loadout: string }).passive_loadout);
 const pools: PassivePools = {
   paladin: [
-    { id: "long_shot", level: 5 },
-    { id: "far_sight", level: 5 },
     { id: "lamplight", level: 10 },
     { id: "keep_the_beat", level: 10 },
+    { id: "long_shot", level: 20 },
+    { id: "far_sight", level: 20 },
   ],
 };
 
@@ -30,17 +30,19 @@ describe("setPassiveSlot", () => {
   });
 
   it("keeps a pick, and swaps it for the other option", async () => {
-    addHero(sql, { id: "ann", name: "Ann", level: 10 });
-    expect(await setPassiveSlot(db, "ann", 1, "keep_the_beat", pools)).toBeNull();
-    expect(picksOf("ann")).toEqual([null, "keep_the_beat", null, null]);
-    expect(await setPassiveSlot(db, "ann", 1, "lamplight", pools)).toBeNull();
-    expect(picksOf("ann")).toEqual([null, "lamplight", null, null]);
+    addHero(sql, { id: "ann", name: "Ann", level: 20 });
+    expect(await setPassiveSlot(db, "ann", 0, "keep_the_beat", pools)).toBeNull();
+    expect(picksOf("ann")).toEqual(["keep_the_beat", null]);
+    expect(await setPassiveSlot(db, "ann", 0, "lamplight", pools)).toBeNull();
+    expect(picksOf("ann")).toEqual(["lamplight", null]);
+    expect(await setPassiveSlot(db, "ann", 1, "far_sight", pools)).toBeNull();
+    expect(picksOf("ann")).toEqual(["lamplight", "far_sight"]);
   });
 
   it("turns down a level not reached, or another level's option", async () => {
     addHero(sql, { id: "bob", name: "Bob", level: 9 });
-    expect(await setPassiveSlot(db, "bob", 1, "lamplight", pools)).toMatch(/level 10/);
-    expect(await setPassiveSlot(db, "bob", 0, "lamplight", pools)).toMatch(/isn't one/);
+    expect(await setPassiveSlot(db, "bob", 0, "lamplight", pools)).toMatch(/level 10/);
+    expect(await setPassiveSlot(db, "bob", 1, "lamplight", pools)).toMatch(/isn't one/);
     expect(picksOf("bob")).toEqual([]);
   });
 });

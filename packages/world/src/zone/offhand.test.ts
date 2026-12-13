@@ -1,9 +1,13 @@
-// What each off-hand piece does by being held (gear.ts GEAR_PASSIVES, Base offhandPassive), in a fight: the shields'
+// What each off-hand piece does by being held (gear/passives.ts GEAR_PASSIVES, Base offhandPassive), in a fight: the shields'
 // share off every hit is in twohanded.test.ts; these are the rest.
 
 import { describe, expect, it } from "vitest";
 import { at, flatBoard, inAFight, must, standEnemy, standHero } from "../test/zoneBoard";
-import { GEAR_BASES, GEAR_PASSIVES, PASSIVE_TUNING, itemOfRef, loadoutOf, passiveOf, slotOfRef, typeBonusOf, type GearPassive } from "../gear";
+import { GEAR_BASES } from "../gear/bases";
+import { GEAR_PASSIVES, PASSIVE_TUNING, type GearPassive } from "../gear/passives";
+import { itemOfRef } from "../gear/make";
+import { loadoutOf, typeBonusOf } from "../gear/wear";
+import { passiveOf, slotOfRef } from "../gear/refs";
 import { makeRng } from "../rng";
 import { checkCommon, push, walk } from "./combat";
 import { heal, saveMods, saveRoll, shieldOf, type Ctx } from "./engine";

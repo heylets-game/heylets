@@ -10,7 +10,9 @@
 
 import { FURNISHINGS, RESOURCE_KINDS, RESOURCE_LABEL, canAfford, type Resources } from "./hut";
 import { FOUND_BLUEPRINTS } from "./drops";
-import { SHOP_TOP_RARITY, itemPrice, rollItem, type ItemDef } from "./gear";
+import { SHOP_TOP_RARITY, itemPrice } from "./gear/shop";
+import { rollItem } from "./gear/make";
+import { type ItemDef } from "./gear/item";
 import { makeRng, seedFromString, type Rng } from "./rng";
 
 // ---------- who they are ----------

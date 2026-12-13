@@ -13,7 +13,7 @@ See [TODO.md](../../TODO.md) for how these lists are kept.
   `apps/game/scripts/release-note-overrides.ts` before the release is tagged.
   Also leave off "Dev toolbox: skip voyages straight to the island" and "Atlas: on a phone the dev buttons ask first"
   (dev tools: nothing a player sees).
-  Also leave off "Gear: no more leftover extras column" (dropping `extras_json`, migration 0078): nothing a player sees.
+  Also leave off "Gear: no more leftover extras column" (the `extras_json` column, never made now): nothing a player sees.
   Also leave off every "Combat engine: …" commit (the hero and enemy engine merge, docs/combat-effects-design.md):
   each changes how the code is written, not what a player sees, except where its own `Release-note:` line says so.
   f8a4473a's line is wrong: write it as "Gear: Point Blank adds its damage to every ranged ability at an enemy beside

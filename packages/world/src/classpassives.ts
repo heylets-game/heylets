@@ -5,15 +5,16 @@
 // never mid-adventure (the server checks; see apps/game db.ts `setPassiveSlot`),
 // just as class abilities are (classabilities.ts).
 //
-// A passive is a PassiveDef, the shape gear passives already have (gear.ts
+// A passive is a PassiveDef, the shape gear passives already have (gear/passives.ts
 // GEAR_PASSIVES), so whatever the rules do for a passive held in the hand they
 // do for one a class gives: a hero's chosen class passives join their gear's in
 // `passives` (withClassPassives), and the fight reads them all alike. A pool
 // can name a gear passive as well as one of CLASS_PASSIVES.
 
-import { GEAR_PASSIVES, type GearPassive, type PassiveDef, type PassiveGrows } from "./gear";
+import { GEAR_PASSIVES, type GearPassive, type PassiveDef, type PassiveGrows } from "./gear/passives";
 import { FROZEN_MORE_PCT, OMEN_BONUS } from "./content";
-import { LOW_ALLY_SHARE, sumExtras, type Extras } from "./gearstats";
+import { LOW_ALLY_SHARE } from "./gear/traits";
+import { sumExtras, type Extras } from "./gear/extras";
 
 /** The hero levels a class passive opens at: one slot each, in this order. */
 export const PASSIVE_LEVELS = [10, 20] as const;
@@ -412,7 +413,7 @@ export function withClassPassives<T extends { classId: string; level: number; pa
 }
 
 /**
- * What a hero's gear (`gear`: its Loadout, gear.ts loadoutOf) and their class passives add to besides their stats: the
+ * What a hero's gear (`gear`: its Loadout, gear/wear.ts loadoutOf) and their class passives add to besides their stats: the
  * extras anything working out their figures away from a fight (max HP in the sea bag, the hero's detailed stats) reads.
  */
 export function heroExtras(classId: string, level: number, gear: { extras: Extras; passives: readonly PassiveId[] }, passiveLoadout: readonly (string | null)[] | undefined): Extras {

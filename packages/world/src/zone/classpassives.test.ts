@@ -13,7 +13,8 @@ import { damageShares } from "./numbers";
 import { effectOf } from "./spec";
 import { GUIDING_LIGHT, dotScales, dotStacks } from "./kit";
 import { lightSources } from "./light";
-import { abilityArea, checkCommon, doCommon, forceDamage, push, resolveAbility } from "./combat";
+import { abilityArea, checkCommon, doCommon, forceDamage, push, shoveDest, shoveStep, resolveAbility } from "./combat";
+import { lineThrough } from "./geometry";
 import type { Roll, Unit, ZoneEvent, ZoneState } from "./types";
 
 const board = (): ZoneState => flatBoard({ rng: 12345, start: at(1, 1), options: { party: 1 }, flags: { aiOff: true } });
@@ -644,12 +645,37 @@ describe("Gale", () => {
       const s = board();
       const a = hero(s, "ann", at(5, 6));
       a.passives = ["gale"];
-      const b = foe(s, "b1", at(5, 9));
+      // Straight down one of the six ways from her (SE), so the knock is unambiguous: a foe off that line is knocked
+      // along the exact line from her through it (combat.ts shoveStep).
+      const b = foe(s, "b1", { q: a.pos.q, r: a.pos.r + 3 });
       const ctx = fighting(s, seed);
       doCommon(ctx, a, "shove", { target: b.id }, null);
       const roll = ctx.events.find((e): e is Extract<ZoneEvent, { t: "roll" }> => e.t === "roll" && e.roll.label === "Shove")?.roll;
       if (!roll?.ok) continue;
-      expect(b.pos).toEqual(at(5, 10));
+      expect(b.pos).toEqual({ q: a.pos.q, r: a.pos.r + 4 });
+      return;
+    }
+    throw new Error("no shove landed");
+  });
+
+  it("a Gale's shove from off the six straight lines goes along the exact line from her through the target", () => {
+    // Off every straight line from her, where the nearest of the six ways (directionToward) and the exact line part.
+    const offset = { q: -2, r: 4 };
+    for (let seed = 1; seed < 200; seed++) {
+      const s = board();
+      const a = hero(s, "ann", at(5, 6));
+      a.passives = ["gale"];
+      const where = { q: a.pos.q + offset.q, r: a.pos.r + offset.r };
+      const b = foe(s, "b1", where);
+      const ctx = fighting(s, seed);
+      doCommon(ctx, a, "shove", { target: b.id }, null);
+      const roll = ctx.events.find((e): e is Extract<ZoneEvent, { t: "roll" }> => e.t === "roll" && e.roll.label === "Shove")?.roll;
+      if (!roll?.ok) continue;
+      const exact = lineThrough(where, { q: 2 * where.q - a.pos.q, r: 2 * where.r - a.pos.r }, 1)[0]!;
+      expect(b.pos).toEqual(exact);
+      expect(b.pos).toEqual(shoveStep(a.pos, where));
+      // The nearest of the six ways would have sent it somewhere else, so this is not the old rule.
+      expect(b.pos).not.toEqual(shoveDest(a.pos, where));
       return;
     }
     throw new Error("no shove landed");

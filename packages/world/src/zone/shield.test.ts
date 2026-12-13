@@ -1,9 +1,9 @@
-// A shield held in the off hand (gear.ts GEAR_PASSIVES "shield"): the hero takes SHIELD_CUT percent less damage, from
+// A shield held in the off hand (gear/passives.ts GEAR_PASSIVES "shield"): the hero takes SHIELD_CUT percent less damage, from
 // blows and from what burns or poisons them alike.
 
 import { describe, expect, it } from "vitest";
 import { at, flatBoard, standHero } from "../test/zoneBoard";
-import { SHIELD_CUT } from "../gear";
+import { SHIELD_CUT } from "../gear/passives";
 import { makeRng } from "../rng";
 import { damage, tick, type Ctx } from "./engine";
 import type { Unit, ZoneEvent, ZoneState } from "./types";

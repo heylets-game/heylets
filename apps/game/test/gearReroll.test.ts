@@ -1,4 +1,4 @@
-// Gear from before every item had a profile of its own is made again from it, once (migration 0074, rerollOldGear):
+// Gear from before every item had a profile of its own is made again from it, once (migration 0075, rerollOldGear):
 // a player's own, worn or carried, and their crew's in the town chest, the first time they come in after. Against a
 // real SQLite database with the game's migrations applied (the stand-in for D1 in d1.ts).
 

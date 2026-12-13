@@ -4,11 +4,11 @@ import { describe, expect, it } from "vitest";
 import { STARTING_STATS } from "@heylets/core";
 import { MAX_LEVEL, STAT_KEYS, formerIds, heroAtLevel, startingStats } from "@heylets/world";
 
-// The migration that rebuilds every hero's stats (0070_stats_reset.sql) is written out by hand from the class tables.
+// The migration that rebuilds every hero's stats (0071_wisdom_stats_reset.sql) is written out by hand from the class tables.
 // Here it is run on heroes of every class at every level, with stats and points all over the place, and must leave
 // each one as the rules would rebuild them (progression.ts heroAtLevel).
 
-const RESET = "0070_stats_reset.sql";
+const RESET = "0071_wisdom_stats_reset.sql";
 
 function beforeAndAfter(setUp: (sql: DatabaseSync) => void): DatabaseSync {
   const dir = new URL("../migrations/", import.meta.url);
@@ -31,10 +31,10 @@ describe("the stats reset", () => {
     }
     const sql = beforeAndAfter((db) => {
       const add = db.prepare(
-        `INSERT INTO characters (player_id, name, class_id, status, level, str, int_stat, vit, agi, dex, wis, unspent_points, created_at)
-         VALUES (?, ?, ?, 'active', ?, 17, 3, 11, 9, 2, 14, 7, 0)`,
+        `INSERT INTO characters (player_id, name, class_id, status, level, str, int_stat, vit, agi, dex, unspent_points, created_at)
+         VALUES (?, ?, ?, 'active', ?, 17, 3, 11, 9, 2, 7, 0)`,
       );
-      // Saved as they were then: the column and the class under their old names (0080 renames them, oldids.ts).
+      // Saved as they were then: the column and the class under their old names (0078 renames them, oldids.ts).
       for (const h of heroes) add.run(h.id, h.id, formerIds(h.classId)[0] ?? h.classId, h.level);
     });
     for (const h of heroes) {
@@ -48,8 +48,8 @@ describe("the stats reset", () => {
   it("puts a draft back on its class's starting stats, with no points yet: it gets them when it is made a hero", () => {
     const sql = beforeAndAfter((db) => {
       db.prepare(
-        `INSERT INTO characters (player_id, name, class_id, status, level, str, int_stat, vit, agi, dex, wis, unspent_points, created_at)
-         VALUES ('d', 'Draft', 'qa_paladin', 'draft', 1, 10, 3, 8, 5, 4, 6, 0, 0)`,
+        `INSERT INTO characters (player_id, name, class_id, status, level, str, int_stat, vit, agi, dex, unspent_points, created_at)
+         VALUES ('d', 'Draft', 'qa_paladin', 'draft', 1, 10, 3, 8, 5, 4, 0, 0)`,
       ).run();
     });
     const row = sql.prepare("SELECT * FROM characters WHERE player_id = 'd'").get() as Record<string, number>;

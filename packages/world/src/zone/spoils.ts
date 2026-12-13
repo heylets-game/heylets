@@ -24,7 +24,7 @@
 import type { ResourceKind } from "../hut";
 import { ENEMIES } from "../content";
 import { cacheDrops } from "../drops";
-import { rollItem } from "../gear";
+import { rollItem } from "../gear/make";
 import { rollCharter, spoilCharters } from "../charter";
 import type { Rng } from "../rng";
 import { modsOf, type ModSum } from "./mods";

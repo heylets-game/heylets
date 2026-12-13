@@ -6,8 +6,13 @@
 import type { StatKey } from "@heylets/core";
 import { ABILITIES, CHORUS_PCT, EFFECT_TICK, GUARDED_CUT_PCT, isStacking, type AbilityDef, type ByLanding, type Inflict } from "./content";
 import { passiveDef, type PassiveId } from "./classpassives";
-import { GEAR_PASSIVES, isTwoHanded, passiveOf, typeBonusOf, type ItemDef } from "./gear";
-import { GEAR_TRAITS, TRAITS, type Extras, type GearExtra } from "./gearstats";
+import { GEAR_PASSIVES } from "./gear/passives";
+import { isTwoHanded } from "./gear/weapons";
+import { passiveOf } from "./gear/refs";
+import { typeBonusOf } from "./gear/wear";
+import { type ItemDef } from "./gear/item";
+import { GEAR_TRAITS, TRAITS } from "./gear/traits";
+import { type Extras, type GearExtra } from "./gear/extras";
 import { STAT_LABEL } from "./progression";
 import { damageRange, grownRange, grower, growsFinely, growthParts, grownTactic, healAmount, hitLeaves, numberIn, rangeHeldParts, roundTactic, saveLeaves, saveOrFor, scalesOf, sourceOf, tacticBase, tacticFor, targetEffectFor, type AbilityScale, type NumberPart, type ScaledNumber, type TacticNumber } from "./zone/abilityscale";
 import { abilityChecks, damageRoll, healRoll } from "./zone/combat";

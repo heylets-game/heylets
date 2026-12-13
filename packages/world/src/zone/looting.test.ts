@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import { at, fails, flatBoard, must, standEnemy, standHero, unit } from "../test/zoneBoard";
 import { hexDistance, posKey, type HexPos } from "@heylets/core";
 import { ENEMIES } from "../content";
-import { rollItem } from "../gear";
+import { rollItem } from "../gear/make";
 import { SPOIL_CHARTERS, CHARTER_MODS, cleanCharter, rollCharter, spoilCharters } from "../charter";
 import { makeRng } from "../rng";
 import { ZONE_MODS } from "./mods";

@@ -27,7 +27,7 @@ export const DEEP_CUTS_DAMAGE = 2;
 
 /**
  * What each stack of Venom takes off its bearer at the start of each of its turns, as a percentage of its most HP (rounded,
- * at least 1 a stack: zone/engine.ts venomOf). The same at every tier: it is a share of whatever HP the bearer has.
+ * at least 1 a stack: zone/engine.ts pctTickOf, from zone/conditions.ts `ticksPct`). The same at every tier: it is a share of whatever HP the bearer has.
  */
 export const VENOM_PCT = 5;
 /** The turns Venom lasts, the same as a stack of Bleeding does (STACK_TURNS): a new stack starts every stack's count over. */

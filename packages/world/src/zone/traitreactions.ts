@@ -1,10 +1,10 @@
 // What the traits of a hero's gear, and the passives they hold, do when something happens to them in a fight
-// (gearstats.ts TraitDef `reactions`, gear.ts PassiveDef `reactions`): a crit, a fumble, a miss up close, a hurt, a
+// (gear/traits.ts TraitDef `reactions`, gear/passives.ts PassiveDef `reactions`): a crit, a fumble, a miss up close, a hurt, a
 // blow, a heal, going down. Each says what sets it off (TraitTrigger), how often it can (`once`) and what it does
 // (TraitDeed), so a new one is data, not code here.
 
 import { passiveDef } from "../classpassives";
-import { GEAR_TRAITS, LOW_ALLY_SHARE, TRAITS, type TraitDeed, type TraitReaction, type TraitTrigger } from "../gearstats";
+import { GEAR_TRAITS, LOW_ALLY_SHARE, TRAITS, type TraitDeed, type TraitReaction, type TraitTrigger } from "../gear/traits";
 import { knockBack } from "./combat";
 import { EFFECT_TICK } from "../content";
 import { grown } from "./abilityscale";

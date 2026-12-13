@@ -9,12 +9,13 @@ import { boardingHexes, diveSpot, mastsOn } from "../voyage/voyage";
 import { hexDistance, hexNeighbors, hexSegment, posKey, type HexPos, type StatKey, type Stats } from "@heylets/core";
 import { ABILITIES, ENEMIES, onlyInFights, type AbilityDef, type Inflict } from "../content";
 import { tileAt, type Poi } from "../map";
-import { DEBUFFS, advantageDiceOf, saveDcOf, rollGrows, inPlay, UNTIMED_KEEPS, attackMade, holds, inflictAll, inspireNearest, land, saveAgainst, addCondition, addPart, addUses, addShield, addStacks, healBack, inflict, attackContext, attackRoll, damage, turnLost, defenceOf, giveAway, has, heal, inWater, removeCondition, liveBudget, saveRoll, shieldOf, shieldUnit, strikeDown, unseen, type Blow, type Ctx } from "./engine";
+import { DEBUFFS, advantageDiceOf, blocked, windFrees, saveDcOf, rollGrows, inPlay, UNTIMED_KEEPS, attackMade, inflictAll, inspireNearest, land, saveAgainst, addCondition, addPart, addUses, addShield, addStacks, healBack, inflict, attackContext, attackRoll, damage, turnLost, defenceOf, giveAway, has, heal, inWater, removeCondition, liveBudget, saveRoll, shieldOf, shieldUnit, strikeDown, unseen, type Blow, type Ctx } from "./engine";
+import { kindsWith } from "./conditions";
+import { hooksOf } from "./passivehooks";
 import { react } from "./traitreactions";
 import { cratesOn, crateById, hurtCrate, isCrateId } from "./crates";
 import { ENEMY_ABILITIES } from "./enemyabilities";
 import { type Spread, bearing, big, caught, close, blast, blast as hexesWithin, blockerAt, courseShare, covers, directionToward, gap, gapTo, meet, nearOf, reaches, ringToward, elevOf, fetterBars, flies, heldAgainst, inFight, lineFrom, lineThrough, pathIn, traitOf, extraOf, pitAt, roomAt, roomFor, sameHex, sees, seesFor, solid, span, stepCost, strikes, inArmsReach, unitById, wallAt, leapCrosses, zoneReach, type Course, type Reached, type Lean, type Pit, reachedByHand } from "./geometry";
-import { PASSIVE_TUNING } from "../gear";
 import { passiveDef, passiveDefs } from "../classpassives";
 import { ACTION_AP, CHAIN_HOP, CHART, CONSTELLATION, COMMON_ACTIONS, CONDITION_INFO, CORAL_ARMOR, ENEMY_EDGE, FORMS, SHANTY, SUMMON_CALLS, ENEMY_BURST, FLEE_RANGE, JUMP_DOWN, JUMP_UP, blinkRange, jumpRange, smuggledKind, THROWABLES, TORCH_GROUND_ROUNDS, abilityStrikes, enemySave, retortDamage, tacticOf, unitTier, unitStrike, unitStrikes, holdsShip, reactionStrike, throwReach, helpOf, shoveOf, weatherRule, type EnemyStrike, type Tactic } from "./kit";
 import { damageRange, savesAgainst, throwableFor, healRangeFor, tacticFor } from "./abilityscale";
@@ -31,7 +32,7 @@ import { burst, clusterHexes, enterWeather, makeQuake, makeWeather, quakeHexes, 
 import { callKin, summonCall, summonSpots } from "./summon";
 import { endForm, formOf } from "./forms";
 import { layCurse, drown } from "./drowning";
-import { SHANTIES, joinable, shantyOf, songMove, windward } from "./song";
+import { SHANTIES, joinable, shantyOf, songMove } from "./song";
 import { constellationHexes, constellationLinks, courseMarks, litFoes } from "./stars";
 
 /** What a thrown bomb's blast is saved against. */
@@ -85,7 +86,7 @@ const enemyBlowOfOpportunity = (state: Pick<ZoneState, "options" | "units" | "en
 export function strikesAsLeaving(state: ZoneState, foe: Unit, walker: Unit, from: HexPos, next: HexPos): boolean {
   const enc = state.encounter;
   if (!enc || foe.side === walker.side || foe.down || !inFight(state, foe.id) || !inFight(state, walker.id)) return false;
-  if (enc.reacted.includes(foe.id) || turnLost(foe) || has(foe, "prone")) return false;
+  if (enc.reacted.includes(foe.id) || blocked(foe, "reacting")) return false;
   if (foe.side === "enemy" && !enemyBlowOfOpportunity(state, foe)) return false;
   return leavesReach(state, foe, walker, from, next);
 }
@@ -109,8 +110,8 @@ function provoke(ctx: Ctx, unit: Unit, next: HexPos, budget: Budget | null, flus
     if (blow) enemyAct(ctx, foe, blow, unit);
     else {
       const ability = reactionStrike(foe.abilities);
-      // Hooked: a blow of opportunity that lands leaves the one walking away Slowed.
-      if (strike(ctx, foe, ABILITIES[ability], tacticFor(foe, ability), unit) && holds(foe, "hooked") && !unit.down) addCondition(ctx, unit, "slowed", PASSIVE_TUNING.hookedTurns);
+      // What the passives the foe holds do when it lands (PassiveHooks `opportunityLanded`: Hooked leaves the one walking away Slowed).
+      if (strike(ctx, foe, ABILITIES[ability], tacticFor(foe, ability), unit)) for (const { hook } of hooksOf(foe, "opportunityLanded")) hook(ctx, foe, unit);
       // A blow of opportunity is an attack too: a Rally goes into it, and it spends a use of any spur (SPURS).
       removeCondition(foe, "rallied");
       attackMade(ctx, foe);
@@ -388,9 +389,9 @@ export function force(ctx: Ctx, target: Unit, by: string, opts: { pulled?: boole
     },
     end() {
       flush();
-      // Off Balance: whoever is moved by force by one holding it is left Fumbling, once for the whole of it.
+      // What the passives the mover holds do for a move by force (PassiveHooks `forcedMove`: Off Balance leaves them Fumbling), once for the whole of it.
       const mover = unitById(ctx.state, by);
-      if (moved && !target.down && mover && mover.side !== target.side && holds(mover, "off_balance")) addUses(ctx, target, "fumbling", 1, mover);
+      if (moved && !target.down && mover && mover.side !== target.side) for (const { hook } of hooksOf(mover, "forcedMove")) hook(ctx, mover, target);
     },
   };
 }
@@ -434,7 +435,7 @@ function shiftIn(ctx: Ctx, f: Force, dest: HexPos, dc?: number): Shift {
       const boss = target.side === "enemy" && !!ENEMIES[target.kind]?.boss;
       const vs = dc ?? edgeDc(unitById(state, by));
       const lost = turnLost(target);
-      const down = [has(target, "prone") && "Prone", lost && CONDITION_INFO[lost].name].filter((w): w is string => !!w);
+      const down = [...kindsWith("slipsEdge").filter((k) => has(target, k)).map((k) => CONDITION_INFO[k].name), lost && CONDITION_INFO[lost].name].filter((w): w is string => !!w);
       // Through saveRoll, as every save is: a critical failure counts for what whoever shoved it holds (Davy Jones' Due).
       const roll = saveRoll(ctx, target, vs, "Catch the edge", { advantage: boss ? ["Boss"] : [], disadvantage: down, by });
       if (roll.ok) ctx.events.push({ t: "held", id: target.id, at: dest });
@@ -476,6 +477,18 @@ export function shoveDest(from: HexPos, at: HexPos): HexPos {
   const dir = directionToward(from, at);
   return { q: at.q + dir.q, r: at.r + dir.r };
 }
+
+/**
+ * The hex a Shove from `from` sends someone standing at `at` to first: the next hex along the exact straight line from
+ * `from` through `at` (lineThrough, as a push `aimed` goes), not the nearest of the six ways. On one of the six lines
+ * it is the same hex as shoveDest.
+ */
+export function shoveStep(from: HexPos, at: HexPos): HexPos {
+  return lineThrough(at, shoveToward(from, at), 1)[0] ?? shoveDest(from, at);
+}
+
+/** A hex straight on past `at`, as seen from `from`: what a push `aimed` is given to go along the line from `from` through `at`. */
+const shoveToward = (from: HexPos, at: HexPos): HexPos => ({ q: 2 * at.q - from.q, r: 2 * at.r - from.r });
 
 /**
  * Who an area attack of `side`'s hits: whoever of the other side stands on what `on` says, standing, whether they are in
@@ -1629,7 +1642,7 @@ export function retune(ctx: Ctx): void {
   const enc = ctx.state.encounter;
   for (const u of ctx.state.units) {
     if (u.down) continue;
-    if (has(u, "slowed") && windward(ctx.state, u)) removeCondition(u, "slowed");
+    windFrees(ctx.state, u);
     const budget = liveBudget(ctx.state, u);
     if (!budget) continue;
     const owed = songMove(ctx.state, u) - (budget.song ?? 0);
@@ -1695,7 +1708,7 @@ function lungeAt(ctx: Ctx, enemy: Unit, range: number, target: Unit, via?: strin
   // A blink: gone and back beside them, crossing nothing and drawing no blows; only the ground it comes out on counts.
   if (via) {
     blinkTo(ctx, enemy, to, false, via);
-    return !enemy.down && !has(enemy, "prone") && !target.down;
+    return !enemy.down && !blocked(enemy, "acting") && !target.down;
   }
   const from = enemy.pos;
   provoke(ctx, enemy, to, null, () => {});
@@ -1704,7 +1717,7 @@ function lungeAt(ctx: Ctx, enemy: Unit, range: number, target: Unit, via?: strin
   ctx.events.push({ t: "jumped", id: enemy.id, from, to, lunge: target.id });
   tumble(ctx, enemy, from, null, JUMP_DOWN);
   if (!arrive(ctx, enemy, from)) return false;
-  return !enemy.down && !has(enemy, "prone") && !target.down;
+  return !enemy.down && !blocked(enemy, "acting") && !target.down;
 }
 
 /**
@@ -2577,7 +2590,8 @@ export function doCommon(ctx: Ctx, unit: Unit, what: CommonAction, aim: Aim, bud
     giveAway(ctx, unit);
     // A hex, and a hex more for each their gear adds (the "shove" extra). Into a wall, it knocks harder for a hero's
     // Strength, or the stat their Shove goes by (forceDamage).
-    if (roll.ok) knockBack(ctx, unit, target, 1 + extraOf(unit, "shove"), shove.stat);
+    // It goes along the exact line from them through it, not the nearest of the six ways (a ranged Shove from a Gale can be off the six lines).
+    if (roll.ok) knockBack(ctx, unit, target, 1 + extraOf(unit, "shove"), shove.stat, { toward: shoveToward(nearOf(unit, target.pos), target.pos) });
     else ctx.events.push({ t: "miss", actor: unit.id, target: target.id, what: "shove" });
   } else if (what === "jump" && isBlink(ctx.state, unit, aim.at)) {
     // Phase Treads: there at once, crossing nothing, drawing no blow on the way.
