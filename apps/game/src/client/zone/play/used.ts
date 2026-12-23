@@ -30,7 +30,9 @@ export const used = {
     // A wave strikes each one as it reaches them: when it set off is known once the gesture has let it go.
     let rolled: (t: number) => void = () => {};
     const wave = look.kind === "wave" && from ? { from, at: p.at, rolled: new Promise<number>((done) => (rolled = done)) } : undefined;
-    p.use = { id: ev.id, what: ev.what, look, last: from, wave };
+    // Held here for what is shown of it later, by when `p.use` is a later use of the same update.
+    const use: NonNullable<typeof p.use> = { id: ev.id, what: ev.what, look, last: from, wave };
+    p.use = use;
     // What it covers, for the things that come up out of the ground or roll across it.
     const covered = user && ABILITIES[ev.what] ? abilityArea(asState({ ...next, units: draft.units }), user, ev.what, ev.at, ev.target, ev.lean, ev.hexes, ev.leans) : [];
     // An ability with a move of its own (render/moves/<id>.ts) plays that in place of its usual look. Everything it
@@ -62,7 +64,7 @@ export const used = {
           ...(handOver ? { handOver } : {}),
         }),
       );
-      p.use.move = { def: moveDef, run };
+      use.move = { def: moveDef, run };
       p.inMove = true;
     }
     // Whoever stands where it lands has got there before it is shown (see arrive).
@@ -154,7 +156,7 @@ export const used = {
       if (ev.what.startsWith("drink:")) return fxs.motes(point(user.pos, 0.3), "#7dff9a");
       // An ability with a move of its own: the caster's gesture, then the move. The clock waits (landing) for the
       // first target the move strikes; each hit, miss and heal after waits for its own target's strike (see hit).
-      const mv = p.use?.id === ev.id && p.use.what === ev.what ? p.use.move : undefined;
+      const mv = use.move;
       if (mv) {
         const strikes = mv.run.strikes;
         // A blow is swung by hand as usual, and the move plays over it as it lands (see hit): nothing to start here.

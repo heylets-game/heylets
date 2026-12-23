@@ -43,6 +43,8 @@ const LANDS: Record<string, number> = {
 export function standIn(o: { lands: boolean; view?: boolean }) {
   /** The events told to the movers, which is each event as it is shown. */
   const shown: ZoneEvent[] = [];
+  /** The ability moves set going, by who used them and what, in order. */
+  const moves: string[] = [];
   const after = (ms: number, run: () => void) => {
     if (o.lands) setTimeout(run, ms);
   };
@@ -90,15 +92,17 @@ export function standIn(o: { lands: boolean; view?: boolean }) {
 
   const movers = nothing("movers", {
     deliver: (ev: ZoneEvent) => shown.push(ev),
-    prepare: (_def: unknown, input: { targets: { id: string }[]; handOver?: { offer(hide: () => void): void } }) => {
+    prepare: (_def: unknown, input: { id: string; caster: { id: string }; targets: { id: string }[]; handOver?: { offer(hide: () => void): void } }) => {
       const strikes = new Strikes();
       return {
         strikes,
-        start: () =>
+        start: () => {
+          moves.push(`${input.caster.id} ${input.id}`);
           after(300, () => {
             input.handOver?.offer(() => {});
             strikes.strikeAll();
-          }),
+          });
+        },
       };
     },
   });
@@ -147,6 +151,7 @@ export function standIn(o: { lands: boolean; view?: boolean }) {
   return {
     ctx,
     shown,
+    moves,
     picture: () => picture,
     /** Start on an update, as the view does. */
     play(q: Queued) {

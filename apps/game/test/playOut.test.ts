@@ -4,7 +4,7 @@
 
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { shownDiff, shownOf } from "@heylets/world";
-import { band, play, type Seen } from "../../../packages/world/src/test/replay";
+import { band, play, VIEWER, type Seen } from "../../../packages/world/src/test/replay";
 import { fakeClock, oddUpdates, queued, standIn, walkedAhead } from "./playStandIn";
 import type { Queued } from "../src/client/zone/playHelpers";
 
@@ -78,6 +78,16 @@ describe("playing out updates with no screen", { timeout: 60_000 }, () => {
       await playsOut(s, q);
       await nothingLeft(s);
     }
+  });
+
+  it("plays the move of every use in an update, not only the last one's", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const uses = (what: string) => odd.find((q) => q.events[0].t === "used" && q.events[0].what === what)!;
+    const [first, second] = [uses("moonlight"), uses("whirlpool")];
+    const s = standIn({ lands: true });
+    await playsOut(s, { ...first, events: [...first.events, ...second.events] });
+    expect(s.moves).toEqual([`${VIEWER} moonlight`, `${VIEWER} whirlpool`]);
+    await nothingLeft(s);
   });
 
   it("takes up a walk already shown ahead", async () => {

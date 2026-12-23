@@ -352,17 +352,19 @@ export const blows = {
     const { find, name, later, point, whenReached, play, sounds } = p;
     const { spells, logAdd } = p.ctx;
     const { view } = p.beat;
+    // The use it comes of, taken now: by the time it is shown, `p.use` is a later one of the same update.
+    const { use } = p;
     later(() => {
       logAdd({ k: "heal", ...(ev.actor ? { actor: name(ev.actor) } : {}), target: name(ev.target), what: blowName(ev.what.replace(/^(drink|throw):/, "")), amount: ev.amount, ...(ev.dice ? { dice: ev.dice } : {}), ...(ev.regen ? { regen: true as const } : {}) });
       const healed = find(ev.target);
       const heard = () => sounds.heal(blowName(ev.what), view?.whereIs(ev.target));
       // A wave of healing heals each as it reaches them.
       const go = () => {
-        if (healed) spells.current?.motes(point(healed.pos, 0.3), p.use?.look.kind === "bless" || p.use?.look.kind === "way" || p.use?.look.kind === "starfire" || p.use?.look.kind === "splash" ? p.use.look.color : "#7dff9a", !!p.use?.look.notes);
+        if (healed) spells.current?.motes(point(healed.pos, 0.3), use?.look.kind === "bless" || use?.look.kind === "way" || use?.look.kind === "starfire" || use?.look.kind === "splash" ? use.look.color : "#7dff9a", !!use?.look.notes);
         view?.glint(ev.target, "#7dff9a");
         view?.floatOver(ev.target, `+${ev.amount}`, "#7dff9a");
       };
-      const mv = p.use?.move && p.use.id === ev.actor && p.use.what === ev.what ? p.use.move : undefined;
+      const mv = use?.move && use.id === ev.actor && use.what === ev.what ? use.move : undefined;
       if (mv) {
         // Healed as the move reaches them (all together, for an area).
         const release = play.hold();
@@ -374,7 +376,7 @@ export const blows = {
         return;
       }
       heard();
-      if (p.use?.wave && healed) whenReached(p.use.wave, point(healed.pos), go);
+      if (use?.wave && healed) whenReached(use.wave, point(healed.pos), go);
       else go();
     });
   },
