@@ -40,7 +40,7 @@
 // written on the socket itself, which outlives the room's hibernation.
 
 import { DurableObject } from "cloudflare:workers";
-import { renameOldIds, bestiaryMarks, boardingProblem, callVote, castVote, shipById, voteResult, EMOTE_MIN_MS, HARBOR_MAX_SAY, THROWABLE_KINDS, ZONE_CLIENT_ACTIONS, createZone, hiddenEnemies, loadZone, nextTick, stepZone, zoneAwaiting, zoneHero, zoneOptions, zoneUntimed, zoneView, validEmote, type FightRecord, type SeaThingId, type Vote, type ZoneAction, type ZoneEvent, type ZoneState } from "@heylets/world";
+import { renameOldIds, bestiaryMarks, boardingProblem, callVote, castVote, shipById, voteResult, EMOTE_MIN_MS, HARBOR_MAX_SAY, THROWABLE_KINDS, ZONE_CLIENT_ACTIONS, createZone, eventsSent, hiddenEnemies, loadZone, nextTick, stepZone, zoneAwaiting, zoneHero, zoneOptions, zoneUntimed, zoneView, validEmote, type FightRecord, type SeaThingId, type Vote, type ZoneAction, type ZoneEvent, type ZoneState } from "@heylets/world";
 import { consumablesOf, gainConsumables, kitStatements, spendConsumables, type Consumables } from "./consumables";
 import { returnLuck, takeLuck } from "./well";
 import { applyZoneGrant, crewFor, heroInitFor, payGold, raiseIslandTier, refreshHarbor, wearShip, type Env } from "./db";
@@ -698,6 +698,7 @@ export class ZoneRoom extends DurableObject<Env> {
     const online = this.online();
     // Who is out of sight is the same whoever is looking: worked out once for everyone here.
     const hidden = hiddenEnemies(zone);
+    const sent = eventsSent(zone, hidden, events);
     for (const ws of this.ctx.getWebSockets()) {
       const seat = ws.deserializeAttachment() as Attachment;
       const view = zoneView(zone, seat.playerId, hidden, seat.party);
@@ -706,7 +707,7 @@ export class ZoneRoom extends DurableObject<Env> {
       const state = seat.lean && seat.tiles ? { ...view, map: rest } : view;
       try {
         // `acks` tells a client that this room answers numbered actions, so it is safe for it to show them ahead.
-        ws.send(JSON.stringify({ type: "update", state, events, online, acks: true, ...(from?.ws === ws && from.n !== undefined ? { ack: from.n } : {}) }));
+        ws.send(JSON.stringify({ type: "update", state, events: sent, online, acks: true, ...(from?.ws === ws && from.n !== undefined ? { ack: from.n } : {}) }));
         if (seat.lean && !seat.tiles) ws.serializeAttachment({ ...seat, tiles: true } satisfies Attachment);
       } catch {
         // Socket is closing; webSocketClose will follow.
