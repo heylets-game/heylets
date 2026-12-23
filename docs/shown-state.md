@@ -100,7 +100,28 @@ Owns `apps/game/src/client/**` and `apps/game/test/**`.
 7. `changed` has a `dwell` of 0 and names nobody in `involved`. HP that a `changed` gives back after `fight_end` shows as the bar
    filling: no number over the head.
 
-## Not in this work
+## The second round
 
-Moving the loose timers onto the main clock, and playing every ability as hit, miss, save and crit to find those that
-show nothing, come after. So do the feedback list's other fixes.
+Starts once both branches above are merged: it is the same files. In this order, each a branch that can ship by itself.
+
+1. **`playOut` in pieces.** One function of 1,700 lines, with a branch for each event and some 30 variables they share, that no test
+   can run. Each event gets a handler in a table keyed by its type (`zone/play/<area>.ts`: walking, blows, ground, turns, loot),
+   given one `Playing` object (the clock, the picture, the renderer, the log). The table is typed so that a new event without a
+   handler does not compile. The renderer and the effects are reached through a small interface a test can stand in for, so a
+   test plays a whole fight with no screen and asks: is everything shown once, in order, and does the clock never hang?
+   Nothing should look different after this.
+2. **The scene as a pure function.** What `ZoneView.tsx` builds for the renderer becomes `sceneOf(shown, ...)` in a file of its own
+   that is never handed the server's state, so drawing from the truth by mistake is no longer possible. Tested. An enemy's shield
+   goes to its bar here (it is left out today).
+3. **One clock.** The 20 or so loose `setTimeout`s in the playback go on the main clock: they neither speed up when updates are waiting,
+   nor wait when it is held, nor all stop with it. Then `dwell`, the table of guessed waits: where an animation can say when it
+   landed and when it is over, that is waited for, and the guess stays only as the pause for reading.
+4. **One kind of move.** There are three ways to draw an ability: a hero's `MoveDef` (`render/moves/`, a file each), an enemy's `SignatureMove`
+   (`render/signatureMoves.ts`, 5,900 lines), and the older `FxKind` looks, drawn in the middle of the playback. Each says when it
+   lands in its own way, so each timing bug has to be fixed three times. All become a `MoveDef`: first an adapter, so the
+   playback has one path; then the enemies' moves into files of their own, a family at a time; then the older looks. How a move looks does not change.
+5. **Every ability played, in a test**: each hero's and enemy's, as hit, miss, save and crit, through the stand-in renderer. One that
+   shows nothing, never lands or is told before it lands fails. Focus Light's miss is expected to turn up here.
+
+Left alone: `WorldRenderer.ts` (7,500 lines) wants splitting too, but that would not fix any of these bugs, and the feedback list's other
+fixes are easier to make on top of this than under it.
