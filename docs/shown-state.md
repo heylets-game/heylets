@@ -122,6 +122,18 @@ Starts once both branches above are merged: it is the same files. In this order,
    playback has one path; then the enemies' moves into files of their own, a family at a time; then the older looks. How a move looks does not change.
 5. **Every ability played, in a test**: each hero's and enemy's, as hit, miss, save and crit, through the stand-in renderer. One that
    shows nothing, never lands or is told before it lands fails. Focus Light's miss is expected to turn up here.
+6. **`WorldRenderer.ts` in parts.** One class of some 6,400 lines and 230 fields, used by 88 files (the Harbor, the hut, the pub and the minigames as well
+   as fights), with a frame loop of hundreds of lines. It becomes a thin `WorldRenderer` that keeps its public methods, so no user changes, over parts that each own
+   their fields and have their own `setState`, `step(dt)` and `dispose`. One part a commit, moved and not rewritten, in this order:
+   - **figures' motion** (`render/world/motion.ts`: walk, leap, dash, knock, fling, sink, blink, fall, `whenThere`). **Done early, before step 3**:
+     when a figure has arrived or landed is what the one clock waits on, and a shoved hero hauled back up a ledge is in here.
+   - **blows** (`blows.ts`: attack, cast, burst, lunge, pounce, recoil, arrows). Before step 4, which plugs into it.
+   - **words and plates** (bubbles, floats, pickups, HP plates and their layout).
+   - **ground and buildings** (terrain, walls, panes, props, places on the map).
+   - **camera and pointer** (pan, turn, pinch, follow, shots, picking, hover).
+   - **water and boats** (sea state, wakes, rowing), and **placing furniture** (the ghost and its aim).
 
-Left alone: `WorldRenderer.ts` (7,500 lines) wants splitting too, but that would not fix any of these bugs, and the feedback list's other
-fixes are easier to make on top of this than under it.
+   Nothing should look or feel different. After each part: a fight, the Harbor, the hut, the pub, a minigame and a voyage in the browser, and leaving and
+   coming back to a map several times, since a part whose `dispose` misses something leaks.
+
+So the whole order is: 1, 2, motion, 3, blows, 4, 5, then the rest of 6. The feedback list's other fixes are easier to make on top of this than under it.
