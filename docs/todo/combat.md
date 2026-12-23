@@ -24,3 +24,4 @@ See [TODO.md](../../TODO.md) for how these lists are kept.
 - The combat sandbox skips the walks an enemy is made to take (Lured by Siren's Call, Restless): its turn waits on the dev and never reaches ai.ts TURN_STEPS. Run the `always` steps as a sandbox enemy's turn begins.
 - Let render/conditions/water_elemental.ts use `LookCtx.shield()` and `camera()` if it needs them; it was being edited for anchors when the hooks were added.
 - The dev toolbox's Animations tab plays only the move, so a move that waits on a fight event (`ctx.onEvent`: Destiny claimed, Revitalizing Shanty's regeneration and joiners, Tomfoolery's laughers, Motes of Light's flying mote) shows nothing for it there (Tomfoolery shows a stand-in). Let the toolbox fake the follow-on events.
+- The dev toolbox's "clear surfaces" drops everything there is to loot with no event of it (`zone.ts` dev), so the shown state (docs/shown-state.md) keeps the bodies till the update ends, and a dev build warns.

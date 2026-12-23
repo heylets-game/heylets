@@ -28,3 +28,4 @@ See [TODO.md](../../TODO.md) for how these lists are kept.
   chance as iron; precious metal 0.8 of it) and from flotsam crates. The rates are a first pass, untried in play. The
   crates broken in a fight (`CRATE_PAY.finds` in `zone/crates.ts`) do not give them yet.
 - The smithy's prices and crafting odds (`SMITHY_TUNING` in `smithy.ts`) are first-pass numbers, untried in play.
+- `zone/looting.test.ts` "a chest is opened from beside it once its guards are down" fails on its potion count (`held.use.healing` is undefined, not 1), since the progression branch's "fewer healing potions" or before.

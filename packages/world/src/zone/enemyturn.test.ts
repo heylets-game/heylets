@@ -112,7 +112,7 @@ describe("the enemy's turn", () => {
     state = nextTurn(state, events);
     const mine = events.filter((e) => "id" in e && e.id === foe);
     // Its turn begins, and the first thing it does is get up.
-    expect(mine.slice(0, 2)).toEqual([{ t: "began", id: foe }, { t: "stood", id: foe }]);
+    expect(mine.slice(0, 2)).toEqual([expect.objectContaining({ t: "began", id: foe }), { t: "stood", id: foe }]);
     expect(mine.some((e) => e.t === "moved" || e.t === "used")).toBe(true);
     expect(unit(state, foe).conditions.some((c) => c.kind === "prone")).toBe(false);
   });

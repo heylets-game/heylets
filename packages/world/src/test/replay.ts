@@ -3,7 +3,7 @@
 // docs/shown-state.md. Here for any test that wants whole fights, or every ability used, to work with.
 
 import { type HexPos } from "@heylets/core";
-import { at, flatBoard, standEnemy, standHero } from "./zoneBoard";
+import { at, flatBoard, inAFight, standEnemy, standHero } from "./zoneBoard";
 import { ABILITIES, ENEMIES, HERO_CLASSES, WEAPONS } from "../content";
 import { poolFor } from "../classabilities";
 import { checkAbility } from "../zone/aim";
@@ -19,7 +19,19 @@ export const VIEWER = "ann";
 
 /** As a client has it: what the server sends, gone over the wire. */
 const sent = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
-const viewOf = (state: ZoneState): ZoneView => sent(zoneView(state, VIEWER, hiddenEnemies(state)));
+// (The tiles are no part of the picture, and most of a state's weight: left where they are. A state is one step's
+// after and the next one's before, so each is made once.)
+const views = new WeakMap<ZoneState, { view: ZoneView; hidden: string[] }>();
+function viewOf(state: ZoneState): { view: ZoneView; hidden: string[] } {
+  let made = views.get(state);
+  if (!made) {
+    const hidden = hiddenEnemies(state);
+    const view = zoneView(state, VIEWER, hidden);
+    made = { view: sent({ ...view, map: { ...view.map, tiles: [] } }), hidden };
+    views.set(state, made);
+  }
+  return made;
+}
 
 /** A step as the screen is given it: the views before and after, and the events between them. */
 export interface Seen {
@@ -48,10 +60,10 @@ export const EXEMPT: { why: string; covers: (line: string, step: Seen) => boolea
 
 /** The picture of `before` moved on by each event, as it differs from that of `after`. */
 export function replayDiff(step: Seen): string[] {
-  const was = viewOf(step.before);
-  const then = viewOf(step.after);
+  const was = viewOf(step.before).view;
+  const { view: then, hidden } = viewOf(step.after);
   const shown = structuredClone(shownOf(was));
-  for (const ev of sent(eventsSent(step.after, hiddenEnemies(step.after), step.events))) applyEvent(shown, ev, then);
+  for (const ev of sent(eventsSent(step.after, hidden, step.events))) applyEvent(shown, ev, then);
   return shownDiff(shown, shownOf(then)).filter((line) => !EXEMPT.some((e) => e.covers(line, step)));
 }
 
@@ -69,6 +81,8 @@ export class Run {
 
   /** Do it, if it can be done, and replay it. */
   do(action: ZoneAction): boolean {
+    // (A test may have set something on the state by hand since it was last looked at.)
+    views.delete(this.state);
     const result = stepZone(this.state, action);
     if (!result.ok) return false;
     const step: Seen = { before: this.state, after: result.state, events: result.events };
@@ -191,4 +205,102 @@ export function takeTurn(run: Run, order: number): void {
     if (run.turn()?.id === unit.id) for (const ability of list) if (useOn(run, ability)) break;
   }
   if (run.turn()?.id === unit.id) run.endTurn();
+}
+
+// ---------- whole fights ----------
+// Each takes `onStep`, for a test that wants more of every step than the replay of it.
+
+export type OnStep = (step: Seen) => void;
+
+export const startFight = (run: Run): boolean => run.do({ type: "dev", by: VIEWER, dev: { op: "start_fight" } });
+
+/** A party of a class and two others against a band, on the board with everything on it, the fight begun. */
+export function band(classId: string, kinds: string[], seed: number, o: { heroHp?: number; foeHp?: number; dark?: boolean; level?: number; onStep?: OnStep } = {}): Run {
+  const state = ground(seed);
+  sturdy(hero(state, VIEWER, classId, at(4, 6), classAbilities(classId), o.level), o.heroHp ?? 200);
+  sturdy(hero(state, "bob", "paladin", at(4, 5), classAbilities("paladin"), o.level), o.heroHp ?? 200);
+  sturdy(hero(state, "cat", "druid", at(3, 7), classAbilities("druid"), o.level), o.heroHp ?? 200);
+  kinds.forEach((kind, i) => foe(state, kind, at(8 + (i % 2), 4 + i), "g1", { hp: o.foeHp ?? 150, maxHp: o.foeHp ?? 150 }));
+  if (o.dark) state.scene = { site: "cave", backdrop: "void" };
+  const run = new Run(state, `${classId} vs ${kinds.join(",")} (seed ${seed})`, o.onStep);
+  startFight(run);
+  return run;
+}
+
+export function play(run: Run, turns: number): void {
+  for (let t = 0; t < turns && run.state.encounter; t++) takeTurn(run, t);
+}
+
+/** Each hero ability in a fight of its own, used as often as it will go over a few rounds. `used`: those that went at all. */
+export function everyHeroAbility(onStep?: OnStep): { runs: Run[]; used: Set<string> } {
+  const used = new Set<string>();
+  const runs: Run[] = [];
+  for (const classId of CLASSES) {
+    for (const ability of classAbilities(classId)) {
+      if (used.has(ability)) continue;
+      const state = ground(7);
+      sturdy(hero(state, VIEWER, classId, at(5, 6), [ability]));
+      sturdy(hero(state, "bob", "paladin", at(5, 5), ["bash"])).hp = 100;
+      sturdy(hero(state, "cat", "mage", at(4, 7), ["shock"])).hp = 100;
+      foe(state, "brute", at(6, 6), "g1", { hp: 400, maxHp: 400 });
+      foe(state, "bandit", at(7, 5), "g1", { hp: 400, maxHp: 400 });
+      foe(state, "wolf", at(6, 7), "g1", { hp: 400, maxHp: 400 });
+      const run = new Run(state, `${classId} ${ability}`, onStep);
+      startFight(run);
+      // Something on them to be cleansed, counted down and ticked.
+      inAFight(run.state, "bob");
+      run.unit("bob")!.conditions.push({ kind: "poisoned", rounds: 3 }, { kind: "slowed", rounds: 2 });
+      // And an enemy lit, for what puts the light out.
+      run.state.units.find((u) => u.side === "enemy")!.conditions.push({ kind: "guiding_light", rounds: 6 });
+      for (let round = 0; round < 5 && run.state.encounter; round++) {
+        run.until(VIEWER);
+        if (useOn(run, ability)) used.add(ability);
+        run.endTurn();
+      }
+      runs.push(run);
+    }
+  }
+  return { runs, used };
+}
+
+/** Each kind of enemy, two of them, taking its own turns against a party that mostly stands and takes it. */
+export function everyEnemy(onStep?: OnStep): Run[] {
+  return ENEMY_KINDS.map((kind, i) => {
+    const run = band(CLASSES[i % CLASSES.length], [kind, kind], i + 1, { heroHp: 400, foeHp: 200, onStep });
+    for (let t = 0; t < 7 && run.state.encounter; t++) {
+      if (t % 3 === 2) takeTurn(run, t);
+      else if (!run.endTurn()) run.do({ type: "timeout" });
+    }
+    return run;
+  });
+}
+
+/** Each enemy ability struck with by hand (the combat sandbox), and a few turns after it. `struck`: those that went. */
+export function everyStrike(onStep?: OnStep): { runs: Run[]; struck: Set<string> } {
+  const struck = new Set<string>();
+  const runs = STRIKES.map((ability, i) => {
+    const kind = ENEMY_KINDS.find((k) => ENEMIES[k].abilities.includes(ability)) ?? "brute";
+    const state = ground(i + 1);
+    state.aiOff = true;
+    sturdy(hero(state, VIEWER, "paladin", at(5, 6), ["bash"]));
+    sturdy(hero(state, "bob", "rogue", at(4, 6), ["stab"]));
+    sturdy(hero(state, "cat", "sage", at(5, 5), ["starbeam"]));
+    const enemy = foe(state, kind, at(7, 6), "g1", { hp: 500, maxHp: 500, abilities: [ability] });
+    const run = new Run(state, `${kind} ${ability}`, onStep);
+    startFight(run);
+    run.do({ type: "dev", by: VIEWER, dev: { op: "sandbox", on: true } });
+    for (let n = 0; n < 3; n++) {
+      const me = run.unit(enemy.id);
+      if (!me || me.down) break;
+      const targets = [VIEWER, "bob", "cat", enemy.id];
+      const hexes = [at(5, 6), at(6, 6), at(4, 5), at(8, 7)];
+      const done = [...targets.map((target) => ({ target })), ...hexes.map((h) => ({ at: h })), {}].some((aim) =>
+        run.do({ type: "dev", by: VIEWER, dev: { op: "strike", unit: enemy.id, ability, anywhere: true, ...aim } }),
+      );
+      if (done) struck.add(ability);
+      for (let t = 0; t < 4; t++) run.do({ type: "dev", by: VIEWER, dev: { op: "next_turn" } });
+    }
+    return run;
+  });
+  return { runs, struck };
 }

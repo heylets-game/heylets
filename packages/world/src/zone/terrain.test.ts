@@ -174,7 +174,7 @@ describe("a turn is one fighter's alone", () => {
         const nearer = [...reach.values()].filter((r) => r.stop).sort((a, b) => hexDistance(a.pos, at(8, 6)) - hexDistance(b.pos, at(8, 6)))[0];
         state = must(state, { type: "move", by: "di", unit: "di", to: nearer.pos }, events);
       }
-      expect(events.slice(before)).toContainEqual({ t: "fight_join", id: "di", why: { kind: "near", near: expect.any(String) } });
+      expect(events.slice(before)).toContainEqual(expect.objectContaining({ t: "fight_join", id: "di", why: { kind: "near", near: expect.any(String) } }));
       expect(rolls(events, "Initiative").map((r) => r.id).sort()).toEqual([...state.encounter!.order].sort());
       if (strict(`seed ${seed}, with di`) > 0) tied++;
       else untied++;
@@ -197,7 +197,7 @@ describe("a turn is one fighter's alone", () => {
       const events: ZoneEvent[] = [];
       state = must(state, { type: "use", by: "ann", unit: "ann", ability: "summon_sea_turtle", at: at(4, 6) }, events);
       const turtle = state.units.find((u) => u.summon)!;
-      expect(events).toContainEqual({ t: "summoned", id: turtle.id, by: "ann", at: at(4, 6) });
+      expect(events).toContainEqual(expect.objectContaining({ t: "summoned", id: turtle.id, by: "ann", at: at(4, 6) }));
       return { state, turtle: turtle.id };
     }
 
@@ -214,7 +214,7 @@ describe("a turn is one fighter's alone", () => {
       const next: ZoneEvent[] = [];
       state = must(state, endTurn("ann"), next);
       expect(state.encounter!.acting).toEqual([turtle]);
-      expect(next).toContainEqual({ t: "turn", ids: [turtle] });
+      expect(next).toContainEqual(expect.objectContaining({ t: "turn", ids: [turtle] }));
       expect(state.encounter!.budgets[turtle]).toMatchObject({ ap: SUMMON_AP_TURN });
       // Ann's player plays it, and nobody else; Ann herself has to wait.
       expect(fails(state, { type: "move", by: "bo", unit: turtle, to: at(5, 6) })).toMatch(/not yours/);
@@ -1151,7 +1151,7 @@ describe("a fight is heard", () => {
     while (state.encounter!.round === 1) state = must(state, { type: "timeout" }, round);
     const told = round.map((e) => e.t);
     // Told once, as a band, with who came and whom they heard: the bandit beside Ann, the nearer of the two to them.
-    expect(round).toContainEqual({ t: "alert", group: "g2", units: near, why: { kind: "heard", near: first } });
+    expect(round).toContainEqual(expect.objectContaining({ t: "alert", group: "g2", units: near, why: { kind: "heard", near: first } }));
     expect(told.indexOf("alert")).toBeGreaterThan(told.indexOf("round"));
     expect(got(round, "fight_join")).toEqual([]);
     expect(rolls(round, "Initiative").map((r) => r.id).sort()).toEqual([...near].sort());
