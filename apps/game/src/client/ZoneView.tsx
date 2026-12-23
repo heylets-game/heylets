@@ -29,7 +29,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { createPortal } from "react-dom";
 import { holdTap } from "./holdTap";
 import { hexDistance, posKey, type HexPos } from "@heylets/core";
-import { ABILITIES, COMMON_ACTIONS, CONDITION_INFO, conditionText, CRATE_HP, ENEMIES, enemyTraits, stationsOn, mastSteps, boardingHexes, ENEMY_ABILITIES, effectOf, SUMMON_CALLS, summonSpots, weatherRule, clusterHexes, retortDamage, unitTier, modsOf, strikeAim, unitStrike, FLEE_RANGE, FREE_WALK, pathIn, HARBOR_CAVE, HARBOR_SHIP, siteInside, zoneCleared, SURFACE_INFO, groundBonusText, WEATHER_INFO, THROWABLES, itemsHeld, abilityArea, damageRoll, healShown, abilityBreakdown, summonBreakdown, extraSources, joinable, chartOf, courseFor, courseMarks, CHART, checkAbility, goldPrice, FIGHTS_ONLY, onlyInFights, checkCommon, checkThrow, commonCost, commonCostFor, isBlink, AP_MAX, AP_TURN, SUMMON_AP_TURN, ITEM_AP, moveLeft, crateBlow, crateHp, defenceOf, shieldOf, formOf, rangeText, previewAttack, WEAK_SHARE, sameHex, lineThrough, HEX_DIRS, tacticFor, tacticOf, tileAt, FORCE_DC, BELL_AP, covers, nearOf, span, big, unopened, unlooted, lootIn, lootGroup, sharedLoot, checkLoot, shoveStep, heldAgainst, edgeDc, strikes, pitAt, propOf, unitsAt, SPOILS_ID, type LootSpot, zoneBlast, zoneReach, watchedHexes, shownOf, type Shown, type CommonAction, type Roll, type Throwable, type Budget, type Unit, type ZoneEvent, type ShantyKind, type ZoneState, type ZoneView as ZoneViewState, type Lean, carriesLantern, FIELD_KINDS, GUARDED_CUT_PCT } from "@heylets/world";
+import { ABILITIES, COMMON_ACTIONS, CONDITION_INFO, conditionText, CRATE_HP, ENEMIES, enemyTraits, stationsOn, mastSteps, boardingHexes, ENEMY_ABILITIES, effectOf, SUMMON_CALLS, summonSpots, weatherRule, clusterHexes, retortDamage, unitTier, modsOf, strikeAim, unitStrike, FLEE_RANGE, FREE_WALK, pathIn, HARBOR_CAVE, HARBOR_SHIP, siteInside, zoneCleared, SURFACE_INFO, groundBonusText, WEATHER_INFO, THROWABLES, itemsHeld, abilityArea, damageRoll, healShown, abilityBreakdown, summonBreakdown, extraSources, joinable, courseFor, courseMarks, CHART, checkAbility, goldPrice, FIGHTS_ONLY, onlyInFights, checkCommon, checkThrow, commonCost, commonCostFor, isBlink, AP_MAX, AP_TURN, SUMMON_AP_TURN, ITEM_AP, moveLeft, crateBlow, crateHp, defenceOf, shieldOf, rangeText, previewAttack, WEAK_SHARE, sameHex, lineThrough, HEX_DIRS, tacticFor, tacticOf, tileAt, FORCE_DC, BELL_AP, covers, nearOf, span, big, unopened, unlooted, lootIn, lootGroup, sharedLoot, checkLoot, shoveStep, heldAgainst, edgeDc, strikes, pitAt, propOf, unitsAt, SPOILS_ID, type LootSpot, zoneBlast, zoneReach, watchedHexes, shownOf, type Shown, type CommonAction, type Roll, type Throwable, type Budget, type Unit, type ZoneEvent, type ShantyKind, type ZoneState, type ZoneView as ZoneViewState, type Lean, FIELD_KINDS, GUARDED_CUT_PCT } from "@heylets/world";
 import "./zone/zone.css";
 import "./zone/fight.css";
 import { api, type Me } from "./api";
@@ -49,7 +49,7 @@ import { TacticsLayer, type Overlay } from "./render/TacticsLayer";
 import { useVoyage, type VoyageHooks } from "./zone/Voyage";
 import { spriteDataUrl } from "./render/sprites";
 import { cameraStill } from "./render/cameraFollow";
-import { WorldRenderer, hexToWorld, tileTop, type RenderState } from "./render/WorldRenderer";
+import { WorldRenderer, hexToWorld, tileTop } from "./render/WorldRenderer";
 import { HudBar, type HudSlot } from "./ui/Hud";
 import { PixelIcon } from "./PixelIcon";
 import { PHONE_QUERY, useMedia } from "./useMedia";
@@ -78,8 +78,9 @@ import { CombatLog, RollToast, type LogEntry } from "./zone/CombatLog";
 import { TimedTurnBar, type SongCall } from "./zone/TurnBar";
 import { TurnBanner, type TurnBannerShow } from "./zone/TurnBanner";
 import { InitiativeStrip } from "./zone/InitiativeStrip";
-import { ABOARD_BODY, ABOARD_RAIL, BACKLOG_MAX, HOLD_REACHED, TORCH_IN_HAND, paceBehind, type Queued } from "./zone/playHelpers";
+import { ABOARD_BODY, ABOARD_RAIL, BACKLOG_MAX, HOLD_REACHED, paceBehind, type Queued } from "./zone/playHelpers";
 import { playOut, type PlayCtx } from "./zone/playOut";
+import { sceneOf } from "./zone/scene";
 import { aimHintFor, aimOverlays, aimedArc, laidAim, makeAimer, moveTipFor, reachLabel, cooldownText, shoveOutcome, type Pick } from "./zone/aiming";
 import { asState, badgesOf, condLabel, countOf, ownHero, shownConditions, turnsOf } from "./zone/viewShared";
 import { LootPanel } from "./zone/LootPanel";
@@ -734,41 +735,12 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   useEffect(() => {
     const view = renderer.current;
     if (!view || !state || !shown) return;
-    const inFight = (id: string) => !!shownFight?.order.includes(id);
-    const turn = (id: string) => !!shownFight && shownFight.acting.includes(id) && !shownFight.done.includes(id);
-    const scene: RenderState = {
-      code: `zone:${code}`,
-      ...(state.options.biome === "caves" ? { kind: "caverns" as const } : {}),
-      you: act?.id ?? state.you,
-      // Chests and crates as the picture has them: thrown open, or knocked about and broken, as each is shown.
-      // The spoils of a place cleared stand as an open hoard where they were heaped.
-      map: { ...state.map, pois: [...shown.pois, ...shown.loot.filter((s) => s.kind === "spoils").map((s) => ({ id: s.id, kind: "cache" as const, pos: s.pos, hidden: false, cleared: true, usedBy: [], enemies: [], loot: "hoard" as const }))] },
-      // What lies round the land: the sea, or a void it floats over.
-      backdrop: (state.scene?.backdrop as BackdropKind | undefined) ?? "sea",
-      // A lit torch is held in the off hand, where a shield would be.
-      // One in a form (Water Elemental Form) is drawn as the form, and what is left of its HP shows as a shield.
-      // (It has no outfit then: the figure builder dresses anyone who has one as a person, never as a creature.)
-      heroes: shown.units.filter((u) => u.side === "hero").map((u) => ({ id: u.id, classId: formOf(u)?.kind ?? u.kind, pos: u.pos, name: u.name, outfit: formOf(u) ? undefined : u.torch ? { ...u.outfit, off_hand: TORCH_IN_HAND } : u.outfit, torch: !!u.torch || u.conditions.some((c) => c.kind === "beacon") || carriesLantern(u), effects: badgesOf(u), level: u.level, hp: u.hp, maxHp: u.maxHp, shield: shieldOf(u) + (formOf(u)?.amount ?? 0), down: u.down, ...(u.summon ? { fleeting: true } : {}), prone: u.conditions.some((c) => c.kind === "prone"), unseen: u.conditions.some((c) => c.kind === "unseen"), active: turn(u.id) })),
-      // What the dark hides is not drawn: out of a fight the server does not even send it.
-      // The fallen lie where they fell, to be searched (the picture's own, while it still has them, are drawn over these).
-      // One lost to a pit is not drawn at all.
-      units: [
-        ...shown.loot.filter((s) => s.kind === "body" && s.unit && !shown.units.some((u) => u.id === s.id)).map((s) => ({ id: s.id, kind: s.unit!, pos: s.pos, name: s.name, down: true })),
-        ...shown.units.filter((u) => u.side === "enemy" && !u.lost && !shown.dark.includes(u.id)).map((u) => ({ id: u.id, kind: u.kind, pos: u.pos, name: u.name, hp: inFight(u.id) || u.hp < u.maxHp ? u.hp / u.maxHp : undefined, down: u.down, prone: u.conditions.some((c) => c.kind === "prone"), active: u.id === spot, hostile: inFight(u.id), effects: badgesOf(u) })),
-      ],
-      // Lit tiles are a turn's movement; walking freely, nothing is lit.
-      freeRoam: !fighting || !shownFighting,
-      // At sea: the open sea round her, and the camera starting as low as it goes, looking out over her deck.
-      ...(state.options.voyage ? { openSea: true, lowView: true } : {}),
-      // Underground, light comes only from torches (held, or lying where they were thrown) and fire.
-      lights: state.options.biome === "caves" ? Object.keys(shown.lights).map((k) => { const [q, r] = k.split(",").map(Number); return { q, r }; }) : undefined,
-      reach,
-    };
-    view.setState(scene);
-    layer.current?.setMap(state.map);
-    layer.current?.setSurfaces(shown.surfaces);
-    layer.current?.setWeather(shown.weather);
-    layer.current?.setCharts(shown.units.flatMap((u) => { const mark = u.down ? undefined : chartOf(u); return mark ? [mark] : []; }));
+    const scene = sceneOf(shown, { code, map: state.map, options: state.options, backdrop: state.scene?.backdrop as BackdropKind | undefined, you: act?.id ?? state.you, fighting, reach, spot });
+    view.setState(scene.world);
+    layer.current?.setMap(scene.world.map);
+    layer.current?.setSurfaces(scene.surfaces);
+    layer.current?.setWeather(scene.weather);
+    layer.current?.setCharts(scene.charts);
   }, [state, shown, reach, act?.id, fighting, shownFighting, code, spot]);
   // The combat view (render/cutaway.ts): the renderer is told whether your hero is in a fight, once that is known.
   // It turns the view on and off round the fight, and has the button and the key (V) for switching it by hand.
