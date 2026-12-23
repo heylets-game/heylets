@@ -94,4 +94,4 @@ In this order, each a branch that can ship by itself.
    Nothing should look or feel different. After each part: a fight, the Harbor, the hut, the pub, a minigame and a voyage in the browser, and leaving and
    coming back to a map several times, since a part whose `dispose` misses something leaks.
 
-So the whole order is: 1, 2, motion, 3, blows, 4, 5, then the rest of 6. The feedback list's other fixes are easier to make on top of this than under it.
+So the whole order is: 1, 2 and motion side by side (each has a file of its own: `playOut.tsx`, `ZoneView.tsx`, `WorldRenderer.ts`), 3, blows, 4, 5, then the rest of 6. The feedback list's other fixes are easier to make on top of this than under it.
