@@ -769,7 +769,7 @@ describe("fleeing", () => {
     // Within 2 of the wolf: back in, and stopped there.
     const events: ZoneEvent[] = [];
     state = must(state, { type: "move", by: "ann", unit: "ann", to: at(8, 6) }, events);
-    expect(events).toContainEqual({ t: "fight_join", id: "ann", why: { kind: "near", near: wolf } });
+    expect(events).toContainEqual({ t: "fight_join", id: "ann", why: { kind: "near", near: wolf }, seats: expect.any(Object) });
     expect(hexDistance(unit(state, "ann").pos, unit(state, wolf).pos)).toBe(FLEE_RANGE);
     expect(state.encounter!.order).toContain("ann");
     expect(state.encounter!.fled).toEqual([]);
@@ -782,7 +782,7 @@ describe("fleeing", () => {
     state.units.find((u) => u.id === wolf)!.pos = at(5, 6);
     const events: ZoneEvent[] = [];
     state = must(state, { type: "time", now: 1 }, events);
-    expect(events).toContainEqual({ t: "fight_join", id: "ann", why: { kind: "near", near: wolf } });
+    expect(events).toContainEqual({ t: "fight_join", id: "ann", why: { kind: "near", near: wolf }, seats: expect.any(Object) });
     expect(state.encounter!.order).toContain("ann");
   });
 
@@ -811,7 +811,7 @@ describe("fleeing", () => {
     const shot: ZoneEvent[] = [];
     far = must(far, { type: "use", by: "cy", unit: "cy", ability: "bow_shot", target: foe.id }, shot);
     expect(far.encounter!.order).toContain("cy");
-    expect(shot).toContainEqual({ t: "fight_join", id: "cy", why: { kind: "acted", on: foe.id } });
+    expect(shot).toContainEqual({ t: "fight_join", id: "cy", why: { kind: "acted", on: foe.id }, seats: expect.any(Object) });
   });
 
   /**
@@ -961,7 +961,7 @@ describe("fleeing", () => {
     expect(unit(state, "s1").away).toBeUndefined();
     expect([unit(state, "bo").pos, unit(state, "s1").pos]).toEqual([at(3, 8), at(2, 9)]);
     expect(state.parked).toBeUndefined();
-    expect(back).toContainEqual({ t: "fight_join", id: "bo", why: { kind: "near", near: expect.any(String) } });
+    expect(back).toContainEqual({ t: "fight_join", id: "bo", why: { kind: "near", near: expect.any(String) }, seats: expect.any(Object) });
     expect(state.encounter!.order).toContain("s1");
   });
 
