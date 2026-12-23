@@ -40,69 +40,27 @@ And one new event in `ZoneEvent`:
 It is written by a helper that wraps the code making the change, `quietly(ctx, () => { ... })`: it compares what is drawn
 before and after, and pushes one `changed` with the difference, or nothing where there is none. `units` carries only the
 fields of a unit that are drawn (`pos`, `hp`, `maxHp`, `down`, `lost`, `torch`, `conditions`), never its `sheet`, `items`
-or `cooldowns`, and never loot. A field that has gone away is sent as null, since JSON drops `undefined`; `applyEvent`
+or `cooldowns`, and never loot. (`hpDrained` goes with them: max HP is
+worked out from it.) A unit that is off the map altogether is `{ pos: null }`. A field that has gone away is sent as null, since JSON drops `undefined`; `applyEvent`
 deletes it.
 
-## Work: the rules (branch `shown-rules`)
+Events that bring someone into a fight (`alert`, `fight_start`, `fight_join`, `summoned`) carry its order as `seats`, and `began` and
+`turn` their `turnNo`. The rules are a table keyed by the event's type, so a new event does not compile until it has its line there.
 
-Owns `packages/world/**`, and in `apps/game/src/server/zone-room.ts` only the line in `broadcast` that sends `events`.
+A move that leads into what it leaves on the ground (a wall, a siren, a mine) has `handsOver`, and gives way with `ctx.handOver(hide)`: the
+`weather` event waits for it, and its figure goes in the frame the lasting thing is drawn (`client/render/fx/handOver.ts`).
 
-1. `applyEvent`, first as a straight port of what `playOut.tsx` does to its `draft` today (find each `draft.`,
-   `u.pos =`, `u.hp =`, `conditions`, `lost`, `down`, `box`, `chest`, `bell`). **Commit this as soon as it typechecks,
-   with the subject `Shown state: every event the picture knew has its rule`**: the other branch waits for it.
-2. The events the picture ignored: `weather` (made: copied from `then.weather` where kind, maker and hexes match, or
-   built from the event if it is gone by then; `kind: null`: taken off those hexes), `light`, `lit`, `torch_out`,
-   `took_torch`, `torch_stowed`, `alert` (the group is alerted), `roused`, `fight_start`, `fight_join`, `round`, `began`,
-   `turn`, `fled`, `fight_end` (the encounter goes), `skip`, `opened`, `foraged`, `door`, `bell`. `surface` takes the real
-   surface from `then` where that is of the same kind. Where an event says too little (`fight_start` has no order), add
-   an optional field to the event; do not guess.
-3. `changed` and `quietly`, around everything that changes what is drawn and tells nobody: in `zone.ts` `settle()` the
-   heroes healed, `leaveFight`, the enemies and heroes put back; `countDown` and the surfaces', weather's and torches'
-   counting down; conditions taken off with no event; walls of the fight cleared. Place the event where a player should
-   see it: the healing and the walk home come **after** `fight_end`. Look for more with the test, not by reading alone.
-4. `eventsSent`, used in `broadcast`, with a test that a hidden unit's id is in no `changed`.
-5. `shownDiff` and `zone/shown.test.ts`: whole fights with fixed seeds, several classes against several bands, won,
-   lost and fled, each step replayed (`applyEvent` for every event over a clone of `shownOf` the view before) and
-   compared with `shownOf` the view after. Use `zoneView` as the server does. Also every hero ability and every enemy
-   ability once or more. What cannot agree (a unit coming into or out of sight) goes in one list, `EXEMPT`, each with
-   its reason. A mismatch is a bug to fix in the rules or the reducer, never a line for that list to be quiet. The file
-   should run in under 30 seconds.
+`packages/world/src/test/replay.ts` runs whole fights and every ability, and replays each step; `zone/shown.test.ts` asks that nothing differs.
 
-Rules must not change: no dice rolled in another order, no number different. `quietly` must not touch `ctx.rng`.
+## The first round: built
 
-## Work: the screen (branch `shown-screen`)
-
-Owns `apps/game/src/client/**` and `apps/game/test/**`.
-
-1. `Picture` becomes `Shown`. `settled.current`, `end` and the first picture are `shownOf(next)`.
-2. Every read for drawing goes to the picture: in `ZoneView.tsx` the scene effect (loot, dark, lights, weather, charts,
-   and `state.dark` in it), the initiative strip, the turn banner, the bell goer's mark, the hover card's ground and
-   weather; in `zone/aiming.ts` the bands' sight and the ring round a fight under way. A read that decides what a click
-   does stays on the truth, through `believe`. Heroes walked ahead of the server (`standing(ahead)`) must stay as they are.
-   The hero's own legality (`fighting`, budgets, reach) stays on the truth. Pass both to a function that needs both,
-   named `state` and `shown`.
-3. `heldFight` goes: the fight's UI reads `picture.encounter`, which `fight_end` takes away.
-4. Once `shown-rules` has its first commit (`git log shown-rules --oneline`), merge that branch in, and have `playOut.tsx`
-   call `applyEvent(draft, ev, next)` once at the top of each event's turn in the loop **in place of** its own changes to
-   `draft`. Where a branch needs what was so before the event (the HP before a hit, the place walked from), take it first.
-   No line of `playOut.tsx` writes to `draft` after this.
-5. What lies on the ground after a move (a wall, a siren, a mine) no longer has to be hidden: the weather is not in the
-   picture until its event is seen. Take out `holdImage`, `revealImage`, `heldImages`, `revealKeys`, `IMAGE_HOLD`, `laysImage`,
-   `imageHeld`, `laying` and `holdAt`. In their place a move that leads into what it leaves says when it is ready:
-   `ctx.handOver(hide)`. The `weather` event of a move that has not handed over yet holds the clock till it does (with
-   `play.hold`); once the picture with the weather in it has been drawn, `hide` is run and the move's own figure goes. If
-   the move is ready before the event's turn has come, its figure stays until then. Where no weather follows (the dev
-   toolbox's Animations tab), `ctx.leaves` is false and the move closes itself off. The four that use it: `stone_wall`,
-   `sirens_call`, `depth_charge`, and `wall_of_vines` in `signatureMoves.ts`. No gap and no doubled figure as it changes over.
-6. The end of `playOut` still puts the picture at the truth. In a dev build (`import.meta.env.DEV`), before it does and only
-   if nothing newer has come in, `shownDiff(draft, shownOf(next))` is written to the console as one warning naming the
-   update's events. It never throws.
-7. `changed` has a `dwell` of 0 and names nobody in `involved`. HP that a `changed` gives back after `fight_end` shows as the bar
-   filling: no number over the head.
+All of the above. Not covered by the replay: what only happens on a voyage (harpoons, the hull). Still read from the server's state for drawing, for
+step 2 below: the voyage's own screen (`state.voyage` is not in `Shown`), the torch slot, the move tip, other crew members' outfits in the roster.
+Not tried in a browser: a move cut off by hiding the tab.
 
 ## The second round
 
-Starts once both branches above are merged: it is the same files. In this order, each a branch that can ship by itself.
+In this order, each a branch that can ship by itself.
 
 1. **`playOut` in pieces.** One function of 1,700 lines, with a branch for each event and some 30 variables they share, that no test
    can run. Each event gets a handler in a table keyed by its type (`zone/play/<area>.ts`: walking, blows, ground, turns, loot),
