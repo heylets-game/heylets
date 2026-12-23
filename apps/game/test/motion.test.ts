@@ -103,7 +103,7 @@ describe("figures' motion", () => {
       const brink = unit.root.position.clone();
       let now = 0;
       const due: { time: number; run: () => void }[] = [];
-      const host = { unit: () => unit, now: () => now, gone: () => false, standAt: () => new THREE.Vector3(), at: (time: number, run: () => void) => due.push({ time, run }) } as unknown as MotionHost<MovingFigure>;
+      const host = { unit: () => unit, now: () => now, gone: () => false, standAt: () => new THREE.Vector3(), bodyAt: () => new THREE.Vector3(), at: (time: number, run: () => void) => due.push({ time, run }) } as unknown as MotionHost<MovingFigure>;
       const motion = new Motion(host);
       const splash = vi.fn();
       motion.sink("ann", b, pit, false, splash);
@@ -117,7 +117,10 @@ describe("figures' motion", () => {
       };
       until(PITS[pit].fall * 0.9);
       expect(motion.bodyless(unit, false), pit).toBe(false);
-      until(pitTime(pit));
+      expect(motion.isThere("ann", a), pit).toBe(false);
+      until(pitTime(pit) + 1 / 60);
+      // What became of them is told now, while there is still no body to be seen standing there.
+      expect(motion.isThere("ann", a), pit).toBe(true);
       // Nothing is drawn of them, whether or not the picture has them down yet; and only the void has no surface to meet.
       expect(motion.bodyless(unit, false), pit).toBe(true);
       expect(lowest, pit).toBeLessThan(-PITS[pit].depth * 0.8);

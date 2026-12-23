@@ -203,7 +203,7 @@ export const used = {
         cast(ev.id, ev.name, star.x, star.z, () => {
           // The star comes out first, the lines run from it one after another, and it fades once the last is drawn.
           fxs.star(star, look.color, 0.25 + links.length * 0.14 + 0.35);
-          links.forEach(([a, b], i) => p.timer(() => fxs.beam(a, b, look.color), 250 + i * 140));
+          links.forEach(([a, b], i) => p.beside(() => fxs.beam(a, b, look.color), 250 + i * 140));
         });
         return;
       }
@@ -213,7 +213,7 @@ export const used = {
         cast(ev.id, ev.name, spots[0].x, spots[0].z, () => {
           const down = landing();
           spots.forEach((spot, i) =>
-            p.timer(() => fxs.launch("meteor", from, spot, look.color, () => {
+            p.beside(() => fxs.launch("meteor", from, spot, look.color, () => {
               if (i === 0) down();
               fxs.ring(spot, 1.8, look.color);
             }), i * 160),
@@ -270,7 +270,7 @@ export const used = {
         const holder = ev.id;
         const kind = look.kind === "beacon" ? "beacon" : "healing_aura";
         const holding = () => !!shownNow.current?.units.find((u) => u.id === holder && u.hp > 0)?.conditions.some((c) => c.kind === kind);
-        p.timer(() => {
+        p.beside(() => {
           fxs.ring(point(user.pos, 0.05), 3.4, look.color, 0.7);
           if (look.kind === "beacon") fxs.beacon({ key: `beacon:${holder}`, follow: () => renderer.current?.unitHead(holder) ?? null, holding }, look.color);
           else fxs.aura({ key: `healing_aura:${holder}`, follow: () => renderer.current?.unitFeet(holder) ?? null, holding }, look.color);
@@ -279,7 +279,7 @@ export const used = {
         // A great ward: up round the user and every ally within reach of it.
         view?.bless(ev.id, null);
         const shielded = draft.units.filter((u) => u.side === user.side && u.hp > 0 && hexDistance(u.pos, user.pos) <= 2).map((u) => u.pos);
-        p.timer(() => {
+        p.beside(() => {
           fxs.ring(point(user.pos, 0.05), 3.4, look.color, 0.6);
           for (const p of shielded) fxs.ward(point(p, 0.3), look.color);
         }, 260);
@@ -305,12 +305,12 @@ export const used = {
         // A path of light laid to them; the heal itself shows as it lands.
         const them = find(ev.target);
         view?.bless(ev.id, them ? point(them.pos) : null);
-        if (them) p.timer(() => fxs.way(point(user.pos, 0.05), point(them.pos, 0.05), look.color), 260);
+        if (them) p.beside(() => fxs.way(point(user.pos, 0.05), point(them.pos, 0.05), look.color), 260);
       } else if (look.kind === "snuff") {
         // Every light put out at once: a crescent moon over each that was lit.
         const lit = covered.map((p) => point(p));
         const toward = lit[0] ?? point(user.pos);
-        cast(ev.id, ev.name, toward.x, toward.z, () => lit.forEach((spot, i) => p.timer(() => fxs.snuff(spot, look.color), i * 70)));
+        cast(ev.id, ev.name, toward.x, toward.z, () => lit.forEach((spot, i) => p.beside(() => fxs.snuff(spot, look.color), i * 70)));
       } else if (look.kind === "gust" && covered.length > 0) {
         const over = covered.map((p) => point(p, 0.05));
         const mid = over[Math.floor(over.length / 2)];
@@ -323,7 +323,7 @@ export const used = {
         const them = find(holder);
         view?.bless(ev.id, holder !== ev.id && them ? point(them.pos) : null);
         const holding = () => !!shownNow.current?.units.find((u) => u.id === holder && u.hp > 0)?.conditions.some((c) => c.kind === "north_star");
-        p.timer(() => fxs.starfire({ key: `star:${holder}`, follow: () => renderer.current?.unitHead(holder) ?? null, holding }, look.color, ev.what === "north_star"), 260);
+        p.beside(() => fxs.starfire({ key: `star:${holder}`, follow: () => renderer.current?.unitHead(holder) ?? null, holding }, look.color, ev.what === "north_star"), 260);
       } else if (look.kind === "smuggle") {
         // What it smuggles tossed to the ally, and one popped into the user's own hand (both, if they keep both): a
         // fire bomb drawn as a bomb, anything else as a flask of its colour.
@@ -331,7 +331,7 @@ export const used = {
         const flask = item === "fire" ? undefined : THROWABLES[item].color;
         const ally = ev.target && ev.target !== ev.id ? find(ev.target) : null;
         view?.bless(ev.id, ally ? point(ally.pos) : null);
-        p.timer(() => {
+        p.beside(() => {
           const hand = point(user.pos, 0.9);
           fxs.smuggle(hand, hand, flask);
           if (ally) fxs.smuggle(hand, point(ally.pos, 0.9), flask);
@@ -421,7 +421,7 @@ export const used = {
         const line = covered.map((p) => point(p)).sort((a, b) => a.distanceTo(from) - b.distanceTo(from));
         const end = line[line.length - 1];
         cast(ev.id, ev.name, end.x, end.z, () => {
-          rolled(performance.now());
+          rolled(p.now());
           fxs.wave(from, line, look.color);
         });
       } else if (look.kind === "erupt" && (covered.length > 0 || ev.target)) {
@@ -451,7 +451,7 @@ export const used = {
         // a guard as a ward round them, a slip out of sight as smoke, a call as water where it is called to.
         if (ABILITIES[ev.what]?.heal) return;
         const on = point((whom ?? user).pos, 0.3);
-        p.timer(() => {
+        p.beside(() => {
           if (GUARDS.has(ev.what)) {
             fxs.ward(on, look.color);
             // Against the Waves (the axe, id against_the_waves): the sea breaking on them.

@@ -1,7 +1,7 @@
 // Playing out a fight: things are shown at their times, and the clock stops while a blow is on its way.
 
 import { describe, expect, it } from "vitest";
-import { playback, type PlaybackClock } from "../src/client/zone/playback";
+import { asides, playback, type PlaybackClock } from "../src/client/zone/playback";
 
 /** A clock moved by hand, with timers that go off as it passes them. */
 function handClock() {
@@ -177,5 +177,38 @@ describe("playing out a fight", () => {
     land();
     advance(5000);
     expect(seen).toEqual([]);
+  });
+});
+
+describe("what goes on beside the playback", () => {
+  it("keeps time with the figures: a hold does not stop it, nor a hurried pace hurry it", () => {
+    const { clock, advance } = handClock();
+    const play = playback(clock);
+    const beside = asides(clock);
+    const seen: string[] = [];
+    play.rate(2);
+    play.at(0, () => {
+      play.hold(1000);
+      beside.after(260, () => seen.push("ring"));
+    });
+    advance(259);
+    expect(seen).toEqual([]);
+    advance(1);
+    expect(seen).toEqual(["ring"]);
+  });
+
+  it("drops what is waiting when an update is cut short, but for what has to be seen", () => {
+    const { clock, advance } = handClock();
+    const beside = asides(clock);
+    const seen: string[] = [];
+    beside.after(100, () => seen.push("star"));
+    beside.after(100, () => seen.push("back in sight"), true);
+    beside.drop();
+    advance(200);
+    expect(seen).toEqual(["back in sight"]);
+    beside.after(100, () => seen.push("gone"), true);
+    beside.drop(true);
+    advance(200);
+    expect(seen).toEqual(["back in sight"]);
   });
 });

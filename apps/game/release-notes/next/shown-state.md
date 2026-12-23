@@ -4,3 +4,4 @@ Summary: The fight on your screen keeps its story straight: nothing turns up bef
 - Fights: a band's line of sight stays on the map until you see it notice you
 - Fights: your health fills back up after the victory is shown
 - Fights: when several turns play in a row, every ability with a look of its own shows it
+- Fights: when a lot happens at once, the last stars, rings and wards of an ability are no longer skipped

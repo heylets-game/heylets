@@ -22,21 +22,21 @@ export function playNextIn(c: PlayCtx) {
 
 /** Play out one update from the server: what happened in it, shown in turn, on its own clock (zone/playback.ts). */
 export function playOut({ next, events, prev, told }: Queued, c: PlayCtx) {
-  const { renderer, layer, movers, looks, voyageNow, names, timers, playing, handOvers, settled, replaying, backlog, owed, unwalked, announce, logAdd, setPicture, setSpot, setWatching } = c;
+  const { renderer, layer, movers, looks, voyageNow, names, asides, playing, handOvers, settled, replaying, backlog, owed, unwalked, announce, logAdd, setPicture, setSpot, setWatching } = c;
   const playNext = () => playNextIn(c);
   // What a voyage plays of its own (a harpoon's flight, and its catch hauled in).
   voyageNow.current?.onEvents(events);
   const name = (id: string | null | undefined) => (id ? (names.current.get(id) ?? (isCrateId(next, id) ? "the crate" : "Someone")) : "Something");
-  // Anything still playing from the last update is finished at once.
-  for (const t of timers.current) clearTimeout(t);
-  timers.current = [];
+  // Anything still playing from the last update is finished at once. (Played to its end, the last of its effects still come.)
+  if (replaying.current) asides.current.drop();
   playing.current?.stop();
   // Nor is any shot still in the air waited for: the view lets it go.
   renderer.current?.shotsDone();
   // Whoever it had not yet shown walking sets off now, to where it took them: cut short, but nobody skips ground.
   for (const go of unwalked.current) go();
   unwalked.current.clear();
-  const play = playback();
+  const { clock } = asides.current;
+  const play = playback(clock);
   play.rate(paceBehind(backlog.current.length));
   playing.current = play;
   owed.current.clear();
@@ -51,7 +51,7 @@ export function playOut({ next, events, prev, told }: Queued, c: PlayCtx) {
     if (prev && events.length > 0) setPicture(from);
   }
   /** How much of a walk shown ahead has already played, in ms: it comes off the wait for the walk's own events. */
-  const played = walked ? performance.now() - walked.at : 0;
+  const played = walked ? clock.now() - walked.at : 0;
   /** Your own action's name went up over the hero at the click: it is not put up a second time. */
   const named = told?.entry?.kind === "act" && told.entry.named ? told.entry.unit : null;
   // A move of the last one still waiting to give way (it was cut short): shown as it stood at that one's end, and let go.
@@ -104,6 +104,7 @@ export function playOut({ next, events, prev, told }: Queued, c: PlayCtx) {
     reacting: null,
     attacked: false,
     slide: null,
+    forced: [],
     leading: new Map(),
     // (Set for each event before anything of it is looked at.)
     beat: undefined as unknown as Beat,
@@ -145,7 +146,8 @@ export function playOut({ next, events, prev, told }: Queued, c: PlayCtx) {
     if (onTheWay) p.at = Math.max(p.at, p.slide!.start + shoveReaches(p.slide!.ev, ev.along!.at));
     // Nor is it shown till whoever it is done by or to, and whoever was last acting, has got where they are going
     // (not the one sliding, who is on their way and is not waited for: that is the slide's own time).
-    if (!marching[i]) p.arrive([...involved(ev).filter((id) => !onTheWay || id !== p.slide!.ev.target), p.acting]);
+    if (!marching[i]) p.arrive([...involved(ev).filter((id) => !onTheWay || id !== p.slide!.ev.target), p.acting, ...(onTheWay ? [] : p.forced)]);
+    if (!onTheWay) p.forced = ev.t === "shoved" ? [ev.target] : ev.t === "dragged" ? [ev.id, ev.target] : ev.t === "sunk" ? [ev.id] : [];
     // Whatever a move or a condition's look is listening for (ctx.onEvent) is told as this is shown.
     p.later(() => {
       movers.current?.deliver(ev);

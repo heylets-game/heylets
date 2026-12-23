@@ -17,7 +17,7 @@ import type { TacticsLayer } from "../../render/TacticsLayer";
 import type { WorldRenderer } from "../../render/WorldRenderer";
 import type { fxFor } from "../abilityFx";
 import type { LogEntry } from "../CombatLog";
-import type { Playback } from "../playback";
+import type { Asides, Playback } from "../playback";
 import { ARRIVE_MAX_MS, raisedBy, shotFloor, type Queued, type Wave } from "../playHelpers";
 import type { TurnBannerShow } from "../TurnBanner";
 import type { VoyageHooks } from "../Voyage";
@@ -61,7 +61,8 @@ export interface PlayCtx {
   /** The picture on screen now, for what is drawn from where it is. */
   shownNow: MutableRefObject<Shown | null>;
   names: MutableRefObject<Map<string, string>>;
-  timers: MutableRefObject<ReturnType<typeof setTimeout>[]>;
+  /** What goes on beside the playback, and the clock both run on (zone/playback.ts). */
+  asides: MutableRefObject<Asides>;
   playing: MutableRefObject<Playback | null>;
   /** The moves still waiting to give way to what they leave on the ground (render/fx/handOver.ts). */
   handOvers: MutableRefObject<Set<HandOver>>;
@@ -91,7 +92,7 @@ export interface PlayCtx {
 
 /**
  * The thing last used, whose blows the hits and misses after it are.
- * `hopAt`: when the last bolt of a chain landed (performance.now), for the next to leap on from it.
+ * `hopAt`: when the last bolt of a chain landed (on the playback's clock: Playing.now), for the next to leap on from it.
  */
 export type Use = { id: string; what: string; look: ReturnType<typeof fxFor>; last: THREE.Vector3 | null; wave?: Wave; hopAt?: number; move?: { def: MoveDef; run: MoveRun } };
 
@@ -170,16 +171,21 @@ export interface Playing {
   attacked: boolean;
   /** The events told after a slide with an `along` are shown as the figure reaches the hex they happened at. */
   slide: Slide | null;
+  /** Whoever the last thing shown moved by force: what comes next waits till they have got there, whoever it is about. */
+  forced: string[];
   /** The moves of these events that lead into what they leave on the ground, by the index of its `weather` event. */
   leading: Map<number, HandOver>;
   beat: Beat;
 
   /** Show `run` when the clock reaches where the loop has got to. */
   later(run: () => void): void;
-  /** Run `run` after `ms` of the page's time, not the clock's: dropped if another update starts first. */
-  timer(run: () => void, ms: number): void;
-  /** The same, but never dropped. */
-  loose(run: () => void, ms: number): void;
+  /**
+   * Run `run` after `ms`, in time with a gesture or an effect already going (Asides): not stopped by a hold nor hurried, as
+   * they are not. Dropped if the update is cut short, unless `keep`.
+   */
+  beside(run: () => void, ms: number, keep?: boolean): void;
+  /** The time now, as `beside` counts it, in ms. */
+  now(): number;
   /** A line of the log, told when the clock gets there. */
   say(line: string, tone?: "good" | "bad" | "dim", mods?: RollMod[]): void;
   find(id: string): Shown["units"][number] | undefined;
@@ -212,7 +218,7 @@ export interface Playing {
 export type Handlers = { [T in ZoneEvent["t"]]: (ev: Extract<ZoneEvent, { t: T }>, p: Playing) => void };
 
 /** What of a Playing is the same whatever is in the update: made of its other fields. */
-type Ways = "later" | "timer" | "loose" | "say" | "find" | "sideOf" | "point" | "owe" | "arrive" | "whenReached" | "shotFrom" | "leadsInto";
+type Ways = "later" | "beside" | "now" | "say" | "find" | "sideOf" | "point" | "owe" | "arrive" | "whenReached" | "shotFrom" | "leadsInto";
 
 /** `of`, given its ways. (Handlers take them off it and call them bare, so none of them reaches for `this`.) */
 export function withWays(of: Omit<Playing, Ways>): Playing {
@@ -221,11 +227,11 @@ export function withWays(of: Omit<Playing, Ways>): Playing {
     later(run) {
       p.play.at(p.at, run);
     },
-    timer(run, ms) {
-      p.ctx.timers.current.push(setTimeout(run, ms));
+    beside(run, ms, keep) {
+      p.ctx.asides.current.after(ms, run, keep);
     },
-    loose(run, ms) {
-      window.setTimeout(run, ms);
+    now() {
+      return p.ctx.asides.current.clock.now();
     },
     say(line, tone, mods) {
       p.later(() => p.ctx.logAdd({ k: "note", text: line, ...(tone ? { tone } : {}), ...(mods?.length ? { mods } : {}) }));
@@ -261,9 +267,9 @@ export function withWays(of: Omit<Playing, Ways>): Playing {
     whenReached(wave, to, go) {
       if (!wave) return go();
       void wave.rolled.then((t0) => {
-        const due = t0 + wave.from.clone().setY(0).distanceTo(to.clone().setY(0)) * WAVE_PACE * 1000 - performance.now();
+        const due = t0 + wave.from.clone().setY(0).distanceTo(to.clone().setY(0)) * WAVE_PACE * 1000 - p.now();
         if (due <= 0) go();
-        else p.timer(go, due);
+        else p.beside(go, due);
       });
     },
     shotFrom(id, at, target) {

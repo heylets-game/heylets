@@ -199,7 +199,7 @@ export const turns = {
     later(() => {
       // The camera swings over to it; then it swings hard, and waves of sound pulse out from it.
       if (bellAt) view?.lookAt(bellAt, true);
-      p.timer(() => ringOut(ev.poi), bellAt ? BELL_PAN_MS : 0);
+      p.beside(() => ringOut(ev.poi), bellAt ? BELL_PAN_MS : 0);
     });
     say(`${name(ev.id)} rings the alarm bell!`, "bad");
   },

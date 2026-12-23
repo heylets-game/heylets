@@ -64,7 +64,7 @@ import { COMMON_ICON, ITEM_ICON, abilityIcon } from "./zone/actionIcons";
 import { BAR_SLOTS, assignSlot, barChoices, loadBar, moveSlot, saveBar } from "./zone/hotbar";
 import type { HandOver } from "./render/fx/handOver";
 import { believe, believeShown, foreseeWalk, giveUp, settle, type Ahead, type Settled } from "./zone/ahead";
-import { playback, type Playback } from "./zone/playback";
+import { asides, playback, type Playback } from "./zone/playback";
 import { ParticleFx } from "./render/fx/particles";
 import { MovePlayer } from "./render/fx/movePlayer";
 import { ConditionLooks } from "./render/fx/lookFx";
@@ -264,7 +264,8 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
     }, (e: Error) => setNote(e.message));
   };
   const names = useRef(new Map<string, string>());
-  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  /** What goes on beside it, in time with the figures (zone/playback.ts). */
+  const beside = useRef(asides());
   /** The update being played out (zone/playback.ts): its clock stops while a blow is on its way. */
   const playing = useRef<Playback | null>(null);
   /** Moves waiting to give way to what they leave on the ground (zone/playOut.tsx). */
@@ -318,7 +319,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
 
   /** What playing out an update reaches for (zone/playOut.ts). */
   const play: PlayCtx = {
-    renderer, layer, spells, movers, looks, voyageNow, shownNow, names, timers, playing, handOvers, settled, replaying, backlog, owed, unwalked, lootingNow,
+    renderer, layer, spells, movers, looks, voyageNow, shownNow, names, asides: beside, playing, handOvers, settled, replaying, backlog, owed, unwalked, lootingNow,
     point, logAdd, announce, ringOut: (poiId) => ringOut(poiId), refresh,
     setPicture, setSpot, setWatching, setRoll, setNote, setClearedAsk, setChartAsk, setLooting,
   };
@@ -373,7 +374,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
 
   useEffect(
     () => () => {
-      timers.current.forEach(clearTimeout);
+      beside.current.drop(true);
       playing.current?.stop();
       backlog.current = [];
     },

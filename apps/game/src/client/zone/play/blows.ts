@@ -274,14 +274,14 @@ function blow(ev: Extract<ZoneEvent, { t: "hit" | "miss" }>, p: Playing) {
         const ground = point(target.pos, 0.05);
         fxs.strike(hit ? ground : ground.clone().add(new THREE.Vector3(0.6, 0, 0.5)), color);
         if (chained !== from) fxs.spark([chained, to], color);
-        if (mine) mine.hopAt = performance.now();
+        if (mine) mine.hopAt = p.now();
         view?.landed(ev.target, what, hit, hit && ev.crit, ev.actor, how);
         mark();
       };
       // Only the first is cast. The lightning leaps on from it by itself, each leap CHAIN_HOP_MS after the one
       // before (any chain-shaped spark: Chain Lightning, or whatever else leaps from foe to foe).
       if (chained === from || mine?.hopAt === undefined) cast(ev.actor!, what, to.x, to.z, bolt);
-      else p.timer(bolt, Math.max(0, mine.hopAt + CHAIN_HOP_MS - performance.now()));
+      else p.beside(bolt, Math.max(0, mine.hopAt + CHAIN_HOP_MS - p.now()));
       return;
     }
     whenReached(kind === "wave" && to ? mine?.wave : undefined, to ?? new THREE.Vector3(), () => {

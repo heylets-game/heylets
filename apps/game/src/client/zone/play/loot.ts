@@ -90,7 +90,7 @@ export const loot = {
       sounds.zone("chest_open", top ? { x: top.x, z: top.z } : undefined);
       view?.openChest(ev.poi);
       // The glints spill out once the lid is a little way up.
-      if (top) p.timer(() => spells.current?.spill(top, ev.loot === "hoard"), 110);
+      if (top) p.beside(() => spells.current?.spill(top, ev.loot === "hoard"), 110);
     });
     say(`${name(ev.id)} opens ${ev.loot === "hoard" ? "the hoard" : ev.loot === "vault" ? "the strongbox" : "a chest"}.`);
   },

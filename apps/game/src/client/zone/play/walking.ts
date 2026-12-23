@@ -62,7 +62,7 @@ export const walking = {
         view,
         point,
         sound: () => sounds.zone("jump"),
-        after: (run, ms) => p.loose(run, ms),
+        after: (run, ms) => p.beside(run, ms, true),
       }),
     );
     owe(ev.id);
@@ -82,7 +82,7 @@ export const walking = {
         sounds.sea("splash", { x: at.x, z: at.z });
       };
       splash(ev.from);
-      p.loose(() => splash(ev.to), DIVE.s * 1000 * 0.55);
+      p.beside(() => splash(ev.to), DIVE.s * 1000 * 0.55, true);
     });
     say(`${name(ev.id)} dives under her, and comes up on her other side.`);
     owe(ev.id);
@@ -123,7 +123,7 @@ export const walking = {
       if (to && ev.flung) view?.fling(ev.target, to);
       else if (to) view?.knock(ev.target, ev.path ?? to, !ev.pulled);
       else view?.floor(ev.target, undefined, ev.id);
-      if (!ev.pulled) p.timer(() => sounds.zone("fall", view?.whereIs(ev.target)), shoveLands(ev));
+      if (!ev.pulled) p.beside(() => sounds.zone("fall", view?.whereIs(ev.target)), shoveLands(ev));
     });
     // One forced movement is one event, however far it goes (combat.ts Force): said once.
     say(ev.flung && to ? `${name(ev.target)} is thrown up into the air.` : !to ? `${name(ev.id)} shoves ${name(ev.target)}, who has nowhere to go and falls.` : ev.pulled ? `${name(ev.id)} hauls ${name(ev.target)} in.` : wave ? `${name(ev.target)} is swept away.` : `${name(ev.id)} shoves ${name(ev.target)} back.`);

@@ -90,6 +90,26 @@ describe("playing out updates with no screen", { timeout: 60_000 }, () => {
     await nothingLeft(s);
   });
 
+  it("lets the last effects of an update come, with the next one already playing", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const used = { ...odd[0], events: odd[0].events.slice(0, 1) };
+    const s = standIn({ lands: true });
+    const seen: string[] = [];
+    s.play(used);
+    // As the use is shown, an effect of it is set to come after the update is over.
+    s.ctx.asides.current.after(20_000, () => seen.push("late"));
+    expect(await s.finish()).toBe(true);
+    s.play(used);
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(seen).toEqual(["late"]);
+    // Cut short, it is dropped with the rest.
+    s.play(used);
+    s.ctx.asides.current.after(20_000, () => seen.push("dropped"));
+    s.play(used);
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(seen).toEqual(["late"]);
+  });
+
   it("takes up a walk already shown ahead", async () => {
     const q = fights.flat().map(queued).find((q) => q.events.some((e) => e.t === "moved" && e.path.length > 1))!;
     const s = standIn({ lands: true });

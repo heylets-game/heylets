@@ -9,6 +9,7 @@ import * as THREE from "three";
 import type { HexPos } from "@heylets/core";
 import { ABILITIES, ENEMY_ABILITIES, eventsSent, hiddenEnemies, shownOf, zoneView, type Shown, type ZoneEvent, type ZoneState, type ZoneView } from "@heylets/world";
 import { VIEWER, type Seen } from "../../../packages/world/src/test/replay";
+import { asides } from "../src/client/zone/playback";
 import { playOut, type PlayCtx } from "../src/client/zone/playOut";
 import { Strikes } from "../src/client/render/fx/strikes";
 import { ownMove } from "../src/client/zone/ownMoves";
@@ -120,7 +121,7 @@ export function standIn(o: { lands: boolean; view?: boolean }) {
     voyageNow: ref(null),
     shownNow,
     names,
-    timers: ref([]),
+    asides: ref(asides()),
     playing: ref(null),
     handOvers: ref(new Set()),
     settled: ref(null),

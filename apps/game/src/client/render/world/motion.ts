@@ -60,6 +60,8 @@ export interface MovingFigure {
   sinkUntil?: number;
   /** When (render clock) it is out of sight under the pit it last went into. */
   underAt?: number;
+  /** When its fall into a pit has been seen: what comes of it is told then (isThere), a little before `sinkUntil`. */
+  sunkBy?: number;
   /** What it was set to keep its eyes on (faceOnArrival: a kraken on her helm): it turns back to it after a dive. */
   watches?: { x: number; z: number };
   /** Going under and coming up elsewhere (diveUnit): since when, where it comes up, and whether it has been moved there yet. */
@@ -467,7 +469,7 @@ export class Motion<U extends MovingFigure> {
   isThere(id: string, at: HexPos): boolean {
     const unit = this.host.unit(id);
     if (!unit || !unit.root.visible) return true;
-    if (unit.dive || (unit.sinkUntil ?? 0) > this.host.now()) return false;
+    if (unit.dive || (unit.sunkBy ?? 0) > this.host.now()) return false;
     // A walk's and a fling's points are where its body stands (bodyAt); a leap's, where its feet do (standAt).
     const spots = [this.host.bodyAt(unit.kind, at), this.host.standAt(at)];
     return !unit.path.some((p) => spots.some((s) => Math.hypot(p.x - s.x, p.z - s.z) < 0.05));
@@ -603,7 +605,8 @@ export class Motion<U extends MovingFigure> {
       else unit.root.position.copy(brink);
     });
     // Until then nothing else lays it out or clears it away; a hero, till a little after the time their going down is due.
-    unit.sinkUntil = unit.underAt + (gone ? 0.1 : under + 0.4);
+    unit.sunkBy = unit.underAt + (gone ? 0 : under);
+    unit.sinkUntil = unit.sunkBy + (gone ? 0.1 : 0.4);
   }
 
   /** Under a pit's surface, or not come back out of it yet: there is no body to draw. `under`: the picture has it down there. */

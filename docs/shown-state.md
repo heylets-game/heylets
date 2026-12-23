@@ -71,9 +71,11 @@ In this order, each a branch that can ship by itself.
    that is never handed the server's state, so drawing from the truth by mistake is no longer possible. Tested. An enemy's shield
    goes to its bar here (it is left out today). **Built:** `client/zone/scene.ts`, and the outlines of how things stand
    in `client/zone/aiming.ts`; an enemy's shield is on its bar.
-3. **One clock.** The 20 or so loose `setTimeout`s in the playback go on the main clock: they neither speed up when updates are waiting,
-   nor wait when it is held, nor all stop with it. Then `dwell`, the table of guessed waits: where an animation can say when it
-   landed and when it is over, that is waited for, and the guess stays only as the pause for reading.
+3. **One clock.** The 20 or so loose `setTimeout`s in the playback go through one clock, the playback's own (`zone/playback.ts`). They keep
+   time with the figures, not the story (`Asides`): a hold does not stop them, as it may be waiting on them, and a hurried pace does not
+   hurry them, as it does not hurry the gesture they go with. They outlive their update unless it is cut short; before, the next update
+   dropped them. **Built.** Of the guessed waits (`dwell`), a walk, a leap, a dive, a slide and a fall into a pit are waited for by the
+   figure itself (`arrive`), whoever the next event is about; the rest are pauses for reading. A blow is waited for by its hold.
 4. **One kind of move.** There are three ways to draw an ability: a hero's `MoveDef` (`render/moves/`, a file each), an enemy's `SignatureMove`
    (`render/signatureMoves.ts`, 5,900 lines), and the older `FxKind` looks, drawn in the middle of the playback. Each says when it
    lands in its own way, so each timing bug has to be fixed three times. All become a `MoveDef`: first an adapter, so the
