@@ -19,3 +19,7 @@ See [TODO.md](../../TODO.md) for how these lists are kept.
   wheel (`InitiativeStrip` has no touch drag); the Harbor, huts and the pub still have the emote button by the chat.
 - With a dev kit on (Maps tab), the hero bar's level badge still shows the sheet's level while the name plate shows
   the kit's.
+- An enemy's shield is still not on the bar over its head: the scene hands it over (`zone/scene.ts` `SceneUnit`
+  `shield`, `shieldPoints`), and `RenderUnit` and the enemy's plate in `render/WorldRenderer.ts` have to take them.
+- A door opening changes the map's tiles (`packages/world/src/zone/doors.ts`), which the picture does not hold: the
+  doorway is drawn, and seen through, as soon as the server says, before the door is seen to open.
