@@ -17,3 +17,5 @@ See [TODO.md](../../TODO.md) for how these lists are kept.
   sweeps the middle of the screen at full size; the turn bar is two tall rows held upright (about 145px), so with the
   bar under it the map keeps only the top half; a turn order wider than the screen can only be slid with a mouse
   wheel (`InitiativeStrip` has no touch drag); the Harbor, huts and the pub still have the emote button by the chat.
+- With a dev kit on (Maps tab), the hero bar's level badge still shows the sheet's level while the name plate shows
+  the kit's.
