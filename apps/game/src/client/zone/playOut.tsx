@@ -1,7 +1,7 @@
 // Playing out one update from the server: what happened in it, shown event by event on its own clock.
 
 import { hexDistance, posKey, type HexPos } from "@heylets/core";
-import { ABILITIES, SPURS, CONDITION_INFO, ENEMY_ABILITIES, effectOf, SUMMON_CALLS, spreadOf, clusterHexes, SURFACE_INFO, WEATHER_INFO, THROWABLES, abilityArea, shantyOf, constellationLinks, crateHp, formOf, isCrateId, tacticOf, tileAt, covers, span, big, lootIn, lootGroup, sharedLoot, strikes, type FieldKind, type Roll, type RollMod, type Throwable, type Unit, type ZoneEvent, type ZoneState, modName, charterName, TRAITS } from "@heylets/world";
+import { ABILITIES, SPURS, CONDITION_INFO, ENEMY_ABILITIES, effectOf, SUMMON_CALLS, spreadOf, clusterHexes, SURFACE_INFO, WEATHER_INFO, THROWABLES, abilityArea, shantyOf, constellationLinks, crateHp, formOf, isCrateId, tacticOf, tileAt, covers, span, big, lootIn, lootGroup, sharedLoot, strikes, type FieldKind, type Roll, type RollMod, type Throwable, type Unit, type ZoneEvent, type ZoneState, shownOf, type Shown, modName, charterName, TRAITS } from "@heylets/world";
 import { sounds } from "../audio/gameSounds";
 import { FIELD_WHIPS, gaitOf } from "../render/signatureMoves";
 import * as THREE from "three";
@@ -25,7 +25,7 @@ import { type LogEntry } from "./CombatLog";
 import { type TurnBannerShow } from "./TurnBanner";
 import type { Dispatch, MutableRefObject, SetStateAction } from "react";
 import { involved, AFTER_MANY, ARRIVE_MAX_MS, BEGIN_PAN_MS, BELL_PAN_MS, BUOY_COLOR, CAUSES, CHAIN_HOP_MS, MARCH_MS, SEA_FOAM, TURN_BEAT, TURN_END_BEAT, WALK_MS, blowName, cardsFor, dwell, lungeBlow, marches, outcomesFor, paceBehind, runs, shotFloor, shoveLands, shoveReaches, type Queued, type Wave } from "./playHelpers";
-import { asState, lootLine, ownHero, stacksOf, type Picture } from "./viewShared";
+import { asState, lootLine, ownHero, stacksOf } from "./viewShared";
 
 /** A log line without its id (the log numbers its own). */
 export type LogLine = LogEntry extends infer E ? (E extends { id: number } ? Omit<E, "id"> : never) : never;
@@ -43,11 +43,11 @@ export interface PlayCtx {
   looks: MutableRefObject<ConditionLooks | null>;
   voyageNow: MutableRefObject<VoyageHooks | null>;
   /** The picture on screen now, for what is drawn from where it is. */
-  shownNow: MutableRefObject<Picture | null>;
+  shownNow: MutableRefObject<Shown | null>;
   names: MutableRefObject<Map<string, string>>;
   timers: MutableRefObject<ReturnType<typeof setTimeout>[]>;
   playing: MutableRefObject<Playback | null>;
-  settled: MutableRefObject<Picture | null>;
+  settled: MutableRefObject<Shown | null>;
   replaying: MutableRefObject<boolean>;
   backlog: MutableRefObject<Queued[]>;
   owed: MutableRefObject<Set<string>>;
@@ -59,12 +59,11 @@ export interface PlayCtx {
   announce(kind: TurnBannerShow["kind"], title: string, sub?: string): void;
   ringOut(poiId: string): void;
   refresh(): Promise<unknown>;
-  setPicture: Dispatch<SetStateAction<Picture | null>>;
+  setPicture: Dispatch<SetStateAction<Shown | null>>;
   setSpot: Dispatch<SetStateAction<string | null>>;
   setWatching: Dispatch<SetStateAction<boolean>>;
   setRoll: Dispatch<SetStateAction<Roll | null>>;
   setNote: Dispatch<SetStateAction<string | null>>;
-  setHeldFight: Dispatch<SetStateAction<ZoneState["encounter"]>>;
   setClearedAsk: Dispatch<SetStateAction<boolean>>;
   setChartAsk: Dispatch<SetStateAction<boolean>>;
   setLooting: Dispatch<SetStateAction<string | null>>;
@@ -78,12 +77,11 @@ export function playNextIn(c: PlayCtx) {
 
 /** Play out one update from the server: what happened in it, shown in turn, on its own clock (zone/playback.ts). */
 export function playOut({ next, events, prev, told }: Queued, c: PlayCtx) {
-  const { renderer, layer, spells, movers, looks, voyageNow, shownNow, names, timers, playing, settled, replaying, backlog, owed, unwalked, lootingNow, point, logAdd, announce, ringOut, refresh, setPicture, setSpot, setWatching, setRoll, setNote, setHeldFight, setClearedAsk, setChartAsk, setLooting } = c;
+  const { renderer, layer, spells, movers, looks, voyageNow, shownNow, names, timers, playing, settled, replaying, backlog, owed, unwalked, lootingNow, point, logAdd, announce, ringOut, refresh, setPicture, setSpot, setWatching, setRoll, setNote, setClearedAsk, setChartAsk, setLooting } = c;
   const playNext = () => playNextIn(c);
   // What a voyage plays of its own (a harpoon's flight, and its catch hauled in).
   voyageNow.current?.onEvents(events);
   const name = (id: string | null | undefined) => (id ? (names.current.get(id) ?? (isCrateId(next, id) ? "the crate" : "Someone")) : "Something");
-  setHeldFight(prev && asState(prev).encounter && !next.encounter && events.some((ev) => ev.t === "fight_end") ? asState(prev).encounter : null);
   // Anything still playing from the last update is finished at once.
   for (const t of timers.current) clearTimeout(t);
   timers.current = [];
@@ -97,7 +95,7 @@ export function playOut({ next, events, prev, told }: Queued, c: PlayCtx) {
   play.rate(paceBehind(backlog.current.length));
   playing.current = play;
   owed.current.clear();
-  const end: Picture = { units: next.units, surfaces: next.surfaces, pois: next.map.pois };
+  const end = shownOf(next);
   let from = settled.current;
   settled.current = end;
   const walked = told?.walk ?? null;
@@ -133,7 +131,7 @@ export function playOut({ next, events, prev, told }: Queued, c: PlayCtx) {
   const carried = new Set([...cards.values()]);
   const outcomes = outcomesFor(events, (id) => [...next.units, ...from.units].find((u) => u.id === id)?.side);
 
-  const draft: Picture = structuredClone(from);
+  const draft: Shown = structuredClone(from);
   /** The thing last used, whose blows the hits and misses after it are. */
   /** `hopAt`: when the last bolt of a chain landed (performance.now), for the next to leap on from it. */
   let use: { id: string; what: string; look: ReturnType<typeof fxFor>; last: THREE.Vector3 | null; wave?: Wave; hopAt?: number; move?: { def: MoveDef; run: MoveRun } } | null = null;
@@ -1465,8 +1463,6 @@ export function playOut({ next, events, prev, told }: Queued, c: PlayCtx) {
       say(`${name(ev.id)} gets away from the fight.`);
     } else if (ev.t === "fight_end") {
       later(() => {
-        // The fight's UI goes now, as the end is shown (heldFight).
-        setHeldFight(null);
         // Whatever a move left lasting (a ring that stayed while a condition did) and every condition's look is over with it.
         movers.current?.endLasting();
         looks.current?.clear();
@@ -1642,7 +1638,7 @@ export function playOut({ next, events, prev, told }: Queued, c: PlayCtx) {
       say(`The ${name(ev.id)} is gone.`);
     }
     // What the picture shows once this event has been seen.
-    const shown: Picture = structuredClone(draft);
+    const shown: Shown = structuredClone(draft);
     const then = afterShown as (() => void) | null;
     later(() => {
       setPicture(shown);

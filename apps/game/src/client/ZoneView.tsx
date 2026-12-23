@@ -29,7 +29,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { createPortal } from "react-dom";
 import { holdTap } from "./holdTap";
 import { hexDistance, posKey, type HexPos } from "@heylets/core";
-import { ABILITIES, COMMON_ACTIONS, CONDITION_INFO, conditionText, CRATE_HP, ENEMIES, enemyTraits, stationsOn, mastSteps, boardingHexes, ENEMY_ABILITIES, effectOf, SUMMON_CALLS, summonSpots, weatherRule, clusterHexes, retortDamage, unitTier, modsOf, strikeAim, unitStrike, FLEE_RANGE, FREE_WALK, pathIn, HARBOR_CAVE, HARBOR_SHIP, siteInside, zoneCleared, SURFACE_INFO, groundBonusText, WEATHER_INFO, THROWABLES, itemsHeld, abilityArea, damageRoll, healShown, abilityBreakdown, summonBreakdown, extraSources, joinable, chartOf, courseFor, courseMarks, CHART, checkAbility, goldPrice, FIGHTS_ONLY, onlyInFights, checkCommon, checkThrow, commonCost, commonCostFor, isBlink, AP_MAX, AP_TURN, SUMMON_AP_TURN, ITEM_AP, moveLeft, crateBlow, crateHp, defenceOf, shieldOf, formOf, rangeText, previewAttack, WEAK_SHARE, sameHex, lineThrough, HEX_DIRS, tacticFor, tacticOf, tileAt, FORCE_DC, BELL_AP, covers, nearOf, span, big, unopened, unlooted, lootIn, lootGroup, sharedLoot, checkLoot, shoveStep, heldAgainst, edgeDc, strikes, pitAt, propOf, unitsAt, SPOILS_ID, type LootSpot, zoneBlast, zoneReach, watchedHexes, type CommonAction, type Roll, type Throwable, type Budget, type Unit, type ZoneEvent, type ShantyKind, type ZoneState, type ZoneView as ZoneViewState, type Lean, carriesLantern, FIELD_KINDS, GUARDED_CUT_PCT } from "@heylets/world";
+import { ABILITIES, COMMON_ACTIONS, CONDITION_INFO, conditionText, CRATE_HP, ENEMIES, enemyTraits, stationsOn, mastSteps, boardingHexes, ENEMY_ABILITIES, effectOf, SUMMON_CALLS, summonSpots, weatherRule, clusterHexes, retortDamage, unitTier, modsOf, strikeAim, unitStrike, FLEE_RANGE, FREE_WALK, pathIn, HARBOR_CAVE, HARBOR_SHIP, siteInside, zoneCleared, SURFACE_INFO, groundBonusText, WEATHER_INFO, THROWABLES, itemsHeld, abilityArea, damageRoll, healShown, abilityBreakdown, summonBreakdown, extraSources, joinable, chartOf, courseFor, courseMarks, CHART, checkAbility, goldPrice, FIGHTS_ONLY, onlyInFights, checkCommon, checkThrow, commonCost, commonCostFor, isBlink, AP_MAX, AP_TURN, SUMMON_AP_TURN, ITEM_AP, moveLeft, crateBlow, crateHp, defenceOf, shieldOf, formOf, rangeText, previewAttack, WEAK_SHARE, sameHex, lineThrough, HEX_DIRS, tacticFor, tacticOf, tileAt, FORCE_DC, BELL_AP, covers, nearOf, span, big, unopened, unlooted, lootIn, lootGroup, sharedLoot, checkLoot, shoveStep, heldAgainst, edgeDc, strikes, pitAt, propOf, unitsAt, SPOILS_ID, type LootSpot, zoneBlast, zoneReach, watchedHexes, shownOf, type Shown, type CommonAction, type Roll, type Throwable, type Budget, type Unit, type ZoneEvent, type ShantyKind, type ZoneState, type ZoneView as ZoneViewState, type Lean, carriesLantern, FIELD_KINDS, GUARDED_CUT_PCT } from "@heylets/world";
 import "./zone/zone.css";
 import "./zone/fight.css";
 import { api, type Me } from "./api";
@@ -62,7 +62,7 @@ import { fxFor } from "./zone/abilityFx";
 import { SEA_STATES } from "./render/seaState";
 import { COMMON_ICON, ITEM_ICON, abilityIcon } from "./zone/actionIcons";
 import { BAR_SLOTS, assignSlot, barChoices, loadBar, moveSlot, saveBar } from "./zone/hotbar";
-import { believe, foreseeWalk, giveUp, settle, standing, type Ahead, type Settled } from "./zone/ahead";
+import { believe, believeShown, foreseeWalk, giveUp, settle, type Ahead, type Settled } from "./zone/ahead";
 import { playback, type Playback } from "./zone/playback";
 import { ParticleFx } from "./render/fx/particles";
 import { MovePlayer } from "./render/fx/movePlayer";
@@ -80,7 +80,7 @@ import { InitiativeStrip } from "./zone/InitiativeStrip";
 import { ABOARD_BODY, ABOARD_RAIL, BACKLOG_MAX, HOLD_REACHED, TORCH_IN_HAND, paceBehind, type Queued } from "./zone/playHelpers";
 import { playOut, type PlayCtx } from "./zone/playOut";
 import { aimHintFor, aimOverlays, aimedArc, laidAim, makeAimer, moveTipFor, reachLabel, cooldownText, shoveOutcome, type Pick } from "./zone/aiming";
-import { asState, badgesOf, condLabel, countOf, ownHero, shownConditions, turnsOf, type Picture } from "./zone/viewShared";
+import { asState, badgesOf, condLabel, countOf, ownHero, shownConditions, turnsOf } from "./zone/viewShared";
 import { LootPanel } from "./zone/LootPanel";
 import type { BackdropKind } from "./render/backdrop";
 import { confirmAbandon } from "./abandonMap";
@@ -144,9 +144,9 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
     const { x, z } = hexToWorld(pos);
     return new THREE.Vector3(x, tileTop(mapNow.current ? tileAt(mapNow.current, pos) : undefined) + lift, z + (lift > 0 ? 0.25 : 0));
   };
-  const [picture, setPicture] = useState<Picture | null>(null);
+  const [picture, setPicture] = useState<Shown | null>(null);
   /** The picture on screen, for effects that last as long as something shown in it (vines round the Slowed). */
-  const shownNow = useRef<Picture | null>(null);
+  const shownNow = useRef<Shown | null>(null);
   /** Where each one Fettered has its chain drawn to (by unit, "q,r"), to draw it again when the spot moves. */
   const chainedAt = useRef(new Map<string, string>());
   shownNow.current = picture;
@@ -265,16 +265,11 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   /** The update being played out (zone/playback.ts): its clock stops while a blow is on its way. */
   const playing = useRef<Playback | null>(null);
-  const settled = useRef<Picture | null>(null);
+  const settled = useRef<Shown | null>(null);
   /** An update is being played out, its last step (the picture it ends on) still to come. */
   const replaying = useRef(false);
   /** Updates that came while another was being played out, in the order they came: each is played out in turn (playNext). */
   const backlog = useRef<Queued[]>([]);
-  /**
-   * The fight as it was, held while an update that ends it is played out: the fight's UI (the turn bar, the order,
-   * the log) stays up until the end is shown, not from the moment the answer comes. Null: the state's own is shown.
-   */
-  const [heldFight, setHeldFight] = useState<ZoneState["encounter"]>(null);
   /** Units with a move still to be shown from the update being played out: nothing is shown ahead for them until it has been. */
   const owed = useRef(new Set<string>());
   /**
@@ -321,7 +316,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   const play: PlayCtx = {
     renderer, layer, spells, movers, looks, voyageNow, shownNow, names, timers, playing, settled, replaying, backlog, owed, unwalked, lootingNow,
     point, logAdd, announce, ringOut: (poiId) => ringOut(poiId), refresh,
-    setPicture, setSpot, setWatching, setRoll, setNote, setHeldFight, setClearedAsk, setChartAsk, setLooting,
+    setPicture, setSpot, setWatching, setRoll, setNote, setClearedAsk, setChartAsk, setLooting,
   };
   const zone = useZone(code, { onRefused: (n) => {
     // Refused: whatever was shown for it is taken back, and the bar has its Action again.
@@ -357,7 +352,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
     // An update with nothing to show (a pack sent again, someone away or back) does not wait its turn: it is where
     // the picture ends up once the one being shown has played out (its last step takes settled.current).
     if (events.length === 0 && !told && replaying.current && backlog.current.length === 0) {
-      settled.current = { units: next.units, surfaces: next.surfaces, pois: next.map.pois };
+      settled.current = shownOf(next);
       return;
     }
     // In a fight, one that comes while another is being shown waits for it to finish (playNext), and the one being
@@ -402,9 +397,15 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
 
   // The state as it is believed to be: the server's last, with what has been done since and not yet answered.
   const state = useMemo(() => (zone.state ? believe(zone.state, ahead) : null), [zone.state, ahead]);
+  // Everything drawn reads this (docs/shown-state.md): the picture, which lags the state while events play out, with
+  // what has been shown ahead laid over it. The state itself is read only for what a player may do. (Until there is
+  // a picture, before the first update has been taken in, what is drawn is the state's own.)
+  const shown = useMemo(() => (picture ? believeShown(picture, ahead) : state ? shownOf(state) : null), [picture, state, ahead]);
+  /** The fight as drawn: there from when its start is seen until its end is. */
+  const shownFight = shown?.encounter ?? null;
   /** The fight's round now, for what lasts so many rounds (an arm round her mast: Unit `grip`). */
   const roundNow = useRef(-1);
-  roundNow.current = state?.encounter?.round ?? -1;
+  roundNow.current = shownFight?.round ?? -1;
   /** Her deck at sea, for where her masts are drawn (a grip's coils go round the drawn mast, not its hex). */
   const shipNow = useRef(state?.options.voyage);
   shipNow.current = state?.options.voyage;
@@ -413,8 +414,8 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   /** The map as it is, for where something great hauls itself aboard (voyage.ts boardingHexes). */
   const deckNow = useRef(state?.map);
   deckNow.current = state?.map;
-  // The fight as shown: the one just ended, held till its end has been played out (heldFight), else the state's.
-  const enc = heldFight ?? state?.encounter ?? null;
+  // The fight as it stands, for what may be done in it (drawn: shownFight).
+  const enc = state?.encounter ?? null;
   // Which of your own you are playing: your hero, one of your party, or a stand-in or creature whose turn it is.
   // In the combat sandbox (dev toolbox), every hero in the fight is yours to play too.
   const sandboxed = (u: Unit) => !!state?.sandbox && !!state.encounter?.order.includes(u.id);
@@ -444,10 +445,12 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
     if (carried !== "null") void refresh();
   }, [carried]);
   const fighting = !!act && !!enc?.order.includes(act.id);
+  /** Whether the one being played is in the fight as drawn. */
+  const shownFighting = !!act && !!shownFight?.order.includes(act.id);
   // Each condition's look (render/conditions) on whoever carries it in the picture on screen, for as long as the fight lasts.
   useEffect(() => {
-    looks.current?.sync(!fighting || !picture ? [] : picture.units.map((u) => ({ id: u.id, alive: u.hp > 0 && !u.down, shield: u.conditions.find((c) => c.kind === "bolstered")?.amount ?? 0, conditions: shownConditions(u).map((c) => ({ kind: c.kind, stacks: countOf(c) ?? 1, rounds: turnsOf(c) })) })));
-  }, [picture, fighting]);
+    looks.current?.sync(!shownFighting || !picture ? [] : picture.units.map((u) => ({ id: u.id, alive: u.hp > 0 && !u.down, shield: u.conditions.find((c) => c.kind === "bolstered")?.amount ?? 0, conditions: shownConditions(u).map((c) => ({ kind: c.kind, stacks: countOf(c) ?? 1, rounds: turnsOf(c) })) })));
+  }, [picture, shownFighting]);
   // The rest of the group who walk with the one being played: only out of a fight, and only those up and out of one.
   const followers = !act || fighting ? [] : mine.filter((u) => u.id !== act.id && group.includes(u.id) && !u.down && !enc?.order.includes(u.id));
   /** A roster click: plain plays that one alone, shift adds them to the group, alt (Option on a Mac) takes them out of it. */
@@ -482,7 +485,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   // waits on you: what they did is seen through, and the health it cost is on the bars, before you answer it.
   const myTurn = !!act && fighting && ready(act) && !watching;
   /** A unit as the picture shows it now: its health moves as each blow and heal lands, not ahead of them. */
-  const seen = (u: Unit) => picture?.units.find((x) => x.id === u.id) ?? u;
+  const seen = (u: Unit) => shown?.units.find((x) => x.id === u.id) ?? u;
   const budget = act && enc ? enc.budgets[act.id] : undefined;
   // The enemy the combat sandbox has the dev playing, if any (zone/SandboxEnemy.tsx): it is who walks, and whose way is shown.
   const foe = sandboxFoe(state ? asState(state) : null, dev);
@@ -496,7 +499,8 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   // your next turn go up when that turn is seen to start, not the moment the server has dealt them.
   const heldBudget = useRef<{ id: string; budget: Budget } | null>(null);
   if (myTurn && act && budget) heldBudget.current = { id: act.id, budget };
-  const shownBudget = watching && act && budget && heldBudget.current?.id === act.id ? heldBudget.current.budget : budget;
+  // (So too while a fight that has ended is still being shown: there is no budget left to read.)
+  const shownBudget = (watching || !budget) && act && heldBudget.current?.id === act.id ? heldBudget.current.budget : budget;
 
   // The bar is the one this class was last left with, made to fit the abilities in hand.
   const barFor = act ? `${act.kind}|${act.abilities.join(",")}` : "";
@@ -512,7 +516,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   // The combat sandbox (dev toolbox) is no fight to score: the map's own sound plays on.
   // A fight takes the sound of where it is: at sea, under the rocks (no sky to hear), or out on the land.
   const underground = state?.options.biome === "caves" || !!(state?.scene && siteInside(state.scene.site));
-  const inFight = mine.some((u) => enc?.order.includes(u.id)) && !state?.sandbox;
+  const inFight = mine.some((u) => shownFight?.order.includes(u.id)) && !state?.sandbox;
   useAudioScene(state?.options.voyage ? (inFight ? "sea_battle" : "voyage") : underground ? (inFight ? "cave_battle" : "caverns") : inFight ? "battle" : "island");
 
   // ---------- the renderer ----------
@@ -726,51 +730,49 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
 
   useEffect(() => {
     const view = renderer.current;
-    if (!view || !state || !picture) return;
-    const inFight = (id: string) => !!enc?.order.includes(id);
-    const turn = (id: string) => !!enc && enc.acting.includes(id) && !enc.done.includes(id);
-    // A hero whose walk was shown ahead of the server stands where it was shown ending, until the answer says otherwise.
-    const shownAt = standing(ahead);
+    if (!view || !state || !shown) return;
+    const inFight = (id: string) => !!shownFight?.order.includes(id);
+    const turn = (id: string) => !!shownFight && shownFight.acting.includes(id) && !shownFight.done.includes(id);
     const scene: RenderState = {
       code: `zone:${code}`,
       ...(state.options.biome === "caves" ? { kind: "caverns" as const } : {}),
       you: act?.id ?? state.you,
       // Chests and crates as the picture has them: thrown open, or knocked about and broken, as each is shown.
       // The spoils of a place cleared stand as an open hoard where they were heaped.
-      map: { ...state.map, pois: [...picture.pois, ...(state.loot ?? []).filter((s) => s.kind === "spoils").map((s) => ({ id: s.id, kind: "cache" as const, pos: s.pos, hidden: false, cleared: true, usedBy: [], enemies: [], loot: "hoard" as const }))] },
+      map: { ...state.map, pois: [...shown.pois, ...shown.loot.filter((s) => s.kind === "spoils").map((s) => ({ id: s.id, kind: "cache" as const, pos: s.pos, hidden: false, cleared: true, usedBy: [], enemies: [], loot: "hoard" as const }))] },
       // What lies round the land: the sea, or a void it floats over.
       backdrop: (state.scene?.backdrop as BackdropKind | undefined) ?? "sea",
       // A lit torch is held in the off hand, where a shield would be.
       // One in a form (Water Elemental Form) is drawn as the form, and what is left of its HP shows as a shield.
       // (It has no outfit then: the figure builder dresses anyone who has one as a person, never as a creature.)
-      heroes: picture.units.filter((u) => u.side === "hero").map((u) => ({ id: u.id, classId: formOf(u)?.kind ?? u.kind, pos: shownAt.get(u.id) ?? u.pos, name: u.name, outfit: formOf(u) ? undefined : u.torch ? { ...u.outfit, off_hand: TORCH_IN_HAND } : u.outfit, torch: !!u.torch || u.conditions.some((c) => c.kind === "beacon") || carriesLantern(u), effects: badgesOf(u), level: u.level, hp: u.hp, maxHp: u.maxHp, shield: shieldOf(u) + (formOf(u)?.amount ?? 0), down: u.down, ...(u.summon ? { fleeting: true } : {}), prone: u.conditions.some((c) => c.kind === "prone"), unseen: u.conditions.some((c) => c.kind === "unseen"), active: turn(u.id) })),
+      heroes: shown.units.filter((u) => u.side === "hero").map((u) => ({ id: u.id, classId: formOf(u)?.kind ?? u.kind, pos: u.pos, name: u.name, outfit: formOf(u) ? undefined : u.torch ? { ...u.outfit, off_hand: TORCH_IN_HAND } : u.outfit, torch: !!u.torch || u.conditions.some((c) => c.kind === "beacon") || carriesLantern(u), effects: badgesOf(u), level: u.level, hp: u.hp, maxHp: u.maxHp, shield: shieldOf(u) + (formOf(u)?.amount ?? 0), down: u.down, ...(u.summon ? { fleeting: true } : {}), prone: u.conditions.some((c) => c.kind === "prone"), unseen: u.conditions.some((c) => c.kind === "unseen"), active: turn(u.id) })),
       // What the dark hides is not drawn: out of a fight the server does not even send it.
       // The fallen lie where they fell, to be searched (the picture's own, while it still has them, are drawn over these).
       // One lost to a pit is not drawn at all.
       units: [
-        ...(state.loot ?? []).filter((s) => s.kind === "body" && s.unit && !picture.units.some((u) => u.id === s.id)).map((s) => ({ id: s.id, kind: s.unit!, pos: s.pos, name: s.name, down: true })),
-        ...picture.units.filter((u) => u.side === "enemy" && !u.lost && !state.dark?.includes(u.id)).map((u) => ({ id: u.id, kind: u.kind, pos: u.pos, name: u.name, hp: inFight(u.id) || u.hp < u.maxHp ? u.hp / u.maxHp : undefined, down: u.down, prone: u.conditions.some((c) => c.kind === "prone"), active: u.id === spot, hostile: inFight(u.id), effects: badgesOf(u) })),
+        ...shown.loot.filter((s) => s.kind === "body" && s.unit && !shown.units.some((u) => u.id === s.id)).map((s) => ({ id: s.id, kind: s.unit!, pos: s.pos, name: s.name, down: true })),
+        ...shown.units.filter((u) => u.side === "enemy" && !u.lost && !shown.dark.includes(u.id)).map((u) => ({ id: u.id, kind: u.kind, pos: u.pos, name: u.name, hp: inFight(u.id) || u.hp < u.maxHp ? u.hp / u.maxHp : undefined, down: u.down, prone: u.conditions.some((c) => c.kind === "prone"), active: u.id === spot, hostile: inFight(u.id), effects: badgesOf(u) })),
       ],
       // Lit tiles are a turn's movement; walking freely, nothing is lit.
-      freeRoam: !fighting,
+      freeRoam: !fighting || !shownFighting,
       // At sea: the open sea round her, and the camera starting as low as it goes, looking out over her deck.
       ...(state.options.voyage ? { openSea: true, lowView: true } : {}),
       // Underground, light comes only from torches (held, or lying where they were thrown) and fire.
-      lights: state.options.biome === "caves" ? Object.keys(state.lights ?? {}).map((k) => { const [q, r] = k.split(",").map(Number); return { q, r }; }) : undefined,
+      lights: state.options.biome === "caves" ? Object.keys(shown.lights).map((k) => { const [q, r] = k.split(",").map(Number); return { q, r }; }) : undefined,
       reach,
     };
     view.setState(scene);
     layer.current?.setMap(state.map);
-    layer.current?.setSurfaces(picture.surfaces);
-    layer.current?.setWeather(state.weather ?? []);
-    layer.current?.setCharts(state.units.flatMap((u) => { const mark = u.down ? undefined : chartOf(u); return mark ? [mark] : []; }));
-  }, [state, picture, reach, act?.id, fighting, code, enc, spot, ahead]);
+    layer.current?.setSurfaces(shown.surfaces);
+    layer.current?.setWeather(shown.weather);
+    layer.current?.setCharts(shown.units.flatMap((u) => { const mark = u.down ? undefined : chartOf(u); return mark ? [mark] : []; }));
+  }, [state, shown, reach, act?.id, fighting, shownFighting, code, spot]);
   // The combat view (render/cutaway.ts): the renderer is told whether your hero is in a fight, once that is known.
   // It turns the view on and off round the fight, and has the button and the key (V) for switching it by hand.
   const known = !!state;
   useEffect(() => {
-    if (known) renderer.current?.setCombat(fighting, code);
-  }, [known, fighting, code]);
+    if (known) renderer.current?.setCombat(shownFighting, code);
+  }, [known, shownFighting, code]);
   // Hold to confirm (Options, on a touch screen): in a fight, a tap on the map only shows the hex until it is held.
   const holdOn = useSyncExternalStore(holdTap.subscribe, holdTap.get);
   useEffect(() => {
@@ -909,7 +911,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   const aimer = makeAimer({ state, z, act, selfId });
   const { unitOn, crateOn, within, inArm, unitFor, carriable, aimsAt, bodyOn, lootOn } = aimer;
 
-  const overlays = useMemo<Overlay[]>(() => aimOverlays({ state, z, act, pick, hover, dev, foe, courseOnly, fighting, mover, reach, picking, selfId, tacticNow, leanIn, aimer }), [state, z, act, pick, hover, pointerSpot, dev.tool, foe, dev.anywhere, courseOnly, fighting, mover, reach, picking]);
+  const overlays = useMemo<Overlay[]>(() => aimOverlays({ state, shown: shown!, z, act, pick, hover, dev, foe, courseOnly, mover, reach, picking, selfId, tacticNow, leanIn, aimer }), [state, shown, z, act, pick, hover, pointerSpot, dev.tool, foe, dev.anywhere, courseOnly, mover, reach, picking]);
   // The pointer moved on the ground: taken (setPointerSpot) only when it would change what an ability being aimed covers.
   spotSeen.current = (at) => {
     const over = hoverNow.current;
@@ -952,9 +954,9 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   // A marker over whoever's turn it is: gold for yours, pale for a crewmate's, red for the enemy's.
   useEffect(() => {
     const marks: { id: string; color: string }[] = [];
-    if (enc && state) {
-      if (spot) marks.push({ id: spot, color: state.units.find((u) => u.id === spot)?.side === "enemy" ? "#ff4d4d" : "#fff1c9" });
-      else for (const id of enc.acting) if (!enc.done.includes(id)) marks.push({ id, color: mine.some((u) => u.id === id) ? "#ffd23f" : "#fff1c9" });
+    if (shownFight && shown) {
+      if (spot) marks.push({ id: spot, color: shown.units.find((u) => u.id === spot)?.side === "enemy" ? "#ff4d4d" : "#fff1c9" });
+      else for (const id of shownFight.acting) if (!shownFight.done.includes(id)) marks.push({ id, color: mine.some((u) => u.id === id) ? "#ffd23f" : "#fff1c9" });
     }
     // Out of a fight, a group selected to walk together: a marker over each of them, gold over the one being played.
     if (!fighting && act && followers.length > 0) {
@@ -962,10 +964,10 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       for (const u of followers) marks.push({ id: u.id, color: "#7dff9a" });
     }
     layer.current?.setTurnMarkers(marks);
-  }, [enc, state, spot, mine, fighting, act?.id, followers.map((u) => u.id).join()]);
+  }, [shownFight, shown, spot, mine, fighting, act?.id, followers.map((u) => u.id).join()]);
 
   // A big red arrow over the enemy running for the alarm bell, while the bell is still there to ring.
-  const bellGoer = enc?.bell?.goer && state?.map.pois.some((p) => p.kind === "bell" && !p.cleared) && state.units.some((u) => u.id === enc.bell!.goer && !u.down) ? enc.bell.goer : null;
+  const bellGoer = shownFight?.bell?.goer && shown?.pois.some((p) => p.kind === "bell" && !p.cleared) && shown.units.some((u) => u.id === shownFight.bell!.goer && !u.down) ? shownFight.bell.goer : null;
   useEffect(() => layer.current?.setBellGoer(bellGoer), [bellGoer]);
 
   // The line of a shot, a spell or a throw to where the pointer is: pale when it can be made, red when it cannot.
@@ -1464,18 +1466,19 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   const [leaving, setLeaving] = useState<{ go: () => void } | null>(null);
   useEffect(() => {
     if (!leaving) return;
-    if (!fighting) {
+    // (Once out of it, and seen to be: getting away is played out before the map is left.)
+    if (!fighting && !shownFighting) {
       setLeaving(null);
       leaving.go();
     } else if (zone.error) setLeaving(null);
-  }, [leaving, fighting, zone.error]);
+  }, [leaving, fighting, shownFighting, zone.error]);
   useEffect(() => {
     if (!leaving) return;
     const t = setTimeout(() => setLeaving(null), LEAVING_WAIT_MS);
     return () => clearTimeout(t);
   }, [leaving]);
 
-  if (!state || !act) {
+  if (!state || !act || !shown) {
     return (
       <div className="run zone-view">
         <div className="stage" ref={mount} />
@@ -1578,8 +1581,8 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
 
   // Whoever is being shown acting, while the enemy's turn plays out; otherwise whoever the server waits on.
   // (Those sharing the turn who have ended theirs are not waited on; with nobody left, the turn is passing on.)
-  const still = enc ? enc.acting.filter((id) => !enc.done.includes(id)) : [];
-  const waitingFor = enc && !myTurn ? (watching && spot ? (names.current.get(spot) ?? "someone") : still.length > 0 ? still.map((id) => names.current.get(id) ?? "someone").join(" and ") : "the next turn") : undefined;
+  const still = shownFight ? shownFight.acting.filter((id) => !shownFight.done.includes(id)) : [];
+  const waitingFor = shownFight && !myTurn ? (watching && spot ? (names.current.get(spot) ?? "someone") : still.length > 0 ? still.map((id) => names.current.get(id) ?? "someone").join(" and ") : "the next turn") : undefined;
   // A torch is lit into a hand, or put away from one, freely out of a fight; in one, for AP on your turn.
   const handFree = canPay(ITEM_AP.light);
   const handWhy = fighting && !myTurn ? "Wait for your turn." : !handFree ? short(ITEM_AP.light) : undefined;
@@ -1610,27 +1613,32 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
     ? <>{pick.kind === "ability" ? ABILITIES[pick.id].name : pick.kind === "item" ? THROWABLES[pick.item].name : COMMON_ACTIONS[pick.what].name} <span className="muted">· {pick.kind === "item" && THROWABLES[pick.item].drink ? "click where to throw it, or yourself to drink it" : pick.kind === "item" && THROWABLES[pick.item].light && !act?.torch ? "click where to throw it, or yourself to light it to hold" : "click a target on the map"}, or Esc to put it back</span></>
     : dev.tool
       ? <>Dev tool <span className="muted">· {dev.tool.tool === "spawn" ? "click a hex to place the group" : dev.tool.tool === "place" ? `click a hex to put ${foe?.name ?? act?.name ?? "them"} there` : dev.tool.tool === "strike" ? `click to aim ${foe?.name ?? "its"}'s ${ENEMY_ABILITIES[dev.tool.ability]?.name ?? "ability"}, or Esc` : "click hexes to paint"}</span></>
-      : (!enc || !fighting) && doorBeside
+      : (!shownFight || !shownFighting) && doorBeside
         ? <>A locked door <span className="muted">· {keys > 0 ? `${keysText} on the ring: one opens it` : "no key: it can be forced, but not quietly"}</span></>
-      : (!enc || !fighting) && chestBeside
+      : (!shownFight || !shownFighting) && chestBeside
         ? <>{chestName(chestBeside, true)} <span className="muted">· {chestGuarded(chestBeside) ? "its guards still stand over it" : "right beside you"}</span></>
-        : (!enc || !fighting) && atMouth
+        : (!shownFight || !shownFighting) && atMouth
           ? <>The way out <span className="muted">· the cave mouth, back up to the Harbor</span></>
-          : enc && !fighting && enc.fled?.includes(act.id)
+          : shownFight && !shownFighting && shownFight.fled?.includes(act.id)
             ? <>Got away <span className="muted">· the fight goes on; an enemy in it coming within {FLEE_RANGE} hexes brings you back</span></>
-          : !enc || !fighting
-        ? <>Exploring <span className="muted">· click a hex to walk{enc ? ". A fight is on nearby: walk in to join it" : ""}</span></>
+          : !shownFight || !shownFighting
+        ? <>Exploring <span className="muted">· click a hex to walk{shownFight ? ". A fight is on nearby: walk in to join it" : ""}</span></>
         : myTurn
-          ? <>{mine.length > 1 ? `${act.name}'s turn` : "Your turn"} <span className="muted">· round {enc.round}</span></>
-          : <>Round {enc.round} <span className="muted">· waiting for {waitingFor}</span></>;
+          ? <>{mine.length > 1 ? `${act.name}'s turn` : "Your turn"} <span className="muted">· round {shownFight.round}</span></>
+          : <>Round {shownFight.round} <span className="muted">· waiting for {waitingFor}</span></>;
 
   // ---------- what is under the pointer ----------
 
   const under = unitOn(hover);
+  // The card is drawn from the picture: who is seen on the hex, and what is searched there (`under` is for what a pick would do).
+  const seenView = { ...state, units: shown.units, loot: shown.loot };
+  const seenZone = asState(seenView);
+  const seenAimer = makeAimer({ state: seenView, z: seenZone, act, selfId });
+  const seenUnder = seenAimer.unitOn(hover);
   // Whoever else is on the same hex (two of a side can share one; the two sides never do).
-  const alsoHere = hover && z && under ? unitsAt(z, hover).filter((u) => !u.lost && u.id !== under.id) : [];
+  const alsoHere = hover && seenUnder ? unitsAt(seenZone, hover).filter((u) => !u.lost && u.id !== seenUnder.id) : [];
   // The "hold Alt" hint goes on the first card with effects only, not on each.
-  const hintFor = under ? [under, ...alsoHere].find((u) => shownConditions(u).length > 0)?.id : undefined;
+  const hintFor = seenUnder ? [seenUnder, ...alsoHere].find((u) => shownConditions(u).length > 0)?.id : undefined;
   // One creature's part of the hover card: name and numbers, its effects (each in full while Alt is held),
   // an enemy's moves and its passive. Used for the one under the pointer and for anyone sharing its hex.
   const unitCard = (u: NonNullable<typeof under>) => u.down && u.side === "enemy" ? (
@@ -1679,7 +1687,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   // What stands on the hex, whether it is a pit, and what there is to search on it.
   const hoverProp = propOf(ground);
   const hoverPit = hover && ground ? pitAt(state.map, hover) : null;
-  const hoverLoot = lootOn(hover);
+  const hoverLoot = seenAimer.lootOn(hover);
   /** How far down the biggest drop beside a hex is, when it is one someone could be shoved over (two levels or more): 0 otherwise. */
   const edgeBelow = (pos: HexPos): number => {
     const here = tileAt(state.map, pos)?.elev ?? 0;
@@ -1714,17 +1722,16 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   // The crew who are online (on a map, this one or another, or in the Harbor) and not among your own here. Nobody offline.
   const crewOnline = crew.filter((m) => !mine.some((u) => u.id === m.id) && (m.zone || m.town));
   const spoilsSpot = state.loot?.find((s) => s.id === SPOILS_ID);
-  const hoverTorch = hover ? state.lights?.[posKey(hover)] : undefined;
-  const hoverDoor = hover ? state.map.pois.find((p) => p.kind === "gate" && p.pos.q === hover.q && p.pos.r === hover.r) : undefined;
-  const hoverChest = hover ? state.map.pois.find((p) => p.kind === "cache" && p.pos.q === hover.q && p.pos.r === hover.r) : undefined;
-  // A crate as the picture shows it, so its health drops as each blow is seen to land.
-  const hoverCrate = hover ? (picture?.pois ?? state.map.pois).find((p) => p.kind === "crate" && p.pos.q === hover.q && p.pos.r === hover.r) : undefined;
+  const hoverTorch = hover ? shown.lights[posKey(hover)] : undefined;
+  const hoverDoor = hover ? shown.pois.find((p) => p.kind === "gate" && p.pos.q === hover.q && p.pos.r === hover.r) : undefined;
+  const hoverChest = hover ? shown.pois.find((p) => p.kind === "cache" && p.pos.q === hover.q && p.pos.r === hover.r) : undefined;
+  const hoverCrate = hover ? shown.pois.find((p) => p.kind === "crate" && p.pos.q === hover.q && p.pos.r === hover.r) : undefined;
   const hoverMouth = !!hover && caves && state.map.pois.some((p) => p.kind === "landing" && p.pos.q === hover.q && p.pos.r === hover.r);
-  const hoverGlow = hover ? state.map.pois.find((p) => p.kind === "glowcap" && p.pos.q === hover.q && p.pos.r === hover.r) : undefined;
-  const hoverBell = hover ? state.map.pois.find((p) => p.kind === "bell" && p.pos.q === hover.q && p.pos.r === hover.r) : undefined;
+  const hoverGlow = hover ? shown.pois.find((p) => p.kind === "glowcap" && p.pos.q === hover.q && p.pos.r === hover.r) : undefined;
+  const hoverBell = hover ? shown.pois.find((p) => p.kind === "bell" && p.pos.q === hover.q && p.pos.r === hover.r) : undefined;
   const preview = under && z && pick?.kind === "ability" && under.side !== act.side ? previewAttack(z, act, pick.id, under) : null;
-  const surface = hover ? state.surfaces[posKey(hover)] : undefined;
-  const weather = hover ? (state.weather ?? []).filter((w) => w.hexes.some((p) => p.q === hover.q && p.r === hover.r)) : [];
+  const surface = hover ? shown.surfaces[posKey(hover)] : undefined;
+  const weather = hover ? shown.weather.filter((w) => w.hexes.some((p) => p.q === hover.q && p.r === hover.r)) : [];
   // Weather and a surface on the hovered hex, in one shape for the hover card (rounds left, unless it lasts).
   const hexEffects: { key: string; name: string; color: string; rounds?: number; blurb: string }[] = [
     ...weather.map((w, i) => ({ key: `w${i}`, name: WEATHER_INFO[w.kind].name, color: WEATHER_INFO[w.kind].color, rounds: weatherRule(w.kind).lasts ? undefined : w.rounds, blurb: WEATHER_INFO[w.kind].blurb })),
@@ -1751,7 +1758,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   // What can be done right here, as buttons: over the rack out of a fight, over the turn bar in one.
   const quick = (
     <>
-        {!fighting && !act.down && !phone && <EmoteWheel onEmote={zone.emote} />}
+        {!shownFighting && !act.down && !phone && <EmoteWheel onEmote={zone.emote} />}
         {torchBeside && (!fighting || myTurn) && (
           <button className="small" disabled={!canPay(ITEM_AP.pickup)} title={fighting ? costName(ITEM_AP.pickup) : undefined} onClick={() => reachFor({ type: "pickup", unit: act.id, at: torchBeside }, ITEM_AP.pickup, torchBeside)}>
             {act.torch ? "Stow the torch" : "Pick up the torch"}
@@ -1787,7 +1794,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
 
   return (
     <div
-      className={`run zone-view ${picking ? "picking" : ""} ${fighting ? "in-fight" : ""} ${myTurn ? "my-turn" : ""}`}
+      className={`run zone-view ${picking ? "picking" : ""} ${shownFighting ? "in-fight" : ""} ${myTurn ? "my-turn" : ""}`}
       // A right-click off the map (on the hotbar, say) lets go of the pick. On the map the renderer says (onRightClick,
       // above), since only it knows whether the press turned the view, and this event comes before that is known.
       onContextMenu={(e) => {
@@ -1834,7 +1841,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
                 onFocus={() => renderer.current?.setUnitGlow(id)}
               >
                 <span className="zone-which-name">{u.name}{u.id === act.id ? " (you)" : ""}</span>
-                <span className="zone-which-hp">{u.down ? "down" : `${u.hp}/${u.maxHp}`}</span>
+                <span className="zone-which-hp">{seen(u).down ? "down" : `${seen(u).hp}/${u.maxHp}`}</span>
               </button>
             );
           })}
@@ -1862,16 +1869,16 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       </div>
 
       {/* The order of turns along the top: one fighter to a turn, whoever's it is hung out below the rest. */}
-      {enc && (
+      {shownFight && (
         <InitiativeStrip
-          round={enc.round}
-          units={enc.order.flatMap((id) => {
-            const u = (picture?.units ?? state.units).find((x) => x.id === id);
+          round={shownFight.round}
+          units={shownFight.order.flatMap((id) => {
+            const u = shown.units.find((x) => x.id === id);
             if (!u || u.lost) return [];
-            const hidden = !!state.dark?.includes(id);
+            const hidden = shown.dark.includes(id);
             return [{
-              id, name: u.name, side: u.side, portrait: hidden ? "" : spriteDataUrl(u.kind, u.outfit, false, u.side === "hero" ? undefined : u.id), hp: seen(u).hp, maxHp: u.maxHp, shield: shieldOf(seen(u)), init: enc.init[id] ?? 0, ...(enc.tie?.[id] !== undefined && Number.isInteger(enc.tie[id]) ? { tie: enc.tie[id] } : {}),
-              turn: spot ? id === spot : enc.acting.includes(id) && !enc.done.includes(id), spent: !spot && enc.acting.includes(id) && enc.done.includes(id), down: u.down, mine: mine.some((m) => m.id === id), ...(hidden ? { hidden } : {}),
+              id, name: u.name, side: u.side, portrait: hidden ? "" : spriteDataUrl(u.kind, u.outfit, false, u.side === "hero" ? undefined : u.id), hp: u.hp, maxHp: u.maxHp, shield: shieldOf(u), init: shownFight.init[id] ?? 0, ...(shownFight.tie?.[id] !== undefined && Number.isInteger(shownFight.tie[id]) ? { tie: shownFight.tie[id] } : {}),
+              turn: spot ? id === spot : shownFight.acting.includes(id) && !shownFight.done.includes(id), spent: !spot && shownFight.acting.includes(id) && shownFight.done.includes(id), down: u.down, mine: mine.some((m) => m.id === id), ...(hidden ? { hidden } : {}),
             }];
           })}
           onPick={(id) => {
@@ -1965,16 +1972,16 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
         <div className="zone-tip panel">
           {/* A magnifying glass on its corner: this is what the pointer is over, looked at closely. */}
           <span className="zone-tip-glass" aria-hidden><PixelIcon rows={MAGNIFIER} size={13} /></span>
-          {under ? (
+          {seenUnder ? (
             <>
-              {unitCard(under)}
+              {unitCard(seenUnder)}
               {/* Everyone else on the hex gets the same card: stats, effects (in full on Alt), moves and passive. */}
               {alsoHere.map((u) => <div key={u.id} className="zone-tip-also">{unitCard(u)}</div>)}
               {/* Where a shove would send them: over an edge, into a pit, or only back a hex. */}
               {/* One that stands on more than one hex: nothing moves it. */}
-              {span(under).length > 1 && (shoveInto || shoveBlocked) && <div className="muted">Too heavy to shove, pull or knock back.</div>}
-              {shoveInto && span(under).length === 1 && <div style={{ color: shoveInto.how === "open" ? undefined : "#ffb070" }} className={shoveInto.how === "open" ? "muted" : ""}>{shoveInto.how === "pit" ? `Shoved from here they go ${shoveInto.pit === "lava" ? "into the lava" : shoveInto.pit === "water" ? "into deep water" : "off the edge of the land"}, and are lost, unless they catch the edge (they roll ${edgeDc(act)} or better).` : shoveInto.how === "drop" ? `Shoved from here they go over a drop of ${shoveInto.levels} levels (${shoveInto.levels - 1}d4 and Prone), unless they catch the edge (they roll ${edgeDc(act)} or better).` : (act.extras?.shove ?? 0) > 0 ? `Shoved from here they go back up to ${1 + act.extras!.shove!} hexes.` : "Shoved from here they go back a hex."}</div>}
-              {shoveBlocked && span(under).length === 1 && <div className="muted">Shoved from here they have nowhere to go{heldAgainst(asState(state), shoveStep(nearOf(act, under.pos), under.pos), under.side) ? " (one of yours is in the way)" : ""}: a knock, and Prone.</div>}
+              {under && span(under).length > 1 && (shoveInto || shoveBlocked) && <div className="muted">Too heavy to shove, pull or knock back.</div>}
+              {under && shoveInto && span(under).length === 1 && <div style={{ color: shoveInto.how === "open" ? undefined : "#ffb070" }} className={shoveInto.how === "open" ? "muted" : ""}>{shoveInto.how === "pit" ? `Shoved from here they go ${shoveInto.pit === "lava" ? "into the lava" : shoveInto.pit === "water" ? "into deep water" : "off the edge of the land"}, and are lost, unless they catch the edge (they roll ${edgeDc(act)} or better).` : shoveInto.how === "drop" ? `Shoved from here they go over a drop of ${shoveInto.levels} levels (${shoveInto.levels - 1}d4 and Prone), unless they catch the edge (they roll ${edgeDc(act)} or better).` : (act.extras?.shove ?? 0) > 0 ? `Shoved from here they go back up to ${1 + act.extras!.shove!} hexes.` : "Shoved from here they go back a hex."}</div>}
+              {under && shoveBlocked && span(under).length === 1 && <div className="muted">Shoved from here they have nowhere to go{heldAgainst(asState(state), shoveStep(nearOf(act, under.pos), under.pos), under.side) ? " (one of yours is in the way)" : ""}: a knock, and Prone.</div>}
               {preview && (
                 <div className="zone-chance">
                   <strong>{Math.round(preview.chance * 100)}% to hit</strong> <span className="muted">· d20 {preview.bonus >= 0 ? "+" : "−"} {Math.abs(preview.bonus)} against {preview.vs}</span>
@@ -2035,8 +2042,8 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
               {hoverProp && <div className="muted">{hoverProp.blurb}</div>}
               {overGate && <div style={{ color: "#ffd23f" }}>{hexDistance(hover, act.pos) <= 1 ? "Click to step through" : "Click to walk up to it and step through"}</div>}
               {ground.ladder ? <div className="muted">A ladder stands here: the way up the cliff beside it (a step more for each level climbed).</div> : null}
-              {hoverLoot && <div style={{ color: "#ffd23f" }}>{hoverLoot.name} <span className="muted">· {(lootIn(hoverLoot, selfId)?.length ?? 1) > 0 ? (fighting ? "to be searched once the fight is over" : hexDistance(hoverLoot.pos, act.pos) <= 1 ? "click to search" : "click to walk up and search") : sharedLoot(hoverLoot) ? "nothing left in it" : "you have emptied it"}</span></div>}
-              {hover && act && !under && edgeBelow(hover) > 0 && <div className="muted">An edge: {edgeBelow(hover)} levels down on one side. Whoever is shoved off it falls.</div>}
+              {hoverLoot && <div style={{ color: "#ffd23f" }}>{hoverLoot.name} <span className="muted">· {(lootIn(hoverLoot, selfId)?.length ?? 1) > 0 ? (shownFighting ? "to be searched once the fight is over" : hexDistance(hoverLoot.pos, act.pos) <= 1 ? "click to search" : "click to walk up and search") : sharedLoot(hoverLoot) ? "nothing left in it" : "you have emptied it"}</span></div>}
+              {hover && act && !seenUnder && edgeBelow(hover) > 0 && <div className="muted">An edge: {edgeBelow(hover)} levels down on one side. Whoever is shoved off it falls.</div>}
             </>
           )}
           {/* What lies on the hex itself (weather, a surface), under its own divider: shown like a creature's effects,
@@ -2163,12 +2170,12 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       )}
 
       {/* In a fight: the turn's Action Points and movement, whose turn it is, and the way to end it, over the bar. */}
-      {enc && fighting && (
+      {shownFight && shownFighting && (
         <TimedTurnBar
           myTurn={myTurn}
           actor={act.name}
           waitingFor={waitingFor}
-          round={enc.round}
+          round={shownFight.round}
           ap={shownBudget?.ap ?? 0}
           apMax={AP_MAX}
           apTurn={act.summon ? SUMMON_AP_TURN : AP_TURN}
@@ -2177,7 +2184,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
           stride={shownBudget?.stride ?? 0}
           moveCost={myTurn && moveTip && !moveTip.none ? moveTip.cost : null}
           course={shownBudget?.course !== undefined && courseMarks(asState(state), act).length > 0 ? { now: shownBudget.course, max: Math.max(shownBudget.course, CHART.speed) } : undefined}
-          deadline={enc.deadline}
+          deadline={enc?.deadline}
           onEnd={myTurn ? endTurn : undefined}
           extra={<>{pick || dev.tool ? <span className="hud-place">{place}</span> : null}{quick}</>}
           songs={songCalls}
@@ -2186,7 +2193,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
 
       <HudBar
         me={me}
-        place={enc && fighting ? undefined : place}
+        place={shownFight && shownFighting ? undefined : place}
         hp={foe ? { now: seen(foe).hp, max: foe.maxHp, shield: shieldOf(seen(foe)) } : { now: seen(act).hp, max: act.maxHp, shield: shieldOf(seen(act)) }}
         // The keys the party has found, on its one ring.
         chips={keys > 0 ? <span className="hud-chip" title="Keys to locked doors: any key opens any door">{keysText}</span> : undefined}
@@ -2208,7 +2215,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
         onBag={() => !tradeWith && setBag((open) => !open)}
         onBook={() => !tradeWith && setBook((open) => !open)}
         // In a fight the emote wheel hangs off the side of the hotbar (out of one it is with the quick buttons).
-        emote={fighting && !act.down && !phone ? <EmoteWheel onEmote={zone.emote} tab /> : undefined}
+        emote={shownFighting && !act.down && !phone ? <EmoteWheel onEmote={zone.emote} tab /> : undefined}
         menu={<OptionsMenu mainMenuBlocked={fighting ? "You're in a fight: win it or flee first." : caves && !atMouth ? "Walk back to the cave mouth first." : undefined} title={state.options.name ?? `Map ${code}`} subtitle={<>{state.options.biome} · {state.options.size}{state.options.tier ? ` · ${state.options.tier} ${state.options.tier === 1 ? "ring" : "rings"} out` : ""}</>} actions={[caves
           ? {
               label: "Climb out",
@@ -2236,7 +2243,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
             }]
           : [])]} />}
       >
-        {enc && fighting ? null : quick}
+        {shownFight && shownFighting ? null : quick}
       </HudBar>
     </div>
   );
