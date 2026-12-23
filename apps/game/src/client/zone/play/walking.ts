@@ -153,7 +153,7 @@ export const walking = {
     owe(ev.id);
     later(() => {
       sounds.zone("shove", view?.whereIs(ev.id));
-      // (The void has no surface to meet: nothing is heard or seen of it.)
+      // (Not run for the void, which has no surface to meet.)
       view?.sink(ev.id, ev.into, ev.pit, !!gone, (at) => {
         sounds.surface(ev.pit === "lava" ? "fire" : "water", { x: at.x, z: at.z });
         spells.current?.ring(at, 2.2, ev.pit === "lava" ? "#ff8a3a" : "#7dd3fc");

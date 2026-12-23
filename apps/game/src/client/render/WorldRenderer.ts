@@ -2021,7 +2021,8 @@ export class WorldRenderer {
     this.motion.fling(id, to);
   }
   sink(id: string, into: HexPos, pit: Pit, gone: boolean, splash?: (at: THREE.Vector3) => void) {
-    this.motion.sink(id, into, pit, gone, splash);
+    // Off the edge of a land with the sea round it, it is the sea they go into.
+    this.motion.sink(id, into, pit === "void" && this.backdropKind === "sea" ? "water" : pit, gone, splash);
   }
   diveUnit(id: string, to: HexPos) {
     this.motion.diveUnit(id, to);
@@ -6703,7 +6704,7 @@ export class WorldRenderer {
         const tall = rows * labelRow;
         unit.label.scale.set(tall * unit.label.userData.aspect, tall, 1);
       }
-      if (unit.ring && this.quiet.has(id)) unit.ring.visible = false;
+      if (unit.ring && (unit.gone || this.quiet.has(id))) unit.ring.visible = false;
       if (unit.arrows) {
         for (const a of unit.arrows) {
           a.sprite.position.set(p.x + a.off.x, ground + a.off.y, p.z + a.off.z);

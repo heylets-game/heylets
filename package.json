@@ -7,6 +7,7 @@
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
     "dev": "pnpm --filter @heylets/game dev",
+    "scene": "pnpm --filter @heylets/game scene",
     "dev:game": "pnpm --filter @heylets/game dev"
   },
   "devDependencies": {

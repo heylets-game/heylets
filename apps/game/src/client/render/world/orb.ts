@@ -22,8 +22,9 @@ function glowTex(): THREE.CanvasTexture {
   return (glowMap = new THREE.CanvasTexture(canvas));
 }
 
-const glow = (color: string, opacity: number) =>
-  new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color, opacity, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+/** (`own`: laid over the ground in its own colour, not added to the ground's, which over grass would come out green.) */
+const glow = (color: string, opacity: number, own = false) =>
+  new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color, opacity, transparent: true, depthWrite: false, blending: own ? THREE.NormalBlending : THREE.AdditiveBlending }));
 
 export interface Orb {
   readonly root: THREE.Group;
@@ -36,7 +37,7 @@ export function makeOrb(): Orb {
   const root = new THREE.Group();
   // Solid at its heart, so it shows on pale sand, where light added to light would not.
   const core = new THREE.Mesh(new THREE.SphereGeometry(ORB.size / 2, 16, 12), new THREE.MeshBasicMaterial({ color: "#f2fcff" }));
-  const halo = glow(ORB.color, 0.9);
+  const halo = glow(ORB.color, 0.95, true);
   root.add(core, halo);
   return {
     root,

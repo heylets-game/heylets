@@ -8,8 +8,9 @@ import type { HexPos } from "@heylets/core";
 import { carriesLantern, chartOf, formOf, shieldOf, tilesShown, type Shown, type Unit, type WorldMap, type ZoneView } from "@heylets/world";
 import type { BackdropKind } from "../render/backdrop";
 import type { RenderState } from "../render/WorldRenderer";
+import type { LookUnit } from "../render/fx/lookFx";
 import { TORCH_IN_HAND } from "./playHelpers";
-import { badgesOf } from "./viewShared";
+import { badgesOf, countOf, shownConditions, turnsOf } from "./viewShared";
 
 /** What the scene needs beyond the picture. */
 export interface SceneAround {
@@ -82,3 +83,12 @@ export function sceneOf(shown: Shown, around: SceneAround): Scene {
   };
   return { world, surfaces: shown.surfaces, weather: shown.weather, charts: shown.units.flatMap((u) => { const mark = u.down ? undefined : chartOf(u); return mark ? [mark] : []; }) };
 }
+
+/** What each condition's look (render/conditions) is drawn from: who carries what in the picture. None with no fight to show. */
+export const looksOf = (shown: Shown | null): LookUnit[] =>
+  (shown?.units ?? []).map((u) => ({
+    id: u.id,
+    alive: u.hp > 0 && !u.down,
+    shield: u.conditions.find((c) => c.kind === "bolstered")?.amount ?? 0,
+    conditions: shownConditions(u).map((c) => ({ kind: c.kind, stacks: countOf(c) ?? 1, rounds: turnsOf(c) })),
+  }));

@@ -7,23 +7,16 @@ import "./playPage";
 import { vi } from "vitest";
 import * as THREE from "three";
 import type { HexPos } from "@heylets/core";
-import { ABILITIES, ENEMY_ABILITIES, eventsSent, hiddenEnemies, shownOf, zoneView, type Shown, type ZoneEvent, type ZoneState, type ZoneView } from "@heylets/world";
-import { VIEWER, type Seen } from "../../../packages/world/src/test/replay";
+import { ABILITIES, ENEMY_ABILITIES, shownOf, type Shown, type ZoneEvent, type ZoneView } from "@heylets/world";
+import { VIEWER } from "../../../packages/world/src/test/replay";
 import { asides } from "../src/client/zone/playback";
 import { playOut, type PlayCtx } from "../src/client/zone/playOut";
 import { Strikes } from "../src/client/render/fx/strikes";
 import { ownMove } from "../src/client/zone/ownMoves";
 import type { Queued } from "../src/client/zone/playHelpers";
+import { makeQueued as queued } from "../dev/scenes/queued";
 
-/** One step of a fight as the client is given it. */
-export function queued({ before, after, events }: Seen): Queued {
-  const view = (state: ZoneState) => {
-    const hidden = hiddenEnemies(state);
-    return { hidden, view: JSON.parse(JSON.stringify(zoneView(state, VIEWER, hidden))) as ZoneView };
-  };
-  const next = view(after);
-  return { next: next.view, prev: view(before).view, events: JSON.parse(JSON.stringify(eventsSent(after, next.hidden, events))) as ZoneEvent[], told: null };
-}
+export { queued };
 
 /** The first walk among the events, as if it had been shown ahead: one hex of it, half a second ago. */
 export function walkedAhead(q: Queued): Queued {

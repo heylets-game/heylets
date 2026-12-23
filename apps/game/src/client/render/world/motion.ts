@@ -62,6 +62,8 @@ export interface MovingFigure {
   underAt?: number;
   /** When its fall into a pit has been seen: what comes of it is told then (isThere), a little before `sinkUntil`. */
   sunkBy?: number;
+  /** Gone for good into a pit: nothing of it is drawn, its ring neither, until the next state clears it away. */
+  gone?: boolean;
   /** What it was set to keep its eyes on (faceOnArrival: a kraken on her helm): it turns back to it after a dive. */
   watches?: { x: number; z: number };
   /** Going under and coming up elsewhere (diveUnit): since when, where it comes up, and whether it has been moved there yet. */
@@ -601,6 +603,7 @@ export class Motion<U extends MovingFigure> {
       unit.path = [];
       unit.holdAt = undefined;
       unit.rush = unit.glide = undefined;
+      unit.gone = gone;
       if (gone) unit.root.visible = false;
       else unit.root.position.copy(brink);
     });

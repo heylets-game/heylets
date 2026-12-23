@@ -92,6 +92,7 @@ A tab left open on an older build is told when a newer one is out (`src/client/N
 | `…/gameclock.ts` | The Harbor's clock and weather, from the wall clock alone, so every browser and the server agree |
 | `…/dice.ts`, `shoals.ts`, `tide.ts`, `crew.ts`, `stakes.ts` | The pub's table games, each a pure reducer with a per-player view, and the stake they are played for |
 | `…/trade.ts` | Offers between crewmates and their validation |
+| `apps/game/dev/scenes/`, `scripts/scene.ts` | Scenes: a small board played by the real renderer with nothing else running, to look at an animation or take a sheet of pictures of it (`pnpm scene`). See its [README](dev/scenes/README.md) |
 | `apps/game/src/releases.ts`, `scripts/release-notes.ts`, `release-notes/` | Release notes on the Harbor's notice board: the notes files, read at build time |
 | `apps/game/src/worker.ts`, `server/routes/` | The HTTP API and the WebSocket routes: a module to each feature in `routes/` (`pub.ts`, `huts.ts`, `atlas.ts` and so on), each registering its own routes, called in order by `worker.ts`. A middleware covers only what is registered after it, so the order matters |
 | `apps/game/src/server/zone-room.ts`, `zones.ts`, `atlas.ts` | One Durable Object per map: persist, broadcast, timers; maps and the crew's chart in D1 |

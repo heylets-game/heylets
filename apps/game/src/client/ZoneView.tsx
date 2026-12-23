@@ -80,9 +80,9 @@ import { TurnBanner, type TurnBannerShow } from "./zone/TurnBanner";
 import { InitiativeStrip } from "./zone/InitiativeStrip";
 import { ABOARD_BODY, ABOARD_RAIL, BACKLOG_MAX, HOLD_REACHED, paceBehind, type Queued } from "./zone/playHelpers";
 import { playOut, type PlayCtx } from "./zone/playOut";
-import { sceneOf } from "./zone/scene";
+import { looksOf, sceneOf } from "./zone/scene";
 import { aimHintFor, aimOverlays, aimedArc, laidAim, makeAimer, moveTipFor, reachLabel, cooldownText, shoveOutcome, type Pick } from "./zone/aiming";
-import { asState, badgesOf, condLabel, countOf, ownHero, shownConditions, turnsOf } from "./zone/viewShared";
+import { asState, badgesOf, condLabel, ownHero, shownConditions } from "./zone/viewShared";
 import { LootPanel } from "./zone/LootPanel";
 import type { BackdropKind } from "./render/backdrop";
 import { confirmAbandon } from "./abandonMap";
@@ -454,7 +454,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   const shownFighting = !!act && !!shownFight?.order.includes(act.id);
   // Each condition's look (render/conditions) on whoever carries it in the picture on screen, for as long as the fight lasts.
   useEffect(() => {
-    looks.current?.sync(!shownFighting || !picture ? [] : picture.units.map((u) => ({ id: u.id, alive: u.hp > 0 && !u.down, shield: u.conditions.find((c) => c.kind === "bolstered")?.amount ?? 0, conditions: shownConditions(u).map((c) => ({ kind: c.kind, stacks: countOf(c) ?? 1, rounds: turnsOf(c) })) })));
+    looks.current?.sync(looksOf(shownFighting ? picture : null));
   }, [picture, shownFighting]);
   // The rest of the group who walk with the one being played: only out of a fight, and only those up and out of one.
   const followers = !act || fighting ? [] : mine.filter((u) => u.id !== act.id && group.includes(u.id) && !u.down && !enc?.order.includes(u.id));
