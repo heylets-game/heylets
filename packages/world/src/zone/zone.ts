@@ -68,6 +68,7 @@ import { curseDc, drown, drowningAtStart, drowningOwed, holdBreath } from "./dro
 import { shantyOf, songHeal, songMove, songRegen } from "./song";
 import { courseMarks } from "./stars";
 import { modsOf } from "./mods";
+import { quietly, seatsOf } from "./shown";
 import { effectOf } from "./spec";
 import type { Budget, Condition, DevOp, Encounter, JoinCause, LootSpot, Throwable, Unit, ZoneAction, ZoneEffect, ZoneEvent, ZoneHero, ZoneOptions, ZoneState, ZoneStep, ZoneView } from "./types";
 
@@ -513,7 +514,7 @@ function pullIn(ctx: Ctx): void {
     const by = hero.away || enc.order.includes(hero.id) ? undefined : drawnBy(ctx.state, enc, hero);
     if (!by) continue;
     enter(ctx, enc, hero);
-    ctx.events.push({ t: "fight_join", id: hero.id, why: { kind: "near", near: by.id } });
+    ctx.events.push({ t: "fight_join", id: hero.id, why: { kind: "near", near: by.id }, seats: seatsOf(enc) });
   }
 }
 
@@ -527,7 +528,7 @@ function reachIn(ctx: Ctx, unit: Unit, touched: Unit[]): void {
   const on = touched.find((u) => u.id !== unit.id && enc.order.includes(u.id));
   if (!on) return;
   enter(ctx, enc, unit);
-  ctx.events.push({ t: "fight_join", id: unit.id, why: { kind: "acted", on: on.id } });
+  ctx.events.push({ t: "fight_join", id: unit.id, why: { kind: "acted", on: on.id }, seats: seatsOf(enc) });
 }
 
 /**
@@ -572,7 +573,7 @@ function flee(ctx: Ctx, unit: Unit): void {
   enc.fled = [...(enc.fled ?? []), unit.id];
   enc.waits = [...(enc.waits ?? []), unit.id];
   // Out of the fight: what it left on them does not come with them (bar their luck).
-  leaveFight(unit);
+  quietly(ctx, () => leaveFight(unit));
   endTurn(ctx, unit);
   ctx.events.push({ t: "fled", id: unit.id });
 }
@@ -732,9 +733,13 @@ function engage(ctx: Ctx, groups: string[], why: JoinCause | ((group: string) =>
   const fresh = groups.filter((g) => state.groups[g] && !state.groups[g].alerted);
   if (fresh.length === 0) return;
   const members = state.units.filter((u) => u.group && fresh.includes(u.group) && !u.down);
+  // What brings someone into the fight says the order they are in, once everyone it brought has a place in it.
+  const bringing: Extract<ZoneEvent, { t: "alert" | "fight_start" }>[] = [];
   for (const g of fresh) {
     state.groups[g].alerted = true;
-    ctx.events.push({ t: "alert", group: g, units: members.filter((u) => u.group === g).map((u) => u.id), why: typeof why === "function" ? why(g) : why });
+    const alert: Extract<ZoneEvent, { t: "alert" }> = { t: "alert", group: g, units: members.filter((u) => u.group === g).map((u) => u.id), why: typeof why === "function" ? why(g) : why };
+    bringing.push(alert);
+    ctx.events.push(alert);
   }
   if (members.length === 0) return;
   const starting = !state.encounter;
@@ -743,13 +748,18 @@ function engage(ctx: Ctx, groups: string[], why: JoinCause | ((group: string) =>
   const cause = typeof why === "function" ? null : why;
   const by = cause && cause.kind !== "heard" ? unitById(state, cause.by) : undefined;
   const joining = [...members, ...(by && by.side === "hero" && !by.down ? [by] : [])];
-  if (starting) ctx.events.push({ t: "fight_start", units: joining.map((u) => u.id) });
+  if (starting) {
+    const start: Extract<ZoneEvent, { t: "fight_start" }> = { t: "fight_start", units: joining.map((u) => u.id) };
+    bringing.push(start);
+    ctx.events.push(start);
+  }
   for (const u of joining) {
     if (enc.order.includes(u.id)) continue;
     enter(ctx, enc, u);
     // The band was told as one (alert); a hero coming in with it is told on their own.
-    if (!starting && u.side === "hero") ctx.events.push({ t: "fight_join", id: u.id, why: { kind: "band", group: fresh[0] } });
+    if (!starting && u.side === "hero") ctx.events.push({ t: "fight_join", id: u.id, why: { kind: "band", group: fresh[0] }, seats: seatsOf(enc) });
   }
+  for (const ev of bringing) ev.seats = seatsOf(enc);
   pullIn(ctx);
 }
 
@@ -855,7 +865,7 @@ export function watchedHexes(state: ZoneState, unit: Unit): Set<string> {
 /** After each step: has this unit walked into a fight, or brought one to somebody? True stops it where it is. */
 function onStep(ctx: Ctx, unit: Unit, flush: () => void): boolean {
   // An aura's lift (Might Aura's Mighty) follows whoever walks into or out of its reach, hex by hex.
-  syncAuras(ctx.state);
+  quietly(ctx, () => syncAuras(ctx.state), flush);
   // Into a field of the other side's: a Slowing Field makes the rest of the way slower; a Blizzard Aura bites.
   fieldsCatch(ctx, unit);
   if (unit.down) return true;
@@ -881,13 +891,15 @@ function onStep(ctx: Ctx, unit: Unit, flush: () => void): boolean {
 
 /** Start a unit's turn: its conditions and the ground act on it, and it gets its budget. False if it has no turn to take. */
 function beginTurn(ctx: Ctx, enc: Encounter, unit: Unit): boolean {
-  ctx.events.push({ t: "began", id: unit.id });
+  ctx.events.push({ t: "began", id: unit.id, turnNo: enc.turnNo });
   // A new turn of its own: the fields it is in may catch it again.
   delete unit.caughtBy;
-  // What it left on others until its next turn (a Coral Ward) is over.
-  untilOver(ctx.state, unit);
-  removeCondition(unit, "guarded");
-  removeCondition(unit, "taunting");
+  quietly(ctx, () => {
+    // What it left on others until its next turn (a Coral Ward) is over.
+    untilOver(ctx.state, unit);
+    removeCondition(unit, "guarded");
+    removeCondition(unit, "taunting");
+  });
   // In a Revitalizing Shanty, it regenerates (not a heal), with what those who joined it since the Bard's last turn add.
   const revitalizing = songRegen(ctx.state, unit);
   if (revitalizing && unit.hp < unit.maxHp) regenerate(ctx, unit, rollRange(ctx.rng, rangeFor(songHeal(revitalizing.song))), { by: revitalizing.bard.id, what: "revitalizing_shanty" });
@@ -936,7 +948,7 @@ function beginTurn(ctx: Ctx, enc: Encounter, unit: Unit): boolean {
   // What a condition of theirs adds (kit.ts CONDITION_BONUS `stride`: a Swift Omen).
   const omens = bonusMods(unit, "stride").reduce((n, m) => n + m.n, 0);
   let stride = base > 0 ? base + sung + traitOf(unit, "swift") + held + omens + (unit.conditions.find((c) => c.kind === "tailwind")?.amount ?? 0) : 0;
-  windFrees(ctx.state, unit);
+  quietly(ctx, () => windFrees(ctx.state, unit));
   stride = strideAfter(unit, stride);
   // Fresh AP on top of what was saved from its last turn.
   // Vigor (Go for it!, Imbue Vigor): more on top, within the same most. It runs out as the turns of its parts do (countDown).
@@ -993,7 +1005,7 @@ function endTurn(ctx: Ctx, unit: Unit): void {
   const owed = drowningOwed(ctx.state, unit);
   // Read now: a curse on its last turn is gone by the time its stack is laid.
   const owedDc = { drowning_curse: curseDc(unit, "drowning_curse"), black_spot: curseDc(unit, "black_spot") };
-  countDown(unit);
+  quietly(ctx, () => countDown(unit));
   for (const curse of owed) drown(ctx, unit, 1, owedDc[curse], { condition: curse });
 }
 
@@ -1022,8 +1034,20 @@ function settle(ctx: Ctx): boolean {
   // What was called into it goes with it.
   for (const u of state.units.filter((x) => x.summon)) dismiss(ctx, u);
   // And every weather made in it (walls, mines, rain, smoke), whatever rounds it had left.
-  clearFightWeather(ctx);
   state.encounter = null;
+  // Then everyone is put right, which nothing but the XP says: told all together, after the end of it.
+  quietly(ctx, () => aftermath(ctx, enc, { fighters, heroes, foes, won, fled }));
+  if (won && !state.units.some((u) => u.side === "enemy")) {
+    ctx.events.push({ t: "cleared" });
+    payBounty(ctx, heroes.find((h) => !h.controller && !h.down) ?? heroes[0]);
+  }
+  return true;
+}
+
+/** What the end of a fight does to who was in it and what was made in it: see `settle`. */
+function aftermath(ctx: Ctx, enc: Encounter, { fighters, heroes, foes, won, fled }: { fighters: Unit[]; heroes: Unit[]; foes: Unit[]; won: boolean; fled: boolean }): void {
+  const { state } = ctx;
+  clearFightWeather(ctx);
   // Nothing it left on anyone outlasts it (bar luck): it goes from everyone who was in it, those who fled it too.
   for (const u of state.units) if (fighters.includes(u) || enc.fled?.includes(u.id)) leaveFight(u);
   // However it ended, every hero who was in it is whole again: the fallen get up, and nobody carries a wound out.
@@ -1094,11 +1118,6 @@ function settle(ctx: Ctx): boolean {
     for (const h of heroes) h.pos = freeHexNear(state.map, state.start, (p) => !!unitAt(state, p) || blockerAt(state, p), (p) => tileAt(state.map, p)) ?? state.start;
   }
   sweep(state);
-  if (won && !state.units.some((u) => u.side === "enemy")) {
-    ctx.events.push({ t: "cleared" });
-    payBounty(ctx, heroes.find((h) => !h.controller && !h.down) ?? heroes[0]);
-  }
-  return true;
 }
 
 /**
@@ -1208,10 +1227,12 @@ function advance(ctx: Ctx): void {
     // A shanty's lift from those who joined it lasts until its Bard's turn comes round again: until all who start
     // their turns with the Bard have started them, so what they get as they start (a Revitalizing Shanty's
     // regeneration, a Wind-god's movement) does not hang on who of them is first.
-    for (const u of next) {
-      const song = shantyOf(u);
-      if (song) song.surge = 0;
-    }
+    quietly(ctx, () => {
+      for (const u of next) {
+        const song = shantyOf(u);
+        if (song) song.surge = 0;
+      }
+    });
     enc.done = next.filter((u) => !ready.includes(u)).map((u) => u.id);
     if (settle(ctx)) return;
     if (ready.length === 0) continue;
@@ -1222,7 +1243,7 @@ function advance(ctx: Ctx): void {
       enc.done = [next[0].id];
       continue;
     }
-    ctx.events.push({ t: "turn", ids: ready.map((u) => u.id) });
+    ctx.events.push({ t: "turn", ids: ready.map((u) => u.id), turnNo: enc.turnNo });
     return;
   }
 }
@@ -1331,7 +1352,7 @@ function dev(ctx: Ctx, by: string, op: DevOp): string | null {
         if (!room) return;
         enemy.pos = enemy.home = room;
       }
-      state.units.push(enemy);
+      quietly(ctx, () => state.units.push(enemy));
     });
     // Put down where it can see a hero (by the rule a hero's step is noticed by): it is on them at once, starting a
     // fight if none is on, as if they had walked into its sight.
@@ -1351,19 +1372,23 @@ function dev(ctx: Ctx, by: string, op: DevOp): string | null {
     state.units.push(heroUnit(hero, pos, by));
     ctx.events.push({ t: "joined", id: hero.id });
   } else if (op.op === "heal") {
-    for (const h of state.units.filter((u) => u.side === "hero")) {
-      h.down = false;
-      h.hp = h.maxHp;
-      // Restocked: brought up to the starting kit, with anything more they carry left alone.
-      for (const kind of THROWABLE_KINDS) if ((STARTING_ITEMS[kind] ?? 0) > (h.items[kind] ?? 0)) h.items[kind] = STARTING_ITEMS[kind];
-      h.conditions = [];
-      h.cooldowns = {};
-    }
+    quietly(ctx, () => {
+      for (const h of state.units.filter((u) => u.side === "hero")) {
+        h.down = false;
+        h.hp = h.maxHp;
+        // Restocked: brought up to the starting kit, with anything more they carry left alone.
+        for (const kind of THROWABLE_KINDS) if ((STARTING_ITEMS[kind] ?? 0) > (h.items[kind] ?? 0)) h.items[kind] = STARTING_ITEMS[kind];
+        h.conditions = [];
+        h.cooldowns = {};
+      }
+    });
   } else if (op.op === "end_fight") {
-    for (const f of state.units.filter((u) => u.side === "enemy" && inFight(state, u.id))) {
-      f.hp = 0;
-      f.down = true;
-    }
+    quietly(ctx, () => {
+      for (const f of state.units.filter((u) => u.side === "enemy" && inFight(state, u.id))) {
+        f.hp = 0;
+        f.down = true;
+      }
+    });
   } else if (op.op === "start_fight") {
     const owner = unitById(state, by);
     const nearest = state.units
@@ -1382,9 +1407,11 @@ function dev(ctx: Ctx, by: string, op: DevOp): string | null {
     const pool = new Set(poolFor(op.classId).map((e) => e.id));
     const abilities = withClassAbilities(weapon.abilities, op.abilities.filter((a) => pool.has(a)));
     const item = weaponItem(weapon.id);
-    Object.assign(u, { kind: op.classId, level, stats: sheet.stats, maxHp: sheet.maxHp, hpDrained: undefined, hp: sheet.maxHp, cooldowns: {}, devKit: true });
-    // Out of any form it was in: the kit's abilities are its own now.
-    u.conditions = u.conditions.filter((c) => !isForm(c.kind));
+    quietly(ctx, () => {
+      Object.assign(u, { kind: op.classId, level, stats: sheet.stats, maxHp: sheet.maxHp, hpDrained: undefined, hp: sheet.maxHp, cooldowns: {}, devKit: true });
+      // Out of any form it was in: the kit's abilities are its own now.
+      u.conditions = u.conditions.filter((c) => !isForm(c.kind));
+    });
     delete u.formerAbilities;
     // Fought in a dev kit, not in what they brought: the metrics are not to read their gear as what made the numbers.
     delete u.sheet;
@@ -1435,20 +1462,24 @@ function dev(ctx: Ctx, by: string, op: DevOp): string | null {
     // As hurt as it was, as a share of its health: what it can do is worked out from its tier as it is used (kit.ts).
     const tier = devTier(op.tier);
     const maxHp = enemyMaxHp(state, u.kind, tier);
-    if (!u.down) u.hp = Math.max(1, Math.min(maxHp, Math.round((u.hp / Math.max(1, u.maxHp)) * maxHp)));
-    Object.assign(u, { tier, maxHp });
+    quietly(ctx, () => {
+      if (!u.down) u.hp = Math.max(1, Math.min(maxHp, Math.round((u.hp / Math.max(1, u.maxHp)) * maxHp)));
+      Object.assign(u, { tier, maxHp });
+    });
   } else if (op.op === "hero_levels") {
     // Every hero on the map at this level, their class, weapon and abilities as they are; whole. As a dev kit, it holds
     // through a reload and leaves the characters themselves as they are.
     const level = devLevel(op.level, KIT_MAX_LEVEL);
-    for (const u of state.units) {
-      if (u.side !== "hero" || u.summon) continue;
-      const sheet = standInHero(u.kind, u.id, level);
-      if (!sheet) continue;
-      Object.assign(u, { level, stats: sheet.stats, maxHp: sheet.maxHp, hpDrained: undefined, devKit: true });
-      delete u.sheet;
-      if (!u.down) u.hp = sheet.maxHp;
-    }
+    quietly(ctx, () => {
+      for (const u of state.units) {
+        if (u.side !== "hero" || u.summon) continue;
+        const sheet = standInHero(u.kind, u.id, level);
+        if (!sheet) continue;
+        Object.assign(u, { level, stats: sheet.stats, maxHp: sheet.maxHp, hpDrained: undefined, devKit: true });
+        delete u.sheet;
+        if (!u.down) u.hp = sheet.maxHp;
+      }
+    });
   } else if (op.op === "set_turn") {
     const enc = state.encounter;
     const u = unitById(state, op.unit);
@@ -1508,7 +1539,7 @@ function dev(ctx: Ctx, by: string, op: DevOp): string | null {
     else delete state.timerOff;
   } else if (op.op === "clear_enemies") {
     // Gone, not killed: no bodies, nothing to loot, no XP. A fight they were in is won with nobody left in it (settle).
-    state.units = state.units.filter((u) => u.side !== "enemy");
+    quietly(ctx, () => (state.units = state.units.filter((u) => u.side !== "enemy")));
     for (const g of Object.keys(state.groups)) if (!state.units.some((u) => u.group === g)) delete state.groups[g];
   } else if (op.op === "clear_surfaces") {
     clearSurfaces(ctx, Object.keys(state.surfaces).map((key) => ({ q: Number(key.split(",")[0]), r: Number(key.split(",")[1]) })));
@@ -1541,18 +1572,71 @@ function cutShort(state: ZoneState, unit: Unit, from: HexPos | undefined, now: n
 function keepStroll(state: ZoneState, action: ZoneAction, events: readonly ZoneEvent[], was: HexPos | undefined): void {
   if (!("unit" in action)) return;
   const id = action.unit;
-  const plain = action.type === "move" && events.length > 0 && events.every((ev) => ev.t === "moved" && ev.id === id);
+  // (A `changed` is what the walk did to what is drawn, an aura's reach say: nothing that came of it.)
+  const told = events.filter((ev) => ev.t !== "changed");
+  const plain = action.type === "move" && told.length > 0 && told.every((ev) => ev.t === "moved" && ev.id === id);
   const unit = unitById(state, id);
   if (state.strolls) delete state.strolls[id];
   if (!plain || !unit || !was || inFight(state, id)) {
     if (state.strolls && Object.keys(state.strolls).length === 0) delete state.strolls;
     return;
   }
-  const moved = events as Extract<ZoneEvent, { t: "moved" }>[];
+  const moved = told as Extract<ZoneEvent, { t: "moved" }>[];
   const from = moved[0].cut ?? was;
   const path = moved.flatMap((ev) => ev.path).filter((p) => !sameHex(p, from));
   if (path.length === 0) return;
   (state.strolls ??= {})[id] = { from, path, at: action.type === "move" ? (action.now ?? 0) : 0 };
+}
+
+/** A player's hero comes onto the map, or back to it. Why it cannot, in words, or null. */
+function join(ctx: Ctx, action: Extract<ZoneAction, { type: "join" }>): string | null {
+  const { state } = ctx;
+  const hero = action.hero;
+  // No more than the map takes at once: a hero who is here already (their gear read again) is not arriving.
+  const was = unitById(state, hero.id) ?? state.parked?.find((u) => u.id === hero.id);
+  const present = (u: Unit) => u.side === "hero" && !u.summon && !u.away;
+  if ((!was || was.away) && state.units.filter(present).length >= MAX_PARTY) return MAP_FULL;
+  unpark(state, hero.id);
+  // Back on the map: their hero, and the stand-ins they play, are here again.
+  for (const u of state.units) if (u.id === hero.id || u.controller === hero.id) delete u.away;
+  const here = unitById(state, hero.id);
+  if (here) {
+    // What their pack holds is what they carry, fight or no fight.
+    if (hero.items) here.items = { ...hero.items };
+    // Come back in a party, or on their own.
+    if (hero.party !== undefined) {
+      if (hero.party) here.party = hero.party;
+      else delete here.party;
+    }
+    // Luck brought back from the well is added to whatever they still had.
+    if (hero.luck && hero.luck > 0 && !here.down) {
+      const held = here.conditions.find((c) => c.kind === "lucky");
+      if (held) Object.assign(held, { rounds: UNTIMED_KEEPS, amount: usesLeft(held) + hero.luck });
+      else here.conditions.push({ kind: "lucky", rounds: UNTIMED_KEEPS, amount: hero.luck });
+    }
+    // Back again, perhaps with different gear: the sheet is refreshed, and where they stand and how hurt they are is kept.
+    // Not in a fight, though: that is fought in the gear it was started in. Nor a hero given a dev kit.
+    // A dev refit (`midFight`) changes only their class abilities and passives, mid-fight too.
+    if (here.devKit) return null;
+    if (inFight(state, here.id)) {
+      if (action.midFight) Object.assign(here, { passives: hero.passives, abilities: heroAbilities(hero) });
+      return null;
+    }
+    Object.assign(here, { name: hero.name, kind: hero.classId, level: hero.level, stats: hero.stats, outfit: hero.outfit, lantern: hero.lantern, traits: hero.traits, extras: hero.extras, passives: hero.passives, sheet: hero.sheet, maxHp: hero.maxHp, hpDrained: undefined });
+    here.abilities = heroAbilities(hero);
+    here.hp = Math.min(here.hp, here.maxHp);
+    return null;
+  }
+  // Teleported to a crewmate: beside them, unless they have since got into a fight.
+  const friend = action.near ? unitById(state, action.near) : undefined;
+  const beside = friend && friend.side === "hero" && !inFight(state, friend.id) ? friend.pos : state.start;
+  const pos = freeHexNear(state.map, beside, (p) => !!unitAt(state, p) || blockerAt(state, p), (p) => tileAt(state.map, p));
+  if (!pos) return "There is no room to arrive.";
+  state.units.push(heroUnit(hero, pos));
+  ctx.events.push({ t: "joined", id: hero.id });
+  // A bigger party than the map was made for: the groups not yet beaten grow to meet it.
+  growGroups(state);
+  return null;
 }
 
 function act(ctx: Ctx, action: ZoneAction): string | null {
@@ -1565,54 +1649,8 @@ function act(ctx: Ctx, action: ZoneAction): string | null {
     }
     return null;
   }
-  if (action.type === "join") {
-    const hero = action.hero;
-    // No more than the map takes at once: a hero who is here already (their gear read again) is not arriving.
-    const was = unitById(state, hero.id) ?? state.parked?.find((u) => u.id === hero.id);
-    const present = (u: Unit) => u.side === "hero" && !u.summon && !u.away;
-    if ((!was || was.away) && state.units.filter(present).length >= MAX_PARTY) return MAP_FULL;
-    unpark(state, hero.id);
-    // Back on the map: their hero, and the stand-ins they play, are here again.
-    for (const u of state.units) if (u.id === hero.id || u.controller === hero.id) delete u.away;
-    const here = unitById(state, hero.id);
-    if (here) {
-      // What their pack holds is what they carry, fight or no fight.
-      if (hero.items) here.items = { ...hero.items };
-      // Come back in a party, or on their own.
-      if (hero.party !== undefined) {
-        if (hero.party) here.party = hero.party;
-        else delete here.party;
-      }
-      // Luck brought back from the well is added to whatever they still had.
-      if (hero.luck && hero.luck > 0 && !here.down) {
-        const held = here.conditions.find((c) => c.kind === "lucky");
-        if (held) Object.assign(held, { rounds: UNTIMED_KEEPS, amount: usesLeft(held) + hero.luck });
-        else here.conditions.push({ kind: "lucky", rounds: UNTIMED_KEEPS, amount: hero.luck });
-      }
-      // Back again, perhaps with different gear: the sheet is refreshed, and where they stand and how hurt they are is kept.
-      // Not in a fight, though: that is fought in the gear it was started in. Nor a hero given a dev kit.
-      // A dev refit (`midFight`) changes only their class abilities and passives, mid-fight too.
-      if (here.devKit) return null;
-      if (inFight(state, here.id)) {
-        if (action.midFight) Object.assign(here, { passives: hero.passives, abilities: heroAbilities(hero) });
-        return null;
-      }
-      Object.assign(here, { name: hero.name, kind: hero.classId, level: hero.level, stats: hero.stats, outfit: hero.outfit, lantern: hero.lantern, traits: hero.traits, extras: hero.extras, passives: hero.passives, sheet: hero.sheet, maxHp: hero.maxHp, hpDrained: undefined });
-      here.abilities = heroAbilities(hero);
-      here.hp = Math.min(here.hp, here.maxHp);
-      return null;
-    }
-    // Teleported to a crewmate: beside them, unless they have since got into a fight.
-    const friend = action.near ? unitById(state, action.near) : undefined;
-    const beside = friend && friend.side === "hero" && !inFight(state, friend.id) ? friend.pos : state.start;
-    const pos = freeHexNear(state.map, beside, (p) => !!unitAt(state, p) || blockerAt(state, p), (p) => tileAt(state.map, p));
-    if (!pos) return "There is no room to arrive.";
-    state.units.push(heroUnit(hero, pos));
-    ctx.events.push({ t: "joined", id: hero.id });
-    // A bigger party than the map was made for: the groups not yet beaten grow to meet it.
-    growGroups(state);
-    return null;
-  }
+  // (Coming back changes more than `joined` says: a hero read again, parked ones put back, bands grown.)
+  if (action.type === "join") return quietly(ctx, () => join(ctx, action));
   if (action.type === "timeout") {
     if (state.encounter) state.encounter.done = [...state.encounter.acting];
     return null;
@@ -1949,17 +1987,19 @@ export function stepZone(prev: ZoneState, action: ZoneAction): ZoneStep {
   const was = "unit" in action ? unitById(state, action.unit)?.pos : undefined;
   topUp(ctx);
   // What auras give (Might Aura's Mighty) is as the units stand before anything is done, and again after (below).
-  syncAuras(state);
+  quietly(ctx, () => syncAuras(state));
   const error = "unit" in action ? spending(ctx, action.unit, state.encounter?.budgets[action.unit], () => act(ctx, action)) : act(ctx, action);
   if (error) return { ok: false, error };
   pullIn(ctx);
   // Out of a fight nobody stays down: a hero who falls to the ground alone gets back up on 1 HP.
-  for (const h of state.units.filter((u) => u.side === "hero" && u.down && !inFight(state, u.id))) {
-    h.down = false;
-    h.hp = 1;
-    h.conditions = [];
-    ctx.events.push({ t: "up", id: h.id });
-  }
+  quietly(ctx, () => {
+    for (const h of state.units.filter((u) => u.side === "hero" && u.down && !inFight(state, u.id))) {
+      h.down = false;
+      h.hp = 1;
+      h.conditions = [];
+      ctx.events.push({ t: "up", id: h.id });
+    }
+  });
   const enc = state.encounter;
   if (enc && !settle(ctx)) {
     // Its last AP spent, the unit that acted has had its turn.
@@ -1976,11 +2016,13 @@ export function stepZone(prev: ZoneState, action: ZoneAction): ZoneStep {
   topUp(ctx);
   // A band beaten that carried a key: it goes on the ring.
   dropKeys(ctx);
-  syncAuras(state);
-  // Max HP back in line with any Vitality drained, whichever way the drain came off (a Cleanse, a fall, the fight's end).
-  for (const u of state.units) syncDrainedHp(u);
-  sweep(state);
-  park(state);
+  quietly(ctx, () => {
+    syncAuras(state);
+    // Max HP back in line with any Vitality drained, whichever way the drain came off (a Cleanse, a fall, the fight's end).
+    for (const u of state.units) syncDrainedHp(u);
+    sweep(state);
+    park(state);
+  });
   keepStroll(state, action, ctx.events, was);
   state.rng = ctx.rng.state();
   // The combat metrics: the step folded into the fight's tally, and each fight it ended handed to the server.

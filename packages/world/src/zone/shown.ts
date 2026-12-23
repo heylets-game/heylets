@@ -412,6 +412,11 @@ export function applyEvent(shown: Shown, ev: ZoneEvent, then: ZoneView): void {
   if (SHIFTS.has(ev.t)) shown.dark = (then.dark ?? []).filter((id) => !!shown.encounter?.order.includes(id));
 }
 
+// ---------- what an event is told with ----------
+
+/** The fight's order as it stands, to be told with whoever it was just made for (types.ts Seats). */
+export const seatsOf = (enc: Encounter): Seats => ({ order: [...enc.order], init: { ...enc.init }, ...(enc.tie ? { tie: { ...enc.tie } } : {}) });
+
 // ---------- telling what nothing else tells ----------
 
 /** The same thing said the same way, whatever order its keys were set in. */

@@ -19,6 +19,7 @@ import { CONDITION_INFO } from "./conditiontext";
 import { enemyTick, hpScale, unitTier } from "./enemystats";
 import { GROUND, TORCH_HELD_ROUNDS, WATER_ROUNDS } from "./kit";
 import { groundImmune, HARMFUL } from "./aim";
+import { quietly } from "./shown";
 
 export const SURFACE_INFO: Record<SurfaceKind, { name: string; blurb: string; color: string }> = {
   poison: { name: "Poison", blurb: "Hurts and Poisons whoever enters it or starts a turn in it. Fire sets it off.", color: "#84cc16" },
@@ -361,6 +362,11 @@ function douse(ctx: Ctx, hexes: HexPos[]): void {
 
 /** A round of the fight has passed: every torch, held or lying, burns a round down, and the spent ones go out. */
 export function tickLights(ctx: Ctx): void {
+  quietly(ctx, () => burnDown(ctx));
+}
+
+/** A round off every torch, and what goes out told. */
+function burnDown(ctx: Ctx): void {
   for (const u of ctx.state.units) {
     if (!u.torch) continue;
     u.torch -= 1;
@@ -438,6 +444,12 @@ export function tickSurfaces(ctx: Ctx): void {
     hurtCrate(ctx, crate, rollRange(ctx.rng, rangeFor(BURST_DAMAGE)), { actor: ctx.state.surfaces[posKey(crate.pos)].by, what: "fire" });
   }
   const gone: HexPos[] = [];
+  quietly(ctx, () => wear(ctx, gone));
+  if (gone.length > 0) ctx.events.push({ t: "surface", kind: null, hexes: gone });
+}
+
+/** A round off every surface, and those spent taken up into `gone`. */
+function wear(ctx: Ctx, gone: HexPos[]): void {
   for (const [key, surface] of Object.entries(ctx.state.surfaces)) {
     // What a map's modifier put there stays.
     if (surface.lasting) continue;
@@ -447,5 +459,4 @@ export function tickSurfaces(ctx: Ctx): void {
     const [q, r] = key.split(",").map(Number);
     gone.push({ q, r });
   }
-  if (gone.length > 0) ctx.events.push({ t: "surface", kind: null, hexes: gone });
 }

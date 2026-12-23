@@ -26,6 +26,7 @@ import { rangeFor, rollRange, rollShown, type RollRange } from "./rules";
 import { placeSurface } from "./surfaces";
 import type { Unit, Weather, WeatherKind, ZoneState } from "./types";
 import { ABILITIES, type Inflict } from "../content";
+import { quietly } from "./shown";
 
 /** Each weather as the player sees it. */
 export const WEATHER_INFO: Record<WeatherKind, { name: string; blurb: string; color: string }> = {
@@ -77,7 +78,7 @@ function weatherOn(ctx: Ctx, w: Weather, unit: Unit, turn: number, moment: "made
     const far = w.far?.[unit.id];
     if (!friend || moment !== "enter" || far === undefined) return;
     addCondition(ctx, unit, claim.condition, claim.rounds, claim.perHex * far);
-    ctx.state.weather = (ctx.state.weather ?? []).filter((o) => o !== w);
+    quietly(ctx, () => (ctx.state.weather = (ctx.state.weather ?? []).filter((o) => o !== w)));
     return;
   }
   if (w.kind === "rain") {
@@ -151,8 +152,7 @@ export function makeWeather(ctx: Ctx, kind: WeatherKind, hexes: HexPos[], by: Un
   if (most !== undefined) {
     const theirs = (state.weather ?? []).filter((o) => o.kind === kind && o.by === by.id);
     const old = theirs.slice(0, Math.max(0, theirs.length - most + 1));
-    // (Its going is not told: the picture follows the state.)
-    if (old.length > 0) state.weather = (state.weather ?? []).filter((o) => !old.includes(o));
+    if (old.length > 0) quietly(ctx, () => (state.weather = (state.weather ?? []).filter((o) => !old.includes(o))));
   }
   state.weather = [...(state.weather ?? []), w];
   ctx.events.push({ t: "weather", kind, hexes, by: by.id });
@@ -228,9 +228,13 @@ export function enterWeather(ctx: Ctx, unit: Unit, flush?: () => void): void {
  * `unit`'s turn begins: each weather of theirs that drifts (WeatherRule `drifts`: a Hurricane) moves that many hexes
  * along its heading, over rock, walls and whoever stands there alike, and lays its water (if it lays any) where it comes
  * to. The hexes that go off the map are gone from it; once all of them have, so has it. Its moving acts on nobody: it
- * acts on whoever it has come over as they start a turn in it, or walk in. Told only as the picture follows the state.
+ * acts on whoever it has come over as they start a turn in it, or walk in. Told as a `changed`.
  */
 export function driftAtTurn(ctx: Ctx, unit: Unit): void {
+  quietly(ctx, () => drift(ctx, unit));
+}
+
+function drift(ctx: Ctx, unit: Unit): void {
   const list = ctx.state.weather ?? [];
   const gone: Weather[] = [];
   for (const w of list) {
@@ -284,19 +288,20 @@ function shake(ctx: Ctx, by: Unit, hexes: HexPos[], name: string, dice: RollRang
 export function makeQuake(ctx: Ctx, by: Unit, hexes: HexPos[], name: string, first: RollRange, dc: number, shock: { dice: RollRange; saveOr?: Inflict }, ability: string): void {
   const state = ctx.state;
   // One quake at a time from each maker: a new one takes the place of the old.
-  state.weather = [...(state.weather ?? []).filter((w) => !(w.kind === "quake" && w.by === by.id)), { kind: "quake", hexes, rounds: WEATHER.quake.rounds, fresh: true, by: by.id, side: by.side, touched: {}, shock: { name, ability, dice: shock.dice, dc, saveOr: shock.saveOr, from: { ...by.pos } } }];
+  if (state.weather?.some((w) => w.kind === "quake" && w.by === by.id)) quietly(ctx, () => (state.weather = state.weather!.filter((w) => !(w.kind === "quake" && w.by === by.id))));
+  state.weather = [...(state.weather ?? []), { kind: "quake", hexes, rounds: WEATHER.quake.rounds, fresh: true, by: by.id, side: by.side, touched: {}, shock: { name, ability, dice: shock.dice, dc, saveOr: shock.saveOr, from: { ...by.pos } } }];
   ctx.events.push({ t: "weather", kind: "quake", hexes, by: by.id });
   shake(ctx, by, hexes, name, first, dc, undefined, ability);
 }
 
 /**
  * `unit`'s turn begins: the ground it cracked on its last turn heaves under everyone still on it, and settles (told
- * as the ability used `again`; the weather's going is not told: the picture follows the state).
+ * as the ability used `again`).
  */
 export function quakeAtTurn(ctx: Ctx, unit: Unit): void {
   const mine = (ctx.state.weather ?? []).filter((w) => w.kind === "quake" && w.by === unit.id);
   if (mine.length === 0) return;
-  ctx.state.weather = ctx.state.weather!.filter((w) => !mine.includes(w));
+  quietly(ctx, () => (ctx.state.weather = ctx.state.weather!.filter((w) => !mine.includes(w))));
   for (const w of mine) {
     if (w.shock) {
       ctx.events.push({ t: "used", id: unit.id, what: w.shock.ability, name: w.shock.name, again: true, at: w.shock.from });
@@ -329,8 +334,7 @@ export function burst(ctx: Ctx, w: Weather): void {
  */
 export function clearFightWeather(ctx: Ctx): void {
   if (!ctx.state.weather?.length) return;
-  // Quietly: the picture follows the state.
-  ctx.state.weather = [];
+  quietly(ctx, () => (ctx.state.weather = []));
 }
 
 /**
@@ -338,6 +342,11 @@ export function clearFightWeather(ctx: Ctx): void {
  * goes as the fight ends, clearFightWeather, or at the first round out of one), and the spent ones clear.
  */
 export function tickWeather(ctx: Ctx): void {
+  quietly(ctx, () => pass(ctx));
+}
+
+/** A round off every weather, and those spent cleared. */
+function pass(ctx: Ctx): void {
   const list = ctx.state.weather;
   if (!list || list.length === 0) return;
   for (const w of list) {
