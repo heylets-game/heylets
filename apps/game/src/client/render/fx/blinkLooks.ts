@@ -16,8 +16,8 @@ export interface BlinkScene {
   from: HexPos | null;
   to: HexPos;
   /** The spell effects and the map now (either may not be made yet), as they stand when it is called. */
-  fx(): SpellFx | null;
-  view: WorldRenderer | null;
+  fx(): Pick<SpellFx, "puff" | "flash" | "ring" | "burst" | "beam"> | null;
+  view: Pick<WorldRenderer, "blinkUnit" | "hideUnit" | "afterimages" | "diveUnit"> | null;
   /** The middle of a hex's top, `lift` above it. */
   point(pos: HexPos, lift?: number): THREE.Vector3;
   /** The sound of a jump. */
