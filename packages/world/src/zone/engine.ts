@@ -64,6 +64,8 @@ export interface Ctx {
    * and whether it has healed its user, for what the user holds that heals them back after (PassiveDef `healsBack`).
    */
   mending?: { by: string; most: number; self: boolean };
+  /** Set while something is being watched for changes nothing tells of (shown.ts quietly), so it is told once. */
+  hushed?: boolean;
 }
 
 /**
