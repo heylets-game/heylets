@@ -54,3 +54,4 @@ export { BEHAVIOURS, behaviourOf, type Behaviour, type Look, type Use } from "./
 export { BELL_AP, BELL_CHANCE, BELL_RUSH, liveBell } from "./bell";
 export { DELVE_GRID, DELVE_CRATES, generateDelve } from "./delve";
 export { ZONE_MODS, ZONE_MOD_IDS, PERIL_IDS, BOON_IDS, MAX_MODS, MAX_BOONS, cleanMods, modsOf, modOf, modToken, modEffect, modName, modSide, modRanks, rollMod, type ZoneMod, type ZoneModId, type ZoneModDef, type ModSum } from "./mods";
+export { shownOf, type Shown } from "./shown";
