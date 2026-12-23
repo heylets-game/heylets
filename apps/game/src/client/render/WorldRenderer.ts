@@ -5,9 +5,9 @@
 //
 // Fights are played on the map itself: enemies stand on their own hexes like the heroes do.
 
-import { FIGURE_SPEED, FLING_RISE, FLING_RUSH, KNOCK_RUSH, knockSeconds } from "./shoveTiming";
 import { makeWorldAnchors, placeAnchors, type AnchorSpec, type WorldAnchors } from "./fx/anchors";
 import * as THREE from "three";
+import { LYING, Motion, SEA_LEVEL, type MotionHost, type MovingFigure } from "./world/motion";
 import { flamesIn, flickerFlame, torchFlame } from "./torchFlame";
 import { buildCaveDressing } from "./caveDressing";
 import { reportEnv } from "../ui/env";
@@ -30,9 +30,9 @@ import { FishingHoleMarks, type HoleMark } from "./fishingHoles";
 import { FlotsamMarks, type FlotsamMark } from "./flotsam";
 import { OVERLAY_LAYER, PostFx, type Air } from "./post";
 import { fishMount } from "./catchArt";
-import { FRAME, OUTLINE, SITTING_DROP, inflate, makeFigure, swingLands, type Figure } from "./figures";
+import { FRAME, OUTLINE, SITTING_DROP, inflate, makeFigure, swingLands } from "./figures";
 import { ownMove } from "../zone/ownMoves";
-import { POUNCE, dashTime, groundWave, leapAir, pounceAt, pounceLands, pounceOver, type MoveStage } from "./signatureMoves";
+import { POUNCE, groundWave, leapAir, pounceLands, type MoveStage } from "./signatureMoves";
 import { HIDES, hidingMaterial } from "./silhouette";
 import { BOAT_SCALE, OARLOCKS, ROWER_SEAT, aimOar, rowboatModel, shipOar } from "./rowboat";
 import { BoatWake, WAKE_STEP } from "./wake";
@@ -73,7 +73,7 @@ import { SQRT3, UP, hexToWorld, placeOf, yawOf } from "./places/placing";
 import { buildHexGrid, disposeHexGrid } from "./hexGrid";
 import { nearWater, openEar, sounds } from "../audio/gameSounds";
 import type { AttackStyle, Fighter, Outcome } from "../audio/names";
-import { PUFFS, footfalls, stepGround, worldToHex, type PuffLook } from "./footsteps";
+import { PUFFS, stepGround, worldToHex, type PuffLook } from "./footsteps";
 import { badgeTexture, badgesKey, bubbleTexture, markTexture, fxTexture, labelTexture, lookFor, plateFontsReady, plateKey, sleepZTexture, spriteKey, textTexture, type Badge, type FxKind, type PlateStats, type PlateTone } from "./sprites";
 
 /** What `setGlow` lights: a place by id, a map's landing by its hex, or a prop by id. */
@@ -379,14 +379,6 @@ const WALLS: ReadonlySet<string> = new Set(["wall", "rock", "rampart"]);
 const ENEMY_RED = "#e23b3b";
 const SIT_S = 0.45;
 const STAND_S = 0.2;
-/**
- * A jump from tile to tile (see leapUnit): how long it is off the ground and how high it goes at the top, each a
- * base and so much more per world unit jumped; the longest it is ever in the air; how far it clears the lip of
- * a ledge it is jumping up onto; and how far into the jump's sound the thud of the landing is.
- */
-/** The longest a unit is held where it set off from for the leap of its Lunge (see lungeFrom), in seconds. */
-const LAUNCH_HELD_S = 2.5;
-const LEAP = { air: 0.3, airPer: 0.045, longest: 0.56, high: 0.45, highPer: 0.13, clear: 0.45, thud: 0.3 };
 
 /**
  * The world is drawn at full resolution and smoothed. What is read (plates, speech) is still drawn in chunky
@@ -434,27 +426,14 @@ const PAN_KEYS: Record<string, [number, number]> = {
 const LOOK_SEND_S = 0.15;
 /** How much larger than a unit its body glow's shell is (bodyGlow): a rim round it, not a coat over it. */
 const BODY_GLOW_GROW = 1.07;
-/** How long a figure lying down is, as a share of its size: its tag hangs over the middle of it. */
-const LYING = 0.45;
 /** The mark (Want.mark) over a hero who is down: out of the fight until helped up, not merely knocked flat (Prone). */
 const DOWN_MARK: Badge = { kind: "downed", color: "#ff7a68", rounds: 0 };
 /** How tall a mark is drawn, against a badge's 0.3; and how far it bobs, and how fast it bobs and pulses. */
 const MARK = { tall: 0.64, bob: 0.07, speed: 2.6 };
-/** How long a shove that knocks someone off their feet keeps them down, at least, before they get up (longer if Prone). */
-const FLOORED_S = 1.4;
-/**
- * Going overboard and being hauled back (WorldRenderer.overboard), seconds: the fall in, how long under, how long
- * afloat with their head out, and the scramble back up onto the brink. ZoneView waits it out (dwell "sunk").
- */
-export const SINK = { fall: 0.7, under: 0.6, afloat: 0.9, climb: 0.7 };
-/** A dive under the water and up elsewhere (WorldRenderer.diveUnit): how long it takes, in seconds, and how far under it goes. */
-export const DIVE = { s: 2.4, depth: 7 };
 /** How long after you click a figure a blow of yours at it still lands where you clicked, in seconds (WorldRenderer.strikePoint). */
 const STRIKE_CLICK_S = 6;
 /** How much nearer than its middle the nearest part of a figure must be for a blow to land there instead, in world units. */
 const STRIKE_REACHED_NEARER = 1.2;
-/** Where open water's surface is drawn, for whoever goes into it. */
-const SEA_LEVEL = 0.14;
 /** The turn, about y, from `from` to `to` by the shorter way round. */
 const turnBy = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 /** The camera's usual tilt (about 47° above the horizon) and how far it may be tipped. */
@@ -566,6 +545,8 @@ const GREY_SEA = new THREE.Color("#2f4a5f");
 
 // Where a hex is in the world: kept with how places are stood (places/placing.ts), and still given out from here.
 export { hexToWorld };
+// What a fight waits out (playOut.tsx), kept with the moves they time.
+export { DIVE, SINK } from "./world/motion";
 
 export const tileTop = (t: Tile | undefined) => (!t ? 0.2 : t.biome === "water" ? 0.14 : 0.35 + t.h * 1.1);
 /** A room's floor, which wall pieces' heights are measured from. */
@@ -650,64 +631,21 @@ const noise = (q: number, r: number, salt: number) => {
   return n - Math.floor(n);
 };
 
-/** The dust a unit moved by force leaves behind it (WorldRenderer.trailDust): a puff each `every` seconds, each lasting `life`. */
-const DUST_TRAIL = { every: 0.045, life: 0.45, color: "#c9b994" };
-
 /** How many hexes an enemy of this kind stands on (ENEMIES `size`): it is drawn in the middle of them all. */
 const hexesOf = (kind: string): number => ENEMIES[kind.split("|")[0]]?.size ?? SUMMONS[kind]?.size ?? 1;
 
-interface Unit {
+interface Unit extends MovingFigure {
   /** Wearing Phase Treads (shown): it leaves a faint afterimage trail as it walks. */
   phase?: boolean;
   /** When the render clock next lets a walker in Phase Treads leave an afterimage. */
   nextGhost?: number;
-  /** How fast it walks, as a share of a hero's pace (see RenderHero.pace). */
-  pace?: number;
-  /** A hurried walk (walkUnit `gait`): this many times its pace, leaving afterimages and dust as it goes, until its path is walked. */
-  hurry?: number;
-  /** Knocked across the ground (a shove): moved this many times faster than a walk, without steps, until it arrives. */
-  rush?: number;
-  /** Its rush is a dash of its own through the air (dashUnit), not a knock: it throws up no dust. */
-  glide?: boolean;
-  /** While knocked across the ground: when (render clock) it next throws up a puff of its dust trail (trailDust). */
-  dustAt?: number;
-  /** Going into a pit (see sink): until the render clock passes this, nothing else lays it out or clears it away. */
-  sinkUntil?: number;
-  /** What it was set to keep its eyes on (faceOnArrival: a kraken on her helm): it turns back to it after a dive. */
-  watches?: { x: number; z: number };
-  /** Going under and coming up elsewhere (diveUnit): since when, where it comes up, and whether it has been moved there yet. */
-  dive?: { at: number; from: THREE.Vector3; to: THREE.Vector3; moved: boolean };
-  /** Knocked off its feet: drawn lying until the render clock passes this. */
-  floored?: number;
-  /** Down in a fight, as last told. */
-  down?: boolean;
   /** Its name tag goes once it is down and lying (see UnitWant.nameless). */
   nameless?: boolean;
-  /**
-   * Just killed, and still on its feet until the blow that did it lands: it falls (a ragdoll, see topple) at its
-   * "down" beat, or failing one, when the render clock passes this.
-   */
-  dying?: number;
-  /** Told it fell (see fell) before the picture had it down, at this time on the render clock, and to whom. */
-  felled?: { at: number; by?: string; onDown?: () => void };
-  /**
-   * The waypoints in `path` that are jumped to, not walked: the Jump action (see leapUnit: true, and heard as
-   * one), and any step of a walk that goes up or down a level of the ground (see walkUnit: false).
-   */
-  leaps?: Map<THREE.Vector3, boolean>;
-  /**
-   * The jump under way, to the next waypoint `to`: from `from`, the feet leaving the ground at `at` on the
-   * render clock and off it for `air` seconds, `high` at the top of the arc.
-   */
-  leap?: { to: THREE.Vector3; from: THREE.Vector3; at: number; air: number; high: number };
-  /** A startled hop on the spot (see hop): when it leaves the ground, on the render clock. */
-  hopAt?: number;
   /** Afloat: the boat under them, which kind it is, and how far it sits them down. */
   boat?: THREE.Group | null;
   boatKind?: "barrel" | "rowboat";
   sunk?: number;
-  /** On a stool's hex: sat on it once they have walked up to it. `seatTop` is how high the seat is off the floor, and `sit` how far onto it they are, 0 (standing) to 1. */
-  seated?: boolean;
+  /** On a stool's hex (`seated`): how high its seat is off the floor, and how far onto it they are, 0 (standing) to 1. */
   seatTop?: number;
   sit?: number;
   /** Sat on the floor (the sit emote) until it walks: `floorSat` is whether it is, and `floor` how far down it is, 0 (standing) to 1. */
@@ -722,16 +660,6 @@ interface Unit {
   oarPull?: number;
   /** Afloat: where its boat last left foam behind it (see BoatWake). */
   wakeAt?: { x: number; z: number };
-  /** The model, and its root: where the unit stands (its feet) and which way it is turned. */
-  figure: Figure;
-  root: THREE.Group;
-  /** How tall it is drawn, in world units. */
-  size: number;
-  /** Which way it faces, about y (0 is toward +z), and the way it is turning to. */
-  turn: number;
-  turnGoal: number;
-  /** Lying down: out of the fight, or asleep. */
-  lying: boolean;
   /** Where, which way round and how big its shadow was last drawn: a change asks the lights near it to redraw. */
   shadowAt: THREE.Vector3;
   shadowTurn: number;
@@ -767,35 +695,8 @@ interface Unit {
   markKey?: string;
   label: THREE.Sprite | null;
   labelText: string;
-  goal: THREE.Vector3;
-  /** Waypoints still to walk before settling on `goal`. */
-  path: THREE.Vector3[];
-  /** Brief attack lunge, decays to zero. */
-  kick: THREE.Vector3;
-  /**
-   * Working something with both hands where it stands (a ship's harpoon gun, setManning): the figure stands at `at`
-   * instead of its hex's middle, faces `face` (radians, as `turn`), and holds the grip pose.
-   */
-  manning?: { at: THREE.Vector3; face: number };
-  /** Kept somewhere off its hex for a while, with nothing to walk (under the water, gone overboard): where. */
-  holdAt?: THREE.Vector3;
-  /**
-   * A leap at a target under way (signatureMoves.ts pounceAt): begun at `at` on the render clock, along `way` (a unit
-   * length), at a target `far` off, `air` seconds off the ground. `from`: it set off from there, not from its hex (a
-   * Lunge from further off), and settles onto its hex after.
-   */
-  pounce?: { at: number; way: THREE.Vector3; far: number; air: number; from?: THREE.Vector3 };
-  /**
-   * Where it is held, though its hex is another (see lungeFrom), till its leap there is played: from `since` on the
-   * render clock, and not for long.
-   */
-  launch?: { from: THREE.Vector3; since: number };
   /** Lean into an attack, in radians; decays to zero. */
   lean: number;
-  /** Distance walked, which drives the hop, and the current hop height. */
-  stride: number;
-  bob: number;
-  kind: string;
   /** What its tag should show, kept so the XP glow can redraw it between updates. */
   labelWant?: { label?: string; plate?: PlateStats; tone?: PlateTone; size: number; asleep?: boolean; stack?: number };
   /** The XP bar glows until this time on the render clock; `glowing` is whether it is drawn so now. */
@@ -807,12 +708,8 @@ interface Unit {
   zCount: number;
   /** Arrows that hit it and stayed in, until it goes down or the fight ends. */
   arrows?: StuckArrow[];
-  /** How far above its feet the head is, in world units: where its tag and speech hang from. */
-  head: number;
   /** Which of the heroes on its hex it is, so its speech clears every plate stacked there. */
   stack: number;
-  /** Where its feet are this frame, the hop left out. */
-  feet: THREE.Vector3;
 }
 
 /** Something a unit just said, hanging over its head for a few seconds. */
@@ -1287,8 +1184,6 @@ export class WorldRenderer {
   // step and the resting place of the unit being moved, a spot over each torch on the ground, and a plate's place.
   // None is kept by whoever is handed it past the call it is handed to.
   private walkerSpots: THREE.Vector3[] = [];
-  private stepSpot = new THREE.Vector3();
-  private restSpot = new THREE.Vector3();
   private torchSpots: THREE.Vector3[] = [];
   private plateSpot = new THREE.Vector3();
   private floaters: Floater[] = [];
@@ -1306,8 +1201,6 @@ export class WorldRenderer {
   /** Speech over units' heads, by unit id; kept apart from the unit so a change of gear does not cut it short. */
   private bubbles = new Map<string, Bubble>();
   private pending: { at: number; run: () => void }[] = [];
-  /** What is waiting for figures to get where they are going (whenThere): looked at every frame. */
-  private waiting: { there: () => boolean; then: () => void }[] = [];
 
   private state: RenderState | null = null;
   private reach = new Map<string, { cost: number; prev: string | null; pos: HexPos; way?: HexPos[] }>();
@@ -1417,6 +1310,32 @@ export class WorldRenderer {
   /** Called every frame before drawing, after the camera is placed, by things a view has added to the scene (see addTicker). */
   private tickers = new Set<(dt: number, camera: THREE.PerspectiveCamera, clock: number) => void>();
 
+  /** How figures get from place to place (world/motion.ts). */
+  private readonly motion: Motion<Unit>;
+  private motionHost(): MotionHost<Unit> {
+    return {
+      unit: (id) => this.units.get(id),
+      units: () => this.units.entries(),
+      now: () => this.clock,
+      gone: () => this.gone,
+      map: () => this.state?.map,
+      standAt: (pos) => this.standAt(pos),
+      bodyAt: (kind, pos) => this.bodyAt(kind, pos),
+      at: (time, run) => void this.pending.push({ at: time, run }),
+      setOff: (id) => this.fight.setOff(id),
+      face: (unit, x, z) => this.face(unit, x, z),
+      wentDown: (unit) => {
+        this.clearArrows(unit);
+        this.applyLabel(unit);
+      },
+      spawnFx: (kind, color, flip, opts) => this.spawnFx(kind, color, flip, opts),
+      camera: this.camera,
+      fighter: (id) => this.fighter(id),
+      spot: (id) => this.spot(id),
+      moveStage: (id, name, unit, dir) => this.moveStage(id, id, name, unit, dir, false),
+    };
+  }
+
   /**
    * `backdrop`: a second view drawn off screen for another to show (the Harbor seen through the pub's
    * windows). It makes no sound, takes no keys, and draws only when the view showing it asks (see `step`).
@@ -1428,6 +1347,7 @@ export class WorldRenderer {
   constructor(private container: HTMLElement, private callbacks: RendererCallbacks, private opts: { backdrop?: boolean; grow?: boolean; resting?: boolean } = {}) {
     // First, before anything that would need undoing: the browser may refuse (GraphicsUnavailable).
     this.renderer = makeRenderer({ antialias: true, powerPreference: "low-power", stencil: true });
+    this.motion = new Motion<Unit>(this.motionHost());
     this.seeThrough = !!this.renderer.getContext().getContextAttributes()?.stencil;
     this.ear = opts.backdrop || opts.resting ? DEAF : openEar();
     // Plates drawn before their faces had loaded are in a stand-in face: drawn again once they have.
@@ -1500,7 +1420,6 @@ export class WorldRenderer {
     canvas.addEventListener("pointerleave", this.onPointerLeave);
     canvas.addEventListener("wheel", this.onWheel, { passive: false });
     canvas.addEventListener("contextmenu", this.onContextMenu);
-    document.addEventListener("visibilitychange", this.onHidden);
     if (!opts.backdrop && !this.resting) {
       addEventListener("keydown", this.onKeyDown);
       addEventListener("keyup", this.onKeyUp);
@@ -1708,8 +1627,7 @@ export class WorldRenderer {
   dispose() {
     this.gone = true;
     notShowing(this);
-    this.allThere();
-    document.removeEventListener("visibilitychange", this.onHidden);
+    this.motion.dispose();
     this.carried?.release();
     this.noWait();
     cancelAnimationFrame(this.raf);
@@ -1905,8 +1823,7 @@ export class WorldRenderer {
     const xp = new Map<string, { amount: number; levelUp: boolean }>();
     for (const ev of events) {
       if (ev.t === "moved") {
-        const unit = this.units.get(ev.heroId);
-        if (unit) unit.path = ev.path.map((p) => this.bodyAt(unit.kind, p));
+        this.motion.setPath(ev.heroId, ev.path);
         continue;
       }
       const got = xp.get(ev.heroId) ?? { amount: 0, levelUp: false };
@@ -2047,156 +1964,28 @@ export class WorldRenderer {
   // ---------- a fight on the tiles ----------
   // A zone plays its own events (ZoneView.tsx) and asks for each piece of the picture here.
 
-  /**
-   * Walk a unit along these hexes, after whatever it is already walking. Any unit, not only a hero. A step
-   * onto a hex a level higher or lower than the one before is jumped, not walked (see leapUnit). `gait`: a hurried run
-   * (an ability's own: signatureMoves.ts gaitOf), `hurry` times as fast, its feet still stepping.
-   */
+  // ---------- figures' motion (world/motion.ts, where each is described) ----------
+
   walkUnit(id: string, path: HexPos[], gait?: { hurry: number }) {
-    const unit = this.units.get(id);
-    if (!unit) return;
-    if (gait && path.length > 0) unit.hurry = gait.hurry;
-    if (path.length > 0) this.fight.setOff(id);
-    const map = this.state?.map;
-    const level = (pos: HexPos) => (map ? (tileAt(map, pos)?.elev ?? 0) : 0);
-    // Where it sets off from: the last hex it is already bound for, or the one it stands on (a quarter hex
-    // toward the camera from the middle: see syncUnits).
-    const last = unit.path[unit.path.length - 1];
-    let from: HexPos = last ? worldToHex(last.x, last.z) : worldToHex(unit.root.position.x, unit.root.position.z - 0.25);
-    for (const p of path) {
-      const at = this.bodyAt(unit.kind, p);
-      unit.path.push(at);
-      if (level(from) !== level(p)) (unit.leaps ??= new Map()).set(at, false);
-      from = p;
-    }
+    this.motion.walkUnit(id, path, gait);
   }
-
-  /**
-   * A unit jumps to a hex, after whatever it is already walking: it crouches, springs, goes over in an arc
-   * (higher the further it is, and clear of a ledge it is jumping up onto) and lands in a crouch, with a puff
-   * of whatever it landed on. Any unit; a creature has no crouch and springs at once.
-   */
   leapUnit(id: string, to: HexPos) {
-    const unit = this.units.get(id);
-    if (!unit) return;
-    this.fight.setOff(id);
-    const at = this.standAt(to);
-    unit.path.push(at);
-    (unit.leaps ??= new Map()).set(at, true);
+    this.motion.leapUnit(id, to);
   }
-
-  /**
-   * A unit that has just come onto the map arrives by leaping onto its hex from somewhere off it (boarders coming
-   * over a ship's rail): `from` gives the spot it springs from, for where it lands. Told before its figure is made,
-   * the figure is made there; told after, it is put back there. Either way it then leaps home (leapUnit's arc).
-   */
   arriveFrom(id: string, from: (lands: THREE.Vector3) => THREE.Vector3) {
-    const unit = this.units.get(id);
-    if (!unit) {
-      this.arriving.set(id, { from, at: this.clock });
-      return;
-    }
-    if (unit.path.length > 0) return;
-    this.springFrom(unit, from(unit.goal));
+    this.motion.arriveFrom(id, from);
   }
-  private arriving = new Map<string, { from: (lands: THREE.Vector3) => THREE.Vector3; at: number }>();
-  /** Put a unit at `from` and leap it home to its goal. */
-  private springFrom(unit: Unit, from: THREE.Vector3) {
-    unit.root.position.copy(from);
-    unit.feet.copy(from);
-    const at = unit.goal.clone();
-    unit.path.push(at);
-    (unit.leaps ??= new Map()).set(at, true);
-    unit.turn = unit.turnGoal = Math.atan2(at.x - from.x, at.z - from.z);
-  }
-
-  /**
-   * A unit dashes to a hex in a straight line, through whoever is on `through` (the hexes it passes on the way), with
-   * no steps and no leap: a Cave Bat's Fell Swoop, `name`, played as its own move as it goes (signatureMoves.ts), each
-   * one it passes jolted as it goes through them. Whatever it was walking is dropped.
-   */
   dashUnit(id: string, to: HexPos, name: string, through: HexPos[]) {
-    const unit = this.units.get(id);
-    if (!unit) return;
-    this.fight.setOff(id);
-    const from = unit.root.position.clone();
-    from.y -= unit.bob;
-    const end = this.bodyAt(unit.kind, to);
-    // Where it is drawn on its hex: a quarter hex toward the camera from the middle (see syncUnits).
-    const ends = end.clone().setZ(end.z + 0.25);
-    const far = Math.hypot(ends.x - from.x, ends.z - from.z);
-    const over = dashTime(far);
-    unit.leaps?.clear();
-    unit.leap = unit.pounce = unit.launch = undefined;
-    unit.path = [end];
-    unit.rush = far / (4.2 * over);
-    unit.glide = true;
-    if (far > 1e-4) unit.turn = unit.turnGoal = Math.atan2(ends.x - from.x, ends.z - from.z);
-    sounds.attack(name, "melee", this.fighter(id), this.spot(id));
-    const move = ownMove(name, unit);
-    if (!move || far < 1e-4) return;
-    // Whoever stands on a hex it passes: gone through as it reaches them, as far along the way as they stand.
-    const passed = new Set(through.map((p) => `${p.q},${p.r}`));
-    const passes = [...this.units.entries()]
-      .filter(([other, u]) => other !== id && !u.lying && u.root.visible && passed.has((({ q, r }) => `${q},${r}`)(worldToHex(u.goal.x, u.goal.z - 0.25))))
-      .map(([, u]) => {
-        const along = Math.min(1, Math.max(0, ((u.goal.x - from.x) * (ends.x - from.x) + (u.goal.z - from.z) * (ends.z - from.z)) / (far * far)));
-        return { at: u.goal.clone().add(new THREE.Vector3(0, u.size * 0.4, 0.05)), when: along * over, jolt: () => u.kick.set((ends.x - from.x) / far * 0.14, 0.08, (ends.z - from.z) / far * 0.14) };
-      });
-    const dir = ends.clone().project(this.camera).x >= from.clone().project(this.camera).x ? 1 : -1;
-    const stage: MoveStage = { ...this.moveStage(id, id, name, unit, dir, false), dash: () => ({ passes, over }) };
-    move.play(stage, { figure: unit.figure, hitAt: ends.clone().setY(ends.y + unit.size * 0.4), dir, crit: false, onImpact: () => {} });
+    this.motion.dashUnit(id, to, name, through);
   }
-
-  /**
-   * Whether this unit's figure has got to `at`: it is not still on its way there (walking, leaping, flung or dashing),
-   * nor under the water or going into a pit. One that has gone on past it, on a walk asked for after (client/zone/ahead.ts),
-   * has got there; so has one with no figure, or none to be seen.
-   */
   isThere(id: string, at: HexPos): boolean {
-    const unit = this.units.get(id);
-    if (!unit || !unit.root.visible) return true;
-    if (unit.dive || (unit.sinkUntil ?? 0) > this.clock) return false;
-    // A walk's and a fling's points are where its body stands (bodyAt); a leap's, where its feet do (standAt).
-    const spots = [this.bodyAt(unit.kind, at), this.standAt(at)];
-    return !unit.path.some((p) => spots.some((s) => Math.hypot(p.x - s.x, p.z - s.z) < 0.05));
+    return this.motion.isThere(id, at);
   }
-
-  /**
-   * Run `then` once every one of these units' figures has got to its hex (isThere): at once if they all have. So
-   * whatever a fight plays next is not shown at a hex the figure has yet to reach. Nothing is drawn in a hidden tab,
-   * so there, and when the view is let go, it runs straight away.
-   */
   whenThere(where: readonly { id: string; at: HexPos }[], then: () => void) {
-    const there = () => where.every((w) => this.isThere(w.id, w.at));
-    if (this.gone || document.hidden || there()) return then();
-    this.waiting.push({ there, then });
+    this.motion.whenThere(where, then);
   }
-
-  /** Everything waiting on figures (whenThere) goes on now. */
-  private allThere() {
-    const all = this.waiting;
-    this.waiting = [];
-    for (const w of all) w.then();
-  }
-
-  private onHidden = () => {
-    if (document.hidden) this.allThere();
-  };
-
-  /**
-   * A walk that was shown before the server had made it (client/zone/ahead.ts) turned out shorter than shown, or
-   * was refused: the unit's walk ends at this hex after all. Whatever it was to walk after that hex is dropped;
-   * if it has already gone past (or was never bound for it), it turns round and walks straight back.
-   */
   stopWalkAt(id: string, at: HexPos) {
-    const unit = this.units.get(id);
-    if (!unit) return;
-    const stop = this.bodyAt(unit.kind, at);
-    const i = unit.path.findIndex((p) => Math.hypot(p.x - stop.x, p.z - stop.z) < 0.01);
-    const dropped = i >= 0 ? unit.path.splice(i + 1) : unit.path.splice(0);
-    if (i < 0) unit.path.push(stop);
-    for (const p of dropped) unit.leaps?.delete(p);
+    this.motion.stopWalkAt(id, at);
   }
 
   /**
@@ -2213,162 +2002,23 @@ export class WorldRenderer {
     unit.lean = -side * 0.35;
   }
 
-  /**
-   * A unit knocked from where it stands to another hex (a shove, a blow that throws it back): it is
-   * flung there, not walked, and with `fall` lands on its back for a moment before getting up.
-   */
   knock(id: string, to: HexPos | readonly HexPos[], fall = true) {
-    const unit = this.units.get(id);
-    if (!unit) return;
-    // Driven over several hexes at once: one slide through them all, without a stop on any.
-    const hexes = Array.isArray(to) ? (to as readonly HexPos[]) : [to as HexPos];
-    if (hexes.length === 0) return;
-    const path: THREE.Vector3[] = [];
-    let y = unit.root.position.y;
-    let dropped = false;
-    for (const hex of hexes) {
-      const dest = this.standAt(hex);
-      // Knocked off a height: out over the edge first, then straight down to the ground below.
-      if (y - dest.y > 0.6) {
-        path.push(new THREE.Vector3(dest.x, y, dest.z));
-        dropped = true;
-      }
-      path.push(dest);
-      y = dest.y;
-    }
-    const last = path[path.length - 1];
-    const before = path.length > 1 ? path[path.length - 2] : unit.root.position;
-    unit.path = path;
-    unit.rush = KNOCK_RUSH;
-    unit.bob = 0.22;
-    if (fall) this.knockDown(unit, last.clone().sub(before).setY(0), FLOORED_S + (dropped ? 0.35 : 0) + knockSeconds(hexes.length - 1));
+    this.motion.knock(id, to, fall);
   }
-
-  /**
-   * A unit thrown up into the air (Whirlwind): up high over where it was, across, and down on `to`, flat on its back
-   * for a moment once it lands.
-   */
   fling(id: string, to: HexPos) {
-    const unit = this.units.get(id);
-    if (!unit) return;
-    const from = unit.root.position.clone();
-    const dest = this.standAt(to);
-    const top = Math.max(from.y, dest.y) + FLING_RISE;
-    unit.path = [new THREE.Vector3(from.x, top, from.z), new THREE.Vector3(dest.x, top, dest.z), dest];
-    unit.rush = FLING_RUSH;
-    unit.bob = 0.22;
-    this.knockDown(unit, dest.clone().sub(from).setY(0), FLOORED_S + 0.6);
+    this.motion.fling(id, to);
   }
-
-  /**
-   * A unit goes into a pit (deep water, lava, off the edge of the land): flung out over it and down out of sight.
-   * `gone`: it is not seen again (an enemy lost to it); else it is hauled back to where it stood, flat on the ground.
-   * `splash` runs as it goes under, with where.
-   */
   sink(id: string, into: HexPos, gone: boolean, splash?: (at: THREE.Vector3) => void) {
-    const unit = this.units.get(id);
-    if (!unit) return;
-    const { x, z } = hexToWorld(into);
-    const from = unit.root.position.clone();
-    if (!gone) return this.overboard(unit, from, new THREE.Vector3(x, 0, z), splash);
-    const under = new THREE.Vector3(x, -1.6, z);
-    unit.path = [new THREE.Vector3(x, from.y, z), under, ...(gone ? [] : [from])];
-    unit.rush = 3.2;
-    unit.bob = 0.22;
-    unit.dying = undefined;
-    unit.felled = undefined;
-    const fallFor = (Math.hypot(x - from.x, z - from.z) + from.y + 1.6) / (4.2 * 3.2);
-    this.pending.push({ at: this.clock + fallFor * 0.8, run: () => splash?.(new THREE.Vector3(x, 0.15, z)) });
-    if (gone) this.pending.push({ at: this.clock + fallFor + 0.05, run: () => { unit.root.visible = false; } });
-    else this.knockDown(unit, new THREE.Vector3(from.x - x, 0, from.z - z), FLOORED_S + fallFor * 2);
-    // Until it is under (or back), nothing else lays it out or clears it away.
-    unit.sinkUntil = this.clock + fallFor * (gone ? 1 : 2) + 0.1;
+    this.motion.sink(id, into, gone, splash);
   }
-
-  /**
-   * Someone who goes in and is hauled back out (a hero shoved off a ship's side, into deep water): played whole and
-   * unhurried. They tip over the edge and fall in with a splash, go under, come up again, and are back on the brink
-   * they went from, knocked flat. SINK says how long each part takes.
-   */
-  private overboard(unit: Unit, from: THREE.Vector3, at: THREE.Vector3, splash?: (at: THREE.Vector3) => void) {
-    unit.dying = undefined;
-    unit.felled = undefined;
-    unit.leaps?.clear();
-    const water = SEA_LEVEL;
-    const edge = new THREE.Vector3(at.x, from.y + 0.2, at.z);
-    const under = new THREE.Vector3(at.x, water - 1.1, at.z);
-    const up = new THREE.Vector3(at.x, water - 0.45, at.z);
-    // Over the edge and down, at a falling pace.
-    unit.path = [edge, under];
-    unit.holdAt = under;
-    const fall = (edge.distanceTo(from) + edge.y - under.y) / 4.2;
-    unit.rush = fall / SINK.fall;
-    unit.bob = 0.2;
-    const t = this.clock;
-    this.pending.push({ at: t + SINK.fall * 0.75, run: () => splash?.(new THREE.Vector3(at.x, water, at.z)) });
-    // Under a moment, then up with their head out of the water.
-    this.pending.push({ at: t + SINK.fall + SINK.under, run: () => {
-      unit.path = [up];
-      unit.holdAt = up;
-      unit.rush = 0.35;
-    } });
-    // Hauled back up onto the brink: a scramble up and over, landing flat.
-    this.pending.push({ at: t + SINK.fall + SINK.under + SINK.afloat, run: () => {
-      unit.rush = undefined;
-      unit.holdAt = undefined;
-      const back = from.clone();
-      unit.path = [back];
-      (unit.leaps ??= new Map()).set(back, true);
-      splash?.(new THREE.Vector3(at.x, water, at.z));
-    } });
-    this.pending.push({ at: t + SINK.fall + SINK.under + SINK.afloat + SINK.climb, run: () => this.knockDown(unit, new THREE.Vector3(from.x - at.x, 0, from.z - at.z), FLOORED_S) });
-    unit.sinkUntil = t + SINK.fall + SINK.under + SINK.afloat + SINK.climb + 0.1;
-  }
-
-  /** A unit gone from where it stands and on another hex at once (a blink): whatever it was walking is dropped. */
-  /**
-   * Under the water and up again elsewhere (a Kraken's Dive): it sinks out of sight where it is, is moved while it is
-   * under, and rises where it comes up, its eyes on what it watches (faceOnArrival), else facing back the way it went
-   * (across her). DIVE.s long; DIVE.depth down.
-   */
   diveUnit(id: string, to: HexPos) {
-    const unit = this.units.get(id);
-    if (!unit) return;
-    this.fight.setOff(id);
-    unit.path = [];
-    const at = this.standAt(to).add(new THREE.Vector3(0, 0, 0.25));
-    // Where it goes down: where it is drawn now (its hex in the picture may already be the one it comes up on).
-    unit.dive = { at: this.clock, from: unit.root.position.clone(), to: at, moved: false };
+    this.motion.diveUnit(id, to);
   }
-
   blinkUnit(id: string, to: HexPos) {
-    const unit = this.units.get(id);
-    if (!unit) return;
-    // One put out of sight for its blink (hideUnit) is seen again where it comes out.
-    if (this.hidden.delete(id)) unit.root.visible = true;
-    this.fight.setOff(id);
-    unit.path = [];
-    unit.leaps?.clear();
-    unit.leap = undefined;
-    unit.rush = undefined;
-    // Where it stands on the hex: a quarter hex toward the camera from the middle (see syncUnits). The goal moves with it, so it does not slide back.
-    const at = this.standAt(to).add(new THREE.Vector3(0, 0, 0.25));
-    unit.root.position.copy(at);
-    unit.goal.copy(at);
+    this.motion.blinkUnit(id, to);
   }
-
-  /** The units put out of sight for a blink (hideUnit), to be seen again when blinkUnit puts them down. */
-  private hidden = new Set<string>();
-
-  /**
-   * Put a unit out of sight for a blink that takes a moment (a Shadowstep, melted into shadow): call blinkUnit to bring
-   * it back where it comes out. Take any afterimages of it first, as they are copied from it as it stands.
-   */
   hideUnit(id: string) {
-    const unit = this.units.get(id);
-    if (!unit || !unit.root.visible) return;
-    this.hidden.add(id);
-    unit.root.visible = false;
+    this.motion.hideUnit(id);
   }
 
   /**
@@ -2451,39 +2101,11 @@ export class WorldRenderer {
     });
   }
 
-  /** A unit knocked off its feet where it stands, by `by` if anyone (it falls away from them). */
-  floor(id: string, seconds = FLOORED_S, by?: string) {
-    const unit = this.units.get(id);
-    if (!unit) return;
-    const from = by ? this.units.get(by) : undefined;
-    this.knockDown(unit, from ? unit.root.position.clone().sub(from.root.position).setY(0) : undefined, seconds);
+  floor(id: string, seconds?: number, by?: string) {
+    this.motion.floor(id, seconds, by);
   }
-
-  /**
-   * Off their feet for `seconds` (longer while Prone, or down): they fall limp along `away` (see Figure.fall),
-   * and get up again once nothing keeps them lying.
-   */
-  private knockDown(unit: Unit, away: THREE.Vector3 | undefined, seconds: number) {
-    unit.floored = Math.max(unit.floored ?? 0, this.clock + seconds);
-    if (unit.lying) return;
-    unit.figure.fall(away && away.lengthSq() > 1e-6 ? away : undefined);
-  }
-
-  /**
-   * Shown going down now (a zone fight's "down"): it falls at once, away from `by`, rather than waiting on a beat.
-   * Told before the picture has it down, it falls as soon as the picture does. `onDown` runs once it is down and
-   * lying still: at once if it is not here, or is already down, or is laid out without a fall.
-   */
   fell(id: string, by?: string, onDown?: () => void) {
-    const unit = this.units.get(id);
-    if (!unit) return onDown?.();
-    // Gone into a pit: it is not laid out where it stood.
-    if (unit.sinkUntil !== undefined && this.clock < unit.sinkUntil) return onDown?.();
-    if (unit.dying !== undefined) return this.topple(id, by, onDown);
-    if (!unit.down) {
-      unit.felled?.onDown?.();
-      unit.felled = { at: this.clock, by, onDown };
-    } else onDown?.();
+    this.motion.fell(id, by, onDown);
   }
 
   /** The top of a unit's head in the world, wherever it has got to: for something drawn over it. Null if it is not on the map. */
@@ -2575,20 +2197,8 @@ export class WorldRenderer {
     else then();
     return false;
   }
-
-  /** Which way units still to be drawn are to face when they are (faceOnArrival): a spot each. */
-  private readonly arrivalFacing = new Map<string, { x: number; z: number }>();
-
-  /**
-   * Turn a unit to face a spot of the world: at once if it is drawn, or as it first is (a creature come up beside a
-   * ship, facing her).
-   */
   faceOnArrival(id: string, at: { x: number; z: number }) {
-    const unit = this.units.get(id);
-    if (unit) {
-      this.face(unit, at.x, at.z);
-      unit.watches = { x: at.x, z: at.z };
-    } else this.arrivalFacing.set(id, { x: at.x, z: at.z });
+    this.motion.faceOnArrival(id, at);
   }
 
   /**
@@ -2831,26 +2441,6 @@ export class WorldRenderer {
   /** Where a unit stands in the world, for a sound's distance. */
   whereIs(id: string): { x: number; z: number } | undefined {
     return this.spot(id);
-  }
-
-  /**
-   * One just killed falls where it stands, limp (see Figure.fall): knocked away from `by`, who struck the blow.
-   * Only for one held up for it (see Unit.dying); anyone else is already lying as they should.
-   */
-  private topple(id: string, by?: string, onDown?: () => void) {
-    const unit = this.units.get(id);
-    if (!unit || unit.dying === undefined) return onDown?.();
-    unit.dying = undefined;
-    unit.lying = true;
-    unit.head = unit.size * LYING + 0.3;
-    unit.path = [];
-    unit.figure.setDim(true);
-    this.clearArrows(unit);
-    // A dead enemy's name goes as it falls (see nameless).
-    this.applyLabel(unit);
-    const from = by ? this.units.get(by) : undefined;
-    const away = from ? unit.goal.clone().sub(from.goal).setY(0) : undefined;
-    unit.figure.fall(away && away.lengthSq() > 1e-6 ? away : undefined, onDown);
   }
 
   /** Run `run` in `seconds` from now, on the render clock (at the next frame, if none are given). */
@@ -3096,25 +2686,6 @@ export class WorldRenderer {
         if (landed) t.kick.set(dir * 0.1 * by, 0, 0);
       },
     };
-  }
-
-  /**
-   * A unit moved by force (shoved, knocked back, swept along, hauled in) throws up dust behind it as it goes, every
-   * DUST_TRAIL.every seconds of its slide from `from` to `to` this frame: puffs at its feet, kicked back the way it came
-   * and out to either side. None as it drops straight down off a ledge, and none for one that did not move: a shove
-   * that only knocks someone flat leaves no trail.
-   */
-  private trailDust(unit: Unit, from: THREE.Vector3, to: THREE.Vector3) {
-    const way = new THREE.Vector3(to.x - from.x, 0, to.z - from.z);
-    if (way.lengthSq() < 1e-6 || this.clock < (unit.dustAt ?? 0)) return;
-    unit.dustAt = this.clock + DUST_TRAIL.every;
-    way.normalize();
-    const feet = to.clone().setY(to.y - unit.bob + 0.12);
-    for (const side of [-1, 1]) {
-      const out = new THREE.Vector3(-way.z * side, 0, way.x * side);
-      const end = feet.clone().addScaledVector(way, -0.35).addScaledVector(out, 0.35 + Math.random() * 0.2).setY(feet.y + 0.25 + Math.random() * 0.15);
-      this.spawnFx("dust", DUST_TRAIL.color, side > 0, { from: feet.clone(), to: end, life: DUST_TRAIL.life, size: [0.45, 1.1], spin: 0, fade: true });
-    }
   }
 
   /** Dust thrown up either side of a unit's feet: a heavy landing, a rock breaking, the ground shaking under it. */
@@ -4788,14 +4359,12 @@ export class WorldRenderer {
     this.wake.lay(id, x - Math.sin(yaw) * back, top, z - Math.cos(yaw) * back, yaw, size, this.clock);
   }
 
-  /** Whether a unit is still on its way along a walked path. */
   isWalking(id: string): boolean {
-    return (this.units.get(id)?.path.length ?? 0) > 0;
+    return this.motion.isWalking(id);
   }
 
-  /** The hexes a unit still has to walk, in order, the one it is stepping onto now first. Empty if it is not walking. */
   walkLeft(id: string): HexPos[] {
-    return (this.units.get(id)?.path ?? []).map((p) => worldToHex(p.x, p.z));
+    return this.motion.walkLeft(id);
   }
 
   // ---------- for a minigame's own things ----------
@@ -5741,7 +5310,7 @@ export class WorldRenderer {
       // A change of gear is a different model, so the unit is rebuilt, facing the way it was.
       if (w && spriteKey(w.kind, w.outfit, w.asleep, w.rod) === unit.kind) continue;
       // One still going under a pit is seen out of sight before it is cleared away (the next state clears it).
-      if (!w && unit.sinkUntil !== undefined && this.clock < unit.sinkUntil) continue;
+      if (!w && this.motion.sinking(unit)) continue;
       if (w) turned.set(id, unit.turn);
       this.unitGroup.remove(unit.root);
       unit.figure.dispose();
@@ -5772,8 +5341,7 @@ export class WorldRenderer {
         figure.root.position.copy(w.pos);
         this.unitGroup.add(figure.root);
         // New arrivals face the camera, turned a little so what they carry shows; or the way they were told to (faceOnArrival).
-        const toward = this.arrivalFacing.get(id);
-        this.arrivalFacing.delete(id);
+        const toward = this.motion.takeFacing(id);
         const turn = turned.get(id) ?? (toward ? Math.atan2(toward.x - w.pos.x, toward.z - w.pos.z) : this.yaw + 0.35);
         unit = { figure, root: figure.root, size: w.size, turn, turnGoal: turn, lying: false, shadowAt: w.pos.clone(), shadowTurn: turn, shadowSize: 0, ring: null, label: null, labelText: "", goal: w.pos.clone(), path: [], kick: new THREE.Vector3(), lean: 0, stride: 0, bob: 0, kind: spriteKey(w.kind, w.outfit, w.asleep, w.rod), asleep: false, nextZ: 0, zCount: 0, glowUntil: 0, glowing: false, head: w.size + 0.3, stack: 0, feet: w.pos.clone(), ...(w.outfit?.boots?.ref === "phase_treads" ? { phase: true } : {}) };
         if (toward) unit.watches = toward;
@@ -5782,14 +5350,6 @@ export class WorldRenderer {
         this.units.set(id, unit);
       }
       unit.goal.copy(w.pos);
-      // Arriving by a leap from off its hex (arriveFrom): told shortly before it was made.
-      {
-        const coming = this.arriving.get(id);
-        if (coming) {
-          this.arriving.delete(id);
-          if (!seen && this.clock - coming.at < 3) this.springFrom(unit, coming.from(unit.goal));
-        }
-      }
       unit.pace = w.pace;
       unit.seated = w.seat !== undefined;
       // Where the room keeps who is sat on the floor, it says; found sat, they are drawn sat.
@@ -5802,20 +5362,7 @@ export class WorldRenderer {
       unit.asleep = !!w.asleep;
       this.syncBoat(unit, w.boat);
       unit.rod = !!w.rod;
-      // Seen going down: it stays on its feet for the blow to land, then falls (see topple).
-      if (w.down && !unit.down && seen && w.falls && !(unit.sinkUntil !== undefined && this.clock < unit.sinkUntil)) unit.dying = this.clock + 2;
-      if (!w.down) unit.dying = undefined;
-      // Told it fell just before this: it falls now. (Told long ago, the word is stale.) Down with no fall to show
-      // (not seen going down), it is down at once.
-      if (unit.felled && (this.clock - unit.felled.at > 1 || (w.down && unit.dying === undefined))) {
-        unit.felled.onDown?.();
-        unit.felled = undefined;
-      }
-      if (unit.felled && unit.dying !== undefined) {
-        this.topple(id, unit.felled.by, unit.felled.onDown);
-        unit.felled = undefined;
-      }
-      unit.down = !!w.down;
+      this.motion.setState(id, unit, w, seen);
       const fell = !!w.down && unit.dying === undefined;
       // Down or asleep: on their back, low to the ground.
       unit.lying = fell || !!w.asleep || !!w.prone;
@@ -6771,11 +6318,7 @@ export class WorldRenderer {
     for (let i = this.pending.length - 1; i >= 0; i--) {
       if (this.pending[i].at <= this.clock) this.pending.splice(i, 1)[0].run();
     }
-    if (this.waiting.length > 0) {
-      const ready = this.waiting.filter((w) => w.there());
-      if (ready.length > 0) this.waiting = this.waiting.filter((w) => !ready.includes(w));
-      for (const w of ready) w.then();
-    }
+    this.motion.step();
 
     // Held movement keys slide the view, at a speed that covers the screen in about a second and a half.
     if (this.heldKeys.size > 0) {
@@ -7035,123 +6578,7 @@ export class WorldRenderer {
       p.y -= unit.bob;
       p.y += unit.sunk ?? 0;
       unit.sunk = 0;
-      let landed = 0;
-      let touched = false;
-      // A jump whose landing place is no longer the next on the way (knocked aside, sent elsewhere) is off.
-      if (unit.leap && unit.leap.to !== unit.path[0]) unit.leap = undefined;
-      // Sent walking (or knocked aside) mid-pounce: the walk takes over from it.
-      if (unit.path.length > 0) unit.pounce = unit.launch = undefined;
-      if (unit.path.length === 0 && unit.leaps?.size) unit.leaps.clear();
-      if (unit.path.length > 0) {
-        const next = this.stepSpot.copy(unit.path[0]);
-        next.z += 0.25;
-        // The last step onto a stool goes to the stool itself, wherever in its hex it stands.
-        if (unit.seated && unit.path.length === 1 && Math.hypot(unit.goal.x - next.x, unit.goal.z - next.z) < 1) next.copy(unit.goal);
-        const acted = unit.rush ? undefined : unit.leaps?.get(unit.path[0]);
-        if (acted !== undefined && !unit.leap) {
-          // It begins: turned to where it is going, and crouched to spring. The further, the longer and higher.
-          const far = Math.hypot(next.x - p.x, next.z - p.z);
-          const air = Math.min(LEAP.longest, LEAP.air + LEAP.airPer * far);
-          unit.leap = { to: unit.path[0], from: p.clone(), at: this.clock + unit.figure.jump(air), air, high: Math.max(LEAP.high + LEAP.highPer * far, next.y - p.y + LEAP.clear) };
-          if (far > 1e-4) unit.turnGoal = Math.atan2(next.x - p.x, next.z - p.z);
-          unit.stride = 0;
-          // The Jump action is heard, so that its thud falls as the feet come down (the sound's own is LEAP.thud into it).
-          const spot = { x: p.x, z: p.z };
-          const land = unit.leap.at + air;
-          if (acted) this.pending.push({ at: Math.max(this.clock, land - LEAP.thud), run: () => sounds.zone("jump", spot) });
-        }
-        const leap = unit.leap;
-        const step = FIGURE_SPEED * (unit.rush ?? unit.pace ?? 1) * (unit.hurry ?? 1) * dt;
-        if (leap) {
-          const k = (this.clock - leap.at) / leap.air;
-          if (k >= 1) {
-            p.copy(next);
-            unit.leaps?.delete(unit.path[0]);
-            unit.path.shift();
-            unit.leap = undefined;
-            unit.bob = 0;
-            // The Jump action lands hard; a step up or down on a walk lands as a footstep does.
-            if (acted) touched = true;
-            else landed = 1;
-          } else if (k > 0) {
-            // Straight across from where it sprang to where it lands, and over the top between.
-            p.lerpVectors(leap.from, next, k);
-            unit.bob = 4 * leap.high * k * (1 - k);
-          } else {
-            unit.bob *= Math.exp(-dt * 18);
-          }
-        } else if (!unit.rush) {
-          landed = footfalls(unit.stride, unit.stride + step);
-          unit.stride += step;
-          // They turn to face the way they are walking.
-          if (Math.hypot(next.x - p.x, next.z - p.z) > 1e-4) unit.turnGoal = Math.atan2(next.x - p.x, next.z - p.z);
-        }
-        // Knocked across the ground, it is followed by the dust it throws up (see trailDust).
-        const slid = (unit.rush && !leap && !unit.glide) || (unit.hurry && !leap) ? p.clone() : null;
-        if (leap) {
-          // Carried by the jump, above.
-        } else if (p.distanceTo(next) <= step) {
-          p.copy(next);
-          unit.path.shift();
-          if (unit.path.length === 0) unit.rush = unit.glide = unit.hurry = undefined;
-        } else {
-          p.add(next.sub(p).setLength(step));
-        }
-        if (slid) this.trailDust(unit, slid, p);
-        // Two steps per hex, with a little bounce in each, landing as each hex is reached.
-        if (!unit.rush && !leap) unit.bob = Math.abs(Math.sin(unit.stride * 3.6)) * 0.07;
-      } else {
-        const hopK = unit.hopAt === undefined ? -1 : (this.clock - unit.hopAt) / 0.42;
-        if (hopK >= 0 && hopK < 1) unit.bob = 0.55 * 4 * hopK * (1 - hopK);
-        else {
-          if (hopK >= 1) unit.hopAt = undefined;
-          unit.bob *= Math.exp(-dt * 18);
-        }
-        unit.stride = 0;
-        // Manning something (a gun's handle): stood at it, off its hex's middle, and turned the way it points.
-        const goal = unit.manning ? this.restSpot.copy(unit.manning.at) : unit.holdAt ? this.restSpot.copy(unit.holdAt) : this.restSpot.copy(unit.goal).add(unit.kick);
-        if (unit.manning) unit.turnGoal = unit.manning.face;
-        const pounce = unit.pounce;
-        if (pounce && this.clock - pounce.at >= pounceOver(pounce.air)) unit.pounce = undefined;
-        // Held for a leap that never came (its blow was not played): it goes on to its hex.
-        if (unit.launch && this.clock - unit.launch.since > LAUNCH_HELD_S) unit.launch = undefined;
-        if (unit.pounce && pounce) {
-          // Leaping at a target: carried along the leap exactly, through the air and home again (signatureMoves.ts).
-          const at = pounceAt(this.clock - pounce.at, pounce.far, pounce.air);
-          if (pounce.from) {
-            // From where it set off, up into the target's face, and from there onto its own new hex.
-            p.copy(pounce.from).addScaledVector(pounce.way, at.home > 0 ? at.reach : at.ahead).lerp(goal, at.home);
-            unit.bob = at.home > 0 ? 0 : at.up;
-          } else {
-            p.copy(goal.addScaledVector(pounce.way, at.ahead));
-            unit.bob = at.up;
-          }
-        } else if (unit.launch) p.copy(unit.launch.from);
-        // Put somewhere else with no walk to get there (sent back to its post when a fight ends, set down at the
-        // spawn): it is simply there, not dragged across the map in a streak.
-        else if (Math.hypot(goal.x - p.x, goal.z - p.z) > 3.5) p.copy(goal);
-        else p.lerp(goal, 1 - Math.exp(-dt * 14));
-        unit.kick.multiplyScalar(Math.exp(-dt * 9));
-        // Diving (diveUnit): down out of sight, across while under, and up again, turned back toward where it went under.
-        const dive = unit.dive;
-        if (dive) {
-          const k = (this.clock - dive.at) / DIVE.s;
-          if (k >= 0.5 && !dive.moved) {
-            dive.moved = true;
-            unit.goal.copy(dive.to);
-            // Up again with its eyes on what it watches (a kraken on her helm), or back across the way it went.
-            const look = unit.watches ?? dive.from;
-            this.face(unit, look.x, look.z);
-          }
-          const there = dive.moved ? dive.to : dive.from;
-          p.x = there.x;
-          p.z = there.z;
-          const smooth = (x: number) => x * x * (3 - 2 * x);
-          const under = k < 0.4 ? smooth(k / 0.4) : k < 0.6 ? 1 : 1 - smooth(Math.min(1, (k - 0.6) / 0.4));
-          p.y = unit.goal.y - DIVE.depth * under;
-          if (k >= 1) unit.dive = undefined;
-        }
-      }
+      const landing = this.motion.stepFigure(unit, dt);
       // At a stool: up onto it once they have walked to it, and off it again as they leave.
       const atSeat = !!unit.seated && unit.path.length === 0 && !unit.lying && Math.hypot(unit.goal.x - p.x, unit.goal.z - p.z) < 0.08;
       if (atSeat || unit.sit) unit.sit = atSeat ? Math.min(1, (unit.sit ?? 0) + dt / SIT_S) : Math.max(0, (unit.sit ?? 0) - dt / STAND_S);
@@ -7201,14 +6628,14 @@ export class WorldRenderer {
       // Fallen in a heap, they are not turned about on the ground (a sleeper is still laid along the bedroll).
       if (!flat || unit.asleep) unit.turn += turnBy(unit.turn, unit.turnGoal) * (1 - Math.exp(-dt * 12));
       unit.root.rotation.y = unit.turn;
-      if (unit.dying !== undefined && this.clock >= unit.dying) this.topple(id);
+      this.motion.stepFall(id, unit);
       const rowing = this.rowingPose(unit, p, dt);
       if (rowing === undefined) unit.oarPull = undefined;
       unit.figure.update({ time: this.clock, stride: unit.stride, walking: unit.path.length > 0 && !unit.rush && !unit.leap, lean: unit.lean, lying: flat, rowing, sitting: unit.boatKind === "rowboat" && unit.boat?.visible ? 1 : unit.sit || undefined, floor: unit.floor || undefined, talking: this.talking.has(id), afloat: this.afloat(unit.root.position), grip: !!unit.manning && unit.path.length === 0 });
       const ground = p.y;
       unit.feet.set(p.x, ground, p.z);
-      if (touched) this.touchdown(unit);
-      else if (landed) this.footfall(id, unit);
+      if (landing === "jump") this.touchdown(unit);
+      else if (landing === "step") this.footfall(id, unit);
       this.rideBoat(id, unit, p, dt);
       // On a stool: the figure's origin as far below the seat's top as a seated figure's is, with a small hop on the way up.
       let perch = 0;

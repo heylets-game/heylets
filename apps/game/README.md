@@ -111,6 +111,14 @@ A tab left open on an older build is told when a newer one is out (`src/client/N
 | `apps/game/src/client/*.tsx` | The main menu (`MainMenu.tsx`: continue, create or join a world, settings, account), character creation (`CharacterCreation.tsx`), the settings shared with the game menu (`Settings.tsx`), the Harbor, huts, the pub, keeper rooms, notice board (`board/`), works (`works/`), the atlas (`atlas/`), the town chest (`chest/`), gathering, trading, inventory, market stall, and a map and its fights (`ZoneView.tsx`, `zone/`) |
 | `apps/game/src/client/itemArt.ts` | Pixel-art item icons drawn in code; the accent colour is the item's rarity |
 
+## The renderer's parts
+
+`WorldRenderer.ts` is being split into parts under `render/world/`, one job to a file (the order is in [`docs/shown-state.md`](../../docs/shown-state.md), "The second round"). `WorldRenderer` keeps its public methods and passes them on, so nothing that uses it changes. The first part is figures' motion (`world/motion.ts`: walking, leaping, dashing, being knocked, sunk and blinked, falling, and waiting for figures to arrive). A new part follows it:
+
+- **It owns the fields only it uses**, the per-figure ones too: it declares them in an interface (`MovingFigure`) that the renderer's `Unit` extends.
+- **It is given a small typed host** (`MotionHost`), made of what it needs of the renderer and no more, never the renderer itself. A test stands in for it (`test/motion.test.ts`).
+- **The renderer calls it, at the same point of the frame as the code it replaced**: `step` once a frame, then whatever it does to each figure from inside the renderer's loop over them (`stepFigure`, `stepFall`), so figures are still worked through one at a time and random calls fall in the same order. `setState` is told what the latest state says, and `dispose` lets go of everything it holds (listeners, things in the scene).
+
 ## Rules worth knowing before changing things
 
 - **The model never changes the game.** It only produces words: the barkeep's talk and a name for a new hero. Both are cleaned and capped on the server, and fall back to canned text.
