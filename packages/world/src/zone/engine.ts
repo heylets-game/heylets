@@ -119,6 +119,22 @@ export function addCondition(ctx: Ctx, unit: Unit, kind: Condition, rounds: numb
 }
 
 /**
+ * What an area (ground, a weather, a field) leaves on whoever is in it, asked again at every hex and every turn: put on
+ * them the first time, and after that only kept going, with nothing said. So a walk through more of the same is one
+ * walk, with no word and no pause at each step (combat.ts walk). Returns whether it was newly put on.
+ */
+export function keepIn(ctx: Ctx, unit: Unit, kind: Condition, rounds: number): boolean {
+  const held = unit.conditions.find((c) => c.kind === kind);
+  // (One kept on it only by where it stands is not its own yet: addCondition makes it so.)
+  if (held && !held.kept) {
+    quietly(ctx, () => (held.rounds = Math.max(held.rounds, rounds)));
+    return false;
+  }
+  addCondition(ctx, unit, kind, rounds);
+  return has(unit, kind);
+}
+
+/**
  * Give a condition made of parts (UnitCondition `parts`: Vigor) one more part, `amount` for `rounds` of the bearer's
  * turns, alongside any it has: its number is theirs added up, its turns the longest any has.
  */

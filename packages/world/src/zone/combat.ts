@@ -28,7 +28,7 @@ import { ABILITIES, ENEMIES, type AbilityDef, type Inflict } from "../content";
 import { tileAt, type Poi } from "../map";
 import { DEBUFFS } from "./conditions";
 import { advantageDiceOf, blocked, windFrees, saveDcOf, UNTIMED_KEEPS, attackContext, defenceOf, has, inWater, removeCondition, liveBudget, shieldOf, unseen, type Blow } from "./unitstate";
-import { inPlay, attackMade, inflictAll, inspireNearest, land, saveAgainst, addCondition, addPart, addUses, addShield, addStacks, healBack, inflict, attackRoll, damage, giveAway, heal, saveRoll, shieldUnit, type Ctx } from "./engine";
+import { inPlay, attackMade, inflictAll, inspireNearest, land, saveAgainst, addCondition, addPart, addUses, addShield, addStacks, healBack, inflict, keepIn, attackRoll, damage, giveAway, heal, saveRoll, shieldUnit, type Ctx } from "./engine";
 import { hooksOf } from "./passivehooks";
 import { react } from "./traitreactions";
 import { cratesOn, crateById, hurtCrate } from "./crates";
@@ -803,12 +803,8 @@ export function fieldsCatch(ctx: Ctx, unit: Unit, start = false): void {
   for (const { holder, ability } of fieldsOver(state, unit)) {
     if (unit.down) return;
     const def = ENEMY_ABILITIES[ability];
-    if (effectOf(def, "field")?.slows && !has(unit, "slowed")) {
-      addCondition(ctx, unit, "slowed", 1);
-      // Only for this turn of theirs: they are Slowed again next turn only if they are still in it then.
-      const c = unit.conditions.find((x) => x.kind === "slowed");
-      if (c) delete c.fresh;
-    }
+    // Only for this turn of theirs: they are Slowed again next turn only if they are still in it then.
+    if (effectOf(def, "field")?.slows && keepIn(ctx, unit, "slowed", 1)) delete unit.conditions.find((c) => c.kind === "slowed")!.fresh;
     if (!(def.damage > 0 || savesAgainst(def.saveOr, def.bySave)) || unit.caughtBy?.includes(holder.id)) continue;
     const strike = unitStrike(state, holder, ability);
     if (!strike) continue;

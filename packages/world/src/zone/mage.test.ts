@@ -5,6 +5,7 @@ import { ABILITIES } from "../content";
 import { makeRng } from "../rng";
 import { FALL_DAMAGE, forceDamage } from "./movement";
 import { abilityArea } from "./aim";
+import { walk } from "./combat";
 import { saveRoll, type Ctx } from "./engine";
 import { shieldOf } from "./unitstate";
 import { blast, sameHex } from "./geometry";
@@ -169,6 +170,27 @@ describe("the Mage's class abilities", () => {
     state.encounter!.budgets.ann.move = 3;
     state = must(state, { type: "move", by: "ann", unit: "ann", to: at(4, 6) });
     expect(has(state, "ann", "hasted")).toBe(true);
+  });
+
+  it("Trade Winds: one already Slowed by them walks on through in one go, and is told so once", () => {
+    let { state } = party();
+    const foe = addDummy(state, at(5, 6));
+    state = must(state, { type: "use", by: "ann", unit: "ann", ability: "trade_winds", at: at(3, 6) });
+    expect(has(state, foe, "slowed")).toBe(true);
+    const run = (from: ZoneState, path: HexPos[]) => {
+      const next = structuredClone(from);
+      const enc = next.encounter!;
+      // (Nobody has a reaction left: a blow at it as it leaves would rightly break the walk.)
+      Object.assign(enc, { acting: [foe], done: [], reacted: ["ann", "bo"] });
+      const ctx: Ctx = { state: next, rng: makeRng(1), events: [], effects: [] };
+      walk(ctx, unit(next, foe), path, null);
+      return ctx.events.filter((e) => e.t === "moved" || e.t === "condition").map((e) => (e.t === "moved" ? e.path.length : e.t));
+    };
+    const along = [at(4, 7), at(3, 7), at(2, 7)];
+    expect(run(state, along)).toEqual([3]);
+    // Not Slowed yet: seen to come in, told once, and then on.
+    unit(state, foe).conditions = [];
+    expect(run(state, along)).toEqual([1, "condition", 2]);
   });
 
   it("Tidal Wave: strikes only enemies in the line, and sweeps those that fail to brace to the far end", () => {

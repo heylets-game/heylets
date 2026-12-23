@@ -9,7 +9,7 @@
 import { hexDistance, hexNeighbors, posKey, type HexPos } from "@heylets/core";
 import { tileAt } from "../map";
 import { cratesOn, hurtCrate } from "./crates";
-import { addCondition, addStacks, inPlay, saveRoll, tick, type Ctx } from "./engine";
+import { addCondition, addStacks, inPlay, keepIn, saveRoll, tick, type Ctx } from "./engine";
 import { has } from "./unitstate";
 import { rangeFor, rollRange } from "./rules";
 import { flies, hovers, inFight, traitOf, solid, span } from "./geometry";
@@ -142,16 +142,13 @@ function act(ctx: Ctx, unit: Unit, ground: Pick<GroundSurface, "kind" | "power">
   const sure = traitOf(unit, "sure_footed") > 0;
   if (kind === "poison") {
     tick(ctx, unit, "poison", groundHurt(ctx, kind, power));
-    addCondition(ctx, unit, "poisoned", groundApplies(kind));
+    keepIn(ctx, unit, "poisoned", groundApplies(kind));
   } else if (kind === "fire") {
     // A little every time, and Burning only up to what it leaves: more fire does not pile it up (addStacks).
     tick(ctx, unit, "fire", groundHurt(ctx, kind, power));
     addStacks(ctx, unit, "burning", groundApplies(kind), { tick: EFFECT_TICK.burning + (power?.tick ?? 0), from: { ground: at } });
   } else if (kind === "water") {
-    // Already Wet: a further puddle only keeps it so, and nothing is said (no word, no pause, step after step).
-    const wet = unit.conditions.find((c) => c.kind === "wet");
-    if (wet) quietly(ctx, () => (wet.rounds = Math.max(wet.rounds, groundApplies(kind))));
-    else addCondition(ctx, unit, "wet", groundApplies(kind));
+    keepIn(ctx, unit, "wet", groundApplies(kind));
   } else if (kind === "slime" && moving && !sure) {
     // Already Slowed: each further hex of it changes nothing, so nothing is said (no word, no pause, step after step).
     if (!has(unit, "slowed")) addCondition(ctx, unit, "slowed", groundApplies(kind));
@@ -161,11 +158,7 @@ function act(ctx: Ctx, unit: Unit, ground: Pick<GroundSurface, "kind" | "power">
     const home = atHome(unit, kind);
     if (!home && sure) return false;
     const effect = home ? HOLDS[kind].home : "slowed";
-    // Already so: each further hex of it changes nothing, so nothing is said (no word, no pause, step after step).
-    if (has(unit, effect)) return false;
-    addCondition(ctx, unit, effect, 1);
-    const c = unit.conditions.find((x) => x.kind === effect);
-    if (c) delete c.fresh;
+    if (keepIn(ctx, unit, effect, 1)) delete unit.conditions.find((c) => c.kind === effect)!.fresh;
   } else if (kind === "ice" && moving && !sure) {
     if (!saveRoll(ctx, unit, groundDc(kind, power), "Keep your feet").ok) {
       addCondition(ctx, unit, "prone", groundApplies(kind));

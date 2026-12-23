@@ -16,7 +16,7 @@
 // but as its maker's next turn begins it heaves once, hard, under everyone on it, and is gone (quakeAtTurn).
 
 import { posKey, type HexPos } from "@heylets/core";
-import { addCondition, damage, heal, inPlay, inflictAll, saveAgainst, type Ctx } from "./engine";
+import { addCondition, damage, heal, inPlay, inflictAll, keepIn, saveAgainst, type Ctx } from "./engine";
 import { saveDcOf } from "./unitstate";
 import { covers, directionToward, flies, gapTo, inFight, solid } from "./geometry";
 import { STONE_WALL, WEATHER, weatherRule } from "./kit";
@@ -117,10 +117,7 @@ function weatherOn(ctx: Ctx, w: Weather, unit: Unit, turn: number, moment: "made
   }
   // The winds last as long as the turn they are felt in: out of them, a unit is back to its own pace.
   const kind = friend ? "hasted" : "slowed";
-  const had = unit.conditions.some((c) => c.kind === kind);
-  addCondition(ctx, unit, kind, 1);
-  const c = unit.conditions.find((x) => x.kind === kind);
-  if (!had && c) delete c.fresh;
+  if (keepIn(ctx, unit, kind, 1)) delete unit.conditions.find((c) => c.kind === kind)!.fresh;
 }
 
 /** The turn a unit's rain heal counts against: its turn in a fight, or once for good out of one. */
