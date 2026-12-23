@@ -8,6 +8,7 @@
     "build": "vite build",
     "db:migrate:local": "wrangler d1 migrations apply DB --local",
     "scene": "node --experimental-strip-types scripts/scene.ts",
+    "look": "node --experimental-strip-types scripts/scene.ts --look",
     "metrics": "node --experimental-strip-types scripts/metrics.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --passWithNoTests",

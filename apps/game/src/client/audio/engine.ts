@@ -1217,6 +1217,13 @@ export class AudioEngine {
 
   // ---------- auditioning (the sound lab, SoundLab.tsx) ----------
 
+  /** Have ready every take of what these would play (each as `play` is given it), so that the first time one is asked for it is not late, and so dropped. */
+  async ready(asked: Iterable<string | string[]>): Promise<void> {
+    if (!(await this.whenIndexed()) || !this.lib) return;
+    const names = [...asked].flatMap((n) => resolveName([n].flat(), (one) => this.takesOf(one).length > 0) ?? []);
+    await Promise.all([...new Set(names.flatMap((n) => this.takesOf(n)))].map((key) => this.lib!.load(key).catch(() => null)));
+  }
+
   /** Start the engine if it has not started, and wait until it knows every file it can play. False when this browser has no audio. */
   async whenIndexed(): Promise<boolean> {
     if (!this.ctx) this.boot();

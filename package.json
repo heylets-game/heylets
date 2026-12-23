@@ -8,6 +8,7 @@
     "test": "pnpm -r test",
     "dev": "pnpm --filter @heylets/game dev",
     "scene": "pnpm --filter @heylets/game scene",
+    "look": "pnpm --filter @heylets/game look",
     "dev:game": "pnpm --filter @heylets/game dev"
   },
   "devDependencies": {

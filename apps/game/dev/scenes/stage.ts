@@ -1,6 +1,6 @@
 // A scene on the game's own renderer: the board drawn, its updates played out by the game's own playback
 // (zone/playOut.tsx), on the page's hand-run clock (pageClock.ts). What the fight view (ZoneView.tsx) has besides,
-// its panels and what the player points at, is not here; nor are the auras and chains it keeps drawn round whoever has one.
+// its panels and what the player points at, is not here.
 
 import * as THREE from "three";
 import { shownOf, tileAt, type Shown, type ZoneEvent } from "@heylets/world";
@@ -16,11 +16,12 @@ import { TacticsLayer } from "../../src/client/render/TacticsLayer";
 import { WorldRenderer, tileTop } from "../../src/client/render/WorldRenderer";
 import { hexToWorld } from "../../src/client/render/places/placing";
 import { asides } from "../../src/client/zone/playback";
+import { keepLasting } from "../../src/client/zone/lasting";
 import { playNextIn, type PlayCtx } from "../../src/client/zone/playOut";
 import { looksOf, sceneOf } from "../../src/client/zone/scene";
 import { clock } from "./pageClock";
 import { makeQueued } from "./queued";
-import { stage, type Scene } from "./scenes";
+import { stage, type Scene } from "./board";
 
 const ref = <T,>(current: T) => ({ current });
 const nobody = () => {};
@@ -42,6 +43,8 @@ export interface Stage {
   /** Play the scene's updates out from here. */
   play(): void;
   over(): boolean;
+  /** Everything put back as it was before any of it. */
+  again(): Promise<void>;
   /** Each event as it was shown, and when, in ms from the start of play. */
   told: { at: number; ev: ZoneEvent }[];
 }
@@ -73,12 +76,19 @@ export async function setUp(scene: Scene, mount: HTMLElement): Promise<Stage> {
   let spot: string | null = null;
   let began = 0;
   const told: Stage["told"] = [];
+  const deliver = movers.deliver.bind(movers);
+  movers.deliver = (ev) => {
+    told.push({ at: Math.max(1, clock.now() - began), ev });
+    deliver(ev);
+  };
   const shownNow = ref<Shown | null>(picture);
   const names = ref(new Map(first.units.map((u) => [u.id, u.name])));
   const backlog = ref([...updates]);
   const settled = ref<Shown | null>(picture);
   const replaying = ref(false);
 
+  const chained = new Map<string, string>();
+  const lasting = () => keepLasting({ fxs: spells, view, shownNow, point: (p) => ctx.point(p), chained });
   const draw = () => {
     // The rules' own state is the latest update handed out: a map's tiles, which the picture has no say in but for its doors.
     const state = updates[updates.length - backlog.current.length - 1]?.next ?? first;
@@ -90,17 +100,12 @@ export async function setUp(scene: Scene, mount: HTMLElement): Promise<Stage> {
     layer.setCharts(drawn.charts);
     looks.sync(looksOf(picture.encounter ? picture : null));
     view.setCombat(!!picture.encounter, first.code);
+    lasting();
   };
 
   const ctx = {
     renderer: ref(view), layer: ref(layer), spells: ref(spells), looks: ref(looks),
-    movers: ref({
-      prepare: movers.prepare.bind(movers),
-      deliver: (ev: ZoneEvent) => {
-        told.push({ at: Math.max(1, clock.now() - began), ev });
-        movers.deliver(ev);
-      },
-    }),
+    movers: ref(movers),
     voyageNow: ref(null), shownNow, names, asides: ref(asides()), playing: ref(null), handOvers: ref(new Set()), settled, replaying, backlog,
     owed: ref(new Set()), unwalked: ref(new Set()), lootingNow: ref(null),
     point: (p: { q: number; r: number }, lift = 0) => {
@@ -120,6 +125,7 @@ export async function setUp(scene: Scene, mount: HTMLElement): Promise<Stage> {
   } as unknown as PlayCtx;
 
   draw();
+  setInterval(lasting, 700);
   // The camera keeps to the scene's own hex: a picture of what it is about, not of whoever acts.
   view.setStill(true);
   const stand = () => {
@@ -160,6 +166,21 @@ export async function setUp(scene: Scene, mount: HTMLElement): Promise<Stage> {
       playNextIn(ctx);
     },
     over: () => !replaying.current && backlog.current.length === 0,
+    async again() {
+      // (Nobody there for a moment, so that whoever has fallen or gone is made anew, and nobody is seen to walk back.)
+      ctx.asides.current.drop();
+      const all = shownOf(structuredClone(first));
+      picture = shownNow.current = { ...all, units: [] };
+      draw();
+      for (let n = 0; n < 5; n++) await step(false);
+      told.length = 0;
+      chained.clear();
+      backlog.current = [...updates];
+      settled.current = picture = shownNow.current = all;
+      replaying.current = false;
+      draw();
+      for (let n = 0; n < 20; n++) await step(false);
+    },
     told,
   };
 }

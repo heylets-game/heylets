@@ -8,6 +8,10 @@ The game is **The Harbor of Heylets** in `apps/game`, with its rules in `package
 
 When you design a system or a mechanic, or change one, write it so it can be used again: general, driven by data, not tied to the one case in front of you. Expect that it will be. A new enemy ability, for instance, should be a shape or an effect any ability can take, not code for that enemy alone. That is one example, not the limit of the rule: it holds for everything, from rules and content to the UI, animations, the server and dev tools. Write a one-off only when there is a clear reason to and a clear gain from it, and say what that is in a comment.
 
+## Showing something in the game
+
+Asked to show or play an ability, animation, condition, enemy, piece of gear or sound, run `pnpm look <name>`: it opens in the owner's browser, live and with sound, with nothing to set up. A small scratch file does for anything more particular. `pnpm scene <name> --events` says in words what an ability does. See [`apps/game/dev/scenes/README.md`](apps/game/dev/scenes/README.md).
+
 ## Release notes for the notice board
 
 Players read what changed in each release on the Harbor's notice board, and a tab left open on an older build lists the same notes under "What's in this release?" when a newer one is out. **The notes are files in [`apps/game/release-notes/`](apps/game/release-notes/README.md), written in the PR that makes the change.** Writing them is part of every PR that changes the game, and reading them over is part of every release.

@@ -95,8 +95,9 @@ interface Live {
   every: number;
 }
 
-export default function FigureLab({ me, onClose }: { me: Me; onClose(): void }) {
-  const [kind, setKind] = useState(() => me.character?.class_id ?? HEROES[0]);
+/** `start`: who is on the stage as it opens (your own hero, left out). */
+export default function FigureLab({ me, start, onClose }: { me: Pick<Me, "character">; start?: string; onClose(): void }) {
+  const [kind, setKind] = useState(() => start ?? me.character?.class_id ?? HEROES[0]);
   const [dressed, setDressed] = useState(false);
   const [gear, setGear] = useState<Partial<Record<Slot, string>>>({});
   const [rarity, setRarity] = useState<Rarity>("common");

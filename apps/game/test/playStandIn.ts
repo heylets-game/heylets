@@ -4,10 +4,10 @@
 // play out with no screen.
 
 import "./playPage";
-import { vi } from "vitest";
+import { expect, vi } from "vitest";
 import * as THREE from "three";
 import type { HexPos } from "@heylets/core";
-import { ABILITIES, ENEMY_ABILITIES, shownOf, type Shown, type ZoneEvent, type ZoneView } from "@heylets/world";
+import { ABILITIES, ENEMY_ABILITIES, shownDiff, shownOf, type Shown, type ZoneEvent, type ZoneView } from "@heylets/world";
 import { VIEWER } from "../../../packages/world/src/test/replay";
 import { asides } from "../src/client/zone/playback";
 import { playOut, type PlayCtx } from "../src/client/zone/playOut";
@@ -161,6 +161,30 @@ export function standIn(o: { lands: boolean; view?: boolean }) {
       return !ctx.replaying.current;
     },
   };
+}
+
+type Stand = ReturnType<typeof standIn>;
+
+/** Play an update to its end, and see that it showed each of its events once, in order, and ended where the update does. */
+export async function playsOut(s: Stand, q: Queued): Promise<void> {
+  const before = s.shown.length;
+  s.play(q);
+  expect(await s.finish()).toBe(true);
+  expect(s.shown.slice(before)).toEqual(q.events);
+  expect(shownDiff(s.picture()!, shownOf(q.next))).toEqual([]);
+}
+
+/** Once everything still in the air has come down: nothing waits, nothing is owed, and no timer is left. */
+export async function nothingLeft(s: Stand): Promise<void> {
+  await vi.advanceTimersByTimeAsync(30_000);
+  const { handOvers, owed, unwalked, replaying } = s.ctx;
+  expect({ timers: vi.getTimerCount(), handOvers: handOvers.current.size, owed: owed.current.size, unwalked: unwalked.current.size, replaying: replaying.current }).toEqual({
+    timers: 0,
+    handOvers: 0,
+    owed: 0,
+    unwalked: 0,
+    replaying: false,
+  });
 }
 
 /** The page's clock and timers, faked. Math.random is pinned too (the hop of a roused band). */

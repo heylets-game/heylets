@@ -3,9 +3,8 @@
 // and in order, and leaves the picture where the update does.
 
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { shownDiff, shownOf } from "@heylets/world";
 import { band, play, VIEWER, type Seen } from "../../../packages/world/src/test/replay";
-import { fakeClock, oddUpdates, queued, standIn, walkedAhead } from "./playStandIn";
+import { fakeClock, nothingLeft, oddUpdates, playsOut, queued, standIn, walkedAhead } from "./playStandIn";
 import type { Queued } from "../src/client/zone/playHelpers";
 
 /** Each fight's steps, one after another as they happened. */
@@ -28,30 +27,6 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
-
-type Stand = ReturnType<typeof standIn>;
-
-/** Play an update to its end, and see that it showed each of its events once, in order, and ended where the update does. */
-async function playsOut(s: Stand, q: Queued): Promise<void> {
-  const before = s.shown.length;
-  s.play(q);
-  expect(await s.finish()).toBe(true);
-  expect(s.shown.slice(before)).toEqual(q.events);
-  expect(shownDiff(s.picture()!, shownOf(q.next))).toEqual([]);
-}
-
-/** Once everything still in the air has come down: nothing waits, nothing is owed, and no timer is left. */
-async function nothingLeft(s: Stand): Promise<void> {
-  await vi.advanceTimersByTimeAsync(30_000);
-  const { handOvers, owed, unwalked, replaying } = s.ctx;
-  expect({ timers: vi.getTimerCount(), handOvers: handOvers.current.size, owed: owed.current.size, unwalked: unwalked.current.size, replaying: replaying.current }).toEqual({
-    timers: 0,
-    handOvers: 0,
-    owed: 0,
-    unwalked: 0,
-    replaying: false,
-  });
-}
 
 // (A minute each: this machine often runs several suites at once.)
 describe("playing out updates with no screen", { timeout: 60_000 }, () => {

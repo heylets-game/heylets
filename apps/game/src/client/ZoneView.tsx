@@ -29,7 +29,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { createPortal } from "react-dom";
 import { holdTap } from "./holdTap";
 import { hexDistance, posKey, type HexPos } from "@heylets/core";
-import { ABILITIES, COMMON_ACTIONS, CONDITION_INFO, conditionText, CRATE_HP, ENEMIES, enemyTraits, stationsOn, mastSteps, boardingHexes, ENEMY_ABILITIES, effectOf, SUMMON_CALLS, summonSpots, weatherRule, clusterHexes, retortDamage, unitTier, modsOf, strikeAim, unitStrike, FLEE_RANGE, FREE_WALK, pathIn, HARBOR_CAVE, HARBOR_SHIP, siteInside, zoneCleared, SURFACE_INFO, groundBonusText, WEATHER_INFO, THROWABLES, itemsHeld, abilityArea, damageRoll, healShown, abilityBreakdown, summonBreakdown, extraSources, joinable, courseFor, courseMarks, CHART, checkAbility, goldPrice, FIGHTS_ONLY, onlyInFights, checkCommon, checkThrow, commonCost, commonCostFor, isBlink, AP_MAX, AP_TURN, SUMMON_AP_TURN, ITEM_AP, moveLeft, crateBlow, crateHp, defenceOf, shieldOf, rangeText, previewAttack, WEAK_SHARE, sameHex, lineThrough, HEX_DIRS, tacticFor, tacticOf, tileAt, FORCE_DC, BELL_AP, covers, nearOf, span, big, unopened, unlooted, lootIn, lootGroup, sharedLoot, checkLoot, shoveStep, heldAgainst, edgeDc, strikes, pitAt, propOf, unitsAt, SPOILS_ID, type LootSpot, zoneBlast, zoneReach, watchedHexes, shownOf, type Shown, type CommonAction, type Roll, type Throwable, type Budget, type Unit, type ZoneEvent, type ShantyKind, type ZoneState, type ZoneView as ZoneViewState, type Lean, FIELD_KINDS, GUARDED_CUT_PCT } from "@heylets/world";
+import { ABILITIES, COMMON_ACTIONS, CONDITION_INFO, conditionText, CRATE_HP, ENEMIES, enemyTraits, stationsOn, mastSteps, boardingHexes, ENEMY_ABILITIES, effectOf, SUMMON_CALLS, summonSpots, weatherRule, clusterHexes, retortDamage, unitTier, modsOf, strikeAim, unitStrike, FLEE_RANGE, FREE_WALK, pathIn, HARBOR_CAVE, HARBOR_SHIP, siteInside, zoneCleared, SURFACE_INFO, groundBonusText, WEATHER_INFO, THROWABLES, itemsHeld, abilityArea, damageRoll, healShown, abilityBreakdown, summonBreakdown, extraSources, joinable, courseFor, courseMarks, CHART, checkAbility, goldPrice, FIGHTS_ONLY, onlyInFights, checkCommon, checkThrow, commonCost, commonCostFor, isBlink, AP_MAX, AP_TURN, SUMMON_AP_TURN, ITEM_AP, moveLeft, crateBlow, crateHp, defenceOf, shieldOf, rangeText, previewAttack, WEAK_SHARE, sameHex, lineThrough, HEX_DIRS, tacticFor, tacticOf, tileAt, FORCE_DC, BELL_AP, covers, nearOf, span, big, unopened, unlooted, lootIn, lootGroup, sharedLoot, checkLoot, shoveStep, heldAgainst, edgeDc, strikes, pitAt, propOf, unitsAt, SPOILS_ID, type LootSpot, zoneBlast, zoneReach, watchedHexes, shownOf, type Shown, type CommonAction, type Roll, type Throwable, type Budget, type Unit, type ZoneEvent, type ShantyKind, type ZoneState, type ZoneView as ZoneViewState, type Lean, GUARDED_CUT_PCT } from "@heylets/world";
 import "./zone/zone.css";
 import "./zone/fight.css";
 import { api, type Me } from "./api";
@@ -44,7 +44,8 @@ import { OptionsMenu } from "./OptionsMenu";
 import { LEAVE } from "./ui/menuIcons";
 import * as THREE from "three";
 import { SpellFx } from "./render/SpellFx";
-import { COIL, DREAD, FETTER, FIELD_LOOKS, fieldReach } from "./render/signatureMoves";
+import { COIL } from "./render/signatureMoves";
+import { keepLasting } from "./zone/lasting";
 import { TacticsLayer, type Overlay } from "./render/TacticsLayer";
 import { useVoyage, type VoyageHooks } from "./zone/Voyage";
 import { spriteDataUrl } from "./render/sprites";
@@ -755,54 +756,11 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
     renderer.current?.setHoldToTap(fighting && holdOn);
   }, [fighting, holdOn]);
 
-  // What lasts as long as something on the map does, drawn whenever it is shown and nothing draws it yet (so too after
-  // a reload, for a latecomer, or once it comes back into view): the dread round one with a Terror Aura (an `aura`
-  // ability, for as long as it stands), a field round one that raised it (a Slowing Field's ring, a Blizzard Aura's
-  // storm, a Lashing Tendrils' writhing strands: FIELD_LOOKS), and the chain holding one Fettered to their spot.
+  // What lasts as long as something on the map does (zone/lasting.ts): asked for whenever it is shown, and again every so
+  // often, so that it is there too after a reload, for a latecomer, or once it comes back into view.
   useEffect(() => {
     const keep = () => {
-      const fxs = spells.current;
-      const shown = shownNow.current;
-      if (!fxs || !shown) return;
-      // Asked of the picture on screen when it is called, not this one: an effect started now asks it for as long as it
-      // lasts, and has to see its bearer fall.
-      const standing = (id: string) => shownNow.current?.units.find((u) => u.id === id && u.hp > 0 && !u.down);
-      for (const u of shown.units) {
-        if (u.down || u.hp <= 0) continue;
-        const id = u.id;
-        const follow = () => renderer.current?.unitFeet(id) ?? null;
-        for (const ability of u.side === "enemy" ? u.abilities : []) {
-          const aura = ENEMY_ABILITIES[ability]?.aura;
-          const key = `dread:${id}:${ability}`;
-          if (!aura || fxs.holds(key) || !follow()) continue;
-          fxs.dread({ key, follow, holding: () => !!standing(id) }, DREAD.color, DREAD.deep, (aura.radius + 0.5) * Math.sqrt(3));
-        }
-        for (const kind of FIELD_KINDS) {
-          const reach = u.conditions.find((c) => c.kind === kind)?.amount;
-          const key = `field:${id}:${kind}`;
-          if (reach === undefined || fxs.holds(key) || !follow()) continue;
-          const bind = { key, follow, holding: () => !!standing(id)?.conditions.some((c) => c.kind === kind) };
-          const color = CONDITION_INFO[kind].color;
-          if (FIELD_LOOKS[kind] === "storm") fxs.storm(bind, color, fieldReach(reach));
-          else if (FIELD_LOOKS[kind] === "tendrils") fxs.tendrils(bind, color, fieldReach(reach));
-          else fxs.aura(bind, color, fieldReach(reach));
-        }
-        // One chain for each of them, ever: fettered again somewhere else, a new one is driven in there, and drawing it
-        // takes the old one away (SpellFx.fetter, under the same key).
-        const held = u.conditions.find((c) => c.kind === "fettered" && c.at);
-        const spot = held?.at;
-        const key = `fetter:${id}`;
-        const where = spot ? `${spot.q},${spot.r}|${held?.by ?? ""}` : "";
-        if (spot && (!fxs.holds(key) || chainedAt.current.get(id) !== where) && follow()) {
-          chainedAt.current.set(id, where);
-          const bind = { key, follow, holding: () => !!standing(id)?.conditions.some((c) => c.kind === "fettered") };
-          // Held by an arm (a Kraken's Constrict): its coils round them, reaching from where it stands. Else a chain to a stake.
-          const holder = held?.by;
-          // Its coils show only once the arm has stretched right out to them (WorldRenderer.holdReached), not while it is still reaching.
-          if (held?.look === "coil" && holder) fxs.coil({ ...bind, ready: () => (renderer.current?.holdReached(holder) ?? 1) >= HOLD_REACHED }, COIL);
-          else fxs.fetter(bind, point(spot), FETTER.iron, FETTER.glow);
-        }
-      }
+      if (spells.current && renderer.current) keepLasting({ fxs: spells.current, view: renderer.current, shownNow, point, chained: chainedAt.current });
     };
     // Whoever holds someone in its coils (a Kraken's arm) stays reached out to them until they are free or it wears off.
     // (Who was told to hold is kept from one picture to the next, so one let go between them is told so: holdersNow.)

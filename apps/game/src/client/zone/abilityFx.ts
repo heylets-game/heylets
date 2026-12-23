@@ -322,6 +322,9 @@ export function fxFor(what: string, burst = false): Fx {
   return ENEMY_FX[what] ?? fx(burst ? "ring" : "melee", "#ff6b6b");
 }
 
+/** Whether a look was chosen for it here, and it is not drawn with the plain one fxFor falls back on. */
+export const hasFx = (what: string): boolean => what in ABILITY_FX || what in ENEMY_FX;
+
 /** The colour of each thing thrown, in the air and where it breaks. */
 export const THROW_COLOR: Record<Throwable, string> = { healing: "#ff6b6b", poison: "#84cc16", fire: "#ff7a2a", oil: "#8a7f6a", water: "#38bdf8", acid: "#f0e44a", slime: "#65a30d", torch: "#ffb070" };
 
