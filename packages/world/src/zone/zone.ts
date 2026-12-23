@@ -865,7 +865,7 @@ export function watchedHexes(state: ZoneState, unit: Unit): Set<string> {
 /** After each step: has this unit walked into a fight, or brought one to somebody? True stops it where it is. */
 function onStep(ctx: Ctx, unit: Unit, flush: () => void): boolean {
   // An aura's lift (Might Aura's Mighty) follows whoever walks into or out of its reach, hex by hex.
-  quietly(ctx, () => syncAuras(ctx.state), flush);
+  quietly(ctx, () => syncAuras(ctx.state));
   // Into a field of the other side's: a Slowing Field makes the rest of the way slower; a Blizzard Aura bites.
   fieldsCatch(ctx, unit);
   if (unit.down) return true;

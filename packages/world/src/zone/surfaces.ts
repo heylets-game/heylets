@@ -150,7 +150,7 @@ function act(ctx: Ctx, unit: Unit, ground: Pick<GroundSurface, "kind" | "power">
   } else if (kind === "water") {
     // Already Wet: a further puddle only keeps it so, and nothing is said (no word, no pause, step after step).
     const wet = unit.conditions.find((c) => c.kind === "wet");
-    if (wet) wet.rounds = Math.max(wet.rounds, groundApplies(kind));
+    if (wet) quietly(ctx, () => (wet.rounds = Math.max(wet.rounds, groundApplies(kind))));
     else addCondition(ctx, unit, "wet", groundApplies(kind));
   } else if (kind === "slime" && moving && !sure) {
     // Already Slowed: each further hex of it changes nothing, so nothing is said (no word, no pause, step after step).
@@ -195,7 +195,8 @@ export function enterSurface(ctx: Ctx, unit: Unit, flush?: () => void): boolean 
   // The way so far is told before what the ground does; ground that does nothing to them leaves the walk one walk.
   const mark = ctx.events.length;
   const stop = act(ctx, unit, under.surface, under.at, true);
-  if (flush && ctx.events.length > mark) {
+  // (A `changed` alone does not break a walk in two: it is nothing to stop and see.)
+  if (flush && ctx.events.slice(mark).some((e) => e.t !== "changed")) {
     const said = ctx.events.splice(mark);
     flush();
     ctx.events.push(...said);

@@ -8,6 +8,7 @@
 // hurts): functions only, nothing run at load.
 
 import { hexDistance, type HexPos } from "@heylets/core";
+import { quietly } from "./shown";
 import type { Rng } from "../rng";
 import { gap, inFight, traitOf } from "./geometry";
 import { ABILITIES, EFFECT_TICK, type Element, STACKING, STACK_TURNS, isSpent, isStacking, type Inflict, type StackingEffect } from "../content";
@@ -648,7 +649,7 @@ export function heal(ctx: Ctx, target: Unit, amount: number, opts: { actor: stri
     amount = kept;
     shieldOn = Math.round(kept * shell.shield);
   }
-  if (amount > 0) staunch(target);
+  if (amount > 0) quietly(ctx, () => staunch(target));
   if (target.down) {
     target.down = false;
     ctx.events.push({ t: "up", id: target.id });

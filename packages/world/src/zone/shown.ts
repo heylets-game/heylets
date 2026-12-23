@@ -43,8 +43,11 @@ export const shownOf = (view: ZoneView): Shown => ({
   pois: view.map.pois,
 });
 
-/** The parts of a unit that are drawn, and so all a `changed` carries of one: never its sheet, items or cooldowns. */
-const DRAWN = ["pos", "hp", "maxHp", "down", "lost", "torch", "conditions"] as const;
+/**
+ * The parts of a unit that are drawn, and so all a `changed` carries of one: never its sheet, items or cooldowns.
+ * (`hpDrained` is not itself drawn, but max HP is worked out from it as a drain goes on or comes off: applyEvent.)
+ */
+const DRAWN = ["pos", "hp", "maxHp", "hpDrained", "down", "lost", "torch", "conditions"] as const;
 
 // ---------- moving it on ----------
 
@@ -96,7 +99,7 @@ function syncSpot(shown: Shown, then: ZoneView, id: string): void {
 const sameHexes = (a: readonly HexPos[], b: readonly HexPos[]) => a.length === b.length && a.every((p, i) => p.q === b[i].q && p.r === b[i].r);
 
 /** What a condition event only names, and is read off the unit as the update ends: who laid it, its numbers, its stacks. */
-const TOLD_LATER = ["by", "carried", "look", "joined", "joinedOwn", "surge", "stacks", "parts", "kept", "until"] as const;
+const TOLD_LATER = ["at", "by", "carried", "look", "joined", "joinedOwn", "surge", "stacks", "parts", "kept", "until"] as const;
 
 function condition(shown: Shown, ev: Ev<"condition">, then: ZoneView): void {
   const unit = unitIn(shown, ev.target);
@@ -144,7 +147,7 @@ function changed(shown: Shown, ev: Ev<"changed">, then: ZoneView): void {
     for (const key of DRAWN) {
       if (!(key in fields)) continue;
       // Gone is sent as null, since JSON drops what is undefined.
-      if (fields[key] === null || fields[key] === undefined) delete unit[key as "torch" | "lost"];
+      if (fields[key] === null || fields[key] === undefined) delete unit[key as "torch" | "lost" | "hpDrained"];
       else Object.assign(unit, { [key]: structuredClone(fields[key]) });
     }
   }
@@ -361,8 +364,13 @@ const RULES: { [T in ZoneEvent["t"]]: Rule<T> } = {
     if (box) Object.assign(box, { cleared: true, hp: 0 });
     syncSpot(shown, then, ev.poi);
   },
-  looked: (shown, ev, then) => syncSpot(shown, then, ev.spot),
-  took: (shown, ev, then) => syncSpot(shown, then, ev.spot),
+  // (A body is searched with those beside it, and a party's share is one for them all: the lot as it ends.)
+  looked: (shown, _ev, then) => {
+    shown.loot = structuredClone(then.loot ?? []);
+  },
+  took: (shown, _ev, then) => {
+    shown.loot = structuredClone(then.loot ?? []);
+  },
   cleared_body: (shown, ev) => {
     shown.loot = shown.loot.filter((s) => s.id !== ev.spot);
   },
@@ -482,10 +490,9 @@ function difference(was: ReturnType<typeof snapshot>, state: ZoneState): Ev<"cha
 
 /**
  * Run `fn`, which changes what is drawn and tells nobody, and tell of it: one `changed` with whatever differs, after
- * anything `fn` did tell. `flush`: says what is still to be said first (a walk's steps so far), only if there is
- * something to tell. Inside another `quietly`, the outer one tells it all. Rolls nothing.
+ * anything `fn` did tell. Inside another `quietly`, the outer one tells it all. Rolls nothing.
  */
-export function quietly<T>(ctx: Ctx, fn: () => T, flush?: () => void): T {
+export function quietly<T>(ctx: Ctx, fn: () => T): T {
   if (ctx.hushed) return fn();
   const was = snapshot(ctx.state);
   ctx.hushed = true;
@@ -496,10 +503,7 @@ export function quietly<T>(ctx: Ctx, fn: () => T, flush?: () => void): T {
     ctx.hushed = false;
   }
   const told = difference(was, ctx.state);
-  if (told) {
-    flush?.();
-    ctx.events.push(told);
-  }
+  if (told) ctx.events.push(told);
   return out;
 }
 

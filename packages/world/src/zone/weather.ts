@@ -217,7 +217,8 @@ export function enterWeather(ctx: Ctx, unit: Unit, flush?: () => void): void {
     if ((w.kind === "wind" || w.kind === "coral" || weatherRule(w.kind).pelts) && !fighting) continue;
     weatherOn(ctx, w, unit, turnOf(ctx.state, unit), "enter");
   }
-  if (flush && ctx.events.length > mark) {
+  // (A `changed` alone does not break a walk in two: it is nothing to stop and see.)
+  if (flush && ctx.events.slice(mark).some((e) => e.t !== "changed")) {
     const said = ctx.events.splice(mark);
     flush();
     ctx.events.push(...said);

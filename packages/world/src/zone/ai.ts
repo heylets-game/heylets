@@ -53,6 +53,7 @@ import { ACTION_AP, AP_MAX, COMMON_ACTIONS, RESTLESS, ITEM_AP, jumpRange, mindOf
 import { ENEMY_MOVE_AP, ENEMY_WHIM, unitStrikes, type EnemyStrike } from "./enemystats";
 import { seedFromString } from "../rng";
 import { harms } from "./aim";
+import { quietly } from "./shown";
 import type { Poi } from "../map";
 import type { Budget, Unit, ZoneState } from "./types";
 
@@ -565,7 +566,7 @@ const luredStep: TurnStep = {
   run(t) {
     const { ctx, state, enemy, budget } = t;
     const to = enemy.conditions.find((c) => c.kind === "lured")?.at;
-    removeCondition(enemy, "lured");
+    quietly(ctx, () => removeCondition(enemy, "lured"));
     if (!to || t.out() || budget.stride <= 0) return "on";
     const kept = budget.walk;
     budget.walk = ENEMY_MOVE_AP;
