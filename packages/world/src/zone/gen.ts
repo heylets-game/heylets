@@ -4,15 +4,16 @@
 // first fight. The same seed and options always make the same map. One day
 // the atlas hands these out; for now the dev toolbox does.
 
-import { allHexesInGrid, hexDistance, hexNeighbors, posKey, type HexGrid, type HexPos } from "@gantt-quest/core";
-import { ENEMIES, bandKinds, cavernBand, type CavernLead, type RoamerLead } from "../content";
+import { allHexesInGrid, hexDistance, hexNeighbors, posKey, type HexGrid, type HexPos } from "@heylets/core";
+import { ENEMIES, cavernBand, type CavernLead } from "../content";
 import { BASE_HEIGHT, CLIMES, type Biome, type Clime, type Tile, type WorldMap } from "../map";
 import { makeRng, seedFromString } from "../rng";
 import { hexesBetween, solid } from "./geometry";
 import { GROUP_EXTRAS } from "./kit";
+import { MIN_ENEMY_TIER } from "./enemystats";
 import { cleanMods, modsOf } from "./mods";
 import { layZone } from "./lay";
-import { PARTY_SIZES, SITES, spreadPosts } from "./sites";
+import { FACTIONS, PARTY_SIZES, SITES, bandKinds, slotPick, spreadPosts } from "./sites";
 import type { GroundSurface, ZoneBiome, ZoneOptions, ZoneSize } from "./types";
 
 /** How big a map of open cave floor is (a dev map: the atlas's caves are delves). Every other map is laid by lay.ts, on its own grids (`LAY_GRIDS`). */
@@ -30,7 +31,7 @@ export const ZONE_GRIDS: Record<ZoneSize, HexGrid> = {
  */
 export const ALERT_RANGE = 3;
 
-export const DEFAULT_ZONE_OPTIONS: ZoneOptions = { size: "medium", biome: "meadow", groups: 2, kinds: [], elevation: 1, obstacles: 1, clear: 4, party: 2, level: 1 };
+export const DEFAULT_ZONE_OPTIONS: ZoneOptions = { size: "medium", biome: "meadow", groups: 2, kinds: [], elevation: 1, obstacles: 1, clear: 4, party: 2, tier: 1 };
 
 /** What tends to lead a group in each kind of place. */
 export const BIOME_LEADS: Record<ZoneBiome, string[]> = {
@@ -40,15 +41,19 @@ export const BIOME_LEADS: Record<ZoneBiome, string[]> = {
   shore: ["bandit", "brute", "cultist"],
 };
 
-/** The furthest ring a map's `tier` is counted to. */
-const ATLAS_TIERS = 500;
+/** The furthest ring a map's `rings` is counted to. */
+const ATLAS_RINGS = 500;
+/** The highest tier a map's enemies are put at: far past anywhere a ship gets to (ATLAS_RINGS, and a tier more for a lair), only there to keep a number off the wire sane. */
+export const MAX_MAP_TIER = ATLAS_RINGS + 1;
 const SIZES: ZoneSize[] = ["small", "medium", "large"];
 const BIOMES: ZoneBiome[] = ["meadow", "woods", "caves", "shore"];
 const whole = (v: unknown, lo: number, hi: number, otherwise: number) => (typeof v === "number" && Number.isFinite(v) ? Math.max(lo, Math.min(hi, Math.round(v))) : otherwise);
 
 /** Options as they came off the wire, made safe: anything missing or out of range falls back to the default. */
 export function zoneOptions(raw: unknown): ZoneOptions {
-  const o = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const given = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  // Saved before enemies went by tier: `level` was what is now `tier`, and `tier` what is now `rings`.
+  const o = "level" in given ? { ...given, tier: given.level, rings: given.tier } : given;
   const d = DEFAULT_ZONE_OPTIONS;
   return {
     size: SIZES.includes(o.size as ZoneSize) ? (o.size as ZoneSize) : d.size,
@@ -59,11 +64,11 @@ export function zoneOptions(raw: unknown): ZoneOptions {
     obstacles: whole(o.obstacles, 0, 3, d.obstacles),
     clear: whole(o.clear, 2, 8, d.clear),
     party: whole(o.party, 1, PARTY_SIZES.length, d.party),
-    level: whole(o.level, 1, 40, d.level),
+    tier: whole(o.tier, MIN_ENEMY_TIER, MAX_MAP_TIER, d.tier),
     ...(o.delve === true ? { delve: true } : {}),
     ...(o.isle === true ? { isle: true } : {}),
     ...(cleanMods(o.mods).length > 0 ? { mods: cleanMods(o.mods) } : {}),
-    ...(typeof o.tier === "number" && Number.isFinite(o.tier) && o.tier >= 1 ? { tier: Math.min(ATLAS_TIERS, Math.round(o.tier)) } : {}),
+    ...(typeof o.rings === "number" && Number.isFinite(o.rings) && o.rings >= 1 ? { rings: Math.min(ATLAS_RINGS, Math.round(o.rings)) } : {}),
     ...(typeof o.name === "string" && o.name.trim() ? { name: o.name.trim().slice(0, 40) } : {}),
     ...(typeof o.site === "string" && o.site in SITES ? { site: o.site } : {}),
     ...(typeof o.stone === "number" && Number.isFinite(o.stone) ? { stone: Math.max(0, Math.min(3, Math.round(o.stone))) } : {}),
@@ -90,9 +95,13 @@ function cleanVoyage(raw: unknown): ZoneOptions["voyage"] | null {
   };
 }
 
-/** Who stands with a group's leader, for a party of this size: one enemy for a lone hero, a pair for two, a third for four, a fourth for six. */
-export function groupKinds(lead: string, party: number): string[] {
-  if (lead === "wolf" || lead === "bandit" || lead === "bear") return bandKinds(lead as RoamerLead, party);
+/**
+ * Who stands with a group's leader, for a party of this size: one enemy for a lone hero, a pair for two, a third for
+ * four, a fourth for six. A roaming band's members are picked from its faction's slots by `seed` (sites.ts bandKinds):
+ * with none, each slot's first.
+ */
+export function groupKinds(lead: string, party: number, seed?: string): string[] {
+  if (lead === "wolf" || lead === "bandit" || lead === "bear") return bandKinds(lead, party, seed);
   if (lead === "shade" || lead === "bat" || lead === "skeleton" || lead === "slime") return cavernBand(lead as CavernLead, party);
   // A boss stands alone, or with what it brings (its `retinue`). Anything else brings its own kind, or a bandit to hold
   // the line for one that shoots.
@@ -101,8 +110,10 @@ export function groupKinds(lead: string, party: number): string[] {
     const more = boss.retinue ? boss.retinue.count[Math.max(0, Math.min(boss.retinue.count.length - 1, party - 1))] : 0;
     return [lead, ...Array.from({ length: more }, () => boss.retinue!.kind)];
   }
-  const second = lead === "archer" ? "bandit" : lead === "brute" ? "bandit" : lead;
-  return [lead, ...(party >= 2 ? [second] : []), ...(party >= 4 ? [lead] : []), ...(party >= 6 ? [second] : [])];
+  // One that shoots, or a raiders' big one, has one of the raiders' front with it (FACTIONS).
+  const pick = slotPick(seed);
+  const raider = (i: number) => (lead === "archer" || lead === "brute" ? pick(FACTIONS.raiders.front, i) : lead);
+  return [lead, ...(party >= 2 ? [raider(1)] : []), ...(party >= 4 ? [lead] : []), ...(party >= 6 ? [raider(3)] : [])];
 }
 
 export interface ZonePlan {
@@ -204,9 +215,9 @@ function generateCaveFloor(seed: string, asked: ZoneOptions): ZonePlan {
   }
   // Rock: outcrops (or, underground, pillars and walls) that bar the way and block sight.
   for (let i = 0; i < count([0, 3, 6, 10][options.obstacles] + (caves ? 4 : 0)); i++) for (const p of clump(rng.pick(inner), rng.int(2, 5))) at(p).biome = "rock";
-  // Trees: slow going, and cover from a shot.
+  // Thick undergrowth: slow going (map.ts MOVE_COST).
   const woods = options.biome === "woods" ? 8 + options.obstacles * 3 : options.biome === "meadow" ? 3 + options.obstacles * 2 : options.biome === "shore" ? 2 : 0;
-  for (let i = 0; i < count(woods); i++) for (const p of clump(rng.pick(inner), rng.int(4, 10))) if (at(p).biome === ground) at(p).biome = "forest";
+  for (let i = 0; i < count(woods); i++) for (const p of clump(rng.pick(inner), rng.int(4, 10))) if (at(p).biome === ground) at(p).biome = "undergrowth";
   // Open water: inlets on a shore, a pond or a pool elsewhere.
   for (let i = 0; i < count(options.biome === "shore" ? 4 : 1); i++) {
     for (const p of clump(rng.pick(inner), rng.int(5, 12))) {
@@ -246,8 +257,10 @@ function generateCaveFloor(seed: string, asked: ZoneOptions): ZonePlan {
   const taken = new Set<string>();
   const groups = centres.map((c, i) => {
     const lead = options.kinds.length > 0 ? leads[i % leads.length] : rng.pick(leads);
+    // Who comes with it is picked from its faction's slots, the same for every size of party; not where the kinds were named.
+    const picks = options.kinds.length > 0 ? undefined : `${seed}|band${i}`;
     const kindsAt = (party: number) => {
-      const kinds = groupKinds(lead, party);
+      const kinds = groupKinds(lead, party, picks);
       // Each group has more than its leader would bring: another of whoever came with it. A boss still stands alone.
       if (!ENEMIES[kinds[0]]?.boss && kinds[0] !== "dummy") for (let n = 0; n < GROUP_EXTRAS + mods.extras; n++) kinds.push(kinds[kinds.length - 1]);
       return kinds;

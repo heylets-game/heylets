@@ -2,7 +2,7 @@
 
 Production is the Worker `gantt-quest-game` at **https://harbor.heylets.party**, with its own D1 database `gantt-quest-game`. Staging (`gantt-quest-game-staging`, https://harbor-staging.heylets.party) stays as it is. Every step marked **(approval)** changes something real in Cloudflare or GitHub: run it only after the owner has said yes.
 
-All commands run from the repo root. `W` is shorthand for `pnpm --filter @gantt-quest/game exec wrangler`.
+All commands run from the repo root. `W` is shorthand for `pnpm --filter @heylets/game exec wrangler`.
 
 ## 1. Create the resources
 
@@ -10,7 +10,7 @@ As of 2026-11-12 the account has no `gantt-quest-game` database and no `gantt-qu
 
 - **(approval)** The production D1 database:
   ```bash
-  pnpm --filter @gantt-quest/game exec wrangler d1 create gantt-quest-game
+  pnpm --filter @heylets/game exec wrangler d1 create gantt-quest-game
   ```
   Copy the `database_id` it prints.
 - Nothing else needs creating by hand. The Durable Object namespaces come with the first deploy (migration tags `v1`–`v4`), Workers AI needs no resource, and the custom domain's DNS record and certificate are made by the deploy.
@@ -37,8 +37,8 @@ Durable Object `migrations` live at the top level and every environment shares t
 
 Check the config without deploying:
 ```bash
-CLOUDFLARE_ENV=production pnpm --filter @gantt-quest/game build
-pnpm --filter @gantt-quest/game exec wrangler deploy --dry-run
+CLOUDFLARE_ENV=production pnpm --filter @heylets/game build
+pnpm --filter @heylets/game exec wrangler deploy --dry-run
 ```
 The binding list should show `DB (gantt-quest-game)`, `EMAIL`, `AI`, `AI_MODE ("live")` and the four DOs. This was checked on 2026-11-12 with the template and a fake id.
 
@@ -47,12 +47,12 @@ The binding list should show `DB (gantt-quest-game)`, `EMAIL`, `AI`, `AI_MODE ("
 - `BETTER_AUTH_SECRET`: signs login cookies. **Required**: without it every login fails. Use a long random value (`openssl rand -base64 32`) and a different one per environment. Don't change it casually: changing it logs everyone out, and a guest who is logged out loses their character.
   - **(approval)**
     ```bash
-    pnpm --filter @gantt-quest/game exec wrangler secret put BETTER_AUTH_SECRET --name gantt-quest-game
+    pnpm --filter @heylets/game exec wrangler secret put BETTER_AUTH_SECRET --name gantt-quest-game
     ```
 - `ADMIN_EMAILS` (comma-separated, lower-case). Unset means nobody is an admin, which is safe, so set it **after** the first deploy. `secret put` on a Worker that doesn't exist yet would create an empty one.
   - **(approval)**
     ```bash
-    pnpm --filter @gantt-quest/game exec wrangler secret put ADMIN_EMAILS --name gantt-quest-game
+    pnpm --filter @heylets/game exec wrangler secret put ADMIN_EMAILS --name gantt-quest-game
     ```
     Pass `--name` every time: after a build, wrangler reads the built config, which is for whichever environment was built last.
 - For CI (section 7), as GitHub repo secrets:
@@ -70,11 +70,11 @@ There are 15 files today, `0001_init.sql` to `0015_content_overrides.sql` (more 
 
 1. **(approval)**
    ```bash
-   pnpm --filter @gantt-quest/game exec wrangler d1 migrations apply DB --remote --env production
+   pnpm --filter @heylets/game exec wrangler d1 migrations apply DB --remote --env production
    ```
 2. Confirm. The result should be the newest file in `apps/game/migrations/`:
    ```bash
-   pnpm --filter @gantt-quest/game exec wrangler d1 execute DB --remote --env production --command "SELECT name FROM d1_migrations ORDER BY id DESC LIMIT 1"
+   pnpm --filter @heylets/game exec wrangler d1 execute DB --remote --env production --command "SELECT name FROM d1_migrations ORDER BY id DESC LIMIT 1"
    ```
 3. Only then build and deploy. Always migrate before deploying, so new code never runs against an old schema. Migrations must also be additive: the code that's already live has to keep working on the new schema, because a rollback (section 6) brings old code back but leaves the schema as it is.
 
@@ -82,7 +82,7 @@ There are 15 files today, `0001_init.sql` to `0015_content_overrides.sql` (more 
 
 1. **(approval)** Build for production, then deploy:
    ```bash
-   CLOUDFLARE_ENV=production pnpm --filter @gantt-quest/game build && pnpm --filter @gantt-quest/game exec wrangler deploy
+   CLOUDFLARE_ENV=production pnpm --filter @heylets/game build && pnpm --filter @heylets/game exec wrangler deploy
    ```
    Don't pass `--env` to `deploy`: the build has already chosen the environment. Cloudflare then creates the `harbor.heylets.party` DNS record and certificate. The first HTTPS request can fail for a minute while the certificate is issued.
 2. Read-only checks, which create no rows:
@@ -103,7 +103,7 @@ There are 15 files today, `0001_init.sql` to `0015_content_overrides.sql` (more 
    - after the `ADMIN_EMAILS` secret is set, check that the admin link shows for that account.
 4. Watch errors live while you play:
    ```bash
-   pnpm --filter @gantt-quest/game exec wrangler tail gantt-quest-game
+   pnpm --filter @heylets/game exec wrangler tail gantt-quest-game
    ```
    Look for `ai:json-error`, `ai:text-error` and `[email/dev]`. The last one means the EMAIL binding is missing.
 
@@ -111,10 +111,10 @@ There are 15 files today, `0001_init.sql` to `0015_content_overrides.sql` (more 
 
 - **Code:**
   ```bash
-  pnpm --filter @gantt-quest/game exec wrangler deployments list --name gantt-quest-game
+  pnpm --filter @heylets/game exec wrangler deployments list --name gantt-quest-game
   ```
   ```bash
-  pnpm --filter @gantt-quest/game exec wrangler rollback <version-id> --name gantt-quest-game -m "why"
+  pnpm --filter @heylets/game exec wrangler rollback <version-id> --name gantt-quest-game -m "why"
   ```
   This is instant and goes back to an earlier uploaded version, including its static assets.
 - **What a rollback does not undo:**

@@ -25,8 +25,8 @@
 // A new device is a line in DEVICES and a function that draws it.
 
 import * as THREE from "three";
-import type { HexPos } from "@gantt-quest/core";
-import { atlasLie, makeRng, seedFromString, type Rng } from "@gantt-quest/world";
+import type { HexPos } from "@heylets/core";
+import { atlasLie, makeRng, seedFromString, type Rng } from "@heylets/world";
 import { hexToWorld, type WorldRenderer } from "../render/WorldRenderer";
 import { CHALK, INK, INK_STRENGTH, drawRose, inkCanvas as canvas, stroke, waves, type Pen } from "../render/chartInk";
 

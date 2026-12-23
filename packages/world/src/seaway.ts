@@ -6,7 +6,7 @@
 // are pure: whoever calls them says which hexes are water (the client's ground for what the cloud has lifted from,
 // `atlasGround` for the rest), so the same functions serve any boat, the crew's ship or its ferry.
 
-import { hexDistance, posKey, type HexPos } from "@gantt-quest/core";
+import { hexDistance, posKey, type HexPos } from "@heylets/core";
 
 /** The six hexes round a hex. */
 const AROUND: readonly HexPos[] = [

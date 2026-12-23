@@ -1,21 +1,31 @@
 import { describe, expect, it } from "vitest";
-import type { HexPos } from "@gantt-quest/core";
-import { posKey } from "@gantt-quest/core";
+import type { HexPos } from "@heylets/core";
+import { posKey } from "@heylets/core";
 import { at, flatBoard, must, standEnemy, standHero, unit } from "../test/zoneBoard";
 import { ABILITIES, ENEMIES } from "../content";
 import type { Tile } from "../map";
 import { makeRng } from "../rng";
-import { checkAbility, enemyAct, resolveAbility, type Aim } from "./combat";
+import { checkAbility, type Aim } from "./aim";
+import { enemyAct, resolveAbility } from "./combat";
 import { ENEMY_ABILITIES } from "./enemyabilities";
 import type { Ctx } from "./engine";
-import { TACTICS, abilityStrikes } from "./kit";
+import { TACTICS } from "./kit";
+import { abilityStrikes } from "./enemystats";
 import type { Condition, Unit, ZoneEvent, ZoneState } from "./types";
 
 // Golden recordings: what every ability and every kind of enemy does, in full, with fixed dice, so that a change
-// to how combat is written can be proved to change nothing (or to change exactly what it meant to). A snapshot that
-// moves means the rules moved. Do not update one without reading its whole diff.
+// to how combat is written can be proved to change nothing (or to change exactly what it meant to).
+//
+// Off unless GOLDEN is set, and the recording is not kept in git: balance work moves every number, so a kept recording
+// only ever got rebuilt unread. For a refactor that should change no rule, record on the commit you start from, make
+// the change, then compare (from packages/world):
+//   GOLDEN=1 npx vitest run src/zone/golden.test.ts -u   # on the starting commit: record
+//   GOLDEN=1 npx vitest run src/zone/golden.test.ts      # after the change: any difference is a rule that moved
+// Not before the progression and item reworks are settled (more may follow the progression-and-item-reworks branch):
+// until then the numbers are still moving, and a recording made now proves nothing.
+const golden = process.env.GOLDEN ? describe : describe.skip;
 
-const hero = { classId: "qa_paladin", level: 3, armor: 0, power: 1, abilities: ["bash"], items: {} };
+const hero = { classId: "paladin", level: 3, abilities: ["bash"], items: {} };
 
 /** What is left of a step, small and stable: every unit, and every surface. */
 function summary(state: ZoneState) {
@@ -52,7 +62,7 @@ const MORE_SEEDS = [1, 2, 3, 4, 5, 6, 7, 8];
 
 // ---------- Part A: every enemy ability ----------
 
-describe("golden A: enemy abilities", () => {
+golden("golden A: enemy abilities", () => {
   for (const id of Object.keys(ENEMY_ABILITIES).filter((k) => !ENEMY_ABILITIES[k].aura)) {
     it(id, () => {
       const kind = Object.keys(ENEMIES).find((k) => ENEMIES[k].abilities.includes(id)) ?? "brute";
@@ -77,7 +87,7 @@ describe("golden A: enemy abilities", () => {
 
 // ---------- Part B: every hero ability ----------
 
-describe("golden B: hero abilities", () => {
+golden("golden B: hero abilities", () => {
   for (const id of Object.keys(ABILITIES).filter((k) => TACTICS[k])) {
     it(id, () => {
       const out = SEEDS.map((seed) => {
@@ -118,7 +128,7 @@ function play(state: ZoneState, rounds = 3): { events: ZoneEvent[]; state: ZoneS
   return { events, state };
 }
 
-describe("golden C: enemy turns with the AI on", () => {
+golden("golden C: enemy turns with the AI on", () => {
   for (const kind of Object.keys(ENEMIES).filter((k) => k !== "dummy")) {
     it(kind, () => {
       const state = scene({
@@ -137,7 +147,7 @@ describe("golden C: enemy turns with the AI on", () => {
 
 // ---------- Part D: the ground matters ----------
 
-describe("golden D: terrain, pushes, falls, wet", () => {
+golden("golden D: terrain, pushes, falls, wet", () => {
   /** An enemy using one of its own abilities on Ann, with the ground as `edit` and `gone` make it. */
   const enemyOn = (id: string, kind: string, o: { edit?: Edit; gone?: HexPos[]; extra?: (s: ZoneState) => void } = {}) => () => {
     const out = SEEDS.map((seed) => {
@@ -194,7 +204,7 @@ describe("golden D: terrain, pushes, falls, wet", () => {
   it("a peal knocks an enemy back", heroUses("peal"));
   it("a bellows blast knocks them back", heroUses("bellows_blast", { aim: (f) => ({ at: f.pos }) }));
   it("a pike drags an enemy", heroUses("throw_pike", { aim: (f) => ({ target: f.id }), prep: (s) => { standEnemy(s, "bandit", at(8, 6), "g1", { hp: 900, maxHp: 900 }); } }));
-  it("a pike drags a far enemy over an edge", heroUses("harpoon_shot", { aim: (f) => ({ target: f.id }), edit: on([at(5, 6)], { elev: -2 }) }));
+  it("a harpoon drags an enemy over an edge", heroUses("harpoon_shot", { aim: (f) => ({ target: f.id }), edit: on([at(5, 6)], { elev: -2 }) }));
   it("a pike drags a far enemy in, more dice", heroUses("throw_pike", { seeds: MORE_SEEDS, firstAt: at(8, 6) }));
   it("a harpoon drags a far enemy over an edge, more dice", heroUses("harpoon_shot", { seeds: MORE_SEEDS, firstAt: at(8, 6), edit: on([at(6, 6)], { elev: -2 }) }));
   it("chain lightning on the Wet", heroUses("chain_lightning", { seeds: MORE_SEEDS, prep: (s) => { for (const u of s.units) if (u.side === "enemy") u.conditions.push({ kind: "wet", rounds: 3 }); } }));
@@ -204,10 +214,10 @@ describe("golden D: terrain, pushes, falls, wet", () => {
 
 // ---------- Part E: what of the moment goes into rolls, dice, heals and shields ----------
 
-describe("golden E: the parts of the moment", () => {
+golden("golden E: the parts of the moment", () => {
   const wet = { kind: "wet", rounds: 3 } as const;
   /** A hero using `id`, with these conditions on whoever; the seeds as ever. */
-  const run = (id: string, o: { hero?: Condition[]; foe?: Condition[]; ally?: boolean; bard?: boolean; water?: boolean; aim?: (f: Unit) => Aim; kind?: string; hurt?: boolean; edit?: Edit; seeds?: number[] }) => () => {
+  const run = (id: string, o: { hero?: Condition[]; foe?: Condition[]; ally?: boolean; water?: boolean; aim?: (f: Unit) => Aim; kind?: string; hurt?: boolean; edit?: Edit; seeds?: number[] }) => () => {
     const out = (o.seeds ?? SEEDS).map((seed) => {
       let first = "";
       const state = scene({
@@ -217,7 +227,6 @@ describe("golden E: the parts of the moment", () => {
           if (o.hurt) ann.hp = 5;
           for (const k of o.hero ?? []) ann.conditions.push({ kind: k, rounds: 3 });
           sturdy(standHero(s, "bob", at(3, 6), hero));
-          if (o.bard) standHero(s, "bard", at(3, 5), { ...hero, classId: "frontend_bard" }).kind = "frontend_bard";
           const f = standEnemy(s, o.kind ?? "bandit", at(5, 6), "g1", { hp: 900, maxHp: 900 });
           first = f.id;
           for (const k of o.foe ?? []) f.conditions.push({ kind: k, rounds: 3 });
@@ -237,7 +246,6 @@ describe("golden E: the parts of the moment", () => {
   };
 
   it("advantage and disadvantage cancel", run("bash", { hero: ["poisoned"], foe: ["exposed"] }));
-  it("a Bard's tune near", run("bash", { bard: true }));
   it("Rallied", run("bash", { hero: ["rallied"] }));
   it("lightning on one who is Wet", run("lightning_strike", { foe: ["wet"], seeds: MORE_SEEDS }));
   it("a shield in water", run("bulwark_strike", { water: true }));

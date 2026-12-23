@@ -7,6 +7,7 @@
 // server checks; see apps/game db.ts `setAbilitySlot`).
 
 import { ABILITIES } from "./content";
+import { MAX_LEVEL } from "./progression";
 
 /** How many class abilities a hero carries at once. */
 export const ABILITY_SLOTS = 3;
@@ -14,72 +15,118 @@ export const ABILITY_SLOTS = 3;
 export interface PoolEntry {
   /** An id in ABILITIES. */
   id: string;
-  /** The hero level it opens at. Everything is 1 for now. */
+  /** The hero level it opens at. Each class starts with three, then opens one every three levels from 2 (2, 5, 8 … 20). */
   level: number;
 }
 
 export type AbilityPools = Record<string, PoolEntry[]>;
 
-/** What each class can choose from, by class id. Classes with no entries have no class abilities yet. */
+/** What each class can choose from, by class id, in the order they open. Classes with no entries have no class abilities yet. */
 export const ABILITY_POOLS: AbilityPools = {
-  qa_paladin: [
+  paladin: [
     { id: "beacon_aura", level: 1 },
-    { id: "healing_aura", level: 1 },
     { id: "branding_strike", level: 1 },
-    { id: "stoke_the_fire", level: 1 },
-    { id: "bolster", level: 1 },
-    { id: "show_the_way", level: 1 },
+    { id: "lead_the_charge", level: 1 },
+    { id: "blinding_light", level: 2 },
+    { id: "healing_aura", level: 5 },
+    { id: "stoke_the_fire", level: 8 },
+    { id: "bolster", level: 11 },
+    { id: "show_the_way", level: 14 },
+    { id: "might_aura", level: 17 },
+    { id: "lighthouse_beam", level: 20 },
   ],
-  devops_mage: [
+  mage: [
     { id: "soothing_rain", level: 1 },
     { id: "chain_lightning", level: 1 },
-    { id: "roar_of_thunder", level: 1 },
-    { id: "trade_winds", level: 1 },
-    { id: "tidal_wave", level: 1 },
+    { id: "whirlwind", level: 1 },
+    { id: "ice_armor", level: 2 },
+    { id: "trade_winds", level: 5 },
+    { id: "snowstorm", level: 8 },
+    { id: "tidal_wave", level: 11 },
+    { id: "sleet", level: 14 },
+    { id: "roar_of_thunder", level: 17 },
+    { id: "hurricane", level: 20 },
   ],
-  refactor_rogue: [
+  rogue: [
     { id: "smugglers_route", level: 1 },
     { id: "sneak", level: 1 },
     { id: "pickpocket", level: 1 },
-    { id: "tactical_retreat", level: 1 },
-    { id: "contraband", level: 1 },
+    { id: "contraband_poison", level: 2 },
+    { id: "tactical_retreat", level: 5 },
+    { id: "contraband_healing", level: 8 },
+    { id: "bait_and_switch", level: 11 },
+    { id: "contraband_firebomb", level: 14 },
+    { id: "throwing_knife", level: 17 },
+    { id: "smoke_bomb", level: 20 },
   ],
-  backend_druid: [
+  druid: [
     { id: "coral_field", level: 1 },
     { id: "aqueous_regeneration", level: 1 },
-    { id: "coral_armor", level: 1 },
-    { id: "revitalizing_splash", level: 1 },
     { id: "summon_sea_turtle", level: 1 },
+    { id: "revitalizing_splash", level: 2 },
+    { id: "summon_sea_snake", level: 5 },
+    { id: "coral_armor", level: 8 },
+    { id: "summon_seagulls", level: 11 },
+    { id: "deluge", level: 14 },
+    { id: "sea_anemone", level: 17 },
+    { id: "water_elemental_form", level: 20 },
   ],
-  frontend_bard: [
+  bard: [
     { id: "lively_shanty", level: 1 },
-    { id: "dour_shanty", level: 1 },
-    { id: "windgod_shanty", level: 1 },
     { id: "chorus", level: 1 },
-    { id: "lead_by_example", level: 1 },
+    { id: "tomfoolery", level: 1 },
+    { id: "revitalizing_shanty", level: 2 },
+    { id: "go_for_it", level: 5 },
+    { id: "lead_by_example", level: 8 },
+    { id: "windgod_shanty", level: 11 },
+    { id: "imbue_vigor", level: 14 },
+    { id: "dour_shanty", level: 17 },
+    { id: "wave_of_mutilation", level: 20 },
   ],
-  staff_sage: [
+  sage: [
     { id: "falling_star", level: 1 },
-    { id: "constellation", level: 1 },
-    { id: "new_moon", level: 1 },
-    { id: "chart_a_course", level: 1 },
     { id: "north_star", level: 1 },
+    { id: "new_moon", level: 1 },
+    { id: "star_cluster", level: 2 },
+    { id: "great_comet", level: 5 },
+    { id: "chart_a_course", level: 8 },
+    { id: "motes_of_light", level: 11 },
+    { id: "destiny", level: 14 },
+    { id: "constellation", level: 17 },
+    { id: "meteor_shower", level: 20 },
   ],
-  sre_warden: [
-    { id: "against_the_waves", level: 1 },
+  warden: [
+    { id: "endure", level: 1 },
     { id: "overwhelm", level: 1 },
-    { id: "fortify", level: 1 },
-    { id: "bulwark_strike", level: 1 },
-    { id: "taunt", level: 1 },
+    { id: "stone_wall", level: 1 },
+    { id: "taunt", level: 2 },
+    { id: "bulwark_strike", level: 5 },
+    { id: "low_tide", level: 8 },
+    { id: "depth_charge", level: 11 },
+    { id: "momentum", level: 14 },
+    { id: "stay_back", level: 17 },
+    { id: "deflect", level: 20 },
   ],
-  data_warlock: [
+  warlock: [
     { id: "curse_of_drowning", level: 1 },
     { id: "summon_sunken_sailors", level: 1 },
-    { id: "red_sky_at_morning", level: 1 },
-    { id: "unholy_waters", level: 1 },
-    { id: "the_black_spot", level: 1 },
+    { id: "mano_wars_sting", level: 1 },
+    { id: "unholy_waters", level: 2 },
+    { id: "the_black_spot", level: 5 },
+    { id: "red_sky_at_morning", level: 8 },
+    { id: "sirens_call", level: 11 },
+    { id: "curse_of_restlessness", level: 14 },
+    { id: "dashed_upon_the_rocks", level: 17 },
+    { id: "summon_sea_monster", level: 20 },
   ],
 };
+
+/**
+ * The level a hero's class abilities and passives open as: their own, or as if at MAX_LEVEL, every one open, when
+ * `unlockAll` (the dev toolbox's switch for that hero, which only a development deployment sets: HeroSheet.unlockAll).
+ * Everything that asks what a hero has opened passes its level through here.
+ */
+export const unlockLevelOf = (level: number, unlockAll?: boolean): number => (unlockAll ? MAX_LEVEL : level);
 
 /** A hero's chosen abilities, one per slot, or null for an empty slot. */
 export type AbilityLoadout = (string | null)[];

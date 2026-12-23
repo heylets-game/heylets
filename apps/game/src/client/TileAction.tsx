@@ -4,7 +4,7 @@
 // the screen keeps the same button; this one is only the shortcut.
 
 import { useEffect, useRef, type RefObject } from "react";
-import type { HexPos } from "@gantt-quest/core";
+import type { HexPos } from "@heylets/core";
 import type { WorldRenderer } from "./render/WorldRenderer";
 import { uiZoom } from "./uiScale";
 

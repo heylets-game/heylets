@@ -2,43 +2,47 @@
 // day's stock bought from it. (Furniture bought and sold there is with the
 // rest of what a hut costs, in spending.ts.)
 
-import { STALL_BUYS, carryProblem, itemCells, sellMaterialProblem, sellPrice, shopStock, type ResourceKind, type ShopEntry } from "@gantt-quest/world";
+import { STALL_BUYS, carryProblem, itemCells, sellMaterialProblem, sellPrice, shopStock, type ResourceKind, type ShopEntry } from "@heylets/world";
 import { getCharacter } from "./characters";
-import { getHut } from "./huts";
-import { CARRIED_SQL, carryState, keptAtHome } from "./inventory";
-import { getItem, now, paidItemStatement, rowToItem } from "./rows";
+import { carryState, keptAtHome, packHasRoomSql } from "./inventory";
+import { now, paidItemStatement, rowToItem, type InventoryRow } from "./rows";
+import { partyGold, purseHeroes, purseOf } from "../purse";
+import { inAFight } from "../zones";
+import { payStatements, sellFromParty } from "./spending";
 
-/** Sell an unequipped item to the market stall. Returns the gold paid, or an error message. */
+/**
+ * Sell an unequipped item to the market stall, out of the pack of any hero of the seller's party (purse.ts): the party
+ * sells together as it buys together. The gold goes to the hero selling. Returns the gold paid, or an error message.
+ */
 export async function sellItem(db: D1Database, playerId: string, itemId: number): Promise<number | string> {
-  const row = await getItem(db, playerId, itemId);
+  const heroes = await purseHeroes(db, playerId);
+  const marks = heroes.map((_, i) => `?${i + 2}`).join(", ");
+  const row = await db.prepare(`SELECT *, player_id AS owner FROM inventory WHERE id = ?1 AND player_id IN (${marks}) AND stored_in IS NULL`).bind(itemId, ...heroes).first<InventoryRow & { owner: string }>();
   if (!row) return (await keptAtHome(db, playerId, itemId)) ?? "No such item.";
   if (row.equipped) return "Unequip it first.";
+  // What a hero in a fight carries is what the fight draws on (as with moving it between packs, partybags.ts).
+  if (row.owner !== playerId && (await inAFight(db, row.owner))) return "Not while they are in the middle of a fight.";
   const gold = sellPrice(rowToItem(row));
   const res = await db.batch([
-    db.prepare("DELETE FROM inventory WHERE id = ? AND player_id = ? AND equipped = 0 AND stored_in IS NULL").bind(itemId, playerId),
+    db.prepare("DELETE FROM inventory WHERE id = ? AND player_id = ? AND equipped = 0 AND stored_in IS NULL").bind(itemId, row.owner),
     db.prepare("UPDATE characters SET gold = gold + ? WHERE player_id = ? AND changes() > 0").bind(gold, playerId),
   ]);
   return res[0].meta.changes > 0 ? gold : "No such item.";
 }
 
 /**
- * Sell foraged materials to the market stall. Returns the gold paid, or an
- * error. The price is the catalogue's; the materials and the gold move in one
- * batch, and the gold only if the materials were there to take.
+ * Sell foraged materials to the market stall, out of the packs of the seller's whole party (sellFromParty). Returns
+ * the gold paid, or an error. The price is the catalogue's.
  */
 export async function sellMaterial(db: D1Database, playerId: string, kind: unknown, qty: unknown): Promise<number | string> {
-  const [c, hut] = await Promise.all([getCharacter(db, playerId), getHut(db, playerId)]);
+  const [c, purse] = await Promise.all([getCharacter(db, playerId), purseOf(db, playerId)]);
   if (c?.status !== "active") return "Create a character first.";
-  const problem = sellMaterialProblem(kind, qty, hut.resources);
+  const problem = sellMaterialProblem(kind, qty, purse.resources);
   if (problem) return problem;
   const k = kind as ResourceKind;
   const n = qty as number;
   const gold = STALL_BUYS[k]! * n;
-  const [taken] = await db.batch([
-    db.prepare("UPDATE resources SET qty = qty - ?3 WHERE player_id = ?1 AND kind = ?2 AND qty >= ?3").bind(playerId, k, n),
-    db.prepare("UPDATE characters SET gold = gold + ?2 WHERE player_id = ?1 AND status = 'active' AND changes() > 0").bind(playerId, gold),
-  ]);
-  return taken.meta.changes > 0 ? gold : "You no longer have that many.";
+  return (await sellFromParty(db, playerId, { [k]: n }, gold)) ? gold : "You no longer have that many.";
 }
 
 // ---------- the market stall ----------
@@ -59,7 +63,7 @@ export async function getShop(db: D1Database, playerId: string): Promise<ShopVie
   const taken = new Set(bought.results.map((r) => r.idx));
   return {
     refreshAt: (day + 1) * DAY_MS,
-    entries: shopStock(`${playerId}|${day}`, c.class_id, c.level).map((e) => ({ ...e, bought: taken.has(e.index) })),
+    entries: shopStock(`${playerId}|${day}`, c.class_id, c.island_tier).map((e) => ({ ...e, bought: taken.has(e.index) })),
   };
 }
 
@@ -69,24 +73,22 @@ export async function buyShopItem(db: D1Database, playerId: string, index: numbe
   const entry = shop?.entries.find((e) => e.index === index);
   if (!shop || !c || !carry || !entry) return "The stall has nothing like that.";
   if (entry.bought) return "Already sold.";
-  if (c.gold < entry.price) return "Not enough gold.";
+  if ((await partyGold(db, playerId)) < entry.price) return "Not enough gold.";
   const cells = itemCells(entry.item);
   const full = carryProblem(carry, cells);
   if (full) return full;
   const day = Math.floor(now() / DAY_MS);
   try {
-    // The first statement checks the gold and the room in the pack again and
-    // records the purchase; each one after it runs only if the one before it
-    // changed a row. The purchase row's primary key makes a double-buy fail
-    // the whole batch.
+    // The price (out of the party's purse) checks the gold and the room in the
+    // pack again; the purchase is recorded only if it was paid, and the item
+    // given only if it was recorded. The purchase row's primary key makes a
+    // double-buy fail the whole batch.
     const res = await db.batch([
-      db
-        .prepare(`INSERT INTO shop_purchases (player_id, day, idx) SELECT ?1, ?2, ?3 WHERE (SELECT gold FROM characters WHERE player_id = ?1) >= ?4 AND ${CARRIED_SQL} + ?6 <= ?5`)
-        .bind(playerId, day, index, entry.price, carry.limit, cells),
-      db.prepare("UPDATE characters SET gold = gold - ?1 WHERE player_id = ?2 AND changes() > 0").bind(entry.price, playerId),
+      ...(await payStatements(db, playerId, { gold: entry.price }, packHasRoomSql(carry.limit, cells))),
+      db.prepare("INSERT INTO shop_purchases (player_id, day, idx) SELECT ?1, ?2, ?3 WHERE changes() > 0").bind(playerId, day, index),
       paidItemStatement(db, playerId, entry.item),
     ]);
-    if (res[2].meta.changes === 0) {
+    if (res[res.length - 1].meta.changes === 0) {
       // Gold or room went elsewhere between the check and the batch: nothing happened.
       const fresh = await carryState(db, playerId);
       return (fresh && carryProblem(fresh, cells)) || "Not enough gold.";

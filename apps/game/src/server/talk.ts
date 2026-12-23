@@ -1,7 +1,7 @@
 // How many questions a player has left for the townsfolk today (packages/world/src/talk.ts has the limit). Each
 // question is a call to the model, so they are counted before it is made, and one too many is never made.
 
-import { TALK_PER_DAY, gatherDay } from "@gantt-quest/world";
+import { TALK_PER_DAY, gatherDay } from "@heylets/world";
 
 /** Questions left today. */
 export async function talkLeft(db: D1Database, playerId: string, now = Date.now()): Promise<number> {

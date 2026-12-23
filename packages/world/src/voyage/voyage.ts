@@ -23,10 +23,11 @@
 // is in zone/zone.ts; this file is the sea's own arithmetic, and touches
 // nothing but the voyage's own state.
 
-import { allHexesInGrid, hexDistance, type HexGrid, type HexPos } from "@gantt-quest/core";
+import { allHexesInGrid, hexDistance, type HexGrid, type HexPos } from "@heylets/core";
 import type { Tile, WorldMap } from "../map";
 import type { Unit, ZoneState } from "../zone/types";
 import { makeRng, seedFromString } from "../rng";
+import { rangeFor } from "../zone/rules";
 import { LANE_MS, PIECES_N, TROUBLE_N, driftAt, driftField, harpoonHit, hullStrikes, leeway, type Drifting, type Piece, type Sea, type Steer } from "./drift";
 import { SEA_THINGS, haulOf, type Salvage } from "./seathings";
 import { troublePlan } from "./trouble";
@@ -46,7 +47,7 @@ export interface VoyageOptions {
   ms?: number;
   /**
    * Where she is bound, past this water: the landfall the crew set out for (its node on the atlas and its name), and
-   * the charter laid in for it (its stone, as stoneKey writes it), spent when they set out. Coming through, they make
+   * the charter laid in for it (its stone, as charterKey writes it), spent when they set out. Coming through, they make
    * landfall there. Left out: a passage sailed for itself.
    */
   bound?: { node: string; name: string; stone?: string };
@@ -64,6 +65,8 @@ export const DECK_MARGIN = 7;
 export interface SeaEvent {
   what: "board" | "surface";
   lead: string;
+  /** What picks the rest of its band from its faction's slots (zone/gen.ts groupKinds): the same on the raft as on her deck (troubleSeed). */
+  seed: string;
   x: number;
   y: number;
 }
@@ -287,7 +290,7 @@ export const mastSteps = (v: VoyageOptions): { fore: HexPos; aft: HexPos }[] => 
  */
 export const acrossDeck = (v: VoyageOptions, p: HexPos): HexPos => hexAt(2 * DECK_MARGIN + v.deck.cols - 1 - colOf(p), p.r);
 /**
- * Where it comes up, diving across her (EnemyAbilityDef `dive`): the free water hex nearest the one mirroring where it is
+ * Where it comes up, diving across her (a `dive` effect): the free water hex nearest the one mirroring where it is
  * across her deck (voyage.ts acrossDeck). Null off a voyage, once it is over, or with no water free.
  */
 export function diveSpot(state: ZoneState, unit: Unit): HexPos | null {
@@ -344,6 +347,9 @@ export const newVoyage = (v: VoyageOptions, seed: string, level?: number): Voyag
 });
 
 /** The sea a voyage is sailed through. */
+/** What picks the band aboard the stretch's trouble `n` from its faction's slots (zone/gen.ts groupKinds): on the raft as it comes, and on her deck as it boards. */
+export const troubleSeed = (voyage: Pick<VoyageState, "sea">, n: number): string => `${voyage.sea}|trouble${n}`;
+
 export const seaOf = (voyage: Pick<VoyageState, "sea" | "ms" | "pieces" | "level">): Sea => ({ seed: voyage.sea, ms: voyage.ms, ...(voyage.level ? { level: voyage.level } : {}), ...(voyage.pieces ? { pieces: voyage.pieces } : {}) });
 
 /** How far the helm has put her over, in lanes: starboard is +. */
@@ -487,7 +493,7 @@ export function founder(voyage: VoyageState): boolean {
 export const BREAK_SPREAD = 1.6;
 
 /** The damage a cannonball does, by how dangerous the water is: a strong hit that grows with the level. */
-export const cannonDice = (level: number) => ({ n: 2, d: 8, plus: 2 + Math.floor(level / 2) });
+export const cannonDamage = (level: number) => rangeFor(11 + Math.floor(level / 2));
 
 /** Why a hero standing at `at` cannot work a station now, or null if they can. */
 export function stationProblem(v: VoyageOptions, voyage: VoyageState, station: Station | undefined, at: HexPos): string | null {
@@ -581,7 +587,7 @@ export function passSea(v: VoyageOptions, voyage: VoyageState, seed: string, ms:
     const trouble = thing.n >= TROUBLE_N ? plan[thing.n - TROUBLE_N]?.trouble : undefined;
     if (trouble) {
       voyage.boarded++;
-      out.events.push({ what: trouble.what, lead: trouble.lead, x: thing.x, y: thing.y });
+      out.events.push({ what: trouble.what, lead: trouble.lead, seed: troubleSeed(voyage, thing.n), x: thing.x, y: thing.y });
       // A raft run against her side springs a plank.
       if (trouble.what === "board") springLeak(voyage, seed, thing);
       continue;

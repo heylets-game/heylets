@@ -3,15 +3,15 @@
 // carries the map's code so it survives a reload (#zone/BCDF), or a crew
 // invite (#crew/BCDFGH). #atlas is the crew's atlas; #hut/<player id> is the
 // inside of that crew member's hut; #pub, #smithy, #apothecary, #galley and
-// #lapidary are the insides of those buildings.
+// #chartmaker are the insides of those buildings.
 
 import { AskHost } from "./ui/Ask";
-import { Suspense, isValidElement, lazy, useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, isValidElement, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { dismissBoot } from "./boot";
 import { leaveFor } from "./render/handover";
 import { compilesAhead } from "./render/graphics";
 import { placesStaging } from "./render/preload";
-import { KEEPER_HOUSES, isKeeperHouse, type KeeperHouse } from "@gantt-quest/world";
+import { KEEPER_HOUSES, isKeeperHouse, type KeeperHouse } from "@heylets/world";
 import { loadMe, type Me } from "./api";
 import { loadContent } from "./content";
 // The admin page is loaded on demand (below), but its stylesheet is still read here, where the page used to be
@@ -27,10 +27,11 @@ import { MAIN_MENU_HASH, NEW_HERO_HASH } from "./OptionsMenu";
 import { PubView } from "./PubView";
 import { ZoneView } from "./ZoneView";
 import { onActing } from "./party";
+import { HeroGearContext, heroGearOf } from "./heroGear";
 
 const pubFromHash = () => location.hash === "#pub";
 const menuFromHash = () => location.hash === MAIN_MENU_HASH || location.hash === NEW_HERO_HASH;
-/** Inside the smithy, the apothecary, the galley or the Lapidary (KeeperView). */
+/** Inside the smithy, the apothecary, the galley or the Chartmaker (KeeperView). */
 const keeperFromHash = (): KeeperHouse | null => {
   const house = location.hash.slice(1);
   return isKeeperHouse(house) ? house : null;
@@ -53,7 +54,7 @@ const DevToolbox = lazy(() => import("./DevToolbox").then((m) => ({ default: m.D
 const FightUiLab = import.meta.env.DEV ? lazy(() => import("./zone/FightUiLab")) : null;
 /** A sample map carrying every kind of zone scenery, in any climate and over any backdrop (development only): #lab/scenery. */
 const SceneryLab = import.meta.env.DEV ? lazy(() => import("./SceneryLab")) : null;
-/** Every piece worn on the body and the legs, on a hero beside its icons (development only): #lab/wardrobe. */
+/** Every armor and trinket piece, on a hero beside its icons (development only): #lab/wardrobe. */
 const WardrobeLab = import.meta.env.DEV ? lazy(() => import("./WardrobeLab")) : null;
 
 export function App() {
@@ -105,18 +106,25 @@ export function App() {
 
   // Acting as another of the party (on a map): everything the screens show of "you" is that hero's.
   useEffect(() => onActing(() => void refresh()), [refresh]);
+  // The hero this player is and what they wear, for every item card's closer look (heroGear.ts).
+  const heroGear = useMemo(() => (me ? heroGearOf(me) : null), [me]);
 
+  // The wardrobe lab uses nothing of the server's, so it opens without waiting to be signed in (and with no server at all).
+  if (WardrobeLab && lab === "wardrobe") {
+    dismissBoot();
+    return <Suspense fallback={null}><WardrobeLab /></Suspense>;
+  }
   // Nothing to wait for behind the opening screen.
   if (error) dismissBoot();
   if (error) return <div className="centre"><div className="panel">Something went wrong: {error}</div></div>;
   if (!me) return <div className="centre"><div className="panel">Rowing ashore…</div></div>;
   // On a development deployment (local and staging) the dev toolbox sits in the corner of every screen.
   return (
-    <>
+    <HeroGearContext.Provider value={heroGear}>
       <Screen me={me} refresh={refresh} zone={zone} atlas={atlas} invite={invite} hut={hut} pub={pub} keeper={keeper} admin={admin} catches={catches} menu={menu} lab={lab} />
       {me.devTools && <Suspense fallback={null}><DevToolbox me={me} refresh={refresh} /></Suspense>}
       <AskHost />
-    </>
+    </HeroGearContext.Provider>
   );
 }
 

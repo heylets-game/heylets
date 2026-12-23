@@ -1,5 +1,5 @@
 // A little XP from the Harbor's pastimes: gathering, the pub's tables,
-// crafting, the Apothecary, the Smithy and crew projects.
+// crafting, the Apothecary and crew projects.
 //
 // Going out on the maps stays the way to level up. Each pastime pays a few
 // XP, and a daily cap (counted per UTC day, like gathering stamina) stops
@@ -23,8 +23,6 @@ export const HARBOR_XP = {
   craft: 5,
   /** Making a potion, flask or bomb at the Apothecary. */
   brew: 3,
-  /** A step at the Smithy's forge. */
-  smith: 4,
   /** Giving to a crew project. */
   project: 4,
   /** Picking a herb garden: this much for each bed picked. */
@@ -97,8 +95,8 @@ export interface HarborXpAward {
 }
 
 /**
- * Work out an award: cap it, then level the hero up as any XP does (class
- * auto-allocation plus a free point per level). `bonus` is given whatever
+ * Work out an award: cap it, then level the hero up as any XP does (+1 to
+ * the class stat whose turn it is per level, and a free point on an even level). `bonus` is given whatever
  * the cap, and does not use any of it.
  */
 export function harborXpAward(hero: Progress, record: HarborXpRecord | null | undefined, amount: number, now: number, bonus = 0): HarborXpAward {

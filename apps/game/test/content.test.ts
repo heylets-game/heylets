@@ -4,7 +4,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
-import { ENEMIES } from "@gantt-quest/world";
+import { ENEMIES } from "@heylets/world";
 import {
   PNG_MAX_BYTES,
   checkImport,
@@ -48,27 +48,27 @@ describe("isAdmin", () => {
 
 describe("checkOverride", () => {
   it("accepts a rename of something in the catalogue, trimmed", () => {
-    expect(checkOverride("name", "class:qa_paladin", { name: "  Test Paladin " })).toEqual({ ok: true, value: { name: "Test Paladin" } });
+    expect(checkOverride("name", "class:paladin", { name: "  Test Paladin " })).toEqual({ ok: true, value: { name: "Test Paladin" } });
     expect(checkOverride("name", "furnishing:bed", { blurb: "Sleep well." }).ok).toBe(true);
     expect(checkOverride("name", "gear:hauberk", { name: "Mail Shirt" }).ok).toBe(true);
   });
   it("rejects unknown kinds and targets", () => {
-    expect(checkOverride("stats", "class:qa_paladin", { name: "X" }).ok).toBe(false);
+    expect(checkOverride("stats", "class:paladin", { name: "X" }).ok).toBe(false);
     expect(checkOverride("name", "class:nobody", { name: "X" }).ok).toBe(false);
-    expect(checkOverride("name", "qa_paladin", { name: "X" }).ok).toBe(false);
+    expect(checkOverride("name", "paladin", { name: "X" }).ok).toBe(false);
     expect(checkOverride("name", "class:__proto__", { name: "X" }).ok).toBe(false);
     expect(checkOverride("palette", "dragon", { body: "#ffffff" }).ok).toBe(false);
     expect(checkOverride("icon", "not-an-icon", { png: fakePng(16, 16) }).ok).toBe(false);
   });
   it("limits names and blurbs and refuses control characters and extra fields", () => {
-    expect(checkOverride("name", "class:qa_paladin", { name: "x".repeat(33) }).ok).toBe(false);
-    expect(checkOverride("name", "class:qa_paladin", { name: "x".repeat(32) }).ok).toBe(true);
-    expect(checkOverride("name", "class:qa_paladin", { blurb: "x".repeat(201) }).ok).toBe(false);
-    expect(checkOverride("name", "class:qa_paladin", { name: "two\nlines" }).ok).toBe(false);
-    expect(checkOverride("name", "class:qa_paladin", { name: "   " }).ok).toBe(false);
-    expect(checkOverride("name", "class:qa_paladin", {}).ok).toBe(false);
-    expect(checkOverride("name", "class:qa_paladin", { name: "X", hp: 99 }).ok).toBe(false);
-    expect(checkOverride("name", "class:qa_paladin", null).ok).toBe(false);
+    expect(checkOverride("name", "class:paladin", { name: "x".repeat(33) }).ok).toBe(false);
+    expect(checkOverride("name", "class:paladin", { name: "x".repeat(32) }).ok).toBe(true);
+    expect(checkOverride("name", "class:paladin", { blurb: "x".repeat(201) }).ok).toBe(false);
+    expect(checkOverride("name", "class:paladin", { name: "two\nlines" }).ok).toBe(false);
+    expect(checkOverride("name", "class:paladin", { name: "   " }).ok).toBe(false);
+    expect(checkOverride("name", "class:paladin", {}).ok).toBe(false);
+    expect(checkOverride("name", "class:paladin", { name: "X", hp: 99 }).ok).toBe(false);
+    expect(checkOverride("name", "class:paladin", null).ok).toBe(false);
   });
   it("accepts palette colours, hats and weapons from the existing sets only", () => {
     expect(checkOverride("palette", "bandit", { body: "#AABBCC", hat: "horns", weapon: "bow" })).toEqual({
@@ -86,7 +86,7 @@ describe("checkOverride", () => {
     expect(checkOverride("icon", "chest-armor", { png: `data:image/png;base64,${fakePng(16, 16)}` }).ok).toBe(true);
     expect(checkOverride("icon", "chest-armor", { png: fakePng(17, 16) }).ok).toBe(false);
     expect(checkOverride("sprite", "wolf", { png: fakePng(18, 22) }).ok).toBe(true);
-    expect(checkOverride("sprite", "qa_paladin", { png: fakePng(16, 16) }).ok).toBe(false);
+    expect(checkOverride("sprite", "paladin", { png: fakePng(16, 16) }).ok).toBe(false);
   });
   it("knows every enemy kind as a figure: a look of its own, or a body of its own", () => {
     for (const kind of Object.keys(ENEMIES)) expect(validTarget("sprite", kind), kind).toBe(true);
@@ -108,7 +108,7 @@ describe("pngSize", () => {
 
 describe("checkImport", () => {
   it("checks every entry of an exported bundle", () => {
-    const ok = checkImport({ version: 3, names: { "class:qa_paladin": { name: "P" } }, palettes: { bandit: { body: "#000000" } }, icons: {}, sprites: {} });
+    const ok = checkImport({ version: 3, names: { "class:paladin": { name: "P" } }, palettes: { bandit: { body: "#000000" } }, icons: {}, sprites: {} });
     expect(ok.ok && ok.items.length).toBe(2);
     expect(checkImport({ names: { "class:nobody": { name: "P" } } }).ok).toBe(false);
     expect(checkImport("nope").ok).toBe(false);
@@ -128,20 +128,20 @@ describe("the override store", () => {
   });
 
   it("saves, replaces and reverts, bumping the version and keeping history", async () => {
-    expect(await putOverride(db, "name", "class:qa_paladin", { name: "Tester" }, "ann")).toBe(1);
-    expect(await putOverride(db, "name", "class:qa_paladin", { name: "Tester II" }, "ann")).toBe(2);
+    expect(await putOverride(db, "name", "class:paladin", { name: "Tester" }, "ann")).toBe(1);
+    expect(await putOverride(db, "name", "class:paladin", { name: "Tester II" }, "ann")).toBe(2);
     await putOverride(db, "palette", "bandit", { body: "#000000" }, "ann");
     const bundle = await contentBundle(db);
     expect(bundle.version).toBe(3);
-    expect(bundle.names).toEqual({ "class:qa_paladin": { name: "Tester II" } });
+    expect(bundle.names).toEqual({ "class:paladin": { name: "Tester II" } });
     expect(bundle.palettes).toEqual({ bandit: { body: "#000000" } });
 
-    expect(await deleteOverride(db, "name", "class:qa_paladin", "ann")).toBe(true);
-    expect(await deleteOverride(db, "name", "class:qa_paladin", "ann")).toBe(false);
+    expect(await deleteOverride(db, "name", "class:paladin", "ann")).toBe(true);
+    expect(await deleteOverride(db, "name", "class:paladin", "ann")).toBe(false);
     expect((await contentBundle(db)).names).toEqual({});
     expect(await contentVersion(db)).toBe(4);
 
-    const history = await overrideHistory(db, "name", "class:qa_paladin");
+    const history = await overrideHistory(db, "name", "class:paladin");
     expect(history.map((h) => [h.old, h.new])).toEqual([
       [{ name: "Tester II" }, null],
       [{ name: "Tester" }, { name: "Tester II" }],
@@ -166,7 +166,7 @@ describe("the override store", () => {
   });
 
   it("lists the latest changes of every kind, newest first, and pages back by id", async () => {
-    await putOverride(db, "name", "class:qa_paladin", { name: "Tester" }, "ann");
+    await putOverride(db, "name", "class:paladin", { name: "Tester" }, "ann");
     await putOverride(db, "palette", "bandit", { body: "#000000" }, "ann");
     await putOverride(db, "icon", "chest-armor", { png: fakePng(16, 16) }, "ann");
     await deleteOverride(db, "palette", "bandit", "ann");
@@ -176,13 +176,13 @@ describe("the override store", () => {
       ["palette", "bandit", true],
       ["icon", "chest-armor", false],
       ["palette", "bandit", false],
-      ["name", "class:qa_paladin", false],
+      ["name", "class:paladin", false],
     ]);
     expect(log[0].old).toEqual({ body: "#000000" });
     expect(log[0].by_name).toBe("Ann");
 
     const older = await recentLog(db, 100, log[1].id);
-    expect(older.map((r) => r.target)).toEqual(["bandit", "class:qa_paladin"]);
+    expect(older.map((r) => r.target)).toEqual(["bandit", "class:paladin"]);
     expect(await recentLog(db, 1)).toHaveLength(1);
   });
 });

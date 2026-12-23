@@ -3,13 +3,13 @@
 // BELL_AP of its Action Points, a whole turn's worth. The bell is a thing on the map (a poi), not a fighter: it takes
 // no turns and is on nobody's side. Once rung it is `cleared`, and rings no more.
 
-import { hexDistance, posKey, type HexPos } from "@gantt-quest/core";
+import { hexDistance, posKey, type HexPos } from "@heylets/core";
 import type { Poi } from "../map";
 import { makeRng, seedFromString } from "../rng";
 import type { Ctx } from "./engine";
 import { freeHexNear } from "./gen";
 import { tileAt } from "../map";
-import { has } from "./engine";
+import { has } from "./unitstate";
 import { big, solid, zoneReach, type Reached } from "./geometry";
 import type { Budget, Unit, ZoneState } from "./types";
 

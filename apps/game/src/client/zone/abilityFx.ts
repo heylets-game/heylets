@@ -4,8 +4,8 @@
 // and in what colour. The pieces themselves are render/SpellFx.ts; ZoneView
 // plays them as the fight's events arrive.
 
-import { ABILITIES, tacticOf, type Throwable } from "@gantt-quest/world";
-import type { EruptStyle, SongMood, SoundKind } from "../render/SpellFx";
+import { ABILITIES, tacticOf, type Throwable } from "@heylets/world";
+import type { BarbLook, EruptStyle, RicochetLook, SongMood, SoundKind } from "../render/SpellFx";
 
 export type FxKind =
   /** A blow up close: the attacker lunges and a slash lands. */
@@ -59,8 +59,8 @@ export type FxKind =
   | "way"
   /** A gaff hook thrown on a line at each target, and yanked back (Snag). */
   | "hook"
-  /** A fire bomb tossed to the ally aimed at, and one popped into the user's own hand (Contraband). */
-  | "bomb"
+  /** What Contraband smuggles, tossed to the ally aimed at, and one popped into the user's own hand (its `smuggle` effect's item). */
+  | "smuggle"
   /** A ring closing in round the user like a sight narrowing (Take Aim). */
   | "aim"
   /** A harpoon fired from a gun on a line at each target: hauling them in (Harpoon Shot) or reeled back (Barbed Line). */
@@ -116,7 +116,7 @@ const fx = (kind: FxKind, color: string, style?: EruptStyle): Fx => ({ kind, col
 const sung = (color: string): Fx => ({ kind: "bless", color, notes: true });
 
 /** How each shanty's notes move. */
-export const SONG_MOOD: Record<string, SongMood> = { lively_shanty: "lively", dour_shanty: "dour", windgod_shanty: "wind" };
+export const SONG_MOOD: Record<string, SongMood> = { lively_shanty: "lively", dour_shanty: "dour", windgod_shanty: "wind", revitalizing_shanty: "warm" };
 /**
  * What a blow by hand leaves as it lands, besides its slash: a shield gone up round the one who struck (they gain one,
  * hit or miss), steel sparks off the target, a "!" over it (it is goaded into coming at them), flames on it (it is set
@@ -137,20 +137,24 @@ export const FLOURISH: Record<string, "shield" | "sparks" | "goad" | "brand" | "
 };
 
 /** How each blow of sound lands: heavy, ringing like a bell, or out of tune. Plain for any not here. */
-export const SOUND_KIND: Record<string, SoundKind> = { lead_by_example: "heavy", peal: "bell", dissonance: "discord" };
+export const SOUND_KIND: Record<string, SoundKind> = { lead_by_example: "heavy", peal: "bell", dissonance: "discord", tomfoolery: "discord", wave_of_mutilation: "heavy" };
 
 const ABILITY_FX: Record<string, Fx> = {
-  torch_swing: fx("melee", "#ff8a2a"),
   falling_star: fx("meteor", "#ffcf5a"),
   constellation: fx("beam", "#bcd7ff"),
   new_moon: fx("snuff", "#9aa7ff"),
   chart_a_course: fx("chart", "#ff4d4d"),
   north_star: fx("starfire", "#ffd166"),
+  destiny: fx("chart", "#c4b5fd"),
+  star_cluster: fx("meteor", "#fff3a8"),
+  meteor_shower: fx("meteor", "#ff9a3a"),
+  great_comet: fx("beam", "#cfe9ff"),
+  motes_of_light: fx("bless", "#fff7c2"),
   shock: fx("spark", "#c4b5fd"),
   sturdy_blow: fx("melee", "#c9b48a"),
   stand_strong: fx("bless", "#9ec9ff"),
   disarming_chop: fx("melee", "#93c5fd"),
-  raise_guard: fx("bless", "#5fb8ff"),
+  against_the_waves: fx("bless", "#5fb8ff"),
   goading_strike: fx("melee", "#ff6b6b"),
   throw_pike: fx("pike", "#c9d6e8"),
   starbeam: fx("beam", "#fff3a8"),
@@ -163,7 +167,7 @@ const ABILITY_FX: Record<string, Fx> = {
   pistol_shot: fx("bolt", "#ffd23f"),
   pistol_whip: fx("melee", "#c9b48a"),
   scattershot: fx("erupt", "#ffb347"),
-  butt_stroke: fx("melee", "#c9b48a"),
+  bludgeon: fx("melee", "#c9b48a"),
   harpoon_shot: fx("harpoon", "#c9d6e8"),
   barbed_line: fx("harpoon", "#a78bfa"),
   snag: fx("hook", "#a78bfa"),
@@ -187,6 +191,9 @@ const ABILITY_FX: Record<string, Fx> = {
   cleave: fx("sweep", "#dfe9ff"),
   beacon_aura: fx("beacon", "#ffe9a8"),
   healing_aura: fx("aura", "#5dffa0"),
+  might_aura: fx("aura", "#ffb35c"),
+  blinding_light: fx("erupt", "#fff2a8", "shine"),
+  lighthouse_beam: fx("beam", "#ffd27a"),
   branding_strike: fx("melee", "#ff7a2a"),
   stoke_the_fire: fx("nova", "#ff7a2a"),
   bolster: fx("bolster", "#9ec9ff"),
@@ -195,12 +202,22 @@ const ABILITY_FX: Record<string, Fx> = {
   roar_of_thunder: fx("thunder", "#facc15"),
   trade_winds: fx("gust", "#d9f2e6"),
   tidal_wave: fx("wave", "#38bdf8"),
+  whirlwind: fx("whirl", "#d9f2e6"),
+  snowstorm: fx("gust", "#eef7ff"),
+  hurricane: fx("whirl", "#9fc3d9"),
+  sleet: fx("lob", "#bfeaff"),
+  ice_armor: fx("bless", "#bfe6ff"),
   show_the_way: fx("way", "#fff4c2"),
   smugglers_route: fx("bless", "#a78bfa"),
   sneak: fx("bless", "#b8c4d6"),
   pickpocket: fx("melee", "#ffd23f"),
   tactical_retreat: fx("melee", "#ff6b6b"),
-  contraband: fx("bomb", "#ff8a3a"),
+  contraband_firebomb: fx("smuggle", "#ff8a3a"),
+  contraband_poison: fx("smuggle", "#84cc16"),
+  bait_and_switch: fx("bless", "#a78bfa"),
+  throwing_knife: fx("arrow", "#dfe9ff"),
+  smoke_bomb: fx("lob", "#a8b0ba"),
+  contraband_healing: fx("smuggle", "#e0453a"),
   stab: fx("melee", "#dfe9ff"),
   eviscerate: fx("melee", "#ff8a8a"),
   tear: fx("melee", "#c9b48a"),
@@ -209,9 +226,20 @@ const ABILITY_FX: Record<string, Fx> = {
   windgod_shanty: fx("song", "#3fe0c5"),
   chorus: fx("chorus", "#ff6fa8"),
   lead_by_example: fx("sound", "#ffe08a"),
-  against_the_waves: fx("bless", "#fbbf24"),
+  revitalizing_shanty: fx("song", "#7dff9a"),
+  tomfoolery: fx("sound", "#e879f9"),
+  go_for_it: sung("#ffcf5a"),
+  imbue_vigor: sung("#ffcf5a"),
+  wave_of_mutilation: fx("sound", "#a78bfa"),
+  endure: fx("bless", "#fbbf24"),
   overwhelm: fx("charge", "#ff9a4a"),
-  fortify: fx("erupt", "#c9b48a", "stone"),
+  lead_the_charge: fx("melee", "#fbbf24"),
+  stone_wall: fx("erupt", "#c9b48a", "stone"),
+  depth_charge: fx("lob", "#7d8a96"),
+  stay_back: fx("sweep", "#93c5fd"),
+  low_tide: fx("whirl", "#38bdf8"),
+  momentum: fx("bless", "#c9b48a"),
+  deflect: fx("bless", "#c9b48a"),
   bulwark_strike: fx("melee", "#93c5fd"),
   taunt: fx("taunt", "#ff5a3c"),
   mend: fx("bless", "#7dff9a"),
@@ -220,14 +248,31 @@ const ABILITY_FX: Record<string, Fx> = {
   coral_armor: fx("bless", "#ff8f7a"),
   revitalizing_splash: fx("splash", "#5eead4"),
   summon_sea_turtle: fx("bless", "#4fb286"),
+  summon_sea_snake: fx("bless", "#3fb8a0"),
+  summon_seagulls: fx("bless", "#f4f2ea"),
+  deluge: fx("splash", "#38bdf8"),
+  sea_anemone: fx("erupt", "#ff7ab8", "water"),
+  water_elemental_form: fx("bless", "#4fc3f7"),
+  water_slam: fx("melee", "#4fc3f7"),
+  gush: fx("bolt", "#4fc3f7"),
+  whirlpool: fx("whirl", "#2f9fd8"),
+  water_whip: fx("erupt", "#7dd3fc", "water"),
   curse_of_drowning: fx("drown", "#2fa4c9"),
   summon_sunken_sailors: fx("bless", "#5fe0c0"),
   red_sky_at_morning: fx("omen", "#e2483d"),
   unholy_waters: fx("erupt", "#2fa4c9", "water"),
   the_black_spot: fx("spot", "#7a6a8f"),
+  summon_sea_monster: fx("bless", "#c3ff5c"),
+  curse_of_restlessness: fx("hex", "#9b7ad8"),
+  sirens_call: fx("chorus", "#7fd6e8"),
+  mano_wars_sting: fx("bolt", "#c084fc"),
+  dashed_upon_the_rocks: fx("thunder", "#7dd3fc"),
+  monster_lash: fx("melee", "#6f9a86"),
   sailor_pistol: fx("bolt", "#ffd23f"),
   sailor_scimitar: fx("melee", "#9fb59a"),
   turtle_bite: fx("melee", "#4fb286"),
+  snake_bite: fx("melee", "#3fb8a0"),
+  gull_peck: fx("melee", "#e8b534"),
   rejuvenate: fx("bless", "#a3e635"),
   encore: sung("#7dff9a"),
   blasting_tone: fx("blast", "#ff6b6b"),
@@ -241,22 +286,37 @@ const ABILITY_FX: Record<string, Fx> = {
 };
 
 /** Guards: shown as a wall of light round whoever puts one up. */
-export const GUARDS = new Set(["block", "raise_guard", "stand_strong", "against_the_waves", "coral_armor"]);
+export const GUARDS = new Set(["block", "against_the_waves", "stand_strong", "endure", "coral_armor", "ice_armor", "deflect"]);
+/**
+ * What bites back out of someone's armor at whoever lands a blow on them up close, by the name its hit is told by
+ * (combat.ts thorns): shown as barbs bursting out of the one struck and into the striker (SpellFx.barbs), not swung.
+ */
+export const BARBS: Record<string, BarbLook> = {
+  thorns: { color: "#c9bea2", tip: "#f6f0e0", chips: "#8a8170" },
+};
+/**
+ * What turns a blow aside off whoever it was aimed at onto someone else, by the name its hit is told by (combat.ts
+ * deflect): shown as a glinting spark bouncing off the one it glanced off onto the one it lands on (SpellFx.ricochet),
+ * not swung by them.
+ */
+export const RICOCHETS: Record<string, RicochetLook> = {
+  deflect: { color: "#93c5fd" },
+};
 /** Calls for help: water breaks where the help comes up. */
-export const SUMMONS = new Set(["summon_sea_turtle", "summon_sunken_sailors"]);
+export const SUMMONS = new Set(["summon_sea_turtle", "summon_sea_snake", "summon_seagulls", "summon_sunken_sailors", "summon_sea_monster"]);
 
-/** What enemies shoot and cast, by the attack's own name. Anything not here is a blow up close, or (an attack on every hero) a ring. */
+/** What enemies shoot and cast, by the ability's id. Anything not here is a blow up close, or (an attack on every hero) a ring. */
 const ENEMY_FX: Record<string, Fx> = {
-  Volley: fx("arrow", "#e8dcc0"),
-  "Rain of Arrows": fx("arrow", "#e8dcc0"),
-  "Dark Bolt": fx("bolt", "#a78bfa"),
-  Immolate: fx("lob", "#ff7a2a"),
-  "Acid Splash": fx("bolt", "#f0e44a"),
-  "Frost Mote": fx("bolt", "#bfeaff"),
-  "Icy Bomb": fx("lob", "#bfeaff"),
+  volley: fx("arrow", "#e8dcc0"),
+  rain_of_arrows: fx("arrow", "#e8dcc0"),
+  dark_bolt: fx("bolt", "#a78bfa"),
+  immolate: fx("lob", "#ff7a2a"),
+  acid_splash: fx("bolt", "#f0e44a"),
+  frost_mote: fx("bolt", "#bfeaff"),
+  icy_bomb: fx("lob", "#bfeaff"),
 };
 
-/** How a hero's ability (by id) or an enemy's attack (by name) looks. `burst` says an enemy attack was on every hero at once. */
+/** How a hero's or an enemy's ability (by its id) looks. `burst` says an enemy attack was on every hero at once. */
 export function fxFor(what: string, burst = false): Fx {
   if (ABILITIES[what]) return ABILITY_FX[what] ?? fx(tacticOf(what).reach === "melee" ? "melee" : "bolt", "#dfe9ff");
   return ENEMY_FX[what] ?? fx(burst ? "ring" : "melee", "#ff6b6b");

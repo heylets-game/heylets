@@ -4,7 +4,7 @@
 // on the paper doll, their weapon's abilities, the class passive and what
 // their hut gives them. Works for anyone in your crew, and for yourself.
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import {
   ABILITIES,
   DEFAULT_APPEARANCE,
@@ -15,26 +15,26 @@ import {
   STAT_BLURB,
   STAT_KEYS,
   STAT_LABEL,
-  armorBlock,
   healthBand,
-  maxHpFor,
+  loadoutOf, maxHpFor,
   mealStats,
   outfitOf,
   pubItem,
   statBonusText,
-  statPct,
+  atMaxLevel,
   xpToNext,
   type ItemDef,
   type PublicHero,
-  type Slot, abilitiesFor, } from "@gantt-quest/world";
-import type { StatKey } from "@gantt-quest/core";
+  type Slot, abilitiesFor, isTwoHanded, heroDefence, HERO_ROLLS, statsFrom, } from "@heylets/world";
+import type { StatKey } from "@heylets/core";
 import { api, type Me } from "./api";
 import { LogbookButton } from "./Logbook";
 import { ChangeLook, LOOK_CHANGED } from "./ChangeLook";
-import { Icon, ItemDetail, ItemTile } from "./items";
+import { Icon, ItemDetail, ItemTile, abilityStatText } from "./items";
 import { blurb, itemName, label } from "./labels";
 import { spriteDataUrl, withLook } from "./render/sprites";
 import "./heroSheet.css";
+import { WoodWindow } from "./ui/WoodWindow";
 
 const LEFT: Slot[] = ["helmet", "body", "amulet", "ring"];
 const RIGHT: Slot[] = ["main_hand", "off_hand", "legs", "boots"];
@@ -141,10 +141,9 @@ export function HeroSheet({ id, you, onClose, logbook }: Props) {
 
   if (!hero) {
     return (
-      <aside className="hs-sheet panel" aria-label="Hero">
+      <WoodWindow className="hs-sheet" plate="Hero" onClose={onClose}>
         <p className="muted">{error ?? "Looking them over…"}</p>
-        <button className="small" onClick={onClose}>Close</button>
-      </aside>
+      </WoodWindow>
     );
   }
 
@@ -152,9 +151,10 @@ export function HeroSheet({ id, you, onClose, logbook }: Props) {
   const total = (k: StatKey) => hero.base[k] + (hero.bonus[k] ?? 0);
   /** The pub meal they ate today: its stat points are already in `hero.bonus`. */
   const fedOn = hero.fed ? pubItem(hero.fed) : undefined;
-  const stats = { str: total("str"), int_stat: total("int_stat"), vit: total("vit"), agi: total("agi"), dex: total("dex") };
+  const stats = statsFrom(total);
   // Seen in town, everyone is rested: full HP.
-  const maxHp = maxHpFor(stats, hero.level);
+  const extras = loadoutOf(hero.gear).extras;
+  const maxHp = maxHpFor(stats, hero.level, extras);
   const hp = maxHp;
   const need = xpToNext(hero.level);
   const cls = HERO_CLASSES.find((c) => c.id === hero.classId);
@@ -164,10 +164,15 @@ export function HeroSheet({ id, you, onClose, logbook }: Props) {
 
   const slot = (s: Slot) => {
     const item = worn.get(s);
+    // An empty off hand beside a two-handed weapon: the weapon, ghosted, for it is held in both.
+    const main = worn.get("main_hand");
+    const both = s === "off_hand" && !item && main && isTwoHanded(main.ref) ? main : null;
     return (
       <div key={s} className="hs-slot">
         {item ? (
           <ItemTile item={item} selected={picked === s} onClick={() => setPicked(picked === s ? null : s)} />
+        ) : both ? (
+          <span className="tile both-hands" style={{ "--tint": RARITY_COLOR[both.rarity] } as CSSProperties} title={`${SLOT_LABEL[s]}: ${both.name} is held in both hands`}><Icon name={both.icon} color={RARITY_COLOR[both.rarity]} size={36} /></span>
         ) : (
           <span className="tile empty" title={`${SLOT_LABEL[s]}: empty`}><Icon name={SLOT_ICON[s]} color="#4a4570" size={36} silhouette /></span>
         )}
@@ -176,128 +181,128 @@ export function HeroSheet({ id, you, onClose, logbook }: Props) {
   };
 
   return (
-    <aside className="hs-sheet panel" role="dialog" aria-label={`${hero.name}'s sheet`}>
-      <header className="hs-head">
-        <img className="hs-face" src={spriteDataUrl(hero.classId, withLook(outfitOf(hero.gear), hero.appearance))} alt="" />
-        <div className="hs-title">
-          {renaming !== null ? (
-            <form
-              className="hs-rename"
-              onSubmit={(e) => {
-                e.preventDefault();
-                void saveName();
-              }}
-            >
-              <input
-                autoFocus
-                onFocus={(e) => e.target.select()}
-                value={renaming}
-                maxLength={20}
-                autoComplete="nickname"
-                aria-label="New name"
-                onChange={(e) => setRenaming(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Escape") {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    setRenaming(null);
-                  }
+    <WoodWindow className="hs-sheet" plate="Hero" label={`${hero.name}'s sheet`} onClose={onClose}>
+      <div className="hs-body">
+        <header className="hs-head">
+          <img className="hs-face" src={spriteDataUrl(hero.classId, withLook(outfitOf(hero.gear), hero.appearance))} alt="" />
+          <div className="hs-title">
+            {renaming !== null ? (
+              <form
+                className="hs-rename"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void saveName();
                 }}
-              />
-              <button type="submit" className="small primary" disabled={savingName || renaming.trim().length < 2}>
-                {savingName ? "…" : "Save"}
-              </button>
-              <button type="button" className="small" onClick={() => setRenaming(null)} disabled={savingName} aria-label="Cancel rename">
-                ✕
-              </button>
-            </form>
-          ) : (
-            <strong className="hs-name">
-              <span className="hs-name-text">{hero.name}</span>
-              {hero.id === you && <span className="muted hs-you">(you)</span>}
-            </strong>
-          )}
-          {renameError && <span className="error hs-rename-error">{renameError}</span>}
-          <span className="muted">{label("class", hero.classId)} · <span className="hs-level">Lv {hero.level}</span></span>
-        </div>
-        <button className="small" onClick={onClose} aria-label="Close">✕</button>
-      </header>
-      {/* The look and name of any of your own heroes can be changed here: the one you are acting as, or another of your party. */}
-      {(hero.id === you || yours) && (
-        <div className="hs-own-actions">
-          <button type="button" className="small" onClick={() => setChanging(true)}>
-            Change look
-          </button>
-          <button type="button" className="small" onClick={() => startRename(hero.name)} disabled={renaming !== null}>
-            Change name
-          </button>
-        </div>
-      )}
-      {changing && (
-        <ChangeLook
-          hero={hero}
-          look={hero.appearance ?? DEFAULT_APPEARANCE}
-          onClose={() => setChanging(false)}
-          onSaved={() => {
-            setChanging(false);
-            setReload((n) => n + 1);
-          }}
-        />
-      )}
-
-      <div className="hs-bars">
-        <div className="bar" title="Rested: every map starts at full HP">
-          <div className={`bar-fill hs-hp ${healthBand(hp / maxHp)}`} style={{ width: `${(100 * hp) / maxHp}%` }} />
-          <span>{hp} / {maxHp} HP</span>
-        </div>
-        <div className="bar" title={`${need - hero.xp} XP to level ${hero.level + 1}`}>
-          <div className="bar-fill xp" style={{ width: `${Math.min(100, (100 * hero.xp) / need)}%` }} />
-          <span>{hero.xp} / {need} XP</span>
-        </div>
-      </div>
-      {/* Your own sheet: the way into the logbook, under the XP it is spent from. */}
-      {hero.id === you && logbook && <LogbookButton hero={logbook.hero} onOpen={logbook.open} wide />}
-
-      <div className="hs-doll">
-        <div className="hs-col">{LEFT.map(slot)}</div>
-        <div className="hs-numbers">
-          <div title="Added to the damage of every ability"><strong>+{hero.weaponPower}</strong><span>Power</span></div>
-          <div title={`Each enemy hit is reduced by ${armorBlock(hero.armor)}, up to half the hit`}><strong>{hero.armor}</strong><span>Armor</span></div>
-        </div>
-        <div className="hs-col">{RIGHT.map(slot)}</div>
-      </div>
-      {pickedItem && <ItemDetail item={pickedItem} equipped classId={hero.classId} level={hero.level} />}
-
-      <div className="hs-stats">
-        {STAT_KEYS.map((k) => (
-          <div key={k} className="hs-stat" title={STAT_BLURB[k]}>
-            <span>{STAT_LABEL[k]}</span>
-            <strong>{total(k)}</strong>
-            <span className={hero.bonus[k] ? "good" : "muted"}>{hero.bonus[k] ? `(${hero.base[k]} +${hero.bonus[k]})` : ""}</span>
-            <span className="muted">{statPct(total(k))}%</span>
+              >
+                <input
+                  autoFocus
+                  onFocus={(e) => e.target.select()}
+                  value={renaming}
+                  maxLength={20}
+                  autoComplete="nickname"
+                  aria-label="New name"
+                  onChange={(e) => setRenaming(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape") {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setRenaming(null);
+                    }
+                  }}
+                />
+                <button type="submit" className="small primary" disabled={savingName || renaming.trim().length < 2}>
+                  {savingName ? "…" : "Save"}
+                </button>
+                <button type="button" className="small" onClick={() => setRenaming(null)} disabled={savingName} aria-label="Cancel rename">
+                  ✕
+                </button>
+              </form>
+            ) : (
+              <strong className="hs-name">
+                <span className="hs-name-text">{hero.name}</span>
+                {hero.id === you && <span className="muted hs-you">(you)</span>}
+              </strong>
+            )}
+            {renameError && <span className="error hs-rename-error">{renameError}</span>}
+            <span className="muted">{label("class", hero.classId)} · <span className="hs-level">Lv {hero.level}</span></span>
           </div>
-        ))}
-      </div>
-      {fedOn && <p className="hs-fed" title="A meal at the pub: it lasts until the day turns">Well fed on {label("pub", fedOn.id)}: {statBonusText(mealStats(fedOn))} today</p>}
+        </header>
+        {/* The look and name of any of your own heroes can be changed here: the one you are acting as, or another of your party. */}
+        {(hero.id === you || yours) && (
+          <div className="hs-own-actions">
+            <button type="button" className="small" onClick={() => setChanging(true)}>
+              Change look
+            </button>
+            <button type="button" className="small" onClick={() => startRename(hero.name)} disabled={renaming !== null}>
+              Change name
+            </button>
+          </div>
+        )}
+        {changing && (
+          <ChangeLook
+            hero={hero}
+            look={hero.appearance ?? DEFAULT_APPEARANCE}
+            onClose={() => setChanging(false)}
+            onSaved={() => {
+              setChanging(false);
+              setReload((n) => n + 1);
+            }}
+          />
+        )}
 
-      {weapon && (
-        <section>
-          <h4 style={{ color: RARITY_COLOR[weapon.rarity] }}>{itemName(weapon)}</h4>
-          {abilities.length > 0 ? (
-            <ul className="abilities">
-              {abilities.map((a) => ABILITIES[a] && (
-                <li key={a}><strong>{label("ability", a)}</strong> <span className="muted">{STAT_LABEL[ABILITIES[a].stat]} · {blurb("ability", a)}</span></li>
-              ))}
-            </ul>
-          ) : <p className="muted">No abilities.</p>}
-        </section>
-      )}
-      {cls?.passive && (
-        <section>
-          <h4>Passive</h4>
-          <p className="muted">{cls.passive}</p>
-        </section>
-      )}
-    </aside>
+        <div className="hs-bars">
+          <div className="bar" title="Rested: every map starts at full HP">
+            <div className={`bar-fill hs-hp ${healthBand(hp / maxHp)}`} style={{ width: `${(100 * hp) / maxHp}%` }} />
+            <span>{hp} / {maxHp} HP</span>
+          </div>
+          <div className="bar" title={atMaxLevel(hero.level) ? "As high as heroes go" : `${need - hero.xp} XP to level ${hero.level + 1}`}>
+            <div className="bar-fill xp" style={{ width: `${atMaxLevel(hero.level) ? 100 : Math.min(100, (100 * hero.xp) / need)}%` }} />
+            <span>{atMaxLevel(hero.level) ? "Max level" : <>{hero.xp} / {need} XP</>}</span>
+          </div>
+        </div>
+        {/* Your own sheet: the way into the logbook, under the XP it is spent from. */}
+        {hero.id === you && logbook && <LogbookButton hero={logbook.hero} onOpen={logbook.open} wide />}
+
+        <div className="hs-doll">
+          <div className="hs-col">{LEFT.map(slot)}</div>
+          <div className="hs-numbers">
+            <div title="How hard they are to hit: the same for every hero, and what their gear adds"><strong>{heroDefence() + (extras.defence ?? 0)}</strong><span>Defence</span></div>
+            <div title="Added to their initiative roll: the same for every hero, and what their gear adds"><strong>+{HERO_ROLLS.initiative + (extras.initiative ?? 0)}</strong><span>Initiative</span></div>
+          </div>
+          <div className="hs-col">{RIGHT.map(slot)}</div>
+        </div>
+        {pickedItem && <ItemDetail item={pickedItem} equipped classId={hero.classId} level={hero.level} hero={hero.id === you ? undefined : null} />}
+
+        <div className="hs-stats">
+          {STAT_KEYS.map((k) => (
+            <div key={k} className="hs-stat" title={STAT_BLURB[k]}>
+              <span>{STAT_LABEL[k]}</span>
+              <strong>{total(k)}</strong>
+              <span className={hero.bonus[k] ? "good" : "muted"}>{hero.bonus[k] ? `(${hero.base[k]} +${hero.bonus[k]})` : ""}</span>
+            </div>
+          ))}
+        </div>
+        {fedOn && <p className="hs-fed" title="A meal at the pub: it lasts until the day turns">Well fed on {label("pub", fedOn.id)}: {statBonusText(mealStats(fedOn))} today</p>}
+
+        {weapon && (
+          <section>
+            <h4 style={{ color: RARITY_COLOR[weapon.rarity] }}>{itemName(weapon)}</h4>
+            {abilities.length > 0 ? (
+              <ul className="abilities">
+                {abilities.map((a) => ABILITIES[a] && (
+                  <li key={a}><strong>{label("ability", a)}</strong> <span className="muted">{abilityStatText(a)}{blurb("ability", a)}</span></li>
+                ))}
+              </ul>
+            ) : <p className="muted">No abilities.</p>}
+          </section>
+        )}
+        {cls?.passive && (
+          <section>
+            <h4>Passive</h4>
+            <p className="muted">{cls.passive}</p>
+          </section>
+        )}
+      </div>
+    </WoodWindow>
   );
 }

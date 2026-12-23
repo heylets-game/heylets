@@ -1,7 +1,7 @@
 // Hut materials and costs as the panels show them: a line of wording and
 // rows of icon-and-count chips.
 
-import { RESOURCE_KINDS, type Resources } from "@gantt-quest/world";
+import { RESOURCE_KINDS, type Resources } from "@heylets/world";
 import { GOLD_ICON, ThingIcon, resourceIcon } from "./thingIcons";
 import "./hutDrops.css";
 import { label } from "./labels";
@@ -40,11 +40,11 @@ export function RewardChips({ gold, resources = {}, zeros = false }: { gold?: nu
   );
 }
 
-/** A recipe or price in materials, each amount marked short when `have` does not cover it. */
-export function CostChips({ cost, have, gold, haveGold }: { cost: Resources; have: Resources; gold?: number; haveGold?: number }) {
+/** A recipe or price in materials, each amount marked short when `have` does not cover it. With `counts`, gold shows what you have of it too, as the materials do. */
+export function CostChips({ cost, have, gold, haveGold, counts = false }: { cost: Resources; have: Resources; gold?: number; haveGold?: number; counts?: boolean }) {
   return (
     <span className="cost-chips">
-      {gold ? <span className={`cost ${(haveGold ?? 0) < gold ? "short" : ""}`} title={`You have ${haveGold ?? 0} gold`}><ThingIcon icon={GOLD_ICON} size={18} /> {gold}g</span> : null}
+      {gold ? <span className={`cost ${(haveGold ?? 0) < gold ? "short" : ""}`} title={`You have ${haveGold ?? 0} gold`}><ThingIcon icon={GOLD_ICON} size={18} /> {counts ? `${haveGold ?? 0}/${gold}g` : `${gold}g`}</span> : null}
       {RESOURCE_KINDS.filter((k) => cost[k]).map((k) => (
         <span key={k} className={`cost ${(have[k] ?? 0) < cost[k]! ? "short" : ""}`} title={`${label("resource", k)}: you have ${have[k] ?? 0}`}>
           <ThingIcon icon={resourceIcon(k)} size={18} /> {have[k] ?? 0}/{cost[k]}

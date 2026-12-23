@@ -56,9 +56,9 @@ export interface Muster {
   most?: number;
   /** The trip is by the ferry (voyage/ships.ts), the crew's ship being holed through: no ship sails, and the caller pays the fare. */
   ferry?: true;
-  /** What kind of place it is, and the level of what is there, for the prompt. */
+  /** What kind of place it is, and the tier of what is there, for the prompt. */
   site?: string;
-  level?: number;
+  tier?: number;
   /** When it starts whether or not everyone has answered (ms since the epoch). */
   deadline: number;
   /** Who was in town when it was called, besides the caller: the ones it waits for. */
@@ -131,14 +131,14 @@ export function musterLeftAsked(m: Pick<Muster, "ready" | "by" | "most">, asked:
   return musterGoing(m, left) <= musterMost(m) ? left : null;
 }
 
-export function callMuster(id: string, by: MusterMember, to: { node: string; place: string; site?: string; level?: number; most?: number; ferry?: boolean }, asked: MusterMember[], now: number): Muster {
+export function callMuster(id: string, by: MusterMember, to: { node: string; place: string; site?: string; tier?: number; most?: number; ferry?: boolean }, asked: MusterMember[], now: number): Muster {
   return {
     id,
     by,
     node: to.node,
     place: to.place,
     ...(to.site ? { site: to.site } : {}),
-    ...(to.level !== undefined ? { level: to.level } : {}),
+    ...(to.tier !== undefined ? { tier: to.tier } : {}),
     ...(to.most !== undefined ? { most: to.most } : {}),
     ...(to.ferry ? { ferry: true as const } : {}),
     deadline: now + MUSTER_MS,

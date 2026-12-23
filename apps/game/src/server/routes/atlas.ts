@@ -28,7 +28,7 @@ export function atlasRoutes(app: GameApp): void {
 
   // Set out for a place: the map the crew is already fighting through there, or a fresh one, sized (like a cave)
   // for whoever of the crew is in the Harbor now. The client names only the node (what is on it is the chart's) and
-  // the lodestone put into its slot, which comes out of the asker's own pack.
+  // the charter put into its slot, which comes out of the asker's own pack.
   app.post("/api/atlas/open", async (c) => {
     const player = c.get("player");
     const [crew, character] = await Promise.all([crewFor(c.env.DB, player.id), getCharacter(c.env.DB, player.id)]);

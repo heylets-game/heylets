@@ -7,8 +7,8 @@
 // on whom, and the card a Gull names.
 
 import { useEffect, useMemo, useState, type RefObject } from "react";
-import { TIDE_CARDS, TIDE_CUTLASS, TIDE_DEFAULT_WINS, TIDE_GULL, TIDE_KRAKEN, TIDE_MAX_PLAYERS, TIDE_MIN_PLAYERS, TIDE_MOON, TIDE_SMUGGLER, TIDE_SPYGLASS, TIDE_STORM, TIDE_ANCHOR, TIDE_WIN_CHOICES, tideCard, tideCardPhrase, tideTargets, type TideRequest, type TideView } from "@gantt-quest/world";
-import { prizeText, stakeLabel, stakeText } from "@gantt-quest/world";
+import { TIDE_CARDS, TIDE_CUTLASS, TIDE_DEFAULT_WINS, TIDE_GULL, TIDE_KRAKEN, TIDE_MAX_PLAYERS, TIDE_MIN_PLAYERS, TIDE_MOON, TIDE_SMUGGLER, TIDE_SPYGLASS, TIDE_STORM, TIDE_ANCHOR, TIDE_WIN_CHOICES, tideCard, tideCardPhrase, tideTargets, type TideRequest, type TideView } from "@heylets/world";
+import { prizeText, stakeLabel, stakeText } from "@heylets/world";
 import { StakePicker, anteNote } from "./StakePicker";
 import type { SeatInfo } from "./render/TableStage";
 import type { WorldRenderer } from "./render/WorldRenderer";

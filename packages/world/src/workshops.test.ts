@@ -1,64 +1,20 @@
 // The apothecary and the smithy: their place among the projects, the flasks
-// made for the pack, and the smithy's rising costs and +3 cap.
+// made for the pack. (The smithy's rules are in smithy.test.ts.)
 
 import { describe, expect, it } from "vitest";
 import {
   APOTHECARY_PROJECT,
   FLASK_RECIPES,
-  SMITHY_MAX_STEPS,
   THROWABLE_KINDS,
   SMITHY_PROJECT,
   flaskProblem,
   projectById,
-  smithyCost,
-  smithyProblem,
-  smithyWork,
-  upgradedName,
 } from "./index";
 
 describe("the apothecary and smithy projects", () => {
   it("are open, with the agreed costs", () => {
     expect(projectById(APOTHECARY_PROJECT)).toMatchObject({ open: true, cost: { gold: 250, wood: 25, stone: 15, herbs: 20, mushrooms: 20 } });
     expect(projectById(SMITHY_PROJECT)).toMatchObject({ open: true, cost: { gold: 800, stone: 60, iron: 60, copper: 15 } });
-  });
-});
-
-describe("the smithy", () => {
-  const weapon = { kind: "weapon" as const, name: "Anchor Mace" };
-  const armour = { kind: "armor" as const, name: "Ledger Mail" };
-  const rich = { built: true, gold: 1000, resources: { iron: 100, copper: 100 } };
-
-  it("sharpens weapons, reinforces armour, and leaves trinkets alone", () => {
-    expect(smithyWork(weapon)).toBe("sharpen");
-    expect(smithyWork(armour)).toBe("reinforce");
-    expect(smithyWork({ kind: "trinket" })).toBeNull();
-    expect(smithyProblem({ kind: "trinket", name: "Ring" }, rich)).toMatch(/only works/);
-  });
-
-  it("costs more each step: iron and gold for weapons, iron and copper for armour", () => {
-    const w = [0, 1, 2].map((n) => smithyCost(weapon, n)!);
-    const a = [0, 1, 2].map((n) => smithyCost(armour, n)!);
-    expect(w.map((c) => [c.gold, c.resources])).toEqual([[40, { iron: 3 }], [80, { iron: 6 }], [120, { iron: 9 }]]);
-    expect(a.map((c) => [c.gold, c.resources])).toEqual([[0, { iron: 2, copper: 2 }], [0, { iron: 4, copper: 4 }], [0, { iron: 6, copper: 6 }]]);
-  });
-
-  it("stops at +3", () => {
-    expect(SMITHY_MAX_STEPS).toBe(3);
-    expect(smithyCost(weapon, 3)).toBeNull();
-    expect(smithyProblem({ ...weapon, upgrades: 2 }, rich)).toBeNull();
-    expect(smithyProblem({ ...weapon, upgrades: 3 }, rich)).toMatch(/as good as/);
-  });
-
-  it("needs the smithy built and the price in hand", () => {
-    expect(smithyProblem(weapon, { ...rich, built: false })).toMatch(/not built/);
-    expect(smithyProblem(weapon, { ...rich, gold: 39 })).toMatch(/40 gold/);
-    expect(smithyProblem({ ...armour, upgrades: 1 }, { ...rich, resources: { iron: 4, copper: 3 } })).toMatch(/4 copper/);
-  });
-
-  it("shows the upgrade in the name", () => {
-    expect(upgradedName("Anchor Mace", 2)).toBe("Anchor Mace +2");
-    expect(upgradedName("Anchor Mace", 0)).toBe("Anchor Mace");
-    expect(upgradedName("Anchor Mace", undefined)).toBe("Anchor Mace");
   });
 });
 

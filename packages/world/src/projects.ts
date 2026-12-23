@@ -58,7 +58,7 @@ export const PROJECTS: ProjectDef[] = [
     id: "smithy",
     name: "Smithy",
     blurb: "A forge and an anvil by the sparring ring.",
-    benefit: "Sharpen weapons and reinforce armour, up to +3 an item.",
+    benefit: "Raise a piece of gear's rarity once, or have the smith make the piece you want.",
     cost: { gold: 800, stone: 60, iron: 60, copper: 15 },
     open: true,
   },

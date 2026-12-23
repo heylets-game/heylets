@@ -1,32 +1,51 @@
 // Characters in D1: reading one, creating it (name, draft, confirm,
-// re-roll), how it looks, and the abilities and stat points picked
+// re-roll), how it looks, and the abilities, passives and stat points picked
 // as it levels.
 
-import type { StatKey, Stats } from "@gantt-quest/core";
+import { CREATION_FREE_POINTS, type StatKey, type Stats } from "@heylets/core";
 import {
   DEFAULT_APPEARANCE,
   HAIR_COLORS,
   SKIN_TONES,
+  STAT_KEYS,
   abilitySlotError,
+  unlockLevelOf,
   filledLoadout,
   heroClass,
   parseAbilityLoadout,
   parseAppearance,
+  parsePassiveLoadout,
+  passiveSlotError,
   starterGarb,
-  weaponItem,
+  starterWeapon,
+  makeRng,
   withAbilityInSlot,
+  withPassiveInSlot,
   type AbilityPools,
+  type PassivePools,
   type Appearance,
-} from "@gantt-quest/world";
+} from "@heylets/world";
 import { LOOKS } from "../../client/render/looks";
 import { kitStatements } from "../consumables";
 import { onAZone } from "../zones";
 import { insertItem, now, type CharacterRow } from "./rows";
 
-const STAT_COLUMNS: StatKey[] = ["str", "int_stat", "vit", "agi", "dex"];
+const STAT_COLUMNS: StatKey[] = STAT_KEYS;
 
 export async function getCharacter(db: D1Database, playerId: string): Promise<CharacterRow | null> {
   return db.prepare("SELECT * FROM characters WHERE player_id = ?").bind(playerId).first<CharacterRow>();
+}
+
+/**
+ * Heroes who were active in clearing an island of `tier` (world zone/clearing.ts): each one's island tier goes up to it,
+ * and never down. The shops roll their gear at it (gear/shop.ts shopStock).
+ */
+export async function raiseIslandTier(db: D1Database, heroIds: readonly string[], tier: number): Promise<void> {
+  if (heroIds.length === 0) return;
+  await db
+    .prepare(`UPDATE characters SET island_tier = MAX(island_tier, ?1) WHERE player_id IN (${heroIds.map((_, i) => `?${i + 2}`).join(", ")})`)
+    .bind(Math.max(0, Math.floor(tier)), ...heroIds)
+    .run();
 }
 
 /** A hero name as typed, tidied (runs of spaces made one), or null when it is not 2 to 20 characters. */
@@ -50,28 +69,40 @@ export async function renameCharacter(db: D1Database, playerId: string, name: st
 export async function saveDraft(db: D1Database, playerId: string, name: string, classId: string, stats: Stats): Promise<void> {
   await db
     .prepare(
-      `INSERT INTO characters (player_id, name, class_id, status, str, int_stat, vit, agi, dex, created_at)
-       VALUES (?1, ?2, ?3, 'draft', ?4, ?5, ?6, ?7, ?8, ?9)
-       ON CONFLICT(player_id) DO UPDATE SET name = ?2, class_id = ?3, str = ?4, int_stat = ?5, vit = ?6, agi = ?7, dex = ?8
+      `INSERT INTO characters (player_id, name, class_id, status, str, int, vit, agi, dex, wis, created_at, island_tier)
+       VALUES (?1, ?2, ?3, 'draft', ?4, ?5, ?6, ?7, ?8, ?10, ?9, 0)
+       ON CONFLICT(player_id) DO UPDATE SET name = ?2, class_id = ?3, str = ?4, int = ?5, vit = ?6, agi = ?7, dex = ?8, wis = ?10
        WHERE characters.status = 'draft'`,
     )
-    .bind(playerId, name, classId, stats.str, stats.int_stat, stats.vit, stats.agi, stats.dex, now())
+    .bind(playerId, name, classId, stats.str, stats.int, stats.vit, stats.agi, stats.dex, now(), stats.wis)
     .run();
 }
 
-/** Lock in the draft, fill its class ability slots and hand out the class's starting weapon. */
-export async function confirmCharacter(db: D1Database, playerId: string): Promise<boolean> {
+/** A seed for what is made for a hero once and kept (their starting kit). */
+const freshSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
+
+/**
+ * Lock in the draft, fill its class ability slots and hand out the class's starting weapon. `picks`: the free points
+ * placed as it was made (creationPicks has checked them), on top of its stats; what of CREATION_FREE_POINTS is not
+ * placed is left to spend.
+ */
+export async function confirmCharacter(db: D1Database, playerId: string, picks: Partial<Stats> = {}): Promise<boolean> {
   const c = await getCharacter(db, playerId);
   if (!c || c.status !== "draft") return false;
   const cls = heroClass(c.class_id);
   if (!cls) return false;
-  const weapon = weaponItem(cls.weapons[0]);
+  // Their starting kit is made as a drop of a common piece of tier 1 would be: with stats, their own.
+  const rng = makeRng(freshSeed());
+  const weapon = starterWeapon(rng, cls.weapons[0]);
   // A hero who chose how they look starts in their class's clothes as items they can take off.
-  const garb = parseAppearance(c.appearance ?? null) ? starterGarb(c.class_id) : [];
+  const garb = parseAppearance(c.appearance ?? null) ? starterGarb(c.class_id, rng) : [];
+  const placed = STAT_KEYS.reduce((n, k) => n + (picks[k] ?? 0), 0);
+  // The columns are the fixed stat keys, never anything sent.
+  const raise = STAT_KEYS.map((k) => `${k} = ${k} + ${Math.max(0, Math.floor(picks[k] ?? 0))}`).join(", ");
   await db.batch([
     db
-      .prepare("UPDATE characters SET status = 'active', ability_loadout = ?, ability_loadout_filled = 1 WHERE player_id = ?")
-      .bind(JSON.stringify(filledLoadout(c.class_id, c.level, parseAbilityLoadout(c.ability_loadout))), playerId),
+      .prepare(`UPDATE characters SET status = 'active', ability_loadout = ?, ability_loadout_filled = 1, ${raise}, unspent_points = ? WHERE player_id = ? AND status = 'draft'`)
+      .bind(JSON.stringify(filledLoadout(c.class_id, c.level, parseAbilityLoadout(c.ability_loadout))), Math.max(0, CREATION_FREE_POINTS - placed), playerId),
     insertItem(db, playerId, weapon, true),
     ...garb.map((item) => insertItem(db, playerId, item, true)),
     // And the potions and flasks every hero starts out with.
@@ -143,15 +174,15 @@ export async function ensureLook(db: D1Database, playerId: string): Promise<bool
 export async function dressInGarb(db: D1Database, playerId: string, classId: string): Promise<void> {
   const now = Date.now();
   await db.batch(
-    starterGarb(classId).map((item) =>
+    starterGarb(classId, makeRng(freshSeed())).map((item) =>
       db
         .prepare(
-          `INSERT INTO inventory (player_id, kind, ref, name, rarity, slot, power, level_req, icon, stat_bonus_json, equipped, created_at)
-           SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, 1, ?11
+          `INSERT INTO inventory (player_id, kind, ref, name, rarity, slot, tier, icon, stat_bonus_json, equipped, created_at)
+           SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 1, ?10
            WHERE NOT EXISTS (SELECT 1 FROM inventory WHERE player_id = ?1 AND slot = ?6 AND equipped = 1)
              AND NOT EXISTS (SELECT 1 FROM inventory WHERE player_id = ?1 AND ref = ?3)`,
         )
-        .bind(playerId, item.kind, item.ref, item.name, item.rarity, item.slot, item.power, item.levelReq, item.icon, JSON.stringify(item.statBonus), now),
+        .bind(playerId, item.kind, item.ref, item.name, item.rarity, item.slot, item.tier, item.icon, JSON.stringify(item.statBonus), now),
     ),
   );
 }
@@ -175,29 +206,72 @@ export async function fillAbilitySlots(db: D1Database, playerId: string): Promis
   return res.meta.changes > 0;
 }
 
-/** Re-roll: the character and everything it owns is discarded. */
-export async function deleteCharacter(db: D1Database, playerId: string): Promise<void> {
+/** Said when a hero cannot be retired: they are out on a map. */
+export const RETIRE_IN_TOWN = "Bring that hero back to the Harbor before retiring them.";
+
+/**
+ * Retire one of an account's heroes for good: the character and their gear are discarded, they leave every world they
+ * are in (their huts give up their plots there, as on leaving one) and the party, and their slot is let go of the
+ * account (players.user_id), so it no longer counts towards MAX_HEROES and a new hero starts from nothing rather than
+ * in what the old one left. The players row stays, since other rows still name it (who made a world, who put gear in
+ * the town chest). Answers why not, or the worlds they were in, for their Harbors to be told.
+ */
+export async function retireHero(db: D1Database, userId: string, heroId: string): Promise<{ error: string } | { crews: string[] }> {
+  const mine = await db
+    .prepare("SELECT 1 FROM players p JOIN characters ch ON ch.player_id = p.id AND ch.status = 'active' WHERE p.id = ? AND p.user_id = ?")
+    .bind(heroId, userId)
+    .first();
+  if (!mine) return { error: "That is not one of your heroes." };
+  if (await onAZone(db, heroId)) return { error: RETIRE_IN_TOWN };
+  const crews = await db.prepare("SELECT crew_id FROM crew_members WHERE player_id = ?").bind(heroId).all<{ crew_id: string }>();
   await db.batch([
-    db.prepare("DELETE FROM inventory WHERE player_id = ?").bind(playerId),
-    db.prepare("DELETE FROM characters WHERE player_id = ?").bind(playerId),
+    db.prepare("DELETE FROM inventory WHERE player_id = ?").bind(heroId),
+    db.prepare("DELETE FROM characters WHERE player_id = ?").bind(heroId),
+    db.prepare("DELETE FROM crew_members WHERE player_id = ?").bind(heroId),
+    db.prepare("DELETE FROM garden_beds WHERE player_id = ?").bind(heroId),
+    db.prepare("UPDATE huts SET plot = NULL WHERE player_id = ?").bind(heroId),
+    db.prepare("DELETE FROM sessions WHERE player_id = ?").bind(heroId),
+    db.prepare("UPDATE players SET user_id = NULL, party = 0, current_crew_id = NULL WHERE id = ?").bind(heroId),
   ]);
+  return { crews: crews.results.map((r) => r.crew_id) };
 }
 
 /**
  * Put a class ability in one of the hero's slots, or (`null`) empty it. Null on success, else why not.
  * Only in the Harbor: a hero out on a zone keeps the loadout they walked out with.
  */
-export async function setAbilitySlot(db: D1Database, playerId: string, slot: number, abilityId: string | null, pools?: AbilityPools): Promise<string | null> {
+/** `onMap`: allowed while the hero is on a map too (the dev toolbox's slotsOnMap; the route grants it on a development deployment only). */
+export async function setAbilitySlot(db: D1Database, playerId: string, slot: number, abilityId: string | null, pools?: AbilityPools, onMap = false): Promise<string | null> {
   const c = await getCharacter(db, playerId);
   if (!c || c.status !== "active") return "No character.";
-  const error = abilitySlotError(c.class_id, c.level, slot, abilityId, pools);
+  const error = abilitySlotError(c.class_id, unlockLevelOf(c.level, !!c.dev_unlock_all), slot, abilityId, pools);
   if (error) return error;
-  if (await onAZone(db, playerId)) return "Abilities can only be changed in the Harbor.";
+  if (!onMap && (await onAZone(db, playerId))) return "Abilities can only be changed in the Harbor.";
   const next = JSON.stringify(withAbilityInSlot(parseAbilityLoadout(c.ability_loadout), slot, abilityId));
   // Only if the loadout is still what was read, so two quick clicks can't both land.
   const res = await db
     .prepare("UPDATE characters SET ability_loadout = ? WHERE player_id = ? AND status = 'active' AND ability_loadout = ?")
     .bind(next, playerId, c.ability_loadout)
+    .run();
+  return res.meta.changes > 0 ? null : "Try again.";
+}
+
+/**
+ * Pick one of a passive slot's options for the hero (classpassives.ts). Null on success, else why not.
+ * Only in the Harbor, as for class abilities, unless `onMap` (as in setAbilitySlot).
+ */
+export async function setPassiveSlot(db: D1Database, playerId: string, slot: number, passiveId: string, pools?: PassivePools, onMap = false): Promise<string | null> {
+  const c = await getCharacter(db, playerId);
+  if (!c || c.status !== "active") return "No character.";
+  const error = passiveSlotError(c.class_id, unlockLevelOf(c.level, !!c.dev_unlock_all), slot, passiveId, pools);
+  if (error) return error;
+  if (!onMap && (await onAZone(db, playerId))) return "Passives can only be changed in the Harbor.";
+  const was = c.passive_loadout ?? "[]";
+  const next = JSON.stringify(withPassiveInSlot(parsePassiveLoadout(was), slot, passiveId));
+  // Only if the loadout is still what was read, so two quick clicks can't both land.
+  const res = await db
+    .prepare("UPDATE characters SET passive_loadout = ? WHERE player_id = ? AND status = 'active' AND passive_loadout = ?")
+    .bind(next, playerId, was)
     .run();
   return res.meta.changes > 0 ? null : "Try again.";
 }

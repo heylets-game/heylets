@@ -38,19 +38,29 @@
 //
 // I (or B) opens and closes the bag and L opens the logbook, unless you are
 // typing. The bag's button does the same: press it again to put the bag away.
+//
+// A phone has no room for twenty slots across, nor keys to press them by. There the
+// bar is laid out afresh (hud.css): the hands, the meters, the bag and its tabs in
+// one row, experience under them, and under that one row of the slots at a time,
+// as two lines of five big enough for a thumb, with a button beside them that
+// switches to the other row. No keys are shown on it.
 
 import { Children, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { dragSource, useDropTarget } from "../dragDrop";
-import { ITEM_AP, RARITY_COLOR, loadoutOf, maxHpFor, mealBonus, sumBonuses, xpToNext } from "@gantt-quest/world";
+import { ITEM_AP, RARITY_COLOR, heroExtras, isTwoHanded, loadoutOf, maxHpFor, parsePassiveLoadout, mealBonus, statsFrom, sumBonuses, atMaxLevel, xpToNext } from "@heylets/world";
 import { api, type Me } from "../api";
 import { Icon, ItemDetail, toOwned } from "../items";
 import { PixelIcon } from "../PixelIcon";
+import { NewsStar } from "./NewsStar";
 import { BrassCorners } from "./BrassCorners";
+import { AltMore } from "./AltMore";
 import { LiquidMeter } from "./LiquidMeter";
 import { ITEM_ICON } from "../zone/actionIcons";
-import { logbookNews } from "../Logbook";
+import { logbookNews, openedLevel } from "../Logbook";
 import { GOLD_ICON, ThingIcon } from "../thingIcons";
 import { BAR_ROW } from "../zone/hotbar";
+import { PHONE_QUERY, useMedia } from "../useMedia";
+import { frozenClass, keepWheel, useAltFrozen } from "./altFreeze";
 import "./hud.css";
 
 /** A campfire: rest. */
@@ -70,6 +80,9 @@ export interface HudPips {
 }
 
 /** One of the nine slots, when the view fills them itself: something the hero can do now, by button or number key. */
+/** How long a finger rests on a slot used by holding it (HudSlot.hold) before it goes: as long as a hex's hold. */
+const HOLD_USE_MS = 400;
+
 export interface HudSlot {
   id: string;
   /** Its picture in the well (a name and accent colour from the item art); `flat` draws it as a flat glyph, not a little model. */
@@ -78,6 +91,8 @@ export interface HudSlot {
   /** What it costs and reaches, for the tooltip; and more about it. */
   line?: string;
   more?: string;
+  /** A closer look, for its tooltip while Alt is held (AltMore): where an ability's numbers come from. Made only then. */
+  detail?: () => ReactNode;
   /** How many are left of something that runs out. */
   count?: number;
   /** Turns until it can be used again. */
@@ -86,6 +101,10 @@ export interface HudSlot {
   picked?: boolean;
   /** Cannot be used right now: too few AP left, on cooldown, none to throw. */
   spent?: boolean;
+  /** Used by a finger held on it, not a tap (a tap on a touch screen shows its card): for what goes off at once, with
+   *  nothing to aim, where a stray tap should not spend it (Hold to confirm, in a fight). A held finger does not pick it
+   *  up to move it then. */
+  hold?: boolean;
   run?(): void;
 }
 
@@ -121,16 +140,15 @@ interface Props {
   /** The player asked to choose what goes in a slot (a right-click, or a click on an empty one). */
   onSlotMenu?(index: number): void;
   /**
-   * On a map, either hand can hold a lit torch (in the main hand it is swung as a weapon): rounds of light left on
-   * the one held (null with none) and which hand it is in, how many are carried, `light` to light one into a
-   * hand, and `stow` to put the one held out and back in the pack (each absent when it cannot be done now; `why`
+   * On a map, the off hand can hold a lit torch: rounds of light left on the one held (null with none), how many are
+   * carried, `light` to light one into it, and `stow` to put the one held out and back in the pack (each absent when it cannot be done now; `why`
    * says why).
    */
-  torch?: { rounds: number | null; hand: "main" | "off"; carried: number; light?(hand: "main" | "off"): void; stow?(): void; why?: string };
+  torch?: { rounds: number | null; carried: number; light?(): void; stow?(): void; why?: string };
   /** The turn: seconds left on it (null with no clock), and ending it when it is yours. */
   turn?: { seconds: number | null; onEnd?(): void; waitingFor?: string };
-  /** In place of the hero's level on the crest (the combat sandbox's enemy): its level, what it is, and what a press does. */
-  plaque?: { level: number; name: string; line: string; onClick(): void };
+  /** In place of the hero's level on the crest (the combat sandbox's enemy): a number and its short tag ("T" for a tier), what it is, and what a press does. */
+  plaque?: { tag: string; n: number; name: string; line: string; onClick(): void };
   /** Resting, where it can be done. */
   rest?: { run(): void; hint: string; disabled?: boolean };
   /** The emote wheel's button (EmoteWheel), in the lower tab off the left end: only where there is no resting (on a map, in a fight). */
@@ -147,13 +165,14 @@ interface Props {
 export const shortGold = (n: number) => (n < 10_000 ? String(n) : n < 1_000_000 ? `${Math.floor(n / 100) / 10}k` : `${Math.floor(n / 100_000) / 10}m`);
 const typing = (e: KeyboardEvent) => !!(e.target as HTMLElement | null)?.closest?.("input, textarea, select, [contenteditable]");
 
-/** A tooltip's words: what the thing is, a line about it, more if there is more, and the key that works it. */
-function Tip({ name, line, more, keys }: { name: string; line?: string; more?: string; keys?: string }) {
+/** A tooltip's words: what the thing is, a line about it, more if there is more, the key that works it, and a closer look while Alt is held (`detail`). */
+function Tip({ name, line, more, keys, detail }: { name: string; line?: string; more?: string; keys?: string; detail?: () => ReactNode }) {
   return (
     <div className="hud-tip-text">
       <strong>{name}{keys && <kbd>{keys}</kbd>}</strong>
       {line && <span>{line}</span>}
       {more && <span className="muted">{more}</span>}
+      {detail && <AltMore what="where the numbers come from" more={detail} />}
     </div>
   );
 }
@@ -167,23 +186,47 @@ export function HudBar({ me, place, children, hp, meter: given, pips = [], chips
   const offhand = worn.find((i) => i.slot === "off_hand");
 
   /** What the pointer is over on the bar, and where along it (in the board's own pixels), for the card that explains it. */
-  const [tip, setTip] = useState<{ x: number; node: ReactNode } | null>(null);
+  const [tip, setTip] = useState<{ x: number; node: ReactNode; kept?: boolean } | null>(null);
+  // A card a finger brought up goes at the next press anywhere (a press on the bar brings up its own).
+  const kept = !!tip?.kept;
+  // Holding Alt keeps the card that was up, to move onto and scroll (altFreeze.ts).
+  const shownTip = useAltFrozen(tip);
+  useEffect(() => {
+    if (!kept) return;
+    const close = () => setTip(null);
+    addEventListener("pointerdown", close, { capture: true });
+    return () => removeEventListener("pointerdown", close, { capture: true });
+  }, [kept]);
+  /** A finger held on a slot that is used by holding it (HudSlot.hold): which, and the wait for it. */
+  const held = useRef<{ id: string; timer: number; used: boolean } | null>(null);
+  const [holding, setHolding] = useState<string | null>(null);
+  const letGo = () => {
+    if (held.current) clearTimeout(held.current.timer);
+    setHolding(null);
+  };
   const board = useRef<HTMLDivElement>(null);
   // React passes pointer events up out of a portal as if it were inside the thing that drew it (the menu's window is
   // the cog's), though on screen it is not: over one of those, the pointer is not over the thing at all.
   const inside = (e: ReactPointerEvent<HTMLElement>) => e.currentTarget.contains(e.target as Node);
+  /** The card for `node`, over `thing`. `kept` (a finger's tap): it stays up until the next press anywhere. */
+  const tipOver = (thing: HTMLElement, node: ReactNode, kept = false) => {
+    const el = board.current;
+    if (!el) return;
+    const at = el.getBoundingClientRect();
+    const r = thing.getBoundingClientRect();
+    // The view may be zoomed (the UI scale): measured on the screen, placed in the board's own pixels.
+    const zoom = at.width / (el.offsetWidth || at.width);
+    setTip({ x: (r.left + r.width / 2 - at.left) / zoom, node, kept });
+  };
+  /** Pressing something on the bar: a finger's press shows its card (there is no hovering a touch screen), any other hides it. */
+  const pressTip = (e: ReactPointerEvent<HTMLElement>, node: ReactNode) => (e.pointerType === "touch" ? tipOver(e.currentTarget, node, true) : setTip(null));
   const hover = (node: ReactNode) => ({
     onPointerEnter: (e: ReactPointerEvent<HTMLElement>) => {
-      const el = board.current;
-      if (!el || !inside(e)) return;
-      const at = el.getBoundingClientRect();
-      const thing = e.currentTarget.getBoundingClientRect();
-      // The view may be zoomed (the UI scale): measured on the screen, placed in the board's own pixels.
-      const zoom = at.width / (el.offsetWidth || at.width);
-      setTip({ x: (thing.left + thing.width / 2 - at.left) / zoom, node });
+      if (e.pointerType !== "touch" && inside(e)) tipOver(e.currentTarget, node);
     },
-    onPointerLeave: () => setTip(null),
-    onPointerDown: () => setTip(null),
+    // A finger lifting leaves the thing too: its card stays, until the next press.
+    onPointerLeave: (e: ReactPointerEvent<HTMLElement>) => e.pointerType !== "touch" && setTip(null),
+    onPointerDown: (e: ReactPointerEvent<HTMLElement>) => pressTip(e, node),
     // Onto the menu's window (or anything else it drew elsewhere): gone, as it would be on leaving.
     onPointerOver: (e: ReactPointerEvent<HTMLElement>) => !inside(e) && setTip(null),
   });
@@ -201,6 +244,10 @@ export function HudBar({ me, place, children, hp, meter: given, pips = [], chips
     };
   }, [!!given, heroId]);
   const meter: HudMeter | undefined = given ?? (energy ? { name: "Energy", note: "gathering outings left today", now: energy.left, max: energy.max, kind: "stamina" } : undefined);
+
+  // On a phone, one row of the slots is shown at a time: which one (0 the top row, 1 the bottom).
+  const phone = useMedia(PHONE_QUERY);
+  const [row, setRow] = useState(0);
 
   // The newest slots, for the key handler, which is not rebound each time they change.
   const slotsNow = useRef(slots);
@@ -249,41 +296,62 @@ export function HudBar({ me, place, children, hp, meter: given, pips = [], chips
     return () => removeEventListener("keydown", onKey);
   }, [onBag, onBook, bagBlocked]);
 
-  // Dragging one slot of the bar onto another swaps them; the torch dragged onto a hand lights one there.
+  // Dragging one slot of the bar onto another swaps them; the torch dragged onto the off hand lights one there.
   // What the slots hold is only known further down, so the targets read it from here when something is dropped.
-  const rack = useRef<{ shown: (HudSlot | null)[]; move(from: number, to: number): void; light?: (hand: "main" | "off") => void }>({ shown: [], move: () => {} });
+  const rack = useRef<{ shown: (HudSlot | null)[]; move(from: number, to: number): void; light?: () => void }>({ shown: [], move: () => {} });
   const slotDrop = useDropTarget(
     (thing, el) => thing.kind === "slot" && Number(el.dataset.rack) !== thing.index,
     (thing, el) => thing.kind === "slot" && rack.current.move(thing.index, Number(el.dataset.rack)),
   );
   const handDrop = useDropTarget(
     (thing) => thing.kind === "slot" && rack.current.shown[thing.index]?.id === "it:torch" && !!rack.current.light,
-    (thing, el) => rack.current.light?.(el.dataset.hand === "off" ? "off" : "main"),
+    () => rack.current.light?.(),
   );
-  /** A slot as something to drag: pressing it also hides its tip. */
-  const slotDrag = (i: number) => {
+  /** A slot as something to drag: pressing it also hides its tip (a finger's press shows it). One used by holding it
+   *  (HudSlot.hold) is not picked up by a finger: held still, it is used, once HOLD_USE_MS have passed. */
+  const slotDrag = (i: number, s: HudSlot | null, tip: ReactNode) => {
     const d = dragSource({ kind: "slot", index: i }, { onLift: () => setTip(null) });
-    return { ...d, onPointerDown: (e: ReactPointerEvent<HTMLElement>) => (setTip(null), d.onPointerDown?.(e)) };
+    return {
+      ...d,
+      onPointerDown: (e: ReactPointerEvent<HTMLElement>) => {
+        pressTip(e, tip);
+        held.current = null;
+        if (!(s?.hold && e.pointerType === "touch")) return d.onPointerDown?.(e);
+        if (!s.run || s.spent) return;
+        const run = s.run;
+        const press = { id: s.id, used: false, timer: window.setTimeout(() => {
+          press.used = true;
+          setHolding(null);
+          setTip(null);
+          navigator.vibrate?.(15);
+          run();
+        }, HOLD_USE_MS) };
+        held.current = press;
+        setHolding(s.id);
+      },
+      onPointerUp: letGo,
+      onPointerCancel: letGo,
+    };
   };
   if (!c) return <div className="hud slim" ref={root}><div className="hud-rack"><span className="hud-caps">{children}{menu}</span></div></div>;
 
   /**
-   * A hand's slot: what it holds, with its card. On a map, a lit torch there (a click puts it away, and what was
-   * in the hand is taken up again); or, carrying torches, the bar's torch dropped on it lights one into it. A
-   * plain click never does: it put the weapon away unasked, and in a fight left it out of reach till the next turn.
+   * A hand's slot: what it holds, with its card. On a map, the off hand's shows a lit torch there (a click puts it away,
+   * and a shield is taken up again); or, carrying torches, the bar's torch dropped on it lights one into it. A
+   * plain click never does: it would set a shield aside unasked.
    */
   const handSlot = (hand: "main" | "off") => {
     const worn = hand === "main" ? weapon : offhand;
     const slot = hand === "main" ? "main_hand" : "off_hand";
-    if (torch && torch.rounds !== null && torch.hand === hand) {
-      const line = hand === "main" ? `${torch.rounds} rounds of light left. Swung as a weapon: it may set whoever it hits Burning. Your weapon is put away while you hold it.` : `${torch.rounds} rounds of light left.${offhand ? " Your shield is set aside while you hold it." : ""}`;
+    if (torch && torch.rounds !== null && hand === "off") {
+      const line = `${torch.rounds} rounds of light left.${offhand ? " Your shield is set aside while you hold it." : ""}`;
       const back = worn ? `take up your ${worn.name} again` : "free the hand";
       const away = torch.stow ? `Click to put it out, stow it in your pack and ${back}. ${ITEM_AP.stow} AP in a fight.` : `${torch.why ?? "You cannot put it away now."} Putting it away takes ${ITEM_AP.stow} AP in a fight.`;
       return (
         <button
           key={slot}
           className={`hud-slot hand lit ${torch.stow ? "" : "spent"}`}
-          aria-label={`Put away the lit torch in your ${hand} hand`}
+          aria-label="Put away the lit torch in your off hand"
           aria-disabled={!torch.stow}
           onClick={() => torch.stow?.()}
           {...hover(<Tip name="Lit torch" line={line} more={`${away} It burns down only while a fight goes on. Throw it from the bar to leave it burning on the ground.`} />)}
@@ -293,20 +361,23 @@ export function HudBar({ me, place, children, hp, meter: given, pips = [], chips
         </button>
       );
     }
-    const card = worn ? <ItemDetail item={worn} equipped classId={c.class_id} level={c.level} /> : hand === "main" ? <Tip name="Nothing in hand" line="Bare fists: all you can do in a fight is punch." /> : <Tip name="Off hand" line="Empty." />;
-    if (torch && torch.rounds === null && torch.carried > 0) {
+    // An empty off hand beside a two-handed weapon: the weapon, ghosted, for it is held in both (as in the bag).
+    const both = hand === "off" && !worn && weapon && isTwoHanded(weapon.ref) ? weapon : null;
+    const card = worn ? <ItemDetail item={worn} equipped classId={c.class_id} level={c.level} /> : both ? <Tip name="Off hand" line={`Your ${both.name} is held in both hands.`} /> : hand === "main" ? <Tip name="Nothing in hand" line="Bare fists: all you can do in a fight is punch." /> : <Tip name="Off hand" line="Empty." />;
+    const icon = worn ? <Icon name={worn.icon} color={RARITY_COLOR[worn.rarity]} size={40} /> : both ? <Icon name={both.icon} color={RARITY_COLOR[both.rarity]} size={40} /> : null;
+    if (torch && torch.rounds === null && torch.carried > 0 && hand === "off") {
       // What the hand holds, as anywhere else; and the bar's torch dragged here lights one into it.
-      const what = hand === "main" ? "swing it as a weapon (your weapon put away; it may set whoever it hits Burning)" : `hold it up${offhand ? " (your shield set aside)" : ""}`;
+      const what = `hold it up${offhand ? " (your shield set aside)" : ""}`;
       const hint = torch.light ? `Drag the torch here from the bar to light one and ${what}. ${ITEM_AP.light} AP in a fight.` : (torch.why ?? "You cannot light one now.");
       return (
-        <span key={slot} className="hud-slot hand" data-hand={hand} {...handDrop} {...hover(<>{card}<Tip name="A torch" line={hint} more={`${torch.carried} carried.`} /></>)}>
-          {worn && <Icon name={worn.icon} color={RARITY_COLOR[worn.rarity]} size={40} />}
+        <span key={slot} className={`hud-slot hand ${both ? "both-hands" : ""}`} {...handDrop} {...hover(<>{card}<Tip name="A torch" line={hint} more={`${torch.carried} carried.`} /></>)}>
+          {icon}
         </span>
       );
     }
     return (
-      <span key={slot} className="hud-slot hand" {...hover(card)}>
-        {worn && <Icon name={worn.icon} color={RARITY_COLOR[worn.rarity]} size={40} />}
+      <span key={slot} className={`hud-slot hand ${both ? "both-hands" : ""}`} {...hover(card)}>
+        {icon}
       </span>
     );
   };
@@ -315,9 +386,10 @@ export function HudBar({ me, place, children, hp, meter: given, pips = [], chips
   rack.current = { shown, move: (from, to) => onSlotMove?.(from, to), light: torch?.light };
 
   // Gear, and today's pub meal, as the maps count them.
-  const bonus = sumBonuses(loadoutOf(worn).bonus, mealBonus(c, Date.now()));
-  const stats = { str: c.str + (bonus.str ?? 0), int_stat: c.int_stat + (bonus.int_stat ?? 0), vit: c.vit + (bonus.vit ?? 0), agi: c.agi + (bonus.agi ?? 0), dex: c.dex + (bonus.dex ?? 0) };
-  const maxHp = hp?.max ?? maxHpFor(stats, c.level);
+  const loadout = loadoutOf(worn);
+  const bonus = sumBonuses(loadout.bonus, mealBonus(c, Date.now()));
+  const stats = statsFrom((k) => c[k] + (bonus[k] ?? 0));
+  const maxHp = hp?.max ?? maxHpFor(stats, c.level, heroExtras(c.class_id, openedLevel(c), loadout, parsePassiveLoadout(c.passive_loadout)));
   const nowHp = hp?.now ?? maxHp;
   const next = xpToNext(c.level);
   const news = logbookNews(c);
@@ -343,17 +415,34 @@ export function HudBar({ me, place, children, hp, meter: given, pips = [], chips
     if (!s) {
       return <button key={`empty${i}`} className="hud-slot act empty" aria-label={`Empty slot ${keys}`} onClick={() => onSlotMenu?.(i)} {...arrange} {...hover(<Tip name="Empty slot" line={onSlotMenu ? "Click to choose what goes here." : "Drag a slot here to move it."} more={onSlotMenu ? "Drag a slot onto another to swap them; right-click one to change it." : undefined} keys={keys} />)} />;
     }
+    const tip = <Tip name={s.name} line={s.line} more={s.hold ? [s.more, "Hold it to use it."].filter(Boolean).join(" ") : s.more} keys={keys} detail={s.detail} />;
     return (
       <button
         key={s.id}
-        className={`hud-slot act ${s.picked ? "picked" : ""} ${s.spent ? "spent" : ""} ${s.wait ? "cooling" : ""}`}
+        className={`hud-slot act ${s.picked ? "picked" : ""} ${s.spent ? "spent" : ""} ${s.wait ? "cooling" : ""} ${holding === s.id ? "holding" : ""}`}
+        style={{ "--hold-ms": `${HOLD_USE_MS}ms` } as CSSProperties}
         aria-label={s.name}
         aria-pressed={!!s.picked}
         aria-disabled={!s.run || !!s.spent}
-        onClick={() => !s.spent && s.run?.()}
+        onClick={() => {
+          // A finger's press on one used by holding it: the tap only showed its card (or the hold has used it already).
+          const press = held.current;
+          held.current = null;
+          if (press?.id === s.id) return;
+          if (!s.spent) s.run?.();
+        }}
         {...arrange}
-        {...hover(<Tip name={s.name} line={s.line} more={s.more} keys={keys} />)}
-        {...slotDrag(i)}
+        onContextMenu={(e: MouseEvent) => {
+          // A long press on a phone is also a right-click: not when it has just been held to use.
+          if (held.current?.id === s.id) return e.preventDefault();
+          arrange.onContextMenu(e);
+        }}
+        {...hover(tip)}
+        onPointerLeave={(e: ReactPointerEvent<HTMLElement>) => {
+          letGo();
+          if (e.pointerType !== "touch") setTip(null);
+        }}
+        {...slotDrag(i, s, tip)}
       >
         <Icon name={s.icon.name} color={s.icon.color} size={30} flat={s.icon.flat} />
         {s.wait ? <span className="hud-wait" aria-label={`${s.wait} turn${s.wait === 1 ? "" : "s"} to wait`}>{s.wait}</span> : s.count !== undefined && <span className="hud-count">{s.count}</span>}
@@ -376,12 +465,12 @@ export function HudBar({ me, place, children, hp, meter: given, pips = [], chips
         <span className="hud-points-side end">{chips}</span>
       </div>
 
-      <div className="hud-rack" ref={board} onPointerLeave={() => setTip(null)}>
+      <div className="hud-rack" ref={board} onPointerLeave={(e) => e.pointerType !== "touch" && setTip(null)}>
         {/* Brass corners, as on the logbook's cover. */}
         <BrassCorners />
         {/* Left: weapon and shield. */}
         <span className="hud-side">
-          {/* Each with the card it has in the bag. On a map either hand can take a lit torch instead. */}
+          {/* Each with the card it has in the bag. On a map the off hand can take a lit torch instead. */}
           <span className="hud-hands">
             {handSlot("main")}
             {handSlot("off")}
@@ -407,15 +496,17 @@ export function HudBar({ me, place, children, hp, meter: given, pips = [], chips
               </button>
             ) : plaque ? (
               <button className="hud-plaque" aria-label={`${plaque.name}: ${plaque.line}`} onClick={plaque.onClick} {...hover(<Tip name={plaque.name} line={plaque.line} />)}>
-                <small>Lv</small>
-                <span>{plaque.level}</span>
+                <small>{plaque.tag}</small>
+                <span>{plaque.n}</span>
               </button>
             ) : (
-              <button className={`hud-plaque ${news ? "news" : ""}`} aria-label="Logbook" disabled={!onBook} onClick={onBook} {...hover(<Tip name={`${c.name}, level ${c.level}`} line={news ? "Something to spend or pick in the logbook" : "Open the logbook"} keys="L" />)}>
+              <button className={`hud-plaque ${news ? "news" : ""}`} aria-label="Logbook" disabled={!onBook} onClick={onBook} {...hover(<Tip name={`${c.name}, level ${c.level}`} line={news ? "Something to spend, pick or see in the logbook" : "Open the logbook"} keys="L" />)}>
                 <small>Lv</small>
                 <span>{c.level}</span>
               </button>
             )}
+            {/* Beside the plaque, not in it: the plaque is cut to its octagon, and would cut the star off. */}
+            {!turn && !plaque && news && <NewsStar at="point" />}
           </span>
           {/* Health and energy, end to end: tall at the outer ends, tapering to meet under the crest, each filling from its
               outer end. Their numbers are in their tooltips. */}
@@ -433,17 +524,27 @@ export function HudBar({ me, place, children, hp, meter: given, pips = [], chips
           </span>
 
           {/* Experience, right under the meters. */}
-          <span className="hud-xp" {...hover(<Tip name="Experience" line={`${c.xp} of ${next} to level ${c.level + 1}`} />)}>
-            <i style={{ width: `${(100 * c.xp) / next}%` }} />
+          <span className="hud-xp" {...hover(<Tip name="Experience" line={atMaxLevel(c.level) ? "Max level: as high as heroes go" : `${c.xp} of ${next} to level ${c.level + 1}`} />)}>
+            <i style={{ width: `${atMaxLevel(c.level) ? 100 : (100 * c.xp) / next}%` }} />
           </span>
 
           {/* On a map: what the hero can do, two rows of ten. */}
-          {slots && (
+          {slots && (phone && !slotsBelow ? (
+            // A phone: one row at a time, and the button that switches to the other.
+            <span className="hud-slots one-row" style={{ "--cols": BAR_ROW } as CSSProperties}>
+              {shown.slice(row * BAR_ROW, (row + 1) * BAR_ROW).map((s, k) => slotButton(s, row * BAR_ROW + k))}
+              <button type="button" className="hud-row-switch" aria-label={row === 0 ? "Show the bottom row of the bar" : "Show the top row of the bar"} onClick={() => setRow((r) => 1 - r)}>
+                <i className={row === 0 ? "on" : ""} aria-hidden />
+                <span className="hud-row-arrows" aria-hidden />
+                <i className={row === 1 ? "on" : ""} aria-hidden />
+              </button>
+            </span>
+          ) : (
             <span className="hud-slots" style={{ "--cols": BAR_ROW } as CSSProperties}>
               {shown.slice(0, BAR_ROW * (slotsBelow ? 1 : 2)).map(slotButton)}
               {slotsBelow && <span className="hud-slots-below">{slotsBelow}</span>}
             </span>
-          )}
+          ))}
         </span>
 
         {/* Right: the bag, and beside it the tabs for the logbook, rest (or, in a fight, the emote wheel) and the menu. */}
@@ -464,7 +565,7 @@ export function HudBar({ me, place, children, hp, meter: given, pips = [], chips
             </span>
           </button>
           <span className="hud-tabs">
-            <button className={`hud-tab ${news ? "news" : ""}`} aria-label="Logbook" disabled={!onBook} onClick={onBook} {...hover(<Tip name="Logbook" line={news ? "Something to spend or pick" : "Your hero, stats and skills"} keys="L" />)}>
+            <button className={`hud-tab ${news ? "news" : ""}`} aria-label="Logbook" disabled={!onBook} onClick={onBook} {...hover(<Tip name="Logbook" line={news ? "Something to spend, pick or see" : "Your hero, stats and skills"} keys="L" />)}>
               <PixelIcon rows={BOOK} size={11} />
             </button>
             {rest && (
@@ -482,7 +583,7 @@ export function HudBar({ me, place, children, hp, meter: given, pips = [], chips
         </span>
 
         {/* What the pointer is over, explained: a card over the bar, above that thing. */}
-        {tip && <div className="hud-tip timber" style={{ left: `clamp(150px, ${tip.x}px, calc(100% - 150px))` }} role="tooltip">{tip.node}</div>}
+        {shownTip.value && <div className={`hud-tip timber ${frozenClass(shownTip.frozen)}`} style={{ left: `clamp(150px, ${shownTip.value.x}px, calc(100% - 150px))` }} role="tooltip" onWheel={keepWheel}>{shownTip.value.node}</div>}
       </div>
     </div>
   );

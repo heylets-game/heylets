@@ -4,8 +4,8 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
-import { hexDistance } from "@gantt-quest/core";
-import { zoneOptions, type ZoneView } from "@gantt-quest/world";
+import { hexDistance } from "@heylets/core";
+import { goldPrice, zoneOptions, type ZoneView } from "@heylets/world";
 import { createZoneRow } from "../src/server/zones";
 import { addHero, openDb } from "./d1";
 import { FakeSocket as RoomSocket, fakeRoomState, fakeUpgrades } from "./rooms";
@@ -51,7 +51,7 @@ function stepFrom(view: ZoneView, id: string) {
 beforeEach(() => {
   ({ sql, db } = openDb());
   const at = Date.now();
-  for (const [id, name] of [["ann", "Ann"], ["ann2", "Annika"], ["bo", "Bo"]]) addHero(sql, { id, name, str: 9, int_stat: 4, vit: 9, agi: 4, dex: 4, crew: CREW, at });
+  for (const [id, name] of [["ann", "Ann"], ["ann2", "Annika"], ["bo", "Bo"]]) addHero(sql, { id, name, str: 9, int: 4, vit: 9, agi: 4, dex: 4, crew: CREW, at });
   const state = fakeRoomState<FakeSocket>();
   let alarm: number | null = null;
   Object.assign(state.ctx, { waitUntil: () => {} });
@@ -134,13 +134,42 @@ describe("a party on a map", () => {
     expect(xp("ann2")).toBeGreaterThan(100000);
   });
 
-  it("marks the whole party away when the connection closes", async () => {
+  it("pays an ability's gold from the hero's own, then their party's, never another player's, and refuses it if short", async () => {
+    sql.prepare("UPDATE players SET user_id = 'acct', party = 1 WHERE id IN ('ann', 'ann2')").run();
+    const purse = (id: string, gold?: number) => {
+      if (gold !== undefined) sql.prepare("UPDATE characters SET gold = ? WHERE player_id = ?").run(gold, id);
+      return (sql.prepare("SELECT gold FROM characters WHERE player_id = ?").get(id) as { gold: number }).gold;
+    };
+    const code = await createZoneRow(db, "ann", options, "party-pays");
+    const ws = await connect(code, "ann", ["ann2"]);
+    await connect(code, "bo");
+    await send(ws, { type: "dev", dev: { op: "ai", off: true } });
+    await send(ws, { type: "dev", dev: { op: "kit", unit: "ann", classId: "rogue", weapon: "gutting_knives", level: 1, abilities: ["contraband_firebomb"] } });
+    await send(ws, { type: "dev", dev: { op: "start_fight" } });
+    await send(ws, { type: "dev", dev: { op: "set_turn", unit: "ann" } });
+    const ann = () => ws.state.units.find((u) => u.id === "ann")!;
+    const price = goldPrice(ann(), "contraband_firebomb");
+    expect(price).toBeGreaterThan(5);
+    const smuggled = () => ann().conditions.some((c) => c.kind === "smuggled_fire");
+
+    purse("ann", 5);
+    purse("ann2", price - 6);
+    purse("bo", 500);
+    await send(ws, { type: "use", unit: "ann", ability: "contraband_firebomb", target: "ann" });
+    expect(ws.errors.at(-1)).toBe(`That costs ${price} gold, and you have ${price - 1}.`);
+    expect([smuggled(), ann().cooldowns.contraband_firebomb ?? 0, purse("ann"), purse("ann2"), purse("bo")]).toEqual([false, 0, 5, price - 6, 500]);
+
+    purse("ann2", price);
+    await send(ws, { type: "use", unit: "ann", ability: "contraband_firebomb", target: "ann" });
+    expect([smuggled(), purse("ann"), purse("ann2"), purse("bo")]).toEqual([true, 0, 5, 500]);
+  });
+
+  it("takes the whole party off the map when the connection closes, and nobody else", async () => {
     const code = await createZoneRow(db, "ann", options, "party-away");
     const ws = await connect(code, "ann", ["ann2"]);
     const other = await connect(code, "bo");
     ws.close();
     await zone.webSocketClose(ws as unknown as WebSocket, 1000);
-    const away = (id: string) => other.state.units.find((u) => u.id === id)?.away;
-    expect([away("ann"), away("ann2"), away("bo")]).toEqual([true, true, undefined]);
+    expect(other.state.units.filter((u) => u.side === "hero").map((u) => u.id)).toEqual(["bo"]);
   });
 });

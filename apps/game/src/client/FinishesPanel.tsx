@@ -3,7 +3,7 @@
 // home, from Decorate.
 
 import { useEffect, useState } from "react";
-import { DECORATOR, finishesOf, type FinishKind } from "@gantt-quest/world";
+import { DECORATOR, finishesOf, type FinishKind } from "@heylets/world";
 import { api } from "./api";
 import { FinishSwatch } from "./FinishSwatch";
 import "./finishes.css";

@@ -11,7 +11,7 @@
 // works the same ones out again when one is taken. Only who took what is kept (the server's flotsam table), and the
 // first to take a piece has it.
 
-import { hexDistance, type HexPos } from "@gantt-quest/core";
+import { hexDistance, type HexPos } from "@heylets/core";
 import { FURNISHINGS, type Resources, type ResourceKind } from "./hut";
 import { GAME_DAY_MS } from "./gameclock";
 import { HARBOR_BERTHS, HARBOR_BOATS, HARBOR_ROCKS, HARBOR_SIDES, HARBOR_WRECK, generateHarbor } from "./harbor";
@@ -207,7 +207,7 @@ export function flotsamWithin(pieces: readonly Flotsam[], pos: HexPos): Flotsam 
 // ---------- what is in it ----------
 
 /** What a crate can hold, and the decor that now and then turns up in one. */
-const CRATE_KINDS: ResourceKind[] = ["wood", "iron", "copper", "fur", "stone"];
+const CRATE_KINDS: ResourceKind[] = ["wood", "iron", "copper", "fur", "stone", "glass", "cloth", "precious_metal"];
 const CRATE_DECOR = ["lantern", "bottle", "coin_pile", "rug", "candle", "mug"].filter((id) => FURNISHINGS[id]);
 export const CRATE_DECOR_CHANCE = 0.15;
 export const BOTTLE_GOLD_CHANCE = 0.35;

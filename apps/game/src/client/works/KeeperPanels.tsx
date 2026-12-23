@@ -1,30 +1,25 @@
-// Dealing with the smith or the apothecary, standing in front of them in
-// their shop (KeeperView): what they sell from their own stock for gold, and
-// what they do with what you bring, laid out on their shelves (ShopShelf.tsx).
-// (The galley's cook has a panel too, but nothing to sell.) The hotbar is put
-// away meanwhile; "Step away" walks you back from the keeper and brings it back.
+// Dealing with the apothecary, standing in front of her in her shop (KeeperView),
+// laid out on her shelves (ShopShelf.tsx): she sells from her own stock for gold
+// and brews from what you bring. (The smith's room is SmithyPanel.tsx, with a
+// bench of its own, and the galley's cook has a panel too, but nothing to sell.)
+// The hotbar is put away meanwhile; "Step away" walks you back from the keeper and brings it back.
 //
-// Anything with a gold price can be haggled over, once a day: pick how much
-// to ask off, and the server rolls for whether the keeper agrees.
+// At the apothecary anything with a gold price can be haggled over, once a day:
+// pick how much to ask off, and the server rolls for whether she agrees.
 //
 // What can be done is worked out here only to grey out buttons; the server
-// checks every purchase, flask, step and haggle again.
+// checks every purchase, flask and haggle again.
 
-import { useMemo, useState } from "react";
-import { FLASK_RECIPES, HAGGLE_ASKS, KEEPER_PLACES, RARITY_COLOR, SHELF_DAILY, SLOT_LABEL, SMITHY_MAX_STEPS, THROWABLES, THROWABLE_KINDS, flaskProblem, haggledPrice, perkLine, smithyProblem, smithyWork, upgradedName, workKey, type Deal, type HaggleAsk, type ItemDef, type KeeperShop, type Resources, type Throwable } from "@gantt-quest/world";
-import { api, type ApothecaryView, type HaggleResult, type KeeperWare, type Me, type SmithyView } from "../api";
+import { useState } from "react";
+import { FLASK_RECIPES, HAGGLE_ASKS, KEEPER_PLACES, SHELF_DAILY, THROWABLES, THROWABLE_KINDS, flaskProblem, haggledPrice, type Deal, type HaggleAsk, type KeeperShop, type Throwable } from "@heylets/world";
+import { api, type ApothecaryView, type HaggleResult, type KeeperWare } from "../api";
 import { CostChips, RewardChips } from "../hutDrops";
-import { Icon, ItemDetail, VerdictTag, bonusSummary, compare, powerLabel, toOwned } from "../items";
+import { Icon } from "../items";
 import { ShopShelf, type Said, type ShelfWare } from "../ShopShelf";
-import { itemName, label } from "../labels";
 import { regularFace } from "../RegularPanel";
 import { GOLD_ICON, ThingIcon } from "../thingIcons";
 import { ITEM_ICON } from "../zone/actionIcons";
 import "./works.css";
-
-/** "3 herbs, 1 bone", with the resources' own (possibly renamed) labels. */
-const amountsText = (gold: number, r: Resources) =>
-  [gold > 0 ? `${gold} gold` : "", ...Object.entries(r).filter(([, n]) => n).map(([k, n]) => `${n} ${label("resource", k).toLowerCase()}`)].filter(Boolean).join(", ");
 
 export type { Said } from "../ShopShelf";
 
@@ -63,15 +58,12 @@ function HaggleAsks({ list, chances, busy, onAsk, onCancel }: { list: number; ch
   );
 }
 
-/** Everything the two panels share: what is busy, which row is being haggled over, and the last word. */
-function useDealing(shop: KeeperShop, reload: () => Promise<unknown>, refresh: () => Promise<unknown>, onSay: (text: string) => void) {
+/** What a keeper's panel shares: whether a request is out, the last word, and running one (reading the shop again when it fails). */
+function useKeeperRun(reload: () => Promise<unknown>) {
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<Said | null>(null);
-  /** The key of the row whose asks are showing. */
-  const [haggling, setHaggling] = useState<string | null>(null);
 
-  /** Run one request; on failure say why, and read the shop again in case it has changed. */
-  /** Resolves true when it went through. */
+  /** Run one request; on failure say why, and read the shop again in case it has changed. Resolves true when it went through. */
   const run = async (work: () => Promise<Said | void>): Promise<boolean> => {
     setBusy(true);
     setSaid(null);
@@ -87,6 +79,14 @@ function useDealing(shop: KeeperShop, reload: () => Promise<unknown>, refresh: (
       setBusy(false);
     }
   };
+  return { busy, said, run };
+}
+
+/** What the haggling panels share: the request state, which row is being haggled over, and the haggle itself. */
+function useDealing(shop: KeeperShop, reload: () => Promise<unknown>, refresh: () => Promise<unknown>, onSay: (text: string) => void) {
+  const { busy, said, run } = useKeeperRun(reload);
+  /** The key of the row whose asks are showing. */
+  const [haggling, setHaggling] = useState<string | null>(null);
 
   const haggle = (key: string, ask: HaggleAsk) =>
     run(async () => {
@@ -205,113 +205,11 @@ export function ApothecaryKeeperPanel({ view, setView, reload, refresh, onSay, o
       onDone={onDone}
       purse={<RewardChips zeros gold={view.gold} resources={{ herbs: view.resources.herbs ?? 0, mushrooms: view.resources.mushrooms ?? 0, bone: view.resources.bone ?? 0, wood: view.resources.wood ?? 0, copper: view.resources.copper ?? 0, fur: view.resources.fur ?? 0, slime: view.resources.slime ?? 0 }} />}
       shelves={[
-        { id: "shelf", title: "On the shelf", sub: `Ready-made, for gold · ${SHELF_DAILY} of each a day`, wares: shelf },
+        { id: "shelf", title: "On the shelf", sub: `Ready-made, for gold · ${SHELF_DAILY} of each a day · dearer the better your gear`, wares: shelf },
         { id: "brew", title: "Brewed from what you bring", sub: "For your pack · no charge but the makings", wares: brews },
       ]}
     />
   );
-}
-
-// ---------- the smithy ----------
-
-export function SmithyKeeperPanel({ me, view, setView, reload, refresh, onSay, onDone }: {
-  me: Me;
-  view: SmithyView;
-  setView(view: SmithyView): void;
-  reload(): Promise<unknown>;
-  refresh(): Promise<unknown>;
-  onSay(text: string): void;
-  onDone(): void;
-}) {
-  const c = me.character!;
-  const d = useDealing("smithy", reload, refresh, onSay);
-  const { keeper, title } = KEEPER_PLACES.smithy;
-  const worn = useMemo(() => new Map(me.inventory.map(toOwned).filter((i) => i.equipped).map((i) => [i.slot, i])), [me.inventory]);
-
-  const buy = (ware: KeeperWare) =>
-    d.run(async () => {
-      const res = await api.buyFromSmith(ware.key);
-      setView(res);
-      void refresh();
-      return { text: `${res.got} is in your pack, for ${ware.price}g.`, tone: "good" };
-    });
-  const work = (id: number) =>
-    d.run(async () => {
-      const res = await api.smith(id);
-      setView(res);
-      // Gold and power changed on the character sheet too.
-      void refresh();
-      return { text: `The smith hands it back: ${res.worked}.${res.xp?.text ? ` ${res.xp.text}` : ""}`, tone: "good" };
-    });
-
-  const rack: ShelfWare[] = view.wares.flatMap((w) => {
-    if (w.goods.kind !== "item") return [];
-    const item = w.goods.item;
-    const color = RARITY_COLOR[item.rarity];
-    const current = worn.get(item.slot) ?? null;
-    return [{
-      key: w.key,
-      name: itemName(item),
-      color,
-      art: <Icon name={item.icon} color={color} size={68} />,
-      tag: <Price list={w.list} price={w.price} />,
-      seal: sealOf(w.deal),
-      corner: <VerdictTag verdict={compare(item, current).verdict} />,
-      facts: [item.rarity, item.levelReq > 1 ? `Level ${item.levelReq}` : "", w.left > 0 ? `${w.left} left today` : ""].filter(Boolean),
-      brief: gearBrief(item),
-      detail: <ItemDetail item={item} current={current} classId={c.class_id} level={c.level} />,
-      stamp: w.left <= 0 ? "Sold" : undefined,
-      problem: w.problem,
-      act: { label: `Buy · ${w.price}g`, title: w.problem ?? `Buy for ${w.price} gold`, disabled: d.busy || !!w.problem, run: () => buy(w) },
-      more: <Haggling entry={w.key} deal={w.deal} list={w.list} chances={view.chances} d={d} disabled={w.left <= 0} />,
-    }];
-  });
-  const anvil: ShelfWare[] = view.items.map((item) => {
-    const color = RARITY_COLOR[item.rarity];
-    const problem = smithyProblem(item, view);
-    const verb = smithyWork(item) === "sharpen" ? "Sharpen" : "Reinforce";
-    const key = workKey(item.id);
-    return {
-      key,
-      name: upgradedName(item.name, item.upgrades),
-      color,
-      art: <Icon name={item.icon} color={color} size={68} />,
-      tag: item.cost
-        ? <><CostChips cost={item.cost.resources} have={view.resources} gold={item.cost.gold} haveGold={view.gold} />{item.cost.gold < item.listGold && <s>{item.listGold}g</s>}</>
-        : "Finest",
-      seal: item.cost ? sealOf(item.deal) : undefined,
-      corner: item.equipped ? <span className="ss-ribbon">Worn</span> : undefined,
-      facts: [`Power ${item.power}`, item.cost ? `${verb}, step ${item.upgrades + 1} of ${SMITHY_MAX_STEPS}` : `+${SMITHY_MAX_STEPS}, the most there is`],
-      brief: item.cost ? `${verb}ing adds 1 power, worn or in your pack.` : "As good as the smith can make it.",
-      stamp: item.cost ? undefined : "Finest",
-      owned: !item.cost,
-      problem: item.cost ? problem : null,
-      act: item.cost ? { label: `${verb} +1`, title: problem ?? `${verb} for ${amountsText(item.cost.gold, item.cost.resources)}`, disabled: d.busy || !!problem, run: () => work(item.id) } : undefined,
-      more: item.cost ? <Haggling entry={key} deal={item.deal} list={item.listGold} chances={view.chances} d={d} /> : undefined,
-    };
-  });
-
-  return (
-    <ShopShelf
-      id="keeper.smithy"
-      title={title}
-      className="keeper-smithy"
-      keeper={{ name: keeper.name, trade: keeper.trade, face: regularFace(keeper.look) }}
-      says={keeper.line}
-      said={d.said}
-      onDone={onDone}
-      purse={<RewardChips zeros gold={view.gold} resources={{ iron: view.resources.iron ?? 0, copper: view.resources.copper ?? 0 }} />}
-      shelves={[
-        { id: "rack", title: "On the rack", sub: "Today's work, for gold · made for your class and level", wares: rack },
-        { id: "anvil", title: "Work on your gear", sub: `+1 power a step, up to +${SMITHY_MAX_STEPS} · worn or in your pack`, wares: anvil, empty: "You have no weapons or armour with you." },
-      ]}
-    />
-  );
-}
-
-/** A piece of gear in a few words: "Main hand · +4 power · +1 Strength". */
-function gearBrief(item: ItemDef): string {
-  return [SLOT_LABEL[item.slot], item.power > 0 ? `+${item.power} ${powerLabel(item).toLowerCase()}` : "", bonusSummary(item), perkLine(item) ? `✦ ${perkLine(item)!.name}` : ""].filter(Boolean).join(" · ");
 }
 
 // ---------- the galley ----------

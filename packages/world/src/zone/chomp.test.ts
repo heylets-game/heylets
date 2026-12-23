@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { at, flatBoard, must, standEnemy as enemy, standHero, unit } from "../test/zoneBoard";
 import { makeRng } from "../rng";
 import { enemyAct } from "./combat";
-import { enemyStrikes } from "./kit";
+import { enemyStrikes } from "./enemystats";
 import type { Ctx } from "./engine";
 import type { ZoneEvent } from "./types";
 
@@ -13,7 +13,7 @@ const chomp = enemyStrikes("troll", 1).find((s) => s.name === "Chomp")!;
 function bite(seed: number, trollHp: number, burning = false) {
   let state = flatBoard({ rng: 12345, start: at(2, 6), options: { party: 1 }, flags: { shareTurns: true } });
   state.aiOff = true;
-  Object.assign(standHero(state, "ann", at(5, 6), { classId: "qa_paladin", level: 1, armor: 0, power: 1, abilities: ["bash"], items: {} }), { hp: 900, maxHp: 900 });
+  Object.assign(standHero(state, "ann", at(5, 6), { classId: "paladin", level: 1, abilities: ["bash"], items: {} }), { hp: 900, maxHp: 900 });
   const troll = enemy(state, "troll", at(6, 6)).id;
   state = must(state, { type: "dev", by: "ann", dev: { op: "start_fight" } });
   unit(state, troll).hp = trollHp;
@@ -37,7 +37,7 @@ describe("a troll's Chomp", () => {
         continue;
       }
       landed++;
-      expect(healed, `seed ${seed}`).toMatchObject({ actor: troll, what: "Chomp", amount: Math.max(1, Math.round(hit.amount / 2)) });
+      expect(healed, `seed ${seed}`).toMatchObject({ actor: troll, what: "chomp", amount: Math.max(1, Math.round(hit.amount / 2)) });
       expect(unit(after, troll).hp).toBe(5 + Math.max(1, Math.round(hit.amount / 2)));
     }
     expect(landed).toBeGreaterThan(0);

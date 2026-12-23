@@ -13,7 +13,7 @@
 // the view, and the rest go round the table from there.
 
 import * as THREE from "three";
-import type { Marker, Outfit, Tide, TidePlay } from "@gantt-quest/world";
+import type { Marker, Outfit, Tide, TidePlay } from "@heylets/world";
 import { markerUrl, type MarkerFace } from "../shoalsArt";
 import { crewRim, isCrewFace, paintCrewFace } from "../crewArt";
 import { TIDE_CARD_H, TIDE_CARD_W, TIDE_TOKEN_PX, tideCardCanvas, tideTokenCanvas, type TideFace } from "../tideArt";

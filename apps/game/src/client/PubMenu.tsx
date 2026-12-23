@@ -3,7 +3,7 @@
 // A hero eats one meal a day.
 
 import { useState } from "react";
-import { PUB_MENU, dueIn, fedBy, mealEndsAt, mealPerkText, mealStats, statBonusText, type MealPerk } from "@gantt-quest/world";
+import { PUB_MENU, dueIn, fedBy, mealEndsAt, mealPerkText, mealStats, statBonusText, type MealPerk } from "@heylets/world";
 import { api, type Me } from "./api";
 import { blurb, label } from "./labels";
 import { ThingIcon, pubIcon } from "./thingIcons";

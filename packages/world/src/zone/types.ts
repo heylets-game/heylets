@@ -2,42 +2,67 @@
 // fights are played on the tiles themselves: everyone has a hex, a reach
 // or a range, and the ground can be set alight, poisoned or frozen.
 //
-// This file is the shape of it. The rules are in rules.ts (dice), kit.ts
+// This file is the shape of it. The rules are in rules.ts (rolls), kit.ts
 // (what each ability does on the tiles), surfaces.ts (the ground), ai.ts
 // (the enemy's turn) and zone.ts (the reducer that ties them together).
 
 import type { VoyageOptions, VoyageState } from "../voyage/voyage";
 import type { Salvage, SeaThingId } from "../voyage/seathings";
-import type { HexPos, Stats } from "@gantt-quest/core";
+import type { HexPos, Stats } from "@heylets/core";
 import type { EffectKind, Element, Inflict } from "../content";
-import type { Dice } from "./rules";
-import type { ItemDef, Outfit, Perks } from "../gear";
+import type { RollRange } from "./rules";
+import type { ItemDef } from "../gear/item";
+import type { Outfit, WornPiece } from "../gear/outfit";
+import type { PassiveId } from "../classpassives";
+import type { Extras } from "../gear/extras";
+import type { GearTrait, Traits } from "../gear/traits";
 import type { ResourceKind, Resources } from "../hut";
 import type { Clime, WorldMap } from "../map";
 import type { FurnishingGrant } from "../drops";
 import type { ZoneMod } from "./mods";
 import type { Lean } from "./geometry";
+import type { FightRecord, FightTally } from "./metrics";
 
 export type Side = "hero" | "enemy";
 
 /**
  * What can be on a unit: the old fights' effects, three the tiles bring, the auras a hero can carry (kit.ts AURAS),
- * what the Rogue's tricks leave: Unseen (Sneak), and a fire bomb smuggled into the pack for a few turns (Contraband);
- * the Druid's: a heal that comes again each turn (Aqueous Regeneration), and a shell of coral (Coral Armor);
- * the Bard's: a shanty sung (song.ts), and Inspired (from joining one, or Lead by Example: the next roll to hit has advantage);
+ * what the Rogue's tricks leave: Unseen (Sneak), and something smuggled into the pack for a few turns (Contraband: Smuggled);
+ * the Druid's: regeneration each turn (Aqueous Regeneration), and a shell of coral (Coral Armor);
+ * the Bard's: a shanty sung (song.ts), Inspired (from joining one, or Lead by Example: the next roll to hit has advantage),
+ * and Vigor (Go for it!, Imbue Vigor: AP more as each of its turns starts, `amount` of them, from its `parts`);
  * and the Sage's (stars.ts): Guiding Light on an enemy (whoever attacks it has advantage), North Star on an ally (their blows
  * set what they hit Burning), and a course charted (on the Sage: the mark their allies move faster toward);
  * and the Warden's: Taunted, on an enemy (it attacks no one but the Warden who taunted it);
  * and the Warlock's (drowning.ts), all on an enemy: Drowning (stacks, `amount`), the Curse of Drowning, the Black Spot and Red Sky at Morning.
  */
-/** What an enemy's field round it is (EnemyAbilityDef `field`): a condition on the one that carries it. */
-export const FIELD_KINDS = ["slowing_field", "blizzard_aura"] as const;
+/** What an enemy's field round it is (a `field` effect): a condition on the one that carries it. */
+export const FIELD_KINDS = ["slowing_field", "blizzard_aura", "lashing_tendrils"] as const;
 export type FieldKind = (typeof FIELD_KINDS)[number];
 
-export type Condition = EffectKind | "poisoned" | "wet" | "beacon" | "mending" | "bolstered" | "invisible" | "contraband" | "regenerating" | "rejuvenating" | "rallied" | "coral_armor" | ShantyKind | "inspired" | "guiding_light" | "north_star" | "charted" | "taunted" | "drowning" | "drowning_curse" | "black_spot" | "red_sky" | "tailwind" | "lucky" | "frenzied" | FieldKind | "fettered";
+/** Something smuggled into the pack by Contraband: a condition of its own for each kind of thing a pack holds (kit.ts smuggledKind), its `amount` how many. */
+export type Smuggled = `smuggled_${Throwable}`;
+
+export type Condition = EffectKind | "poisoned" | "wet" | "beacon" | "healing_aura" | "might" | "mighty" | "bolstered" | "unseen" | Smuggled | "regenerating" | "rejuvenating" | "rallied" | "coral_armor" | ShantyKind | "inspired" | "guiding_light" | "north_star" | "charted" | "taunted" | "drowning" | "drowning_curse" | "black_spot" | "restless" | "lured" | "red_sky" | "tailwind" | "vigor" | "deflecting" | "motes" | "lucky" | "frenzied" | FieldKind | "fettered" | "heartwood" | "coral_ward" | "resolute" | "obscured" | "destined" | FormKind | OmenKind;
+
+/** An omen read in the stars (Read the Stars): a condition that gives its bearer a flat bonus while it lasts (kit.ts CONDITION_BONUS). */
+export type OmenKind = "omen_stride" | "omen_hit" | "omen_defence" | "omen_saves" | "omen_dc";
+
+/** A form a unit can be changed into for a while (kit.ts FORMS): a condition on it, by the form's name. */
+export type FormKind = "water_elemental";
 
 /** The shanties a Bard sings (song.ts): a condition on the Bard, reaching everyone of theirs nearby. */
-export type ShantyKind = "lively_shanty" | "dour_shanty" | "windgod_shanty";
+export type ShantyKind = "lively_shanty" | "dour_shanty" | "windgod_shanty" | "revitalizing_shanty";
+
+/** One part of a condition given in parts (UnitCondition `parts`): its number, and the bearer's turns it has left. */
+export interface ConditionPart {
+  amount: number;
+  rounds: number;
+  /** Given during the bearer's own turn: the end of that turn does not count against it. */
+  fresh?: boolean;
+  /** Who gave it, for what reads that (ConditionRule `whileSeen`: Terrifying Visage). */
+  by?: string;
+}
 
 export interface UnitCondition {
   kind: Condition;
@@ -45,13 +70,18 @@ export interface UnitCondition {
   rounds: number;
   /** Put on during the bearer's own turn: the end of that turn does not count against it. */
   fresh?: boolean;
-  /** Bolstered: the points of shield left, spent before HP. Bleeding, Burning: its stacks (none said is one), each hurting for the full tick. Drowning: its stacks. Tailwind: the movement it adds. Slowing Field: how many hexes it reaches. Fettered: how far from its spot it may go. */
+  /** Bolstered: the points of shield left, spent before HP. Bleeding, Burning: its stacks (none said is one), each hurting for the full tick. Drowning: its stacks. Tailwind: the movement it adds. Vigor: the AP it adds (its parts' together). Slowing Field: how many hexes it reaches. Fettered: how far from its spot it may go. */
   amount?: number;
-  /** Burning: each stack's own count of turns (`rounds` is the longest of them, `amount` how many there are). */
-  stacks?: { rounds: number; fresh?: boolean }[];
-  /** A course charted (Chart a Course): the hex marked. Fettered: the hex it is chained to. */
+  /** Bleeding, Burning: each stack of it (`rounds` is the longest any has left, `amount` how many there are). */
+  stacks?: DotStack[];
+  /**
+   * A condition given in parts, each with its own number and turns (Vigor: Go for it!'s 2 for a turn, Imbue Vigor's 1
+   * for 3): `amount` is theirs added together and `rounds` the longest any has left (engine.ts addPart, countDown).
+   */
+  parts?: ConditionPart[];
+  /** A course charted (Chart a Course): the hex marked. Fettered: the hex it is chained to. Lured: the hex it is drawn to. */
   at?: HexPos;
-  /** Fettered: how the hold is drawn (EnemyAbilityDef `tether` look; a chain when not said). Who holds them is `by`. */
+  /** Fettered: how the hold is drawn (a `tether` effect look; a chain when not said). Who holds them is `by`. */
   look?: "chain" | "coil";
   /** A shanty: the allies who have joined it (each once), each widening it a hex. */
   joined?: string[];
@@ -59,8 +89,20 @@ export interface UnitCondition {
   joinedOwn?: string[];
   /** A shanty: how many have joined it since the Bard's turn last began (the extra each joining gives lasts that long). */
   surge?: number;
-  /** Taunted: the unit that taunted it. The Curse of Drowning and the Black Spot: who laid it. Fettered: who holds them. */
+  /** Taunted: the unit that taunted it. The Curse of Drowning, the Black Spot, the Curse of Restlessness, Red Sky and any timed effect an ability inflicts (engine.ts inflict): who laid it. Fettered: who holds them. Lured: who lured it. */
   by?: string;
+  /**
+   * Numbers its maker grew, read by what it does in place of its kind's own (kit.ts): Coral Armor's `defence` and
+   * `cut`, a shanty's `hit`, `damage` and `defence` (a Revitalizing Shanty's `heal` and `join`), the save DC (`dc`) of whoever laid a Drowning or the curse that lays it. Each one left out is as its kind always is.
+   */
+  carried?: Record<string, number>;
+  /** Lasts until the start of this unit's next turn, whatever the bearer's own turns (a Coral Ward: its healer). */
+  until?: string;
+  /**
+   * Kept on it by where it stands, not by turns (a weather's `keeps`: Smoke Bomb's Obscured and Blinded): it does not
+   * count down, and goes the moment it is out (engine.ts syncAuras). One of the same kind it had already stays as it was.
+   */
+  kept?: true;
 }
 
 /** What a hero carries to use in a zone: thrown at a hex, and (a healing potion) drunk. */
@@ -75,32 +117,49 @@ export interface Unit {
   name: string;
   /** Class id for heroes, enemy kind for enemies. Drives the figure. */
   kind: string;
+  /** A hero's level. An enemy goes by its tier (`tier`) instead, and has 0 here. */
   level: number;
+  /**
+   * An enemy's tier, as gear has one (kit.ts ENEMY_TIER_GROWTH): what its HP, defence, saves and abilities grow with.
+   * Tier 1 is its entry as written; tier 0, weaker still. Left out on a hero, and read as 1 on an enemy (kit.ts unitTier).
+   */
+  tier?: number;
   pos: HexPos;
   hp: number;
   maxHp: number;
+  /**
+   * The max HP a Vitality Drain has taken off `maxHp` just now (unitstate.ts syncDrainedHp), given back as it wears off.
+   * None: none taken. Whatever sets `maxHp` afresh clears it.
+   */
+  hpDrained?: number;
   /** With gear, for heroes. Enemies have none: their numbers are derived from their kind (kit.ts). */
   stats?: Stats;
-  armor: number;
-  /** Added to a hero's damage. From the weapon in hand. */
-  power: number;
-  /** A hero's ability ids. Enemies attack with what their kind has. */
+  /**
+   * A Defence of its own, in place of its side's (a hero's base and gear, an enemy's kind): a creature a hero calls has
+   * one (kit.ts SUMMONS). Left out for everyone else.
+   */
+  defence?: number;
+  /** A hero's ability ids. Enemies attack with what their kind has. In a form (Water Elemental Form), the form's. */
   abilities: string[];
+  /** In a form (kit.ts FORMS): its own abilities, put away until the form ends (forms.ts endForm). */
+  formerAbilities?: string[];
   outfit?: Outfit;
   /** A hero's lantern helm, shown or hidden (HeroSheet.lantern): it lights the dark round them. */
   lantern?: boolean;
-  /** Powers from a hero's gear, each with its strength (HeroSheet.perks): read with perkOf. */
-  perks?: Perks;
+  /** Traits from a hero's gear, each with its strength (HeroSheet.traits): read with traitOf. */
+  traits?: Traits;
+  /** What a hero's gear adds to besides their stats (HeroSheet.extras): read with extraOf. */
+  extras?: Extras;
+  /** What a hero holds passively: their gear's (a shield's less damage taken) and their class's (classpassives.ts). */
+  passives?: PassiveId[];
+  /** A hero: what they brought (ZoneHero.sheet), kept for the combat metrics and never sent to a client (zoneView). */
+  sheet?: UnitSheet;
   conditions: UnitCondition[];
   down: boolean;
   /** Rounds until each ability can be used again. */
   cooldowns: Record<string, number>;
-  /** Rounds left on a lit torch held in a hand; none held when missing or 0. It burns only while a fight goes on. */
+  /** Rounds left on a lit torch held in the off hand, with any shield set aside; none held when missing or 0. It burns only while a fight goes on. */
   torch?: number;
-  /** The torch is in the main hand, swung as a weapon (else it is in the off hand, and the shield is set aside). */
-  torchHand?: "main";
-  /** The weapon's abilities, put away while a torch is swung in the main hand. */
-  stowed?: string[];
   /** Heroes: the items they carry (potions, flasks, bombs), and how many of each. */
   items: Partial<Record<Throwable, number>>;
   /** Enemies: the group they stand with, and the post they go back to. */
@@ -110,7 +169,7 @@ export interface Unit {
   controller?: string;
   /**
    * One of several heroes a single player plays together (their account's party): the party's key, the same for
-   * each of them. A party takes one share of the spoils between them, as one player would.
+   * each of them. A party takes one share of the spoils between them, of half a portion a hero (loot.ts partyPortions).
    */
   party?: string;
   /** Enemies: its pockets have been picked (Pickpocket pays once an enemy). */
@@ -123,19 +182,25 @@ export interface Unit {
    * A creature a hero has called into a fight (Summon Sea Turtle): on the hero's side, played by the hero's player
    * (`controller`) on the hero's initiative, and gone when it falls, when another is called in its place, or when the fight ends.
    */
+  /** A creature called into the fight: who called it. */
   summon?: { by: string };
+  /** What a step onto water costs it, as a share of any other (a sea turtle: half, so 1 AP takes it twice as far there). */
+  waterStep?: number;
   /** Who of the other side has caught it in a harmful field this turn of its own (combat.ts fieldsCatch): once a turn each. */
   caughtBy?: string[];
   /**
    * A hero whose player is not on the map (their last connection to it closed): nothing draws them into a
-   * fight, and no enemy blow meant for a fight lands on them. A fight they were already in goes on with them in it.
-   * Set by the server; cleared when the player comes back.
+   * fight, and no enemy blow meant for a fight lands on them. A fight they were already in goes on with them in it;
+   * out of one they are taken off the map into `ZoneState.parked`. Set by the server; cleared when the player comes back.
    */
   away?: boolean;
 }
 
-/** What a spell can leave hanging over (or standing on) some hexes (weather.ts). A wall (Fortify) is one too: nobody passes it. */
-export type WeatherKind = "rain" | "wind" | "coral" | "wall" | "quake";
+/** What a spell can leave hanging over (or standing on) some hexes (weather.ts). A wall (Stone Wall) is one too: nobody passes it. */
+/** A curse laid on one enemy by who laid it (drowning.ts layCurse): the Curse of Drowning, the Black Spot, the Curse of Restlessness. */
+export type CurseKind = "drowning_curse" | "black_spot" | "restless";
+
+export type WeatherKind = "rain" | "wind" | "coral" | "snow" | "hurricane" | "wall" | "quake" | "anemone" | "mine" | "siren" | "smoke" | "destiny" | "vines";
 
 export interface Weather {
   kind: WeatherKind;
@@ -147,17 +212,59 @@ export interface Weather {
   /** Who made it, and their side: the side it helps. */
   by: string;
   side: Side;
-  /** Rain and coral: the turn (Encounter.turnNo, or -1 out of a fight) each unit was last healed or cut by it in. */
+  /** A weather that drifts (WeatherRule `drifts`: a Hurricane): the way it goes, one hex's step, straight away from where its maker stood as they made it. */
+  heading?: HexPos;
+  /**
+   * An image that has a front (a siren): the point it faces, in hex coordinates (q and r may be fractions: the middle of
+   * several hexes). Kept with the weather so the picture faces the same way for everyone and after a reload. None: it faces the default way.
+   */
+  toward?: HexPos;
+  /** Rain, coral and snow: the turn (Encounter.turnNo, or -1 out of a fight) each unit was last healed or cut by it in. */
   touched: Record<string, number>;
+  /** A weather one of its side claims (WeatherRule `claim`: Destiny): how far each of them was from it, in hexes, as it was made. */
+  far?: Record<string, number>;
+  /** A weather that heals (rain): what it heals with, as its maker grew it (abilityscale.ts grownRange). Its WEATHER heal when not set. */
+  heal?: RollRange;
+  /** A weather that hurts (coral): what it hurts with, as its maker grew it. Its WEATHER damage when not set. */
+  damage?: RollRange;
+  /** The ability that made it: what its harm is told as, and (a weather saved against) what a failed save leaves (its `saveOr`, `bySave`). */
+  ability?: string;
+  /** A weather saved against (WEATHER `save`: a Snowstorm, a Sea Anemone's sting): the DC of the save, its maker's as they made it. A save made takes a weak hit. */
+  dc?: number;
   /**
    * A quake: the shaking still to come as its maker's next turn begins (weather.ts quakeAtTurn), as the ability that
-   * made it (its name, for the log) rolls it, the DC of the Agility save against it, and where its maker stood (its
+   * made it (its name, for the log) rolls it, the DC of the save against it, and where its maker stood (its
    * anchor) as it cracked the ground: the middle of it, where the heave is drawn from.
    */
-  shock?: { name: string; ability?: string; dice: Dice; dc: number; saveOr?: Inflict; from: HexPos };
+  shock?: { name: string; ability: string; dice: RollRange; dc: number; saveOr?: Inflict; from: HexPos };
 }
 
 export type SurfaceKind = "poison" | "fire" | "oil" | "water" | "ice" | "slime" | "web";
+
+/**
+ * What laid stacks of a condition when it is not whoever is acting: the ground on a hex (burning ground's Burning), or
+ * a condition on the bearer (the Curse of Drowning's and the Black Spot's Drowning). Whoever laid that is their maker.
+ */
+/** What a hero brought into a map, as the combat metrics keep it: stats without gear, every piece worn, the pub meal eaten today. */
+export interface UnitSheet {
+  base: Stats;
+  worn: WornPiece[];
+  fed?: string;
+}
+
+/** One stack of Bleeding or Burning, as whoever laid it made it (engine.ts addStacks). */
+export interface DotStack {
+  /** Which it is of its bearer's stacks of that kind: how the combat metrics know whose it is. */
+  id: number;
+  rounds: number;
+  fresh?: boolean;
+  /** What it takes off its bearer a turn: set as it is laid, by how strong its maker is. */
+  tick: number;
+  /** The ground laid it: a unit has only so many of these at once. */
+  ground?: boolean;
+}
+
+export type StackSource = { ground: HexPos } | { condition: Condition };
 
 export interface GroundSurface {
   kind: SurfaceKind;
@@ -167,6 +274,18 @@ export interface GroundSurface {
   by: string | null;
   /** It does not wear off: the ground a map's modifier put there (zone/mods.ts). Whatever replaces it (water on fire) wears off as usual. */
   lasting?: boolean;
+  /** What its maker grew it by, over what ground of its kind does (surfaces.ts GROUND). None: as its kind always is. */
+  power?: GroundPower;
+}
+
+/**
+ * What a hex of ground is grown by, from whoever laid it (an ability's Tactic `ground`, a thrown flask's `ground`):
+ * `damage` more to its hurt, `tick` more a turn from each stack of Burning it leaves (rounded as it is laid), `dc` more to the save it asks (ice). Each 0 unless said.
+ */
+export interface GroundPower {
+  damage?: number;
+  tick?: number;
+  dc?: number;
 }
 
 /**
@@ -182,6 +301,8 @@ export interface Budget {
   stride: number;
   /** Disengaged: moving away from an enemy draws no opportunity attack this turn. */
   disengaged: boolean;
+  /** Its walk passes through any hex, whoever holds it or however full (combat.ts walk): only the ground bars it. A `scuttle` effect with `through`. */
+  through?: boolean;
   /**
    * How many more AP may go on movement this turn, for one that is held to so many: an enemy, to ENEMY_MOVE_AP (kit.ts).
    * Missing: as many as it has (a hero, and what a hero calls). Each stride bought takes one from it.
@@ -228,8 +349,15 @@ export interface Encounter {
   fled?: string[];
   /** Who has taken Disengage in this fight: once a fight each. Missing: nobody yet. */
   disengaged?: string[];
+  /** Who of the other side last damaged each unit, by its id (Revenge: TraitDef `revenge`). Missing: nobody yet. */
+  lastHurtBy?: Record<string, string>;
   /** Attacks each hero in a Ghostsail Cloak has had miss them this fight (the Ghostly power). Missing: none yet. */
   ghosted?: Record<string, number>;
+  /**
+   * When each unit last used each trait of its gear that betters its first roll of a round or a turn (TraitDef
+   * `firstRoll`): the round, or for one by the turn the turn's number (`turnNo`). Missing: never yet.
+   */
+  firsts?: Record<string, Partial<Record<GearTrait | PassiveId | string, number>>>;
   /** The alarm bell (bell.ts): which enemy is going to ring it, and the last round the enemy side rolled for one to. */
   bell?: { goer: string | null; rolled: number };
   /**
@@ -258,25 +386,29 @@ export interface ZoneOptions {
   obstacles: number;
   /** Open, empty ground around the start, in hexes: room to walk before a fight. */
   clear: number;
-  /** How many heroes the groups are sized for, and their level. */
+  /** How many heroes the groups are sized for. */
   party: number;
-  level: number;
+  /**
+   * The tier of what stands on it (kit.ts ENEMY_TIER_GROWTH), 0 and up: on the atlas, its ring (atlas.ts atlasTier). A
+   * stand-in brought on with no hero to take a level from is this level, 1 at the least.
+   */
+  tier: number;
   /** A delve into the caverns (zone/delve.ts): chambers, tunnels, chests and a hoard, not open ground. */
   delve?: boolean;
   /** What makes this map unlike the next (zone/mods.ts): changes to its ground and to whoever stands on it. */
   mods?: ZoneMod[];
   /**
-   * Set on a map the atlas made (atlas.ts): how many rings out from the Harbor its node lies. Clearing
-   * such a map pays everyone on it a bounty, and its fights pay by the enemy's level.
+   * Set on a map the atlas made (atlas.ts): how many rings out from the Harbor its bounty is paid as (atlas.ts
+   * atlasRings). Clearing such a map pays everyone on it a bounty, and its fights pay by the enemy's tier.
    */
-  tier?: number;
+  rings?: number;
   /** What the place is called, on a map the atlas made: its node's name. */
   name?: string;
   /** What kind of place it is: how its ground is laid out and what stands on it (zone/sites.ts). Left out: one that suits its ground and climate. */
   site?: string;
   /**
-   * On a map the atlas made with a lodestone in its slot: how much that stone carried (0 for a plain one, up to 3).
-   * The stones found in the place's spoils are reckoned from it (lodestone.ts `spoilStones`).
+   * On a map the atlas made with a charter in its slot: how much that stone carried (0 for a plain one, up to 3).
+   * The stones found in the place's spoils are reckoned from it (charter.ts `spoilCharters`).
    */
   stone?: number;
   /** The climate it lies in, on a map the atlas made (left out for the greenwood): its ground is painted to suit. */
@@ -288,7 +420,7 @@ export interface ZoneOptions {
   isle?: boolean;
   /**
    * A voyage (voyage/voyage.ts): the map is the deck of this ship with the sea round it, not a place. Nothing
-   * else here lays its ground; `level` is how dangerous the water is, and `party` how many the boarders are sized for.
+   * else here lays its ground; `tier` is how dangerous the water is, and `party` how many the boarders are sized for.
    */
   voyage?: VoyageOptions;
 }
@@ -304,7 +436,7 @@ export type LootItem = (
   /** Something to drink or throw. */
   | { t: "use"; kind: Throwable; n: number }
   | { t: "gear"; item: ItemDef }
-  /** A lodestone: what it carries. */
+  /** A charter: what it carries. */
   | { t: "stone"; stone: ZoneMod[] }
   | { t: "blueprint"; id: string }
   | { t: "furnishing"; grant: FurnishingGrant }
@@ -316,14 +448,15 @@ export type LootItem = (
  * served (`shared`); the spoils hold each hero's own share (`loot`).
  */
 export interface LootSpot {
-  /** A body keeps the id of whoever fell; a chest, its place's. */
+  /** A body keeps the id of whoever fell; a chest or a crate, its place's. */
   id: string;
-  kind: "body" | "chest" | "spoils";
+  /** `crate`: what a crate an enemy broke held, spilt on its hex (crates.ts), rolled as it broke. */
+  kind: "body" | "chest" | "spoils" | "crate";
   name: string;
   pos: HexPos;
-  /** A body: the enemy kind it was (it drives the figure lying there, and what it carried), and its level. */
+  /** A body: the enemy kind it was (it drives the figure lying there, and what it carried), and its tier. */
   unit?: string;
-  level?: number;
+  tier?: number;
   /** A chest: which kind. */
   chest?: "chest" | "vault" | "hoard";
   /**
@@ -360,6 +493,12 @@ export interface ZoneState {
   /** Where heroes arrive, and wake after a lost fight. */
   start: HexPos;
   units: Unit[];
+  /**
+   * Heroes (and the stand-ins they play) whose player has left the map, out of a fight (`away`): not on it, so not
+   * drawn and in nobody's way, but kept as they stood. Coming back, they are put on the map again where they stood,
+   * or as near as there is room (zone.ts park, unpark). Kept only by the server.
+   */
+  parked?: Unit[];
   /**
    * Enemy groups by id: whether they have noticed the party, and what the group would have been on this map made for a
    * party of one to six (`bands`, index: the party less one), which it grows to as more heroes come (zone.ts growGroups).
@@ -425,6 +564,14 @@ export interface ZoneState {
    * it in play: there, a turn is always one fighter's alone.
    */
   shareTurns?: boolean;
+  /** The fight on now, tallied for the combat metrics (metrics.ts). Kept only by the server. */
+  tally?: FightTally;
+  /**
+   * Toward who clears the map (zone/clearing.ts): the heroes in the last fight won on it. Kept only by the server.
+   * `fell` and `earned` are no longer kept or read: they linger only on maps saved while going down and earning XP
+   * still mattered.
+   */
+  clearing?: { won: string[]; fell?: string[]; earned?: string[] };
 }
 
 /** A hero walking in: the parts of their sheet a fight needs. */
@@ -435,13 +582,17 @@ export interface ZoneHero {
   level: number;
   stats: Stats;
   weapon: string;
-  weaponPower: number;
-  armor: number;
   outfit?: Outfit;
   /** A lantern helm on the head, shown or hidden (HeroSheet.lantern). */
   lantern?: boolean;
-  /** Powers from their gear (HeroSheet.perks). */
-  perks?: Perks;
+  /** Traits from their gear (HeroSheet.traits). */
+  traits?: Traits;
+  /** What their gear adds to besides their stats (HeroSheet.extras). */
+  extras?: Extras;
+  /** What they hold passively: their gear's (HeroSheet.passives) and their class's (classpassives.ts withClassPassives). */
+  passives?: PassiveId[];
+  /** What they brought, for the combat metrics: their stats without gear, every piece they wear, the meal they ate. */
+  sheet?: UnitSheet;
   maxHp: number;
   /** The class abilities they carry in, already checked against their class and level (classabilities.ts), on top of the weapon's. */
   classAbilities?: string[];
@@ -456,10 +607,10 @@ export interface ZoneHero {
 export type CommonAction = "disengage" | "help" | "shove" | "jump" | "flee" | "join";
 
 export type DevOp =
-  /** `level`: what level they come at (the map's, left out). */
-  | { op: "spawn"; kinds: string[]; at: HexPos; level?: number }
-  /** In the combat sandbox: an enemy in the fight at another level, as hurt as it was (as a share of its health). */
-  | { op: "set_level"; unit: string; level: number }
+  /** `tier`: what tier they come at (the map's, left out). */
+  | { op: "spawn"; kinds: string[]; at: HexPos; tier?: number }
+  /** In the combat sandbox: an enemy in the fight at another tier, as hurt as it was (as a share of its health). */
+  | { op: "set_tier"; unit: string; tier: number }
   /** Every hero on the map at this level (a dev kit, as "kit"): class, weapon and abilities as they are, and whole. */
   | { op: "hero_levels"; level: number }
   | { op: "paint"; kind: SurfaceKind | null; hexes: HexPos[] }
@@ -486,6 +637,8 @@ export type DevOp =
   | { op: "undying"; on: boolean }
   /** Calm seas on a voyage: none of the sea's trouble comes while it is on (ZoneState calmSea). */
   | { op: "calm_sea"; on: boolean }
+  /** On a voyage: she is through her stretch now, as if sailed to its end (the hold shared out, the passage beaten). */
+  | { op: "through" }
   /** On a voyage: a trouble the sea sends (voyage/trouble.ts SEA_TROUBLE, by who leads it) meets her hull now, off her starboard side. */
   | { op: "trouble"; lead: string }
   /** On a voyage: spring a leak in her hull, as if something had struck her (to try the hold out). */
@@ -509,18 +662,30 @@ export type DevOp =
   | { op: "kit"; unit: string; classId: string; weapon: string; level: number; abilities: string[] };
 
 /** `by` is the player an action came from: the server sets it, never the client. */
-export type ZoneAction =
-  /** `near`: arrive beside this unit (a crewmate teleported to) and not at the start, unless they are in a fight. */
-  | { type: "join"; hero: ZoneHero; near?: string }
+/**
+ * Anything done on a map. `calm`: asked for by one who was not in a fight, as far as their player had heard. If a fight
+ * has taken them in by the time it comes (a crewmate's walk, or the lead's of a group walking together, set it off),
+ * it is refused rather than done there, where it would spend their turn on something meant for out of it.
+ */
+export type ZoneAction = ZoneActionOf & { calm?: true };
+
+type ZoneActionOf =
+  /**
+   * `near`: arrive beside this unit (a crewmate teleported to) and not at the start, unless they are in a fight.
+   * `midFight`: a hero here already, in a fight, has their class abilities and passives read again too (the dev
+   * toolbox's slotsOnMap; the server sends it on a development deployment only, and no client can send a join).
+   */
+  | { type: "join"; hero: ZoneHero; near?: string; midFight?: true }
   /**
    * `from`: out of a fight, the hex the hero has got to on their last walk, still being played on screen: that walk is
    * called off there and this one sets off from it, if nothing came of the last (see ZoneState.strolls). `now`: server
    * time, set by the room.
    */
-  | { type: "move"; by: string; unit: string; to: HexPos; from?: HexPos; now?: number }
+  /** `wary`: out of a fight, the way goes round every hex a band that has not noticed anyone would see them on (zone.ts watchedHexes). */
+  | { type: "move"; by: string; unit: string; to: HexPos; from?: HexPos; now?: number; wary?: boolean }
   /** `target`: a unit's id, or a crate's (it is a poi on the map) for an ability that does damage. */
-  /** `lean`: where in `at` it is aimed, for a shape that turns with the pointer (Aim). */
-  | { type: "use"; by: string; unit: string; ability: string; target?: string; at?: HexPos; lean?: Lean }
+  /** `lean`: where in `at` it is aimed, for a shape that turns with the pointer (Aim). `hexes`: those laid one by one, for a `placed` shape. */
+  | { type: "use"; by: string; unit: string; ability: string; target?: string; at?: HexPos; lean?: Lean; hexes?: HexPos[]; leans?: (Lean | null)[]; targets?: string[] }
   | { type: "common"; by: string; unit: string; what: CommonAction; target?: string; at?: HexPos }
   | { type: "throw"; by: string; unit: string; item: Throwable; at: HexPos }
   | { type: "drink"; by: string; unit: string; item: Throwable }
@@ -534,11 +699,11 @@ export type ZoneAction =
    * what lies at a place in it may have changed since you looked.
    */
   | { type: "take"; by: string; unit: string; spot: string; index?: number; uid?: number }
-  /** Light a torch from the pack and hold it: in the off hand, or in the main hand to swing as a weapon. */
-  | { type: "light"; by: string; unit: string; hand?: "main" }
+  /** Light a torch from the pack and hold it in the off hand. */
+  | { type: "light"; by: string; unit: string }
   /** Pick up a torch burning on the ground beside you: into a free hand still lit, or put out and into the pack. */
   | { type: "pickup"; by: string; unit: string; at: HexPos }
-  /** Put out the lit torch in your hand and stow it in the pack: a weapon or shield set aside for it is taken up again. */
+  /** Put out the lit torch in your hand and stow it in the pack: a shield set aside for it is taken up again. */
   | { type: "stow"; by: string; unit: string }
   /** Pick a cluster of glowing mushrooms from beside it, for a few mushrooms. */
   | { type: "forage"; by: string; unit: string; poi: string }
@@ -576,8 +741,10 @@ export interface Roll {
   id: string;
   target?: string;
   label: string;
-  /** The dice as they fell: two when rolled with advantage or disadvantage. */
+  /** The dice as they fell: two when rolled with advantage or disadvantage, or more for `bestOf`. */
   d20: number[];
+  /** What rolled it with advantage on more than two dice (PassiveDef `advantageDice`), its short name. */
+  bestOf?: string;
   /** The one that counted. */
   kept: number;
   bonus: number;
@@ -588,6 +755,8 @@ export interface Roll {
   adv: -1 | 0 | 1;
   ok: boolean;
   crit: boolean;
+  /** An attack that did not make it, but still lands a weak hit (rules.ts landing). */
+  weak?: true;
   /**
    * What of `bonus` came from the moment rather than the roller's own skill (high ground, a Beacon, Weakened), each
    * with what it added. The rest of `bonus` is their own. Absent: nothing of the moment, or a roll from before these
@@ -598,7 +767,7 @@ export interface Roll {
   vsMods?: RollMod[];
   /** Why it was rolled with advantage or disadvantage (`adv`), a short name each: "Exposed", "Terror Aura". */
   advWhy?: string[];
-  /** It had both advantage and disadvantage, which cancelled (`adv` 0): why each, a short name each. */
+  /** It had both advantage and disadvantage: what cancelled one for one, a short name each (engine.ts advantageOf). */
   cancelled?: { adv: string[]; dis: string[] };
 }
 
@@ -609,20 +778,29 @@ export interface RollMod {
   n: number;
 }
 
-/** Damage or healing dice as they fell, as shown in the log: "1d8 (6) + 3 = 9". */
+/**
+ * How an attack or a blast lands on one target, worst for them first: a critical, in full, weakly, or not at all
+ * (rules.ts landing).
+ */
+export type Landed = "crit" | "full" | "weak" | "none";
+/** What decided how it landed: the attacker's roll to hit, or the target's save. */
+export type LandedBy = "hit" | "save";
+
+/** Damage or healing as it was rolled, for the log: 13, of 9–15, + 3 = 16. */
 export interface Rolled {
-  /** The size of the dice: each of `faces` is one of them. */
-  d: number;
-  /** What each die showed. A critical hit rolls twice as many. */
-  faces: number[];
-  /** The flat part added to them. */
+  /** The range it was rolled from (rules.ts RollRange), and the number in it that came up. */
+  min: number;
+  max: number;
+  n: number;
+  /** What was added to it: what the moment adds, and what a critical hit did. */
   plus: number;
-  /** What they came to (before a save halved it, or a guard or a shield took its share). */
+  /** What it came to (before a guard or a shield took its share). */
   total: number;
-  crit?: boolean;
-  /** The target saved, and took half. */
-  halved?: boolean;
-  /** What of `plus` came from the moment (a Bard's tune, Rallied, a Wet target), as Roll `mods`. The rest is the roller's own. */
+  /** What a critical hit added (in `plus`). Only on one. */
+  crit?: number;
+  /** It landed weakly (rules.ts landing), and this is what that came to: the attack did not make its roll (`hit`), or the target saved (`save`). */
+  weak?: LandedBy;
+  /** What of `plus` came from the moment (a Lively Shanty, Rallied, a Wet target), as Roll `mods`. The rest is the roller's own. */
   mods?: RollMod[];
 }
 
@@ -642,10 +820,19 @@ export type JoinCause = { kind: "seen" | "struck" | "noise" | "bell"; by: string
  */
 export type HeroJoinCause = { kind: "near"; near: string } | { kind: "acted"; on: string } | { kind: "band"; group: string };
 
-export type ZoneEvent =
+/**
+ * Anything that happened, in the order it happened. Any event may carry `along`: said while a forced movement was under
+ * way (the `shoved` event just before it, in the same update), it happened as the one moved passed the hex `path[along]`
+ * of that slide (movement.ts Force), `along.target` being whoever slid (so a slide inside another is not mistaken for it).
+ * The client plays it as the figure reaches that hex, not after the whole slide.
+ */
+export type ZoneEvent = ZoneEventBody & { along?: { target: string; at: number } };
+
+type ZoneEventBody =
   | { t: "joined"; id: string }
   /** `cut`: the walk before this one was called off at this hex, and this one sets off from it. */
-  | { t: "moved"; id: string; path: HexPos[]; cut?: HexPos }
+  /** `via`: the ability it was walked by, for one that moves its user by a walk of its own (a `scuttle`: told with a gait of its own). */
+  | { t: "moved"; id: string; path: HexPos[]; cut?: HexPos; via?: string }
   /** A band has noticed the party and is in the fight: these of it (`units`), and why (`why`). */
   | { t: "alert"; group: string; units: string[]; why: JoinCause }
   | { t: "fight_start"; units: string[] }
@@ -654,22 +841,31 @@ export type ZoneEvent =
   | { t: "roll"; roll: Roll }
   | { t: "round"; n: number }
   | { t: "turn"; ids: string[] }
+  /**
+   * A unit's turn begins, before anything its start does to it or round it (a Healing Aura, regrowing, the ground it
+   * stands in, Drowning, a stun that skips it), so whose turn those come from can be shown first. Every unit's, an
+   * enemy's too; a hero's `turn` follows once their turn is ready to be played.
+   */
+  | { t: "began"; id: string }
   /** Something done, said before its rolls: an ability, a common action, a throw, an enemy's attack by name. */
   /** Something tried to move a big unit by force (a shove, a pull, a wave), and it was too heavy to budge. */
-  | { t: "heavy"; id: string }
+  | { t: "heavy"; id: string; /** Not its size but what it holds that keeps it put (PassiveDef `unmoved`), by name. */ why?: string }
   /**
    * `again`: the second part of something used on an earlier turn (an Earthquake's heave), not a new use of it; `at`
    * then is where its user stood (its anchor) when it was first used, where it goes off from.
    */
-  | { t: "used"; id: string; what: string; name: string; /** An enemy ability's id (enemyabilities.ts): its animation is found by it, not by its name. */ ability?: string; target?: string; at?: HexPos; lean?: Lean; again?: true }
+  | { t: "used"; id: string; /** The ability's id, either side's (decision C1: no two abilities share one), or the action (a throw, a drink; an enemy's Shove has the Shove action's id). */ what: string; name: string; target?: string; at?: HexPos; lean?: Lean; /** The hexes a `placed` ability was laid on, in the order laid. */ hexes?: HexPos[]; /** Where in each of them it was aimed (Aim `leans`). */ leans?: (Lean | null)[]; again?: true; /** A Help given from out of arm's reach: a buoy thrown to them (kit.ts helpOf). */ tossed?: true }
   | { t: "reaction"; id: string; target: string }
+  /** A weather goes off (WeatherRule `bursts`: a Depth Charge's mine), `by` its maker, as `what` (the ability that made it). */
+  | { t: "detonated"; by: string; what: string; kind: WeatherKind; hexes: HexPos[] }
   /**
-   * `dice`: what was rolled for it, where dice were. `splash`: not struck itself, but caught by the shock of the same
-   * blow landing on someone beside it (EnemyAbilityDef `splash`).
+   * `dice`: what was rolled for it, where anything was. `splash`: not struck itself, but caught by the shock of the same
+   * blow landing on someone beside it (a `splash` effect).
    */
-  | { t: "hit"; actor: string | null; target: string; amount: number; what: string; /** An enemy ability's id, as the `used` event's. */ ability?: string; crit: boolean; blocked?: number; dice?: Rolled; splash?: boolean; /** It was of an element the target is weak to, and hurt the more for it. */ weak?: Element }
-  | { t: "miss"; actor: string; target: string; what: string; /** An enemy ability's id, as the `used` event's. */ ability?: string }
-  | { t: "heal"; actor: string | null; target: string; amount: number; what: string; /** An enemy ability's id, as the `used` event's. */ ability?: string; dice?: Rolled }
+  | { t: "hit"; actor: string | null; target: string; amount: number; /** The ability's id, as the `used` event's, or what else did it (a fall, a retort, a hex of fire). */ what: string; crit: boolean; blocked?: number; /** What took a share off it before it was blocked or hurt (a shield held, Guarded), by name: what each took. */ cut?: RollMod[]; dice?: Rolled; splash?: boolean; /** It was of an element the target is weak to, and hurt the more for it. */ weak?: Element; /** The target cut into itself (Effect `selfHarm`): no blow, no roll, nothing between, so no actor either. */ self?: true }
+  /** Nothing of it lands. `saved`: not a miss, but the target's natural 20 on its save. */
+  | { t: "miss"; actor: string; target: string; /** The ability's id, as the `used` event's. */ what: string; saved?: true }
+  | { t: "heal"; actor: string | null; target: string; amount: number; /** The ability's id, as the `used` event's, or what else did it. */ what: string; dice?: Rolled; /** Regeneration (engine.ts regenerate), not a heal: HP grown back on its own as a turn starts. */ regen?: true }
   /** Someone drops off a height (shoved off it, or leaping from too high): how many levels. The harm follows as a `hit` by "fall". */
   | { t: "fell"; id: string; levels: number }
   /** Someone knocked toward a drop or a pit (`at`) catches the edge, and stays where they are. */
@@ -677,9 +873,15 @@ export type ZoneEvent =
   /** Someone goes into a pit: deep water, lava, or over the edge of the land. An enemy is gone; a hero is hauled back to the brink, down. */
   /** `hauled`: they are pulled back out onto the brink (a hero), not gone for good (an enemy). */
   | { t: "sunk"; id: string; by: string | null; from: HexPos; into: HexPos; pit: "water" | "lava" | "void"; hauled?: true }
-  /** A condition put on, or lengthened; `spent`: one use of an untimed one spent, `amount` what is left (0: it is gone). */
-  | { t: "condition"; target: string; kind: Condition; rounds: number; amount?: number; spent?: boolean; /** Fettered: the hex it is chained to. */ at?: HexPos; /** What of the moment went into its `amount` (a shield's: standing in water), as Roll `mods`. */ mods?: RollMod[] }
-  | { t: "tick"; target: string; kind: Condition | SurfaceKind; amount: number; weak?: Element }
+  /**
+   * A condition put on, or lengthened; `spent`: one use of an untimed one spent, `amount` what is left (0: it is gone).
+   * A stacking one (Bleeding, Burning, Drowning): `added`, how many stacks this laid, and `from`, what laid them when it
+   * is not whoever is acting (the ground, a curse on the bearer): so each stack's harm can be credited to its own maker.
+   * Bleeding and Burning: `laid`, the ids (DotStack) of the stacks that are this maker's from now on.
+   */
+  | { t: "condition"; target: string; kind: Condition; rounds: number; amount?: number; spent?: boolean; /** Fettered: the hex it is chained to. */ at?: HexPos; /** What of the moment went into its `amount` (a shield's: standing in water), as Roll `mods`. */ mods?: RollMod[]; added?: number; laid?: number[]; from?: StackSource }
+  /** Harm from a condition or the ground. `stacks`: a stacking condition's, how many stacks it came from (an equal share each). */
+  | { t: "tick"; target: string; kind: Condition | SurfaceKind; amount: number; weak?: Element; /** What a shield held took off it, as on a hit. */ cut?: RollMod[]; stacks?: number; /** Bleeding, Burning: which stacks it came from, and what each would take. */ parts?: { id: number; tick: number }[] }
   /** Weather made over some hexes, or (`kind` null) cleared from them. */
   | { t: "weather"; kind: WeatherKind | null; hexes: HexPos[]; by: string }
   | { t: "skip"; id: string; kind: Condition }
@@ -687,24 +889,40 @@ export type ZoneEvent =
   | { t: "stood"; id: string }
   /** One Reeling from a heavy blow starts its turn short: `ap` is how much less it has to spend. */
   | { t: "reeled"; id: string; ap: number }
+  /** Heroes (`by`) laugh at one an ability brought down (`at`): a `laugh` effect (Tomfoolery). */
+  | { t: "laughed"; at: string; by: string[] }
+  /** One with Vigor starts its turn with `ap` more (Go for it!, Imbue Vigor). */
+  | { t: "vigor"; id: string; ap: number }
   /** Drowning: it failed to hold its breath, and loses 2 of its AP this turn. */
   | { t: "choked"; id: string }
   | { t: "down"; id: string }
   | { t: "up"; id: string }
   | { t: "surface"; kind: SurfaceKind | null; hexes: HexPos[] }
   | { t: "burst"; hexes: HexPos[] }
-  /** Driven from `from` to `to`, or flattened where it stands (`to` null). `pulled`: hauled toward `id` on a line, not struck back (Throw Pike, Harpoon); the number of this step of the haul, from 1. */
-  | { t: "shoved"; id: string; target: string; from: HexPos; to: HexPos | null; pulled?: number }
+  /**
+   * `id` backs away along `path` (the hexes it goes over in turn, `path` last) and hauls `target` along behind it, the two
+   * moving at once and drawing no blows (Effect `drag`): `target` goes over `trail`, as many hexes as `path`, each the hex
+   * `id` has just left, so it ends beside `id`. `from` is where each began.
+   */
+  | { t: "dragged"; id: string; target: string; from: HexPos; targetFrom: HexPos; path: HexPos[]; trail: HexPos[]; via: string }
+  /**
+   * Driven from `from` to `to`, or flattened where it stands (`to` null). One forced movement, however many hexes
+   * (movement.ts Force): `path`, the hexes it went over in turn (`to` last), when there was more than one. What the ground
+   * or anyone does to it on the way (fire, poison, a web, a field, a mine) follows this event, each carrying `along`, the
+   * mover's id and the index in `path` of the hex it happened at. `pulled`: hauled toward `id` on a line, not struck back (Throw Pike, Harpoon).
+   */
+  | { t: "shoved"; id: string; target: string; from: HexPos; to: HexPos | null; path?: HexPos[]; pulled?: true; /** Thrown up into the air (Whirlwind), not driven along the ground. */ flung?: true }
   /**
    * `lunge`: not a Jump but the leap of a leaping attack (a Dire Wolf's Lunge) at this target, drawn as part of the blow.
    * `dash`: not a Jump but a dash (a Cave Bat's Fell Swoop, its `name`) in a straight line through these hexes on the way.
    */
-  | { t: "jumped"; id: string; from: HexPos; to: HexPos; lunge?: string; dash?: { name: string; through: HexPos[] } }
+  | { t: "jumped"; id: string; from: HexPos; to: HexPos; /** The ability that sprang it (a hopping `scuttle`), if it was one. */ via?: string; lunge?: string; dash?: { name: string; through: HexPos[] } }
   /** One who was Unseen gives themselves away. */
   | { t: "seen"; id: string }
   /** Gone from one hex and there on another, with nothing crossed between (Smuggler's Route, Tactical Retreat). */
   /** `phase`: through Phase Treads, in place of a Jump (drawn as its own shimmer). */
-  | { t: "blinked"; id: string; from: HexPos; to: HexPos; phase?: true }
+  /** `via`: the ability it blinked by, when one has a look of its own for it (a Cutthroat's Shadowstep). */
+  | { t: "blinked"; id: string; from: HexPos; to: HexPos; phase?: true; via?: string }
   /**
    * A creature is called into the fight (Summon Sea Turtle, Brood Swarm) by `by`, standing `at` (it may have moved on by
    * the end of the same step: it is drawn coming in here); or one is gone (it fell, was replaced, or the fight is over).
@@ -725,13 +943,15 @@ export type ZoneEvent =
   /** A hero puts out the torch in their hand and stows it in the pack. */
   | { t: "torch_stowed"; id: string }
   /** What a hero took, from a won fight or a chest: the XP, and whatever else came with it. */
-  | { t: "spoils"; id: string; xp: number; resources: Resources; gold?: number; item?: string; blueprint?: string; furnishing?: string; potions?: number; torches?: number; /** A lodestone, in a bounty: what it carries. It goes to the crew's case. */ stone?: ZoneMod[] }
+  | { t: "spoils"; id: string; xp: number; resources: Resources; gold?: number; item?: string; blueprint?: string; furnishing?: string; potions?: number; torches?: number; /** A charter, in a bounty: what it carries. It goes to the crew's case. */ stone?: ZoneMod[] }
+  /** A hero pays gold for an ability (kit.ts Tactic `price`). */
+  | { t: "paid"; id: string; gold: number }
   /** A piece of gear found had no room in the pack: it went home to storage, or into the pack over its limit. Told by the server. */
   | { t: "stowed"; id: string; item: string; place: "storage" | "overfull" }
   /** A key goes on the party's ring: found in a chest (by `id`), or taken from a beaten band. */
   | { t: "key"; keys: number; from: "chest" | "band"; id?: string }
-  /** A door is worked: unlocked with a key, forced open, or forced and held. */
-  | { t: "door"; id: string; poi: string; how: "key" | "forced" | "held" }
+  /** A door is worked: unlocked with a key, forced open, forced and held, or opened by an enemy. */
+  | { t: "door"; id: string; poi: string; how: "key" | "forced" | "held" | "opened" }
   /** An enemy is picked to go and ring the alarm bell (bell.ts pickBellGoer); it is marked to the players. */
   | { t: "bell_goer"; id: string }
   /** An enemy rings the alarm bell (bell.ts): the rest of the place is roused next. */
@@ -776,8 +996,14 @@ export type ZoneEvent =
   | { t: "voyage_over"; outcome: "through" | "sunk" }
   /** Something beside the ship struck her hull itself (a Kraken's Crushing Hold): so much off it, and by what. */
   | { t: "hull_crushed"; id: string; hull: number; name: string }
-  /** It went under and came up again elsewhere in the water (EnemyAbilityDef `dive`). */
+  /** It went under and came up again elsewhere in the water (a `dive` effect). */
   | { t: "dived"; id: string; from: HexPos; to: HexPos };
+
+/** Gold a hero owes for what a step did (kit.ts Tactic `price`). The server takes it first, and refuses the whole step if it cannot be paid. */
+export interface ZoneOwed {
+  heroId: string;
+  gold: number;
+}
 
 /** Things the server must carry out: what a player's own hero earned, from a won fight or a chest. */
 export type ZoneEffect = {
@@ -791,14 +1017,24 @@ export type ZoneEffect = {
   furnishing?: FurnishingGrant;
   /** Put in the pack to drink or throw. */
   items?: Partial<Record<Throwable, number>>;
-  /** A lodestone found in a bounty (lodestone.ts): it goes into the crew's case, not the hero's pack. */
+  /** A charter found in a bounty (charter.ts): it goes into the crew's case, not the hero's pack. */
   stone?: ZoneMod[];
 };
 
-export type ZoneStep = { ok: true; state: ZoneState; events: ZoneEvent[]; effects: ZoneEffect[] } | { ok: false; error: string };
+/** A map cleared by a step: the heroes who were active in clearing it (zone/clearing.ts), and its tier. */
+export interface ZoneCleared {
+  heroes: string[];
+  tier: number;
+}
+
+/**
+ * `owed`: gold to take before the step counts. `fights`: each fight the step ended, all that was done in it, for the server to keep for the combat metrics (metrics.ts).
+ * `cleared`: the map, if the step cleared it, and who was active in clearing it.
+ */
+export type ZoneStep = { ok: true; state: ZoneState; events: ZoneEvent[]; effects: ZoneEffect[]; owed?: ZoneOwed; fights: FightRecord[]; cleared?: ZoneCleared } | { ok: false; error: string };
 
 /** What a client is sent: the zone, less its dice. */
 /** `dark`: enemies in the fight that stand where the party cannot see them (those out of a fight are not sent at all). */
 /** `loot`: of what there is to loot, each thing holds only what is in it for you (and for your party). */
 /** `party`: the other heroes the player being told plays as well (their account's party), each a hero of their own. */
-export type ZoneView = Omit<ZoneState, "rng" | "seed" | "strolls"> & { you: string; party?: string[]; dark?: string[] };
+export type ZoneView = Omit<ZoneState, "rng" | "seed" | "strolls" | "tally" | "parked" | "clearing"> & { you: string; party?: string[]; dark?: string[] };

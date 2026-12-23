@@ -3,7 +3,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { BONEMEAL_PER_BONE, CAN_CAPACITY, CAN_PRICE, CROP_GROW_MS, GARDEN_YIELD, GROW_MS, HARBOR_XP, SEED_PRICE, bedYield } from "@gantt-quest/world";
+import { BONEMEAL_PER_BONE, CAN_CAPACITY, CAN_PRICE, CROP_GROW_MS, GARDEN_YIELD, GROW_MS, HARBOR_XP, SEED_PRICE, bedYield } from "@heylets/world";
 import { buyCan, buySeeds, canOf, feedBed, fillCan, gardenView, grindBone, pickGarden, plantBed, waterBed } from "../src/server/garden";
 import { harborBoard, leaveCrew } from "../src/server/db";
 import { addHero, openDb, type Row } from "./d1";

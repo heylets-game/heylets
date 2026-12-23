@@ -1,8 +1,8 @@
 // HTTP helpers for the Harbor screens.
 
-import type { StatKey } from "@gantt-quest/core";
-import type { CrewShip, FinishKind, Gossip, HutFinish, Muster, MusterAnswer, SowWith } from "@gantt-quest/world";
-import type { Appearance, BaitId, BestiaryRecord, BoatId, RodId, CarryState, FishSpot, GatherChoice, HarborXpStatus, GatherSpot, HarborWorks, HutSummary, ItemDef, Lodestone, ProjectAmounts, PublicHero, Resources, SalesEntry, SalesmanId, SalesmanVisit, ShopEntry, Throwable, TradeSide } from "@gantt-quest/world";
+import type { StatKey } from "@heylets/core";
+import type { CrewShip, FinishKind, Gossip, HutFinish, Muster, MusterAnswer, SowWith } from "@heylets/world";
+import type { Appearance, BaitId, BestiaryRecord, BoatId, RodId, CarryState, FishSpot, GatherChoice, HarborXpStatus, GatherSpot, HarborWorks, HutSummary, ItemDef, Charter, ProjectAmounts, PublicHero, Resources, SalesEntry, SalesmanId, SalesmanVisit, ShopEntry, Throwable, TradeSide } from "@heylets/world";
 import { devTools } from "./devTools";
 import { actAs, actingHero } from "./party";
 import type { JoinNews } from "./joinWarning";
@@ -10,6 +10,9 @@ import { forcedSalesman } from "./salesmanClock";
 import type { GatherStatus } from "../server/gather";
 import type { SittingPaid } from "../server/fishing";
 import type { FishStock } from "../server/fishmarket";
+import type { FightRow } from "@heylets/world";
+import type { CommitRow } from "../server/metrics";
+import type { PartyPack } from "../server/partybags";
 import type { BaitCounter } from "../server/bait";
 import type { FlotsamTaken } from "../server/flotsam";
 import type { DealerView, HeldContractView } from "../server/dealer";
@@ -18,15 +21,15 @@ import type { PubGame, PubLeaderboard, PubScore } from "../server/pub-scores";
 import type { XpResult } from "../server/harbor-xp";
 import type { TradeList } from "../server/trade";
 import type { Chart, ChartNode } from "../server/atlas";
-import type { HeldStone } from "../server/lodestones";
+import type { HeldCharter } from "../server/charters";
 import type { ChestView } from "../server/townchest";
-import type { ApothecaryView, GalleyView, HaggleResult, KeeperWare, SmithyView } from "../server/workshops";
+import type { ApothecaryView, GalleyView, HaggleResult, KeeperWare, SmithyItem, SmithyView } from "../server/workshops";
 import type { ErrandPaid, RegularsView } from "../server/errands";
 import type { GardenView } from "../server/garden";
 import type { WellView } from "../server/well";
 
-export type { Chart, ChartNode, ChestView, HeldStone };
-export type { ApothecaryView, SmithyView, GalleyView, ErrandPaid, RegularsView, HaggleResult, KeeperWare };
+export type { Chart, ChartNode, ChestView, HeldCharter };
+export type { ApothecaryView, SmithyItem, SmithyView, GalleyView, ErrandPaid, RegularsView, HaggleResult, KeeperWare };
 
 export type { DealerView, HeldContractView };
 export type { CatchBook, FishStock, GatherStatus, PubGame, PubLeaderboard, PubScore, PubWall, SittingPaid, XpResult };
@@ -57,19 +60,26 @@ export interface Character {
   level: number;
   xp: number;
   str: number;
-  int_stat: number;
+  int: number;
   vit: number;
   agi: number;
   dex: number;
+  wis: number;
   unspent_points: number;
   gold: number;
   /** JSON list of the class abilities in the hero's slots (parse with parseAbilityLoadout). */
   ability_loadout?: string;
+  /** JSON list of the class passive picked for each passive slot (parse with parsePassiveLoadout). */
+  passive_loadout?: string;
+  /** 1 when the dev toolbox has opened every class ability and passive to them whatever their level (read with unlockLevelOf). */
+  dev_unlock_all?: number;
   /** JSON Appearance (parse with parseAppearance), or null if they never chose one. */
   appearance?: string | null;
   /** The pub meal they last ate and the UTC day they ate it: its perks last that day (fedBy, mealBonus). */
   meal?: string | null;
   meal_day?: string | null;
+  /** The highest tier of island they have helped clear (world zone/clearing.ts): the shops stock gear of it. Absent from an older server. */
+  island_tier?: number;
 }
 
 export interface InventoryItem {
@@ -79,17 +89,16 @@ export interface InventoryItem {
   name: string;
   rarity: ItemDef["rarity"];
   slot: ItemDef["slot"];
-  power: number;
-  level_req: number;
+  tier: number;
   icon: string;
   stat_bonus_json: string;
   equipped: number;
-  /** Steps of work at the smithy, already counted in `power`. */
-  upgrades?: number;
+  /** 1 once the smith has raised its rarity (ItemDef.rarityRaised). */
+  rarity_raised?: number;
   /** 1 while worn but not drawn on the hero. */
   hidden?: number;
-  /** How strong its power is (ItemDef.perkAmount), or null for gear without one. */
-  perk_amount?: number | null;
+  /** Its traits (ItemDef.traits) as JSON, or null for none. */
+  traits_json?: string | null;
 }
 
 /** The traveling salesman in the pub, if one is in, and their stock for this player; otherwise who is due next. */
@@ -122,8 +131,13 @@ export interface Me {
   materials?: Resources;
   /** The potions, flasks and bombs in the pack, by kind: used up on a map, and kept between maps. Absent from an older server. */
   consumables?: Partial<Record<Throwable, number>>;
-  /** The lodestones in the pack: each kind held, and how many. */
-  lodestones?: HeldStone[];
+  /** The charters in the pack: each kind held, and how many. */
+  charters?: HeldCharter[];
+  /**
+   * What the hero's party holds between them, which is what anything they buy is paid from (server/purse.ts): the
+   * gold (also `character.gold`), the materials and the charters. Absent from an older server.
+   */
+  purse?: { gold: number; materials: Resources; charters: HeldCharter[] };
   /** How full the pack is, its size, what is in storage and whether there is a home for it. Null without a character. */
   carry: CarryState | null;
   /** The crew whose Harbor this player shares, if any. The id doubles as the invite code. */
@@ -203,17 +217,20 @@ export const api = {
   /** `yours`: one of this account's own heroes, whose look and name can be changed. Absent from an older server. */
   hero: (id: string) => request<{ hero: PublicHero; yours?: boolean }>(`/api/hero/${encodeURIComponent(id)}`),
   suggestName: (classId: string, avoid: string[]) => request<{ name: string }>("/api/character/name", { classId, avoid }),
-  roll: (classId: string, name: string) => request<{ character: Character }>("/api/character/roll", { classId, name }),
-  confirm: () => request("/api/character/confirm", {}),
+  /** Save the hero being made (name and class), on their class's starting stats. */
+  saveDraft: (classId: string, name: string) => request<{ character: Character }>("/api/character/roll", { classId, name }),
+  /** Make the draft a hero, with the free points placed on it (`picks`, by stat). */
+  confirm: (picks: Partial<Record<StatKey, number>> = {}) => request("/api/character/confirm", { picks }),
   /** A new name for your hero (2 to 20 characters, not another hero's). Answers with the name as saved. */
   /** `hero`: another of the account's heroes to rename (another of the party); else the hero acted as. */
   rename: (name: string, hero?: string) => request<{ name: string }>("/api/character/rename", { name }, hero ? { "x-gq-hero": hero } : {}),
   /** `hero`: another of the account's heroes to dress (another of the party); else the hero acted as. */
   setAppearance: (appearance: Appearance, hero?: string) => request("/api/character/appearance", { appearance }, hero ? { "x-gq-hero": hero } : {}),
-  reroll: () => request("/api/character/reroll", {}),
   spend: (stat: StatKey) => request("/api/character/spend", { stat }),
-  /** Put a class ability in a slot (null empties it). Harbor only. */
-  setAbility: (slot: number, ability: string | null) => request("/api/character/ability", { slot, ability }),
+  /** Put a class ability in a slot (null empties it). Harbor only, unless `onMap`: the dev toolbox's slotsOnMap, which the server allows on a development deployment only. */
+  setAbility: (slot: number, ability: string | null, onMap = false) => request("/api/character/ability", { slot, ability, ...(onMap && { onMap }) }),
+  /** Pick one of a passive slot's options. Harbor only, unless `onMap` (as for setAbility). */
+  setPassive: (slot: number, passive: string, onMap = false) => request("/api/character/passive", { slot, passive, ...(onMap && { onMap }) }),
   equip: (itemId: number) => request("/api/character/equip", { itemId }),
   unequip: (itemId: number) => request("/api/character/unequip", { itemId }),
   /** Show or hide a worn piece on the hero; it counts either way. */
@@ -242,10 +259,21 @@ export const api = {
   addToParty: (id: string) => request("/api/party/add", { id }),
   /** One of the account's heroes out of the party. */
   leaveParty: (id: string) => request("/api/party/remove", { id }),
+  /** The hero this device plays (`from`) out of their own party: `to`, another of it, leads it and is played here from now on. */
+  passLead: (from: string, to: string) => request("/api/party/pass-lead", { from, to }).then((r) => (actAs(null), r)),
+  /** Every other hero of the party, with what is in their pack (server/partybags.ts). */
+  partyPacks: () => request<{ packs: PartyPack[] }>("/api/party/packs"),
+  /** One thing from one hero of the party's pack to another's: a piece of gear by its id, or so many of a kind of stack. */
+  partyMove: (move: { from: string; to: string; item?: number; kind?: string; qty?: number }) => request<{ ok: true }>("/api/party/move", move),
   /**
    * An empty slot to make a new hero in, now the one this device plays. No longer acting as one of the old party: the
    * requests that make the hero would otherwise go as that member, who has a character already.
    */
+  /**
+   * Retire one of the account's heroes for good: their gear goes, and they leave their worlds and the party. Retiring
+   * the hero acted as leaves this device on another (the server picks), so it is no longer acted as.
+   */
+  retireHero: (id: string) => request("/api/heroes/retire", { id }).then((r) => (actAs(null), r)),
   newHero: () => request<{ id: string }>("/api/heroes/new", {}).then((r) => (actAs(null), r)),
   createCrew: (name: string) => request("/api/crew", { name }),
   joinCrew: (code: string) => request("/api/crew/join", { code }),
@@ -301,10 +329,12 @@ export const api = {
   apothecary: () => request<ApothecaryView>("/api/apothecary"),
   brewFlask: (kind: string) => request<ApothecaryView & { xp?: XpResult }>("/api/apothecary/flask", { kind }),
   smithy: () => request<SmithyView>("/api/smithy"),
-  smith: (itemId: number) => request<SmithyView & { worked: string; xp?: XpResult }>("/api/smithy/work", { itemId }),
+  /** Have the smith raise a piece's rarity one step (once only): the view again, the piece's new name and the piece as it is now. */
+  smithUpgrade: (itemId: number) => request<SmithyView & { upgraded: string; item: InventoryItem }>("/api/smithy/upgrade", { itemId }),
+  /** Have the smith make a piece (a craftable() ref) of a tier up to the hero's: the view again, the piece's name and the piece. It goes in the pack. */
+  smithCraft: (ref: string, tier: number) => request<SmithyView & { made: string; item: InventoryItem }>("/api/smithy/craft", { ref, tier }),
   /** Buy something ready-made from a keeper's own stock, by its key. */
   buyFromApothecary: (key: string) => request<ApothecaryView & { got: string }>("/api/apothecary/buy", { key }),
-  buyFromSmith: (key: string) => request<SmithyView & { got: string }>("/api/smithy/buy", { key }),
   /** Ask a keeper to take something off a price: `ask` is one of HAGGLE_ASKS. One try a day for each thing. */
   haggle: (shop: string, key: string, ask: string) => request<HaggleResult>("/api/keeper/haggle", { shop, key, ask }),
   galley: () => request<GalleyView>("/api/galley"),
@@ -343,7 +373,7 @@ export const api = {
   atlas: () => request<Chart>("/api/atlas"),
   /** Make landfall where a voyage was bound, once she is through: the map there to go to. */
   landfall: (code: string) => request<{ code: string; fresh: boolean }>("/api/atlas/landfall", { code }),
-  /** Set out for a place (the map the crew is fighting through there, or a fresh one), with the lodestone put into its slot (what it carries, joined with "+"; "" for a plain one). It comes out of your pack. */
+  /** Set out for a place (the map the crew is fighting through there, or a fresh one), with the charter put into its slot (what it carries, joined with "+"; "" for a plain one). It comes out of your pack. */
   openNode: (node: string, stone?: string, ferry?: boolean) => request<{ code: string; fresh: boolean } & JoinNews>("/api/atlas/open", { node, stone, ...(ferry ? { ferry } : {}) }),
   /**
    * Set out for a place, asking the crew first. Gives the map's `code` where nobody needs asking (a map already
@@ -377,7 +407,7 @@ export const api = {
   /** Put a piece of gear from your pack into a tab of the chest, or take one (by its id in the chest) out into your pack. */
   chestStow: (tab: number, item: number) => request<ChestView>("/api/chest/stow", { tab, item }),
   chestUnstow: (item: number) => request<ChestView>("/api/chest/unstow", { item }),
-  /** Put `qty` of a kind of stack (a material, a lodestone) from your pack into a tab of the chest, or take it out. */
+  /** Put `qty` of a kind of stack (a material, a charter) from your pack into a tab of the chest, or take it out. */
   chestPut: (tab: number, kind: string, qty: number) => request<ChestView>("/api/chest/put", { tab, kind, qty }),
   chestTake: (tab: number, kind: string, qty: number) => request<ChestView>("/api/chest/take", { tab, kind, qty }),
   /** Buy the chest another tab with your gold, for the whole crew; or give a tab another name, a colour (null for none), or another place among the tabs (from 0). */
@@ -385,23 +415,31 @@ export const api = {
   chestRenameTab: (tab: number, name: string) => request<ChestView>("/api/chest/rename", { tab, name }),
   chestColorTab: (tab: number, color: string | null) => request<ChestView>("/api/chest/color", { tab, color }),
   chestMoveTab: (tab: number, to: number) => request<ChestView>("/api/chest/move", { tab, to }),
-  /** Sell gems out of your pack to the lapidary. */
-  sellGems: (qty: number) => request<{ gold: number }>("/api/lapidary/gems/sell", { qty }),
-  /** Work lodestones at the lapidary's bench, out of your pack: fuse three (each as it is sent) into one, attune one to a modifier, or reroll one. */
-  benchFuse: (stones: string[]) => request<{ made: Lodestone; lodestones: HeldStone[] }>("/api/atlas/bench", { op: "fuse", stones }),
-  benchAttune: (stone: string, mod: string) => request<{ made: Lodestone; lodestones: HeldStone[] }>("/api/atlas/bench", { op: "attune", stone, mod }),
-  benchTemper: (stone: string, mod: string) => request<{ made: Lodestone; lodestones: HeldStone[] }>("/api/atlas/bench", { op: "temper", stone, mod }),
-  benchReroll: (stone: string) => request<{ made: Lodestone; lodestones: HeldStone[] }>("/api/atlas/bench", { op: "reroll", stone }),
-  /** Draw up a blank charter (a plain lodestone) from fur and wood, into your pack. */
-  cutStone: () => request<{ lodestones: HeldStone[] }>("/api/atlas/cut", {}),
+  /** Sell gems out of your pack to the chartmaker. */
+  sellGems: (qty: number) => request<{ gold: number }>("/api/chartmaker/gems/sell", { qty }),
+  /** Work charters at the chartmaker's bench, out of your pack: fuse three (each as it is sent) into one, attune one to a modifier, or reroll one. */
+  benchFuse: (stones: string[]) => request<{ made: Charter; charters: HeldCharter[] }>("/api/atlas/bench", { op: "fuse", stones }),
+  benchAttune: (stone: string, mod: string) => request<{ made: Charter; charters: HeldCharter[] }>("/api/atlas/bench", { op: "attune", stone, mod }),
+  benchTemper: (stone: string, mod: string) => request<{ made: Charter; charters: HeldCharter[] }>("/api/atlas/bench", { op: "temper", stone, mod }),
+  benchReroll: (stone: string) => request<{ made: Charter; charters: HeldCharter[] }>("/api/atlas/bench", { op: "reroll", stone }),
+  /** Draw up a blank charter (a plain charter) from fur and wood, into your pack. */
+  cutCharter: () => request<{ charters: HeldCharter[] }>("/api/atlas/cut", {}),
   devAtlas: (op: "clear" | "reset" | "stone", node?: string) => request<Chart>("/api/dev/atlas", { op, node }),
   /** Down into the caves: the crew's cave still being fought through, or a fresh one. */
   caves: () => request<{ code: string; fresh: boolean } & JoinNews>("/api/caves", {}),
   /** Make a zone to try fights in, from these options (and a seed, or a fresh one), and get its code. */
   devZone: (options: Record<string, unknown>) => request<{ code: string; seed: string }>("/api/dev/zone", options),
   devGold: (amount: number) => request<{ gold: number }>("/api/dev/gold", { amount }),
+  /** Take the hero acted as (and with `party`, every hero in their party) straight to a level, with no XP into it. */
+  devLevel: (level: number, party: boolean) => request<{ heroes: { id: string; name: string; level: number }[] }>("/api/dev/level", { level, party }),
+  /** Open every class ability and passive to the hero acted as, whatever their level, or (`on` false) go back to what their level opens. */
+  devUnlockAll: (on: boolean) => request<{ on: boolean }>("/api/dev/unlock-all", { on }),
   /** Put one piece of gear in your pack: a weapon or a base by its ref, at a rarity and level. */
   devGear: (ref: string, rarity: string, level: number) => request<{ item: ItemDef }>("/api/dev/gear", { ref, rarity, level }),
   /** Add some of one material to your pack, or take it with a negative amount. */
   devMaterial: (kind: string, qty: number) => request<{ kind: string; qty: number }>("/api/dev/material", { kind, qty }),
+  /** The combat metrics (server/metrics.ts): the commits fights were kept on, and the commit the server is running. */
+  devMetricsCommits: () => request<{ running: { sha: string; branch: string | null; dirty: boolean }; commits: CommitRow[] }>("/api/dev/metrics/commits"),
+  /** The fights kept on these commits, newest first. */
+  devMetricsFights: (commits: string[]) => request<{ fights: FightRow[] }>(`/api/dev/metrics/fights?commits=${commits.map(encodeURIComponent).join(",")}`),
 };

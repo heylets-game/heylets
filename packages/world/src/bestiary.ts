@@ -1,6 +1,6 @@
 // The bestiary: a page of the log book with every kind of enemy on it. A kind is a dark shape until its player has
-// been in a fight with one; after that it is written up with what it is at level 1 (or any level asked for: the
-// sparring ring will ask for the level it is set at) and how many of it the player has faced and killed.
+// been in a fight with one; after that it is written up with what it is at tier 1 (or any tier asked for: the
+// sparring ring will ask for the tier it is set at) and how many of it the player has faced and killed.
 //
 // Two halves, both pure:
 //   - what a kind is, as words and numbers for a page (`bestiaryEntry`), made from the same tables a fight reads
@@ -8,12 +8,22 @@
 //     more work than adding it to those tables;
 //   - what one step of a map adds to whose book (`bestiaryMarks`), for the map's room to write down.
 
-import { EFFECT_INFO, ENEMIES, type Inflict } from "./content";
+import { EFFECT_INFO, EFFECT_TICK, ENEMIES, VENOM_PCT, VENOM_TURNS, isStacking, type Inflict } from "./content";
+import { enemyTraits } from "./enemytraits";
+import { leavesOn } from "./zone/abilityscale";
 import { ENEMY_ABILITIES, type EnemyAbilityDef } from "./zone/enemyabilities";
-import { CONDITION_INFO, abilityStrikes, enemyHp, retortDice, type EnemyStrike } from "./zone/kit";
+import { effectOf } from "./zone/spec";
+import { UNTIMED, ruleOf } from "./zone/conditions";
+import { CONDITION_DRAINS } from "./zone/rules";
+import { STAT_LABEL } from "./progression";
+import type { Spread } from "./zone/geometry";
+import { CONDITION_INFO } from "./zone/conditiontext";
+import { abilityStrikes, enemyDefence, enemyHp, enemySave, retortDamage, unitTier, type EnemyStrike } from "./zone/enemystats";
+import { WEATHER } from "./zone/kit";
 import { hiddenEnemies } from "./zone/light";
-import { diceText } from "./zone/rules";
+import { rangeText } from "./zone/rules";
 import { SURFACE_INFO } from "./zone/surfaces";
+import { WEATHER_INFO } from "./zone/weather";
 import type { Unit, ZoneEvent, ZoneState } from "./zone/types";
 
 /** Every kind in the book, in the order of its pages: the enemy table's own. */
@@ -29,8 +39,8 @@ export interface BestiaryRecord {
   faced: number;
   /** How many of those went down while they were in the fight. */
   kills: number;
-  /** The highest level they have met one at. */
-  topLevel: number;
+  /** The highest tier they have met one at. */
+  topTier: number;
   /** When they first met one (epoch ms). */
   firstAt: number | null;
 }
@@ -62,8 +72,8 @@ export interface BestiaryMove {
 export interface BestiaryEntry {
   kind: string;
   name: string;
-  /** The level these numbers are for. */
-  level: number;
+  /** The tier these numbers are for. */
+  tier: number;
   boss: boolean;
   hp: number;
   defence: number;
@@ -80,12 +90,24 @@ const hexes = (n: number) => plural(n, "hex", "hexes");
 /** "Bleeding", "Prone for 1 turn": what an ability leaves on whoever fails to save. */
 function inflictText(inflict: Inflict): string {
   const name = EFFECT_INFO[inflict.effect].name;
+  // Venom is told by what it takes: a share of the bearer's most HP a stack (content.ts VENOM_PCT).
+  if (inflict.effect === "venom") return `a stack of ${name} (${VENOM_PCT}% of its most HP a turn, ${plural("turns" in inflict ? inflict.turns : VENOM_TURNS, "turn")})`;
+  // A drain is told by what it takes off (zone/rules.ts CONDITION_DRAINS), the number as the ability is at the tier asked for.
+  const drains = CONDITION_DRAINS[inflict.effect];
+  if (drains && "turns" in inflict) return `a stack of ${name} (${inflict.amount ?? 1} ${STAT_LABEL[drains]}${drains === "vit" ? " and the max HP it gives" : ""}, ${plural(inflict.turns, "turn")}, each stack on its own)`;
+  // One that takes a share of HP only while its maker can see the bearer (zone/conditions.ts `whileSeen`: Terrifying Visage).
+  const rule = ruleOf(inflict.effect);
+  if (rule.whileSeen && rule.ticksPct && "turns" in inflict) return `a stack of ${name} (${rule.ticksPct}% of its most HP a turn while it can see them, ${plural(inflict.turns, "turn")})`;
+  // One that lasts the fight (zone/engine.ts UNTIMED: Deep Cuts) is told by that, not by turns it does not count.
+  if ("turns" in inflict && UNTIMED.has(inflict.effect)) return `a stack of ${name}, kept until the fight ends`;
   if ("turns" in inflict) return `${name} for ${plural(inflict.turns, "turn")}`;
-  return inflict.stacks && inflict.stacks > 1 ? `${inflict.stacks} stacks of ${name}` : name;
+  const many = inflict.stacks && inflict.stacks > 1;
+  const tick = isStacking(inflict.effect) ? ` (${inflict.tick ?? EFFECT_TICK[inflict.effect]} HP a turn${many ? " each" : ""})` : "";
+  return `${many ? `${inflict.stacks} stacks of ` : ""}${name}${tick}`;
 }
 
 /** The hexes an ability lands on, for each shape it can be spread over (geometry.ts Spread): a new shape gets its phrase here. */
-type AbilitySpread = NonNullable<EnemyAbilityDef["spread"]>;
+type AbilitySpread = Extract<Spread, { shape: "cluster" | "blast" | "sweep" | "cone" | "line" }>;
 const SPREAD_TEXT: { [S in AbilitySpread["shape"]]: (spread: Extract<AbilitySpread, { shape: S }>, range: number) => string } = {
   blast: (s, range) => `thrown up to ${hexes(range)}, landing ${hexes(s.radius)} round`,
   cluster: (s, range) => `thrown up to ${hexes(range)}, landing on ${hexes(s.size)}`,
@@ -95,36 +117,70 @@ const SPREAD_TEXT: { [S in AbilitySpread["shape"]]: (spread: Extract<AbilitySpre
 };
 
 /**
- * What an ability does, read off its own entry: one phrase for each thing it says of itself, so an ability made of
- * parts the table already has needs no words written for it. A new part of EnemyAbilityDef gets its phrase here.
+ * What an ability does, read off its own entry: one phrase for its reach and for each effect it has (spec.ts), so an
+ * ability made of parts the table already has needs no words written for it. A new reach or effect gets its phrase here.
  */
 function moveText(def: EnemyAbilityDef, strike: EnemyStrike | undefined): string {
   if (def.aura) return `Always on: everyone against it within ${hexes(def.aura.radius)} makes every save with disadvantage`;
   const parts: string[] = [];
-  const range = strike?.range ?? def.range ?? 1;
+  const { reach } = def;
+  const range = strike?.range ?? ("range" in reach && reach.range !== undefined ? reach.range : 1);
+  const summon = effectOf(def, "summon")?.call;
+  const frenzy = effectOf(def, "frenzy");
+  const field = effectOf(def, "field");
+  const selfHarm = effectOf(def, "selfHarm");
+  const quake = effectOf(def, "quake");
+  const tether = effectOf(def, "tether");
+  const push = effectOf(def, "push");
+  const scuttle = effectOf(def, "scuttle");
+  const pull = effectOf(def, "pull");
+  const brace = effectOf(def, "brace");
+  const drag = effectOf(def, "drag");
+  const raise = effectOf(def, "raise");
+  const ground = effectOf(def, "ground");
+  // What it costs its own HP, before anything else.
+  if (selfHarm) parts.push(`Cuts itself for ${selfHarm.pct}% of its HP first`);
   // What it is for.
-  if (def.summon) parts.push(`Calls to its side: ${def.summon.count} × ${ENEMIES[def.summon.kind]?.name ?? def.summon.kind}${def.summon.most ? `, ${def.summon.most} at most at once` : ""}`);
-  else if (def.rally) parts.push(`Its allies within ${hexes(range)} are ${CONDITION_INFO.frenzied.name} for ${plural(def.rally.attacks, "attack")}`);
-  else if (strike?.kit.heal) parts.push(`Heals its own side for ${diceText(strike.kit.heal)}`);
-  else if (strike && !strike.harmless) parts.push(`${diceText(strike.dice)} damage`);
+  if (summon) parts.push(`Calls to its side: ${summon.count} × ${ENEMIES[summon.kind]?.name ?? summon.kind}${summon.most ? `, ${summon.most} at most at once` : ""}`);
+  else if (frenzy) parts.push(`Its allies within ${hexes(range)} are ${CONDITION_INFO.frenzied.name} for ${plural(frenzy.attacks, "attack")}`);
+  else if (strike?.heal) parts.push(`Heals its own side for ${rangeText(strike.heal)}`);
+  else if (strike && !strike.harmless) parts.push(`${rangeText(strike.dice)} damage`);
   // Where it lands.
-  if (def.field) parts.push(`a field ${hexes(def.field.radius)} round it for ${plural(def.field.rounds, "turn")}`);
-  else if (def.dash) parts.push(`dashes up to ${hexes(range)}, through everyone in the way`);
-  else if (def.spread) parts.push(SPREAD_TEXT[def.spread.shape](def.spread as never, range));
-  else if (def.aftershock) parts.push(`the ground within ${hexes(range)} of it`);
+  if (field) parts.push(`a field ${hexes(field.radius)} round it for ${plural(field.rounds, "turn")}`);
+  else if (reach.kind === "dash") parts.push(reach.wide ? `charges up to ${hexes(range)}, through everyone in the way and ${hexes(reach.wide)} either side of it` : `dashes up to ${hexes(range)}, through everyone in the way`);
+  else if (reach.kind === "spread" && reach.spread) parts.push(SPREAD_TEXT[(reach.spread as AbilitySpread).shape](reach.spread as never, range) + (reach.spread.around ? ` and everyone within ${hexes(reach.spread.around)} of it` : ""));
+  else if (scuttle) {
+    parts.push(`${scuttle.hop ? "springs" : "runs"} up to ${hexes(scuttle.hexes)}${scuttle.away ? " back out of reach" : ""}${scuttle.through ? ", through anyone in the way," : ""} and draws no blows from whoever it leaves`);
+    if (scuttle.trail) parts.push(`leaves ${SURFACE_INFO[scuttle.trail.surface].name.toLowerCase()} on every hex it passes over`);
+  }
+  else if (quake) parts.push(`the ground within ${hexes(range)} of it`);
   else if (strike?.burst) parts.push(`everyone within ${hexes(range)}`);
-  else if (def.leap) parts.push(`leaps from up to ${hexes(range)} off`);
-  else if (!def.summon && !def.rally) parts.push(range > 1 ? `range ${range}` : "up close");
+  else if (reach.kind === "single" && reach.leap === "blink") parts.push(`vanishes and strikes from beside a target up to ${hexes(range)} off`);
+  else if (reach.kind === "single" && reach.leap) parts.push(`leaps from up to ${hexes(range)} off`);
+  else if (!summon && !frenzy) parts.push(range > 1 ? `range ${range}` : "up close");
   // What it leaves.
-  if (def.field?.slows) parts.push(`whoever it catches is ${EFFECT_INFO.slowed.name} for that turn`);
-  if (def.saveOr) parts.push(`save or ${inflictText(def.saveOr)}`);
-  if (def.tether) parts.push(`held within ${hexes(def.tether.reach)} for ${plural(def.tether.turns, "turn")}`);
-  if (def.push) parts.push(`knocks back ${hexes(def.push === true ? 1 : def.push)}`);
-  if (def.splash) parts.push("batters whoever stands beside the target");
-  if (def.surface) parts.push(`leaves ${SURFACE_INFO[def.surface.kind].name.toLowerCase()} on the ground`);
-  if (def.chills) parts.push("freezes water");
-  if (def.drain) parts.push("heals itself as it hurts");
-  if (def.aftershock) parts.push("the ground heaves again on its next turn");
+  // A field that lands by a save: told by who it catches and how.
+  if (field && def.lands.kind === "save") parts.push("whoever starts a turn in it, or first steps into it, saves for a weak hit");
+  if (field?.slows) parts.push(`whoever it catches is ${EFFECT_INFO.slowed.name} for that turn`);
+  // Everything a failed save leaves (saveOr, or a list in bySave), told together.
+  const left = leavesOn(strike?.saveOr ?? def.saveOr, strike?.bySave ?? def.bySave, "full");
+  if (left.length > 0) parts.push(`save or ${left.map(inflictText).join(" and ")}`);
+  // What a hit leaves with no save (`byHit`), told with what the condition does.
+  for (const on of [(strike?.byHit ?? def.byHit)?.full].flat()) if (on) parts.push(`a hit leaves ${inflictText(on)}, no save: ${EFFECT_INFO[on.effect].blurb.replace(/\.$/, "").replace(/^./, (x) => x.toLowerCase())}`);
+  if (tether) parts.push(`held within ${hexes(tether.reach)} for ${plural(tether.turns, "turn")}`);
+  if (push) parts.push(`knocks back ${hexes(push.hexes)}`);
+  if (pull) parts.push(pull.all ? "hauls whoever it hits in beside it" : `drags whoever it hits ${hexes(pull.hexes)} closer`);
+  if (drag) parts.push(`backs away up to ${hexes(drag.hexes)} and drags whoever it hits along, away from their friends, with no blows drawn`);
+  if (raise) parts.push(`${hexes(raise.hexes)} of ${WEATHER_INFO[raise.weather].name.toLowerCase()} rise behind whoever it hits${raise.weak ? " (even weakly)" : ""}, nobody able to pass for ${plural(WEATHER[raise.weather].rounds, "round")}; anyone on them is shoved clear`);
+  if (brace) parts.push(`${brace.shield} shield on itself first`);
+  if (def.prefers === "far") parts.push("goes for whoever stands furthest off");
+  if (effectOf(def, "splash")) parts.push("batters whoever stands beside the target");
+  if (ground) parts.push(`leaves ${SURFACE_INFO[ground.surface].name.toLowerCase()} on the ground`);
+  if (effectOf(def, "chill")) parts.push("freezes water");
+  const clear = effectOf(def, "clearGround");
+  if (clear) parts.push(`takes ${clear.surfaces.map((s) => SURFACE_INFO[s].name.toLowerCase()).join(" and ")} off the ground`);
+  if (effectOf(def, "drain")) parts.push("heals itself as it hurts");
+  if (quake) parts.push("the ground heaves again on its next turn");
   // What it takes.
   if (strike) parts.push(`${strike.cost} AP`);
   if (strike && strike.cooldown > 0) parts.push(`${plural(strike.cooldown, "turn")} to ready again`);
@@ -132,23 +188,24 @@ function moveText(def: EnemyAbilityDef, strike: EnemyStrike | undefined): string
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-/** A kind as its page writes it up, at this level (1: its base numbers). Undefined for a kind the table does not have. */
-export function bestiaryEntry(kind: string, level = 1): BestiaryEntry | undefined {
+/** A kind as its page writes it up, at this tier (1: its base numbers). Undefined for a kind the table does not have. */
+export function bestiaryEntry(kind: string, tier = 1): BestiaryEntry | undefined {
   const def = ENEMIES[kind];
   if (!def) return undefined;
-  const strikes = new Map(abilityStrikes(def.abilities, level).map((s) => [s.id, s]));
+  const strikes = new Map(abilityStrikes(def.abilities, tier).map((s) => [s.id, s]));
   const moves: BestiaryMove[] = def.abilities.flatMap((id) => {
     const ability = ENEMY_ABILITIES[id];
     return ability ? [{ id, name: ability.name, text: moveText(ability, strikes.get(id)), ...(ability.aura ? { passive: true } : {}) }] : [];
   });
   // What it is, besides what it does.
-  if (def.regen) moves.push({ id: "regen", name: def.regen.name, text: `Grows back ${def.regen.amount} HP at the start of each of its turns, unless it is ${EFFECT_INFO[def.regen.unless].name}`, passive: true });
-  if (def.retort) moves.push({ id: "retort", name: def.retort.name, text: `${def.retort.blurb} (${diceText(retortDice(def.retort, level))})`, passive: true });
+  // Its weaknesses and how it mends, as its card in a fight words them (enemytraits.ts).
+  for (const t of enemyTraits(def, tier)) moves.push({ ...t, passive: true });
+  if (def.retort) moves.push({ id: "retort", name: def.retort.name, text: `${def.retort.blurb} (${rangeText(retortDamage(def.retort, tier))})`, passive: true });
   const ground = (kinds: readonly (keyof typeof SURFACE_INFO)[]) => kinds.map((k) => SURFACE_INFO[k].name.toLowerCase()).join(", ");
   if (def.groundImmune?.length) moves.push({ id: "ground_immune", name: "Unharmed by", text: `${ground(def.groundImmune)} on the ground`, passive: true });
   if (def.homeGround?.length) moves.push({ id: "home_ground", name: "At home on", text: `${ground(def.homeGround)}: what slows anyone else there quickens it`, passive: true });
   if ((def.size ?? 1) > 1) moves.push({ id: "heavy", name: "Huge", text: `Stands on ${hexes(def.size ?? 1)}, and is too heavy to be pushed, pulled or knocked about`, passive: true });
-  return { kind, name: def.name, level, boss: !!def.boss, hp: enemyHp(kind, level), defence: def.defence, move: def.move, init: def.init, save: def.save, moves };
+  return { kind, name: def.name, tier, boss: !!def.boss, hp: enemyHp(kind, tier), defence: enemyDefence(kind), move: def.move, init: def.init, save: enemySave(kind), moves };
 }
 
 // ---------- what a fight adds to a book ----------
@@ -157,8 +214,8 @@ export function bestiaryEntry(kind: string, level = 1): BestiaryEntry | undefine
 export interface BestiaryMark {
   hero: string;
   kind: string;
-  /** The highest level of this kind among what the step added. */
-  level: number;
+  /** The highest tier of this kind among what the step added. */
+  tier: number;
   /** How many more of this kind they are now in a fight with. */
   faced: number;
   /** How many of this kind went down in their fight. */
@@ -207,9 +264,9 @@ export function bestiaryMarks(prev: ZoneState, next: ZoneState, events: readonly
   const marks = new Map<string, BestiaryMark>();
   const mark = (hero: string, book: string, foe: Unit, what: "faced" | "kills") => {
     const key = `${book}|${foe.kind}`;
-    const m = marks.get(key) ?? { hero, kind: foe.kind, level: foe.level, faced: 0, kills: 0 };
+    const m = marks.get(key) ?? { hero, kind: foe.kind, tier: unitTier(foe), faced: 0, kills: 0 };
     m[what] += 1;
-    m.level = Math.max(m.level, foe.level);
+    m.tier = Math.max(m.tier, unitTier(foe));
     marks.set(key, m);
   };
   // Faced: every pairing of a book and an enemy still standing that the fight has now and did not have before. One

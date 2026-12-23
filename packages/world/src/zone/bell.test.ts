@@ -1,4 +1,4 @@
-import { hexDistance } from "@gantt-quest/core";
+import { hexDistance } from "@heylets/core";
 import { describe, expect, it } from "vitest";
 import { BELL_CHANCE, liveBell } from "./bell";
 import { siteInside } from "./sites";
@@ -38,7 +38,7 @@ describe("the alarm bell", () => {
   it("is not put up with a single group, or under a roof or under ground", () => {
     for (let i = 0; i < 20; i++) {
       expect(liveBell(make(`one-${i}`, "keep", 1)), `one ${i}`).toBeUndefined();
-      const inside = createZone("BELL", `in-${i}`, zoneOptions({ size: "medium", biome: "meadow", groups: 4, party: 2, site: "citadel" }));
+      const inside = createZone("BELL", `in-${i}`, zoneOptions({ size: "medium", biome: "meadow", groups: 4, party: 2, site: "stronghold" }));
       expect(siteInside(inside.scene!.site)).toBe(true);
       expect(liveBell(inside), `citadel ${i}`).toBeUndefined();
     }

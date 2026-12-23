@@ -2,8 +2,8 @@
 // player, the character and inventory rows as D1 holds them, and the
 // statements that put a new item into a pack.
 
-import type { Stats } from "@gantt-quest/core";
-import type { ItemDef, ItemKind, Rarity, Slot } from "@gantt-quest/world";
+import type { Stats } from "@heylets/core";
+import { gearColumns, savedGear, statsFrom, type ItemDef, type ItemKind, type Rarity, type Slot } from "@heylets/world";
 import type { HarborRoom } from "../harbor-room";
 import type { HutRoom } from "../hut-room";
 import type { PubRoom } from "../pub-room";
@@ -50,21 +50,28 @@ export interface CharacterRow {
   level: number;
   xp: number;
   str: number;
-  int_stat: number;
+  int: number;
   vit: number;
   agi: number;
   dex: number;
+  wis: number;
   unspent_points: number;
   gold: number;
   /** JSON list of the class abilities chosen for the hero's slots (parse with parseAbilityLoadout). */
   ability_loadout: string;
   /** 1 once its class ability slots have been filled for it (fillAbilitySlots). */
   ability_loadout_filled?: number;
+  /** JSON list of the class passive picked for each passive slot (parse with parsePassiveLoadout). */
+  passive_loadout?: string;
+  /** 1 when the dev toolbox has opened every class ability and passive to them whatever their level (dev.ts seedUnlockAll). */
+  dev_unlock_all?: number;
   /** JSON Appearance (appearance.ts), or null if they never chose one. */
   appearance?: string | null;
   /** The pub meal they last ate (PUB_MENU id), and the UTC day they ate it: its perks last that day (pub.ts fedBy). */
   meal?: string | null;
   meal_day?: string | null;
+  /** The highest tier of island they have helped clear (world zone/clearing.ts): 1 until they clear one. It never goes down. */
+  island_tier: number;
 }
 
 export interface InventoryRow {
@@ -74,19 +81,20 @@ export interface InventoryRow {
   name: string;
   rarity: Rarity;
   slot: Slot;
-  power: number;
-  level_req: number;
+  tier: number;
   icon: string;
   stat_bonus_json: string;
   equipped: number;
   /** The container at home it is kept in, or null while it is worn or carried. */
   stored_in: number | null;
-  /** Steps of work done at the smithy, already counted in `power`. */
-  upgrades: number;
+  /** Steps of work the old smithy did: rerollOldGear (db/reroll.ts) sets it to 0 when it makes the piece again; nothing reads it. */
+  upgrades?: number;
+  /** 1 once the smith has raised its rarity (ItemDef.rarityRaised). */
+  rarity_raised?: number;
   /** 1 while worn but not drawn on the hero. */
   hidden: number;
-  /** How strong its power is (ItemDef.perkAmount), or null for gear without one. */
-  perk_amount?: number | null;
+  /** Its traits (ItemDef.traits) as JSON, or null for none. */
+  traits_json?: string | null;
 }
 
 export function rowToItem(row: InventoryRow): ItemDef {
@@ -96,22 +104,26 @@ export function rowToItem(row: InventoryRow): ItemDef {
     name: row.name,
     rarity: row.rarity,
     slot: row.slot,
-    power: row.power,
     statBonus: JSON.parse(row.stat_bonus_json) as Partial<Stats>,
-    levelReq: row.level_req,
+    tier: row.tier,
     icon: row.icon,
-    ...(row.upgrades ? { upgrades: row.upgrades } : {}),
     ...(row.hidden ? { hidden: true } : {}),
-    ...(row.perk_amount != null ? { perkAmount: row.perk_amount } : {}),
+    ...savedGear(row),
   };
 }
+
+/** An item's trait, as an INSERT binds it (traits_json). */
+const gearBinds = (item: ItemDef): [string | null, number] => {
+  const c = gearColumns(item);
+  return [c.traits_json, c.rarity_raised];
+};
 
 export function insertItem(db: D1Database, playerId: string, item: ItemDef, equipped: boolean, storedIn: number | null = null): D1PreparedStatement {
   return db
     .prepare(
-      "INSERT INTO inventory (player_id, kind, ref, name, rarity, slot, power, level_req, icon, stat_bonus_json, equipped, stored_in, created_at, perk_amount) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      "INSERT INTO inventory (player_id, kind, ref, name, rarity, slot, tier, icon, stat_bonus_json, equipped, stored_in, created_at, traits_json, rarity_raised) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     )
-    .bind(playerId, item.kind, item.ref, item.name, item.rarity, item.slot, item.power, item.levelReq, item.icon, JSON.stringify(item.statBonus), equipped ? 1 : 0, storedIn, Date.now(), item.perkAmount ?? null);
+    .bind(playerId, item.kind, item.ref, item.name, item.rarity, item.slot, item.tier, item.icon, JSON.stringify(item.statBonus), equipped ? 1 : 0, storedIn, Date.now(), ...gearBinds(item));
 }
 
 /**
@@ -122,9 +134,9 @@ export function insertItem(db: D1Database, playerId: string, item: ItemDef, equi
 export function paidItemStatement(db: D1Database, playerId: string, item: ItemDef): D1PreparedStatement {
   return db
     .prepare(
-      "INSERT INTO inventory (player_id, kind, ref, name, rarity, slot, power, level_req, icon, stat_bonus_json, equipped, created_at, perk_amount) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ? WHERE changes() > 0",
+      "INSERT INTO inventory (player_id, kind, ref, name, rarity, slot, tier, icon, stat_bonus_json, equipped, created_at, traits_json, rarity_raised) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ? WHERE changes() > 0",
     )
-    .bind(playerId, item.kind, item.ref, item.name, item.rarity, item.slot, item.power, item.levelReq, item.icon, JSON.stringify(item.statBonus), Date.now(), item.perkAmount ?? null);
+    .bind(playerId, item.kind, item.ref, item.name, item.rarity, item.slot, item.tier, item.icon, JSON.stringify(item.statBonus), Date.now(), ...gearBinds(item));
 }
 
 export async function getItem(db: D1Database, playerId: string, itemId: number): Promise<InventoryRow | null> {
@@ -133,14 +145,16 @@ export async function getItem(db: D1Database, playerId: string, itemId: number):
 
 export const now = () => Date.now();
 
-export const statsOf = (c: CharacterRow): Stats => ({ str: c.str, int_stat: c.int_stat, vit: c.vit, agi: c.agi, dex: c.dex });
+export const statsOf = (c: CharacterRow): Stats => statsFrom((k) => c[k]);
 
 /**
  * SQL for the world (crew id) a player is in now, with `param` the placeholder for their id: the one they last went
  * into (players.current_crew_id) while they still belong to it, else the one they joined most recently. Null if none.
+ * `param` may be a column of the query around it (`p.id`), so the names in here are ones no other query uses: an inner
+ * `p` would be taken for the outer one, and every hero would be in whichever world anyone joined last.
  */
 export const currentCrewSql = (param: string) =>
-  `(SELECT m.crew_id FROM crew_members m LEFT JOIN players p ON p.id = m.player_id WHERE m.player_id = ${param} ORDER BY m.crew_id = p.current_crew_id DESC, m.joined_at DESC LIMIT 1)`;
+  `(SELECT cur_m.crew_id FROM crew_members cur_m LEFT JOIN players cur_p ON cur_p.id = cur_m.player_id WHERE cur_m.player_id = ${param} ORDER BY cur_m.crew_id = cur_p.current_crew_id DESC, cur_m.joined_at DESC LIMIT 1)`;
 
 // ---------- a home in each world ----------
 // A hero's hut, its furniture (and so what its chests hold) and its garden are theirs in one world (huts.crew_id,

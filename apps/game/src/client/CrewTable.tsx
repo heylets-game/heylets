@@ -7,8 +7,8 @@
 // held last roll starts out held again, until you let it go. The ship can't be let go.
 
 import { useEffect, useMemo, useState, type RefObject } from "react";
-import { CREW_CAPTAIN, CREW_DEFAULT_ROUNDS, CREW_ROUND_CHOICES, CREW_KRAKEN, CREW_MAX_PLAYERS, CREW_MIN_PLAYERS, CREW_NEEDS, CREW_ROLLS, crewHold, isCrewCargo, type CrewRequest, type CrewSeatView, type CrewView } from "@gantt-quest/world";
-import { prizeText, stakeLabel, stakeText } from "@gantt-quest/world";
+import { CREW_CAPTAIN, CREW_DEFAULT_ROUNDS, CREW_ROUND_CHOICES, CREW_KRAKEN, CREW_MAX_PLAYERS, CREW_MIN_PLAYERS, CREW_NEEDS, CREW_ROLLS, crewHold, isCrewCargo, type CrewRequest, type CrewSeatView, type CrewView } from "@heylets/world";
+import { prizeText, stakeLabel, stakeText } from "@heylets/world";
 import { StakePicker, anteNote } from "./StakePicker";
 import type { SeatInfo } from "./render/TableStage";
 import type { WorldRenderer } from "./render/WorldRenderer";

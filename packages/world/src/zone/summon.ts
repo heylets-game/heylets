@@ -3,40 +3,46 @@
 // Swarm, callKin). Each goes on its caller's initiative: it stands right after
 // them in the order, and takes its own turn as soon as theirs is over. A hero's
 // is on their side, played by their player. It is gone when it falls, when the
-// fight is over, and (a hero's) when its caller calls again (everything they
-// called before goes); it never walks the map out of a fight, and an enemy's
-// is worth nothing when it falls: no XP, nothing to search.
+// fight is over, and (a hero's) when its caller makes the same call again
+// (what they called by it before goes: a Druid's snake and turtle can stand
+// together); it never walks the map out of a fight, and an enemy's is worth
+// nothing when it falls: no XP, nothing to search.
 
-import { hexDistance, hexNeighbors, posKey, type HexPos } from "@gantt-quest/core";
+import { hexDistance, hexNeighbors, posKey, type HexPos, type StatKey, type Stats } from "@heylets/core";
 import { ENEMIES } from "../content";
 import { tileAt } from "../map";
+import { growthOf, pooled, summonHp, type AbilityScale } from "./abilityscale";
+import { traitAdds } from "../gear/traits";
 import type { Ctx } from "./engine";
-import { HEX_ROOM, blockerAt, isDead, sameHex, solid, span, unitAt, unitsAt } from "./geometry";
-import { SUMMON_AP_TURN, SUMMONS, SUMMON_CALLS, enemyHp, type SummonCall } from "./kit";
+import { HEX_ROOM, blockerAt, extraOf, isDead, solid, span, unitsAt } from "./geometry";
+import { SUMMON_AP_TURN, SUMMONS, SUMMON_CALLS, type SummonCall, type SummonCalls } from "./kit";
+import { enemyHp, enemyTierOf, unitTier } from "./enemystats";
+import { statOf } from "./rules";
+import { statsFrom } from "../progression";
 import type { KinCall } from "./enemyabilities";
 import { modsOf } from "./mods";
 import type { Rng } from "../rng";
-import { enterSurface, harms } from "./surfaces";
+import { enterSurface } from "./surfaces";
 import type { Unit, ZoneState } from "./types";
 import { enterWeather } from "./weather";
+import { summonSpots, replacedBy, summonsOf, harms } from "./aim";
 
-/** An enemy's HP at full health, for its kind at this level on this map. */
-export const enemyMaxHp = (state: ZoneState, kind: string, level: number): number => Math.round(enemyHp(kind, level) * modsOf(state.options).hp);
+/** An enemy's HP at full health, for its kind at this tier on this map. */
+export const enemyMaxHp = (state: ZoneState, kind: string, tier: number): number => Math.round(enemyHp(kind, tier) * modsOf(state.options).hp);
 
-/** An enemy of this kind standing at `pos` in `group`, at the map's level or at `level`. */
-export function enemyUnit(state: ZoneState, kind: string, pos: HexPos, group: string, level = state.options.level): Unit {
-  const hp = enemyMaxHp(state, kind, level);
+/** An enemy of this kind standing at `pos` in `group`, at the map's tier or at `tier`. */
+export function enemyUnit(state: ZoneState, kind: string, pos: HexPos, group: string, tier = state.options.tier): Unit {
+  const hp = enemyMaxHp(state, kind, tier);
   return {
     id: `e${++state.seq}`,
     side: "enemy",
     name: ENEMIES[kind].name,
     kind,
-    level,
+    level: 0,
+    tier: enemyTierOf(tier),
     pos,
     hp,
     maxHp: hp,
-    armor: 0,
-    power: 0,
     // Its own copy of what its kind starts with: one enemy can be given more, or fewer, than the rest.
     abilities: [...(ENEMIES[kind].abilities ?? [])],
     conditions: [],
@@ -47,9 +53,6 @@ export function enemyUnit(state: ZoneState, kind: string, pos: HexPos, group: st
     home: pos,
   };
 }
-
-/** The creatures `by` has called that are still about. */
-export const summonsOf = (state: ZoneState, by: string): Unit[] => state.units.filter((u) => u.summon?.by === by);
 
 /** Take a called creature off the map, and out of the fight's order and turn. */
 export function dismiss(ctx: Ctx, unit: Unit): void {
@@ -68,46 +71,21 @@ export function dismiss(ctx: Ctx, unit: Unit): void {
 }
 
 /**
- * Where each creature of a call would stand, aimed at `at` by `caller`: the first on `at`, each one after on the open hex
- * beside it nearest the caller. What the caller called before is about to go, so the hexes it holds count as open.
- * Null if any of them has nowhere to stand.
- */
-export function summonSpots(state: ZoneState, caller: Unit, call: SummonCall, at: HexPos): HexPos[] | null {
-  const leaving = new Set(summonsOf(state, caller.id).map((u) => u.id));
-  const open = (p: HexPos) => {
-    const tile = tileAt(state.map, p);
-    const there = unitAt(state, p);
-    return !!tile && !solid(tile) && !blockerAt(state, p) && (!there || leaving.has(there.id));
-  };
-  const spots: HexPos[] = [];
-  for (let i = 0; i < SUMMON_CALLS[call].length; i++) {
-    const spot =
-      i === 0
-        ? open(at) ? at : undefined
-        : hexNeighbors(at, state.map.grid)
-            .filter((p) => open(p) && !spots.some((s) => sameHex(s, p)))
-            .sort((a, b) => hexDistance(a, caller.pos) - hexDistance(b, caller.pos) || a.q - b.q || a.r - b.r)[0];
-    if (!spot) return null;
-    spots.push(spot);
-  }
-  return spots;
-}
-
-/**
  * The creatures of a call, for `caller`, aimed at `at` (checked already: summonSpots has room for them all). Whatever the caller
  * called before is sent away first. They go into the order just after the caller, on their initiative, in the order called,
- * and if the caller's turn is underway each has one too, starting now.
+ * and if the caller's turn is underway each has one too, starting now. What it asks a save of is at its caller's DC: the
+ * caller's gear's `save_dc` goes with it.
  */
-export function summonCall(ctx: Ctx, caller: Unit, call: SummonCall, at: HexPos): Unit[] {
+export function summonCall(ctx: Ctx, caller: Unit, call: SummonCall, at: HexPos, calls: SummonCalls = {}): Unit[] {
   const { state } = ctx;
   const spots = summonSpots(state, caller, call, at) ?? [];
-  for (const old of summonsOf(state, caller.id)) dismiss(ctx, old);
+  for (const old of replacedBy(state, caller, call)) dismiss(ctx, old);
   const called: Unit[] = [];
   SUMMON_CALLS[call].forEach((kind, i) => {
     const pos = spots[i];
     if (!pos) return;
     const def = SUMMONS[kind];
-    const hp = def.hp(caller.level);
+    const { hp, stats } = calledAs(caller, kind, calls[kind]);
     const unit: Unit = {
       id: `t${++state.seq}`,
       side: caller.side,
@@ -117,16 +95,18 @@ export function summonCall(ctx: Ctx, caller: Unit, call: SummonCall, at: HexPos)
       pos: { q: pos.q, r: pos.r },
       hp,
       maxHp: hp,
-      stats: { ...def.stats },
-      armor: def.armor,
-      power: 0,
+      stats,
+      defence: def.defence,
       abilities: [...def.abilities],
       conditions: [],
       down: false,
       cooldowns: {},
       items: {},
+      ...calledExtras(caller),
       controller: caller.controller ?? caller.id,
       summon: { by: caller.id },
+      // A swimmer: each AP takes it `swim` hexes further over water, so a step there costs that share of one.
+      ...(def.swim ? { waterStep: def.move / (def.move + def.swim) } : {}),
     };
     state.units.push(unit);
     ctx.events.push({ t: "summoned", id: unit.id, by: caller.id, at: { ...unit.pos } });
@@ -135,6 +115,50 @@ export function summonCall(ctx: Ctx, caller: Unit, call: SummonCall, at: HexPos)
   });
   arrive(ctx, called);
   return called;
+}
+
+/**
+ * What a creature takes from its caller's gear and passives besides its numbers: what they add to the save DC its
+ * abilities ask, and to its attacks' rolls to hit. None when they add nothing.
+ */
+export function calledExtras(caller: Pick<Unit, "extras">): Pick<Unit, "extras"> {
+  const extras = { ...(extraOf(caller, "save_dc") ? { save_dc: extraOf(caller, "save_dc") } : {}), ...(extraOf(caller, "to_hit") ? { to_hit: extraOf(caller, "to_hit") } : {}) };
+  return Object.keys(extras).length > 0 ? { extras } : {};
+}
+
+/** What a creature called by a hero is given by its caller (calledAs). */
+export interface CalledAs {
+  /** Its max HP, and what it is before the caller's gear makes it hardier (`own`). */
+  hp: number;
+  own: number;
+  /** What `own` is made from: a share of the caller's max HP (`ofCaller`), or its kind's HP and what the caller's stats grow it by (`growth`, each scale's, not rounded). */
+  ofCaller?: number;
+  growth: { scale: AbilityScale; n: number }[];
+  /** What the caller's gear adds to its HP and its blows, in percent (TraitDef `adds` summon_pct: Summoner). */
+  summonPct: number;
+  /** What it grows with: the caller's stats it is `passed`, every other one 0. It has none of its own. */
+  stats: Stats;
+  passed: readonly StatKey[];
+}
+
+/**
+ * The numbers a creature of `kind` is called with by `caller`, given `given` by the spell (a `callAlly` effect's
+ * `calls`): the caller's stats it takes in place of its own, and its HP grown with them, not with their level (its
+ * attacks grow with the stats it now has); or a share of the caller's max HP (`ofCaller`), in place of its own grown:
+ * as hardy as they are, whatever their gear. The caller's gear makes it hardier (Summoner). What summonCall calls it
+ * with, and what an ability's breakdown shows of it.
+ */
+export function calledAs(caller: Pick<Unit, "stats" | "level" | "maxHp" | "traits" | "conditions">, kind: string, given?: SummonCalls[string]): CalledAs {
+  const def = SUMMONS[kind];
+  const ofCaller = given?.ofCaller;
+  const growth = ofCaller !== undefined ? [] : pooled((given?.grows ?? []).filter((s) => s.what === "hp")).map((scale) => ({ scale, n: growthOf(scale, caller, def.hp) }));
+  const own = ofCaller !== undefined ? caller.maxHp * ofCaller : def.hp + summonHp(caller, given?.grows, def.hp);
+  const summonPct = traitAdds(caller, "summon_pct");
+  const hp = Math.max(1, Math.floor(own * (1 + summonPct / 100) + 1e-9));
+  // No stats of its own: only those its spell passes from its caller, for its attacks and HP to grow with.
+  const stats = statsFrom(() => 0);
+  for (const k of given?.passes ?? []) stats[k] = statOf(caller, k);
+  return { hp, own, ...(ofCaller !== undefined ? { ofCaller } : {}), growth, summonPct, stats, passed: given?.passes ?? [] };
 }
 
 /**
@@ -221,7 +245,7 @@ export function callKin(ctx: Ctx, caller: Unit, call: KinCall): Unit[] {
   // Flung (KinCall `onto`): each lands where the dice say, among the open hexes it can reach.
   const spots = call.onto ? flungSpots(state, caller, call.onto.reach, caller.pos, ctx.rng).slice(0, kinSpots(state, caller, call).length) : kinSpots(state, caller, call);
   for (const pos of spots) {
-    const unit = enemyUnit(state, kind, { q: pos.q, r: pos.r }, caller.group ?? "", caller.level);
+    const unit = enemyUnit(state, kind, { q: pos.q, r: pos.r }, caller.group ?? "", unitTier(caller));
     unit.summon = { by: caller.id };
     state.units.push(unit);
     ctx.events.push({ t: "summoned", id: unit.id, by: caller.id, at: { ...unit.pos } });

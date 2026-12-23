@@ -6,7 +6,7 @@
 // runs on unbroken from one hex into the next.
 
 import * as THREE from "three";
-import type { FloorLook, WallLook } from "@gantt-quest/world";
+import type { FloorLook, WallLook } from "@heylets/world";
 
 /** Pixels across one sheet. */
 const SIZE = 256;
@@ -823,14 +823,14 @@ export function galleyWallTexture(): THREE.CanvasTexture {
 }
 
 /**
- * The Lapidary's walls inside: upright boards painted a deep slate blue to waist height on a dark skirting, under
+ * The Chartmaker's walls inside: upright boards painted a deep slate blue to waist height on a dark skirting, under
  * a rail with a strip of brass along it; above, warm cream plaster, with a frieze of cut stones stencilled under
  * the beam in faded blue and gold, and a pale haze of stone dust settled toward the rail; and a dark timber beam
  * along the top. One sheet is one unit of wall across (six boards, four stones of the frieze); it repeats along
  * the wall.
  */
-export function lapidaryWallTexture(): THREE.CanvasTexture {
-  return wallSheet("lapidaryWall", (ctx, W, H, at) => {
+export function chartmakerWallTexture(): THREE.CanvasTexture {
+  return wallSheet("chartmakerWall", (ctx, W, H, at) => {
     const beam = at(0.93);
     const railTop = at(0.535);
     const rail = at(0.5);

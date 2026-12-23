@@ -25,7 +25,7 @@
 // shoved. A fight is not heard through walls: only the bands near it come
 // (zone.ts: rouse does nothing under a roof).
 
-import { hexDistance, posKey, type HexGrid, type HexPos } from "@gantt-quest/core";
+import { hexDistance, posKey, type HexGrid, type HexPos } from "@heylets/core";
 import { ENEMIES } from "../content";
 import type { Clime, Poi, Tile } from "../map";
 import { makeRng, seedFromString, type Rng } from "../rng";

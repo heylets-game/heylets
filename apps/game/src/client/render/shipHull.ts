@@ -28,7 +28,7 @@
 // a few control stations, sampled finely along her length.
 
 import * as THREE from "three";
-import { BOW_LINES, QUARTERDECK, shipPlan, sternWidth } from "@gantt-quest/world";
+import { BOW_LINES, QUARTERDECK, shipPlan, sternWidth } from "@heylets/world";
 import { foldByLook } from "./places/kit";
 import { BOAT_PAINT, beam } from "./rowboat";
 

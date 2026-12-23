@@ -7,7 +7,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { HARBOR_MAX_SAY, HARBOR_PLOTS, HARBOR_PUB, HARBOR_SPAWN, generateHarbor, harborPath, type HarborPlayer, type HarborServerMessage } from "@gantt-quest/world";
+import { HARBOR_MAX_SAY, HARBOR_PLOTS, HARBOR_PUB, HARBOR_SPAWN, generateHarbor, harborPath, type HarborPlayer, type HarborServerMessage } from "@heylets/world";
 import { addHero, openDb } from "./d1";
 import { HarborSocket, fakeRoomState, fakeUpgrades } from "./rooms";
 

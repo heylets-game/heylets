@@ -2,21 +2,23 @@
 // bigger, what its containers hold, the socket into its room, and the plot it
 // stands on with the bin that raises the shack.
 
-import { HARBOR_PLOTS } from "@gantt-quest/world";
+import { HARBOR_PLOTS } from "@heylets/world";
 import { buyPlot, craftFurnishing, crewFor, fillBin, getCharacter, getHut, refreshHarbor, refreshHut, stashMaterial, stowGear, unstowGear, upgradeHut } from "../db";
 import { announceXp } from "../harbor-xp";
 import { buyFinish, finishesView, setFinish } from "../finishes";
 import { enterHut } from "../hut-room";
+import { purseOf } from "../purse";
 import { inOwnHut, type GameApp } from "./shared";
 
 export function hutRoutes(app: GameApp): void {
   // ---------- huts ----------
 
-  // Everything the player owns for their hut, and the gold they could spend on it.
+  // Everything the player owns for their hut, and the gold and materials they could spend on it: their party's
+  // between them (purse.ts), as the hut spends them.
   app.get("/api/hut", async (c) => {
     const player = c.get("player");
-    const [hut, character] = await Promise.all([getHut(c.env.DB, player.id), getCharacter(c.env.DB, player.id)]);
-    return c.json({ ...hut, gold: character?.gold ?? 0 });
+    const [hut, purse] = await Promise.all([getHut(c.env.DB, player.id), purseOf(c.env.DB, player.id)]);
+    return c.json({ ...hut, resources: purse.resources, gold: purse.gold });
   });
 
   // Build a furnishing from materials. It lands in storage.

@@ -16,12 +16,12 @@
 // colours and order are everyone's.
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent } from "react";
-import { TOWN_TAB_COLORS, TOWN_TAB_NAME, movedTabs, type TabColor, type TabKind } from "@gantt-quest/world";
+import { TOWN_TAB_COLORS, TOWN_TAB_NAME, movedTabs, type TabColor, type TabKind } from "@heylets/world";
 import { api, type ChestView, type Me } from "../api";
 import { InventoryScreen } from "../InventoryScreen";
 import { Icon } from "../items";
 import { ThingIcon, resourceIcon } from "../thingIcons";
-import { STONE_ICON } from "../zone/actionIcons";
+import { CHARTER_ICON } from "../zone/actionIcons";
 import "./townchest.css";
 
 type Tab = ChestView["tabs"][number];
@@ -32,12 +32,12 @@ const AT = "gq.chest.tab";
 const TAB_HINT: Record<TabKind, string> = {
   general: "Gear, materials and charters, on squares like a chest at home",
   materials: "A place for every material, and no squares to run out of",
-  lodestones: "Charters, shelved by how much they say",
+  charters: "Charters, shelved by how much they say",
 };
 /** What each colour a tab can be given looks like, and what to call it. */
 const TAB_HEX: Record<TabColor, string> = { brass: "#c9a25a", red: "#c8473c", orange: "#d98236", gold: "#e6c545", green: "#6fa84a", teal: "#3fa39a", blue: "#4f8fc4", violet: "#8a6cc9", rose: "#d0709a", slate: "#7d8794" };
 /** The colour a tab wears until the crew gives it one: the tabs that keep one sort of thing have their own. */
-const KIND_COLOR: Record<TabKind, TabColor | null> = { general: null, materials: "green", lodestones: "blue" };
+const KIND_COLOR: Record<TabKind, TabColor | null> = { general: null, materials: "green", charters: "blue" };
 const tint = (t: Pick<Tab, "color" | "kind">): CSSProperties | undefined => {
   const c = t.color ?? KIND_COLOR[t.kind];
   return c ? ({ "--tab": TAB_HEX[c] } as CSSProperties) : undefined;
@@ -54,7 +54,7 @@ export const readChestAhead = () => void api.chest().then((v) => (lastRead = v),
 /** The small picture on a tab that keeps one sort of thing. */
 function TabGlyph({ kind }: { kind: TabKind }) {
   if (kind === "materials") return <ThingIcon icon={resourceIcon("wood")} size={16} />;
-  if (kind === "lodestones") return <Icon name={STONE_ICON(1).name} color={STONE_ICON(1).color} size={16} flat />;
+  if (kind === "charters") return <Icon name={CHARTER_ICON(1).name} color={CHARTER_ICON(1).color} size={16} flat />;
   return null;
 }
 

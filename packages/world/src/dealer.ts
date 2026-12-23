@@ -11,8 +11,8 @@ import type { ResourceKind, Resources } from "./hut";
 import { MATERIAL_WORTH } from "./regulars";
 import { makeRng, seedFromString } from "./rng";
 
-/** What he deals in: the materials gathered and found. Gems go to the Lapidary; seeds and bonemeal are the stall's. */
-export const DEALER_KINDS = ["wood", "stone", "iron", "copper", "fur", "bone", "herbs", "mushrooms", "slime"] as const satisfies readonly ResourceKind[];
+/** What he deals in: the materials gathered and found. Gems go to the Chartmaker; seeds and bonemeal are the stall's. */
+export const DEALER_KINDS = ["wood", "stone", "iron", "copper", "fur", "bone", "herbs", "mushrooms", "slime", "glass", "cloth", "precious_metal"] as const satisfies readonly ResourceKind[];
 export type DealerKind = (typeof DEALER_KINDS)[number];
 export const isDealerKind = (k: unknown): k is DealerKind => (DEALER_KINDS as readonly unknown[]).includes(k);
 
@@ -124,6 +124,9 @@ const BUYERS: Record<DealerKind, string[]> = {
   herbs: ["a ship's surgeon", "an apothecary inland", "a cook with ambitions"],
   mushrooms: ["a market in the hills", "a cook who knows which are which", "a dyer"],
   slime: ["a caulker who swears by it", "an alchemist", "someone who would not say why"],
+  glass: ["a lamp-maker", "a lens-grinder", "a window for the lighthouse"],
+  cloth: ["a sailmaker", "a tailor with a rush order", "a ship short of flags"],
+  precious_metal: ["a jeweller down the quay", "a captain with a debt to settle", "a collector who asks no questions"],
 };
 
 /** The day's contracts for a player (or a crew), `day` as the server keeps days (gatherDay). The same all day. */

@@ -2,7 +2,7 @@
 // need to know to draw and fight one (heroInitFor), and the sheet a crewmate
 // opens on a click (publicHero).
 
-import { fedBy, gearSheet, mealBonus, parseAbilityLoadout, parseAppearance, sumBonuses, type HeroInit, type PublicHero } from "@gantt-quest/world";
+import { fedBy, gearSheet, mealBonus, parseAbilityLoadout, parseAppearance, parsePassiveLoadout, sumBonuses, type HeroInit, type PublicHero } from "@heylets/world";
 import { getCharacter } from "./characters";
 import { getInventory } from "./inventory";
 import { rowToItem, statsOf } from "./rows";
@@ -28,6 +28,8 @@ export async function heroInitFor(db: D1Database, playerId: string): Promise<Her
     unspent: c.unspent_points,
     base: statsOf(c),
     abilityLoadout: parseAbilityLoadout(c.ability_loadout),
+    passiveLoadout: parsePassiveLoadout(c.passive_loadout),
+    ...(c.dev_unlock_all ? { unlockAll: true } : {}),
     ...gear,
     bonus,
     ...(meal ? { fed: meal.id } : {}),
@@ -59,8 +61,6 @@ export async function publicHero(db: D1Database, viewerId: string, heroId: strin
     xp: hero.xp,
     base: hero.base,
     bonus: hero.bonus,
-    weaponPower: hero.weaponPower,
-    armor: hero.armor,
     gear: inventory.filter((i) => i.equipped).map(rowToItem),
     appearance: hero.outfit?.appearance,
     ...(hero.fed ? { fed: hero.fed } : {}),

@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { posKey } from "@gantt-quest/core";
+import { posKey } from "@heylets/core";
 import { at, flatBoard, standHero } from "../test/zoneBoard";
-import { abilityArea, spreadOver } from "./combat";
+import { abilityArea, spreadOver } from "./aim";
 import type { Spread } from "./geometry";
 
 // No area covers a hex with no ground under it, whatever its shape, a hero's or an enemy's (combat.ts spreadOver).
 
 const gone = at(5, 6);
 const board = () => flatBoard({ rng: 1, start: at(2, 6), gone: [gone] });
-const hero = (abilities: string[]) => ({ classId: "qa_paladin", level: 1, armor: 0, power: 1, abilities, items: {} });
+const hero = (abilities: string[]) => ({ classId: "paladin", level: 1, abilities, items: {} });
 
 describe("an area and the hexes with no ground", () => {
   it("a hero's burst, splash, swing and the hexes beside skip them", () => {

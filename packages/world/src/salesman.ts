@@ -10,7 +10,9 @@
 
 import { FURNISHINGS, RESOURCE_KINDS, RESOURCE_LABEL, canAfford, type Resources } from "./hut";
 import { FOUND_BLUEPRINTS } from "./drops";
-import { itemPrice, rollItem, type ItemDef } from "./gear";
+import { SHOP_TOP_RARITY, itemPrice } from "./gear/shop";
+import { rollItem } from "./gear/make";
+import { type ItemDef } from "./gear/item";
 import { makeRng, seedFromString, type Rng } from "./rng";
 
 // ---------- who they are ----------
@@ -128,18 +130,18 @@ function some<T>(rng: Rng, items: readonly T[], count: number): T[] {
 /**
  * One visit's stock, as the buyer sees it. Everyone in the crew sees the same
  * stock, except the curio dealer's gear: each player gets pieces of their own,
- * rolled for their class and level. Deterministic in its arguments.
+ * rolled for their class and island tier (as the market stall's are). Deterministic in its arguments.
  */
-export function salesmanStock(crewId: string, visit: SalesmanVisit, playerId: string, classId: string, level: number): SalesEntry[] {
+export function salesmanStock(crewId: string, visit: SalesmanVisit, playerId: string, classId: string, tier: number): SalesEntry[] {
   const own = visit.salesmanId === "curio" ? `|${playerId}|${classId}` : "";
   const rng = makeRng(seedFromString(`salesman-stock|${crewId}|${visit.visit}|${visit.salesmanId}${own}`));
   const entry = (index: number, goods: SalesGoods, price: number, materials: Resources = {}): SalesEntry => ({ index, goods, price, materials });
 
   switch (visit.salesmanId) {
     case "curio":
-      // Three pieces, none below rare, one of them a level above the buyer.
+      // Three pieces, none below rare and none legendary.
       return [0, 1, 2].map((index) => {
-        const item = rollItem(rng, classId, 0.7, index === 2 ? level + 1 : level, undefined, "rare");
+        const item = rollItem(rng, classId, 0.7, tier, undefined, { minRarity: "rare", maxRarity: SHOP_TOP_RARITY });
         return entry(index, { kind: "item", item }, Math.round(itemPrice(item) * CURIO_MARKUP));
       });
     case "plans":

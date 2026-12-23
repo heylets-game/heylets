@@ -5,7 +5,7 @@
 // own clock.
 
 import { useEffect, useRef, useState, type MutableRefObject } from "react";
-import { TIMING, TIMING_LIMIT_MS, markerAt, timingGrade, type GatherSpot, type GatherView, type TimingGrade } from "@gantt-quest/world";
+import { TIMING, TIMING_LIMIT_MS, markerAt, timingGrade, type GatherSpot, type GatherView, type TimingGrade } from "@heylets/world";
 
 const LOOK: Record<GatherSpot, { marker: string; button: string }> = {
   fishing: { marker: "🐟", button: "Reel!" },

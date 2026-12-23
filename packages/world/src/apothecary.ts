@@ -5,18 +5,18 @@
 // materials and fills the pack.
 
 import { addedSlots, carryProblem, type CarryState } from "./carry";
-import type { ResourceKind, Resources } from "./hut";
+import { RESOURCE_LABEL, type ResourceKind, type Resources } from "./hut";
 import { THROWABLES, THROWABLE_KINDS } from "./zone/kit";
 import type { Throwable } from "./zone/types";
 
 /** The project id the apothecary is built under (see PROJECTS). */
 export const APOTHECARY_PROJECT = "apothecary";
 
-/** "2 herbs, 2 mushrooms". */
+/** "2 herbs, 2 mushrooms": each as the game names it (fur is Pelts). */
 export function recipeText(recipe: Resources): string {
   return Object.entries(recipe)
     .filter(([, n]) => (n ?? 0) > 0)
-    .map(([k, n]) => `${n} ${k}`)
+    .map(([k, n]) => `${n} ${RESOURCE_LABEL[k as ResourceKind].toLowerCase()}`)
     .join(", ");
 }
 

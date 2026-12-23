@@ -2,9 +2,9 @@
 // its prices come from the server; one of each entry per player per visit.
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { FURNISHINGS, RARITY_COLOR, SLOT_LABEL, dueIn, perkLine, resourcesText, salesGoodsName, salesman, type SalesEntry } from "@gantt-quest/world";
+import { FURNISHINGS, RARITY_COLOR, comparedWith, SLOT_LABEL, dueIn, resourcesText, salesGoodsName, salesman, type SalesEntry } from "@heylets/world";
 import { api, type Me, type SalesmanView } from "./api";
-import { Icon, ItemDetail, VerdictTag, bonusSummary, compare, powerLabel, toOwned } from "./items";
+import { Icon, ItemDetail, VerdictTag, bonusSummary, compare, toOwned, traitBrief } from "./items";
 import { regularFace } from "./RegularPanel";
 import { ShopShelf, type Said, type Shelf, type ShelfWare } from "./ShopShelf";
 import { GOLD_ICON, GoodsIcon, ThingIcon } from "./thingIcons";
@@ -67,15 +67,15 @@ export function SalesmanPanel({ me, refresh, onClose }: { me: Me; refresh(): Pro
     };
     if (g.kind === "item") {
       const color = RARITY_COLOR[g.item.rarity];
-      const current = worn.get(g.item.slot) ?? null;
+      const current = comparedWith(g.item, (s) => worn.get(s));
       return {
         ...base,
         name: itemName(g.item),
         color,
         art: <Icon name={g.item.icon} color={color} size={68} />,
         corner: <VerdictTag verdict={compare(g.item, current).verdict} />,
-        facts: [g.item.rarity, g.item.levelReq > 1 ? `Level ${g.item.levelReq}` : ""].filter(Boolean),
-        brief: [SLOT_LABEL[g.item.slot], g.item.power > 0 ? `+${g.item.power} ${powerLabel(g.item).toLowerCase()}` : "", bonusSummary(g.item), perkLine(g.item) ? `✦ ${perkLine(g.item)!.name}` : ""].filter(Boolean).join(" · "),
+        facts: [g.item.rarity, g.item.tier ? `Tier ${g.item.tier}` : ""].filter(Boolean),
+        brief: [SLOT_LABEL[g.item.slot], bonusSummary(g.item), traitBrief(g.item)].filter(Boolean).join(" · "),
         detail: <ItemDetail item={g.item} current={current} classId={c.class_id} level={c.level} />,
       };
     }
@@ -95,7 +95,7 @@ export function SalesmanPanel({ me, refresh, onClose }: { me: Me; refresh(): Pro
   // Theirs first, then what they buy off you.
   const shelves: Shelf[] = [
     { id: "wares", title: "Their wares", sub: "One of each, per person, this visit", wares: entries.filter((e) => e.goods.kind !== "gold").map(toWare) },
-    { id: "buys", title: "What they buy", sub: "Better than the stall pays", wares: entries.filter((e) => e.goods.kind === "gold").map(toWare) },
+    { id: "buys", title: "Sell herbs", sub: "Better than the stall pays", wares: entries.filter((e) => e.goods.kind === "gold").map(toWare) },
   ].filter((s) => s.wares.length > 0);
 
   return (

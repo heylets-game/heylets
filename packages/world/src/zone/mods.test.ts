@@ -2,21 +2,23 @@
 // off. The bounty a modified map pays is in looting.test.ts.
 
 import { describe, expect, it } from "vitest";
-import { hexDistance, posKey } from "@gantt-quest/core";
+import { hexDistance, posKey } from "@heylets/core";
 import { MAX_CATCHUP_ROUNDS } from "./clock";
 import { DEFAULT_ZONE_OPTIONS, zoneOptions } from "./gen";
 import { solid } from "./geometry";
 import { LAY_GRIDS } from "./lay";
 import { propOf } from "./props";
 import { SITE_IDS, siteFor, siteInside, siteOpen, type SiteId } from "./sites";
-import { EXPLORE_ROUND_MS, enemyHp, enemyMove, enemyStrikes } from "./kit";
+import { EDGE_DAMAGE_SHARE, enemyHp, enemyMove, enemyStrikes } from "./enemystats";
+import { EXPLORE_ROUND_MS } from "./kit";
 import { BOON_IDS, MAX_BOONS, MAX_MODS, PERIL_IDS, ZONE_MODS, ZONE_MOD_IDS, cleanMods, modEffect, modName, modOf, modRanks, modToken, modsOf, rollMod, type ZoneModId } from "./mods";
 import { makeRng } from "../rng";
-import { diceAverage } from "./rules";
+import { rangeAverage } from "./rules";
+import { tierPower } from "./surfaces";
 import { createZone, stepZone } from "./zone";
-import type { ZoneAction, ZoneEffect, ZoneEvent, ZoneState } from "./types";
+import type { SurfaceKind, ZoneAction, ZoneEffect, ZoneEvent, ZoneState } from "./types";
 
-const base = { size: "medium", biome: "meadow", groups: 2, elevation: 1, obstacles: 1, clear: 4, party: 2, level: 3 } as const;
+const base = { size: "medium", biome: "meadow", groups: 2, elevation: 1, obstacles: 1, clear: 4, party: 2, tier: 3 } as const;
 /** A map with these modifiers. `site`: the kind of place it is; left out, whatever suits the ground (which may be under a roof). */
 const make = (mods: ZoneModId[], seed = "mods", site?: SiteId) => createZone("MODS", seed, zoneOptions({ ...base, mods, ...(site ? { site } : {}) }));
 const foes = (state: ZoneState) => state.units.filter((u) => u.side === "enemy");
@@ -43,9 +45,14 @@ describe("a map's modifiers", () => {
     expect(cleanMods("hardy")).toEqual([]);
     expect(zoneOptions({ mods: ["hardy", "nope"] }).mods).toEqual(["hardy"]);
     expect(zoneOptions({ mods: [] })).toEqual(DEFAULT_ZONE_OPTIONS);
-    expect(zoneOptions({ tier: 3.4 }).tier).toBe(3);
-    expect(zoneOptions({ tier: 0 }).tier).toBeUndefined();
-    expect(zoneOptions({ tier: "far" }).tier).toBeUndefined();
+    expect(zoneOptions({ rings: 3.4 }).rings).toBe(3);
+    expect(zoneOptions({ rings: 0 }).rings).toBeUndefined();
+    expect(zoneOptions({ rings: "far" }).rings).toBeUndefined();
+    // A map's enemies go as low as tier 0, and a map saved before tiers reads its level as its tier and its tier as its rings.
+    expect(zoneOptions({ tier: 0 }).tier).toBe(0);
+    expect(zoneOptions({ tier: -2 }).tier).toBe(0);
+    expect(zoneOptions({ level: 4, tier: 6 })).toMatchObject({ tier: 4, rings: 6 });
+    expect(zoneOptions({ level: 4 })).not.toHaveProperty("level");
   });
 
   it("add up to nothing when there are none, and each names what it changes", () => {
@@ -106,7 +113,7 @@ describe("a map's modifiers", () => {
     expect(Object.keys(count).sort()).toEqual([...ZONE_MOD_IDS].sort());
     // The commonest turn up several times as often as the rarest.
     expect(count.tangled).toBeGreaterThan(count.numerous * 2);
-    expect(count.slick).toBeGreaterThan(count.lodebearing * 3);
+    expect(count.slick).toBeGreaterThan(count.well_charted * 3);
     expect(count.hardy).toBeGreaterThan(count.numerous);
     expect([...ranks.near]).toEqual([1]);
     expect([...ranks.far].sort()).toEqual([1, 2, 3]);
@@ -128,15 +135,19 @@ describe("a map's modifiers", () => {
     }
   });
 
-  it("Savage: every attack does more and lands more often", () => {
+  it("Savage: every attack does a share more and lands more often", () => {
     const more = modsOf({ mods: ["savage"] }).edge;
     for (const kind of ["wolf", "bandit", "ogre"]) {
       const plain = enemyStrikes(kind, 3);
       const savage = enemyStrikes(kind, 3, more);
       savage.forEach((s, i) => {
         expect(s.potency).toBe(plain[i].potency + 1);
-        // A shove does no harm, Savage or not.
-        if (!s.harmless) expect(diceAverage(s.dice)).toBeGreaterThan(diceAverage(plain[i].dice));
+        // A shove does no harm, Savage or not. Anything else does a tenth more a point of edge, of what it does at its
+        // tier (kit.ts EDGE_DAMAGE_SHARE), give or take the range's rounding.
+        if (!s.harmless) {
+          expect(rangeAverage(s.dice)).toBeGreaterThan(rangeAverage(plain[i].dice));
+          expect(Math.abs(rangeAverage(s.dice) - rangeAverage(plain[i].dice) * (1 + EDGE_DAMAGE_SHARE * more))).toBeLessThanOrEqual(1);
+        }
       });
     }
   });
@@ -171,7 +182,7 @@ describe("a map's modifiers", () => {
 
   it("Tangled and Craggy, out in the open: more in the way, and more high ground", () => {
     // What is in the way: trees to push through, and whatever stands on a hex and bars it (boulders, stones, dead trees).
-    const blocked = (s: ZoneState) => s.map.tiles.filter((t) => t.biome === "rock" || t.biome === "forest" || propOf(t)?.blocks).length;
+    const blocked = (s: ZoneState) => s.map.tiles.filter((t) => t.biome === "rock" || t.biome === "undergrowth" || propOf(t)?.blocks).length;
     const high = (s: ZoneState) => s.map.tiles.filter((t) => (t.elev ?? 0) > 0).length;
     let [plainBlocked, tangled, plainHigh, craggy] = [0, 0, 0, 0];
     // On each of the open-air places this ground may be (left to itself, one map in six here is under a roof: below).
@@ -211,7 +222,7 @@ describe("a map's modifiers", () => {
   });
 
   // Not yet so: indoors.ts never reads `options.elevation`, so a Craggy map under a roof or under ground is, hex for hex
-  // and band for band, the map it would have been without it (createZone with site "citadel", "crypt", "cavern" or
+  // and band for band, the map it would have been without it (createZone with site "stronghold", "crypt", "cavern" or
   // "hollow", mods ["craggy"] against mods []: the same `map` and the same `units`), though the modifier still pays.
   // The same goes for a lookout's `elevation: 3` (atlas.ts) when the lookout is a citadel.
   it.todo("Craggy, under a roof or under ground: more galleries and shelves (or it is not rolled for such a place)");
@@ -231,7 +242,7 @@ describe("ground a modifier leaves", () => {
         const patches = Object.entries(state.surfaces);
         expect(patches.length, where).toBeGreaterThan(8);
         for (const [key, s] of patches) {
-          expect(s, where).toEqual({ kind, rounds: 99, by: null, lasting: true });
+          expect(s, where).toEqual({ kind, rounds: 99, by: null, lasting: true, ...(kind === "oil" ? {} : { power: tierPower(kind as SurfaceKind, base.tier) }) });
           const [q, r] = key.split(",").map(Number);
           const tile = state.map.tiles.find((t) => t.q === q && t.r === r)!;
           expect(solid(tile) || tile.biome === "water", where).toBe(false);
@@ -255,6 +266,6 @@ describe("ground a modifier leaves", () => {
     for (let i = 1; i <= 3; i++) state = must(state, { type: "time", now: T0 + i * MAX_CATCHUP_ROUNDS * EXPLORE_ROUND_MS });
     expect(state.surfaces[posKey(spot)]).toBeUndefined();
     expect(Object.keys(state.surfaces).sort()).toEqual(lasting);
-    for (const s of Object.values(state.surfaces)) expect(s).toEqual({ kind: "fire", rounds: 99, by: null, lasting: true });
+    for (const s of Object.values(state.surfaces)) expect(s).toEqual({ kind: "fire", rounds: 99, by: null, lasting: true, power: tierPower("fire", base.tier) });
   });
 });

@@ -37,8 +37,8 @@ describe("the fight's bar", () => {
       "ab:bash", "ab:block", "do:dash", "do:disengage", "do:jump", "do:shove", "do:help", "", "",
       "it:healing", "it:poison", "it:fire", "it:oil", "it:water", "it:acid", "it:slime", "it:torch", "do:flee",
     ];
-    store.set("gq.zone.bar.qa_paladin", JSON.stringify(old));
-    const bar = loadBar("qa_paladin", ["bash", "block", "beacon_aura", "healing_aura", "branding_strike"]);
+    store.set("gq.zone.bar.paladin", JSON.stringify(old));
+    const bar = loadBar("paladin", ["bash", "block", "beacon_aura", "healing_aura", "branding_strike"]);
     expect(bar).toHaveLength(BAR_SLOTS);
     // Where things were, they still are, bar Dash (there is none now): its slot goes to the first ability without one.
     expect(bar.slice(0, 7)).toEqual(old.slice(0, 7).map((s) => (s === "do:dash" ? "ab:beacon_aura" : s)));

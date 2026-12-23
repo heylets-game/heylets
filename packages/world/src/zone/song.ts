@@ -10,11 +10,11 @@
 //
 // Only queries here: what changes a unit is in engine.ts and combat.ts.
 
-import { hexDistance } from "@gantt-quest/core";
+import { hexDistance } from "@heylets/core";
 import { SHANTY } from "./kit";
 import type { ShantyKind, Unit, UnitCondition, ZoneState } from "./types";
 
-export const SHANTIES: readonly ShantyKind[] = ["lively_shanty", "dour_shanty", "windgod_shanty"];
+export const SHANTIES: readonly ShantyKind[] = ["lively_shanty", "dour_shanty", "windgod_shanty", "revitalizing_shanty"];
 
 export const isShanty = (kind: string): kind is ShantyKind => (SHANTIES as readonly string[]).includes(kind);
 
@@ -49,14 +49,14 @@ function best(state: Pick<ZoneState, "units">, unit: Unit, kind: ShantyKind, wor
 
 /** Added to a unit's rolls to hit: a Lively Shanty, and its lift from those who joined since the Bard's turn. */
 export const songHit = (state: Pick<ZoneState, "units">, unit: Unit): number =>
-  best(state, unit, "lively_shanty", (s) => SHANTY.lively.hit + SHANTY.lively.surge * (s.song.surge ?? 0));
+  best(state, unit, "lively_shanty", (s) => SHANTY.lively.hit + (s.song.carried?.hit ?? 0) + SHANTY.lively.surge * (s.song.surge ?? 0));
 
-/** Added to a unit's damage: a Lively Shanty, by the Bard's level. */
-export const songDamage = (state: Pick<ZoneState, "units">, unit: Unit): number => best(state, unit, "lively_shanty", (s) => SHANTY.lively.damage(s.bard.level));
+/** The percentage a Lively Shanty adds to a unit's damage (SHANTY.lively.damagePct): 0 out of reach of one. */
+export const songDamagePct = (state: Pick<ZoneState, "units">, unit: Unit): number => best(state, unit, "lively_shanty", () => SHANTY.lively.damagePct);
 
 /** Added to a unit's Defence: a Dour Shanty, and its lift from those who joined since the Bard's turn. */
 export const songDefence = (state: Pick<ZoneState, "units">, unit: Unit): number =>
-  best(state, unit, "dour_shanty", (s) => SHANTY.dour.defence + SHANTY.dour.perJoin * (s.song.surge ?? 0));
+  best(state, unit, "dour_shanty", (s) => SHANTY.dour.defence + (s.song.carried?.defence ?? 0) + SHANTY.dour.perJoin * (s.song.surge ?? 0));
 
 /** Added to a unit's movement: a Wind-god's Shanty, and its lift from those who joined since the Bard's turn. */
 export const songMove = (state: Pick<ZoneState, "units">, unit: Unit): number =>
@@ -64,6 +64,22 @@ export const songMove = (state: Pick<ZoneState, "units">, unit: Unit): number =>
 
 /** In a Wind-god's Shanty: it cannot be Slowed. */
 export const windward = (state: Pick<ZoneState, "units">, unit: Unit): boolean => songsOn(state, unit).some((s) => s.song.kind === "windgod_shanty");
+
+/** Everyone a shanty of `bard`'s reaches now, of their side and standing, the Bard among them. Nobody if they sing none. */
+export function inSong(state: Pick<ZoneState, "units">, bard: Unit): Unit[] {
+  const song = shantyOf(bard);
+  if (!song || bard.down) return [];
+  return state.units.filter((u) => u.side === bard.side && !u.down && hexDistance(bard.pos, u.pos) <= shantyRadius(song));
+}
+
+/** What a Revitalizing Shanty lets each it reaches regenerate as their turn starts: its heal, as the Bard grew it, and SHANTY.revitalizing.perJoin more for each who joined since the Bard's last turn. */
+export const songHeal = (song: UnitCondition): number => (song.carried?.heal ?? SHANTY.revitalizing.heal) + SHANTY.revitalizing.perJoin * (song.surge ?? 0);
+
+/** The Revitalizing Shanty that lets `unit` regenerate the most as its turn starts, if one reaches it: two do not add up. */
+export function songRegen(state: Pick<ZoneState, "units">, unit: Unit): Song | undefined {
+  const songs = songsOn(state, unit).filter((s) => s.song.kind === "revitalizing_shanty");
+  return songs.reduce<Song | undefined>((top, s) => (!top || songHeal(s.song) > songHeal(top.song) ? s : top), undefined);
+}
 
 /** The shanties a unit could join now: ones it stands in, not its own, that it has not joined already. */
 export const joinable = (state: Pick<ZoneState, "units">, unit: Unit): Song[] =>

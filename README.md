@@ -7,7 +7,7 @@ A live co-op game. Your crew shares a harbour town. From the crew's ship at the 
 
 It runs entirely on Cloudflare: Workers, Durable Objects, D1, Workers AI and Email Sending, with a React and Three.js client drawing low-poly figures on hex terrain.
 
-> The packages are called `@gantt-quest/*` for historical reasons: the Harbor grew out of an earlier game, **Gantt Quest**, whose code was removed from this repo in November 2026 (it is in the git history before then). The repo itself was `3CordGuy/slack-quest` until it moved to `heylets-game/heylets`; the old URL redirects.
+> The Harbor grew out of an earlier game, **Gantt Quest**, whose code was removed from this repo in November 2026 (it is in the git history before then). The repo itself was `3CordGuy/slack-quest` until it moved to `heylets-game/heylets`; the old URL redirects. The Workers and databases still carry its name (`gantt-quest-game`), because renaming them means new ones; the packages, class ids and the rest were renamed in December 2026 (`packages/world/src/oldids.ts`).
 
 ---
 
@@ -32,7 +32,7 @@ It runs entirely on Cloudflare: Workers, Durable Objects, D1, Workers AI and Ema
 - **Loot:** bodies and chests are searched and shared first come, first served; clearing the place pays every hero a bounty of their own.
 - **The caverns** under the Harbor are played the same way, by torchlight.
 
-**Heroes:** eight classes, each with a passive, two weapons, class abilities chosen for a few slots, and a signature weapon. The classes are Lighthouse Paladin, Stormcall Mage, Smuggler Rogue, Reef Druid, Shanty Bard, Starchart Sage, Tidewall Warden and Wreck Warlock. Characters persist and level up, and sign-in is by email code, so guests can save their progress.
+**Heroes:** eight classes, each with a passive, three or four weapons of its own, and class abilities chosen for a few slots. The classes are Lighthouse Paladin, Stormcall Mage, Smuggler Rogue, Reef Druid, Shanty Bard, Starchart Sage, Tidewall Warden and Wreck Warlock. Characters persist and level up, and sign-in is by email code, so guests can save their progress.
 
 **For admins:** an admin page (`#admin`) renames things, recolours sprites and swaps item icons without code changes. It's presentation only and never changes the rules.
 
@@ -52,14 +52,14 @@ You don't need any Cloudflare resources to run it locally.
 ```bash
 pnpm install
 cp apps/game/wrangler.example.jsonc apps/game/wrangler.jsonc
-pnpm --filter @gantt-quest/game db:migrate:local
+pnpm --filter @heylets/game db:migrate:local
 pnpm dev:game
 ```
 
 1. Open http://localhost:5180, create a character and found a crew.
 2. For a second player on the same machine, open another tab with a different profile, e.g. http://localhost:5180/?p=2, and join with the crew's invite code.
 
-Port 5180 is fixed (`strictPort`). To run a second checkout or git worktree at the same time, give it another port: `pnpm --filter @gantt-quest/game exec vite --port 5181`. Each checkout has its own local database, so run `db:migrate:local` there too.
+Port 5180 is fixed (`strictPort`). To run a second checkout or git worktree at the same time, give it another port: `pnpm --filter @heylets/game exec vite --port 5181`. Each checkout has its own local database, so run `db:migrate:local` there too.
 
 Some local defaults:
 - **Sign-in codes** are printed in the dev server's output instead of emailed.
@@ -75,10 +75,10 @@ Dev builds expose a few console handles:
 ## Tests
 
 ```bash
-pnpm --filter @gantt-quest/world test        # the rules
-pnpm --filter @gantt-quest/world typecheck
-pnpm --filter @gantt-quest/game typecheck
-pnpm --filter @gantt-quest/game test         # server code against SQLite with the migrations applied
+pnpm --filter @heylets/world test        # the rules
+pnpm --filter @heylets/world typecheck
+pnpm --filter @heylets/game typecheck
+pnpm --filter @heylets/game test         # server code against SQLite with the migrations applied
 ```
 
 CI (`.github/workflows/ci.yml`) runs the tests and typechecks on pull requests.
@@ -98,7 +98,7 @@ The game has two environments, both set in `apps/game/wrangler.jsonc`:
 
 `.github/workflows/deploy-game.yml` deploys the game. For each environment it writes the config, runs the tests, takes a D1 Time Travel bookmark, applies and confirms migrations, builds, deploys and smoke-tests.
 
-- **Staging** deploys automatically on every push to `main` that touches the game (`apps/game`, `packages/world`, `packages/core`, the lockfile or the workflow). The repo variable `GAME_STAGING_AUTODEPLOY=true` turns this on. To deploy staging by hand: `gh workflow run deploy-game.yml --ref main -f target=staging`.
+- **Staging** deploys automatically on every push to `main` that touches the game (`apps/game`, `packages/world`, `packages/core`, the lockfile or the workflow). The repo variable `GAME_STAGING_AUTODEPLOY=true` turns this on. To deploy staging by hand: `gh workflow run deploy-game.yml --ref main -f target=staging`. Add `-f reset_staging_db=true` to empty the staging database first, so every migration runs again from 0001 (after migrations it ran were renumbered or folded); its players and heroes are lost.
 - **Production** deploys when you push a `game-v*` tag. Tag a commit that is already green on staging, named for the day; a second release the same day gets a suffix (`game-v2026.11.13.2`):
   ```bash
   git fetch origin && git tag game-v2026.11.13 origin/main && git push origin game-v2026.11.13
@@ -131,30 +131,35 @@ For collaborators, a change goes out like this:
 
 1. Branch from `origin/main`, make the change, and run the tests and typechecks above.
 2. Try it in the browser locally (reload, a second player with `?p=2`, and a phone-sized window) before committing.
-3. Open a PR into `main`, with a title a player would understand (`Area: what changed`): it becomes the line on the notice board. CI runs the tests and typechecks; list what you checked by hand in the description.
+3. Open a PR into `main`, with a title a player would understand (`Area: what changed`) and, if players will notice the change, a notes file in `apps/game/release-notes/next/` (see [Release notes](#release-notes)). CI runs the tests and typechecks; list what you checked by hand in the description.
 4. Merge once CI is green. Staging deploys on its own: check the run in the Actions tab and try the change on https://harbor-staging.heylets.party.
 5. If a new binding, var or Durable Object came with the change, update the `WRANGLER_GAME_CONFIG` secret before tagging.
-6. When staging looks right, check the release notes (below), then tag for production (above).
+6. When staging looks right, cut the release notes (below), then tag for production (above).
 
 ### Release notes
 
-The Harbor's notice board lists what changed in each release, and a tab left open on an older build offers the same list ("What's in this release?") when a newer one is out. The notes are not written at release time: the build reads them out of git. Every `game-v*` tag is a release, and its notes are the commits on `main` since the tag before it. So the notes are written when a PR is merged, and checked when a release is cut.
+The Harbor's notice board lists what changed in each release, and a tab left open on an older build offers the same list ("What's in this release?") when a newer one is out. The notes are files in [`apps/game/release-notes/`](apps/game/release-notes/README.md), written in the PR that makes the change and edited like any other file: a line that stops being true is fixed by changing it.
 
-**In every PR that changes the game:**
+**In every PR that changes something a player can notice**, add a file of your own, `apps/game/release-notes/next/<name>.md`, with one line per change and a one-line summary:
 
-- The squash commit's subject is the note, so the PR title (or the only commit's subject) is written for players: `Fishing: a perfect catch pays a little more`.
-- To say more than one line, or something better than the title, put `Release-note:` lines in a commit message on the branch, one per change a player would notice. The squash commit's message is the branch's commit messages joined together; the PR description is not part of it.
-- `Release-note: skip` leaves the commit off the board. Use it only when the whole PR changes nothing a player can notice: a `skip` in any one commit on the branch hides the entire PR.
-- Commits that touch no shipped code (docs, CI, scripts, tests) make no line and need nothing.
+```
+Summary: The hut's had a refit, with every tool hung from a rail along the top.
 
-**Before pushing a tag:**
+- Hut: every tool hangs from a rail along the top
+- Fishing: a perfect catch pays a little more
+```
+
+A PR that changes nothing a player can see (docs, CI, scripts, tests, a refactor) needs no file.
+
+**When cutting a release**, before pushing the tag:
 
 ```bash
 git fetch origin --tags
-node --experimental-strip-types apps/game/scripts/release-notes.ts --unreleased   # run on the commit you will tag
+node --experimental-strip-types apps/game/scripts/release-notes.ts --unreleased       # what the board will say
+node --experimental-strip-types apps/game/scripts/release-notes.ts --cut game-v2026.12.20.1
 ```
 
-The first entry, `next-<sha>`, is what the board will say for the release (staging's board shows it as "Coming next"). If a change players would notice is missing, or a line reads like a commit rather than news, correct it in `apps/game/scripts/release-note-overrides.ts` (keyed by commit hash), merge that, and tag the new tip. After the tag there is nothing more to write: the deploy builds the board and the GitHub release from git.
+`--unreleased` prints the coming release first (staging's board shows it as "Coming next"): every `next/` file, then a line from the subject of any commit that changed the game and wrote no file, so a forgotten change still shows. `--cut` gathers it all into `apps/game/release-notes/<tag>.md` and deletes the `next/` files. Read that file as a player, fix what reads badly, write the summary as one short paragraph, merge it to `main`, and tag that commit. The deploy builds the board and the GitHub release from the file.
 
 **A good note** is written for players, in plain words, one line per change they would notice: what they can now do or see, not what the code does. It starts with the area (`Fights:`, `Pub:`, `Sea bag:`) and leaves out file names, PR numbers and internal terms.
 

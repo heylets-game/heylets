@@ -1,17 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { hexNeighbors, posKey, type HexPos } from "@gantt-quest/core";
+import { hexNeighbors, posKey, type HexPos } from "@heylets/core";
 import { GRID, at, flatBoard, standEnemy as enemy, standHero } from "../test/zoneBoard";
-import { enemyStrikes } from "./kit";
+import { enemyStrikes } from "./enemystats";
+import { mindOf } from "./kit";
 import { BEHAVIOURS } from "./behaviours";
-import { spreadHexes } from "./combat";
+import { spreadHexes } from "./aim";
 import { covers } from "./geometry";
-import { clusterHexes } from "./weather";
+import { clusterHexes } from "./aim";
 import type { Unit, ZoneState } from "./types";
 
 // A Cultist's Immolate lands on a clump of four hexes and leaves fire on all of them, which burns its own side as much
 // as anyone's. It is aimed so as to keep its allies out of the fire, unless the gain is plain.
 
-const hero = { classId: "qa_paladin", level: 1, armor: 0, power: 1, abilities: ["bash"], items: {} };
+const hero = { classId: "paladin", level: 1, abilities: ["bash"], items: {} };
 const immolate = enemyStrikes("cultist", 1).find((s) => s.name === "Immolate")!;
 const cultAt = at(3, 6);
 
@@ -26,9 +27,9 @@ function board(heroes: HexPos[], allies: HexPos[]) {
 
 /** Where it would throw it, and who of each side that clump covers. */
 function thrown(state: ZoneState, cultist: Unit, targets: Unit[], own: Unit[]) {
-  const use = BEHAVIOURS.strike.value({ state, enemy: cultist } as never, cultist.pos, immolate, targets);
+  const use = BEHAVIOURS.strike.value({ state, enemy: cultist, mind: mindOf("cultist") }, cultist.pos, immolate, targets);
   if (!use?.at) return null;
-  const hexes = spreadHexes(state, immolate.kit, cultist.pos, use.at)!;
+  const hexes = spreadHexes(state, immolate.spec, cultist.pos, use.at)!;
   const on = (us: Unit[]) => us.filter((u) => hexes.some((p) => covers(u, p))).length;
   return { heroes: on(targets), allies: on(own) };
 }
@@ -37,8 +38,8 @@ describe("Immolate's fire and the Cultist's own side", () => {
   it("keeps an ally beside its target out of the fire", () => {
     // Where it throws with nobody of its own about; then an ally stands on one of those hexes, beside the hero.
     const alone = board([at(7, 6)], []);
-    const use = BEHAVIOURS.strike.value({ state: alone.state, enemy: alone.cultist } as never, cultAt, immolate, alone.targets)!;
-    const spot = spreadHexes(alone.state, immolate.kit, cultAt, use.at!)!.find((p) => posKey(p) !== posKey(at(7, 6)))!;
+    const use = BEHAVIOURS.strike.value({ state: alone.state, enemy: alone.cultist, mind: mindOf("cultist") }, cultAt, immolate, alone.targets)!;
+    const spot = spreadHexes(alone.state, immolate.spec, cultAt, use.at!)!.find((p) => posKey(p) !== posKey(at(7, 6)))!;
     const { state, cultist, targets, own } = board([at(7, 6)], [spot]);
     expect(thrown(state, cultist, targets, own)).toEqual({ heroes: 1, allies: 0 });
   });

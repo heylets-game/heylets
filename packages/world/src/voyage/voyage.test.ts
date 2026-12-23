@@ -1,15 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { hexDistance } from "@gantt-quest/core";
+import { hexDistance } from "@heylets/core";
 import { HAUL_XP, createZone, standInHero, stepZone, zoneCleared, zoneOptions } from "../zone";
 import { nextTick } from "../zone/clock";
-import { shift } from "../zone/combat";
+import { shift } from "../zone/movement";
 import { makeRng } from "../rng";
 import type { ZoneAction, ZoneEffect, ZoneEvent, ZoneState } from "../zone/types";
 import { must, fails, unit } from "../test/zoneBoard";
 import { PIECES_N, TROUBLE_N, driftAt, driftField, hullStrikes, type Piece } from "./drift";
 import { SEA_THINGS, type SeaThingId } from "./seathings";
 import { SEA_TROUBLE, TRIP_TROUBLE, troublePlan } from "./trouble";
-import { DECK_MARGIN, LEAKS, blastAdrift, burst, looseHarpoon, offHull, QUARTERDECK, holdWood, onQuarterdeck, cannonDice, hullOf, newVoyage, passSea, STATIONS, VOYAGE_TAIL_MS, deckGrid, holdShare, lanesOver, onDeck, seaOf, shipFrame, stationsOn, type VoyageOptions } from "./voyage";
+import { DECK_MARGIN, LEAKS, blastAdrift, burst, looseHarpoon, offHull, QUARTERDECK, holdWood, onQuarterdeck, cannonDamage, hullOf, newVoyage, passSea, STATIONS, VOYAGE_TAIL_MS, deckGrid, holdShare, lanesOver, onDeck, seaOf, shipFrame, stationsOn, type VoyageOptions } from "./voyage";
 
 const SLOOP: VoyageOptions = { deck: { cols: 3, rows: 8 }, hull: 60, hold: 8, ms: 60_000 };
 const T0 = 1_000_000;
@@ -17,7 +17,7 @@ const T0 = 1_000_000;
 /** A sloop at sea with Ann aboard, the clock started. */
 function atSea(v: VoyageOptions = SLOOP, seed = "voyage-seed"): ZoneState {
   let state = createZone("SEA1", seed, zoneOptions({ party: 1, level: 2, voyage: v }));
-  state = must(state, { type: "join", hero: standInHero("refactor_rogue", "ann", 3)! });
+  state = must(state, { type: "join", hero: standInHero("rogue", "ann", 3)! });
   return must(state, { type: "time", now: T0 });
 }
 /** Sail on to so long after the start, a few seconds at a time as the room would tell it. */
@@ -373,7 +373,7 @@ describe("a cannon", () => {
     const after = must(state, { type: "cannon", by: "ann", unit: "ann", station: cannon.id, target: squid.id }, events);
     expect(events).toContainEqual({ t: "cannon", id: "ann", station: cannon.id, target: squid.id });
     const hit = events.find((e) => e.t === "hit" && e.target === squid.id)!;
-    expect(hit.t === "hit" && hit.amount).toBeGreaterThanOrEqual(cannonDice(2).n + cannonDice(2).plus - 2);
+    expect(hit.t === "hit" && hit.amount).toBeGreaterThanOrEqual(cannonDamage(2).min - 2);
     expect(after.encounter?.budgets.ann?.ap ?? 0).toBeLessThanOrEqual(ap - 2);
   });
 
@@ -658,7 +658,7 @@ describe("the dead on her deck", () => {
     let state = structuredClone(atSea());
     const ann = unit(state, "ann").pos;
     const beside = state.map.tiles.find((t) => onDeck(SLOOP, t) && hexDistance(t, ann) === 1)!;
-    state.loot = [{ id: "e1", kind: "body", name: "Bandit", pos: { q: beside.q, r: beside.r }, unit: "bandit", level: 3, loot: {} }];
+    state.loot = [{ id: "e1", kind: "body", name: "Bandit", pos: { q: beside.q, r: beside.r }, unit: "bandit", tier: 3, loot: {} }];
     const events: ZoneEvent[] = [];
     state = must(state, { type: "loot", by: "ann", unit: "ann", spot: "e1" }, events);
     // (One that held nothing is gone as soon as it is looked into.)

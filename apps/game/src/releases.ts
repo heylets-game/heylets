@@ -1,9 +1,9 @@
 // Release notes: what changed in each tagged release of the game, shown on
 // the Harbor's notice board.
 //
-// The notes are not written by hand or stored anywhere. scripts/release-notes.ts
-// reads them out of git when the game is built (every `game-v*` tag is a
-// release, and its notes are the commits since the tag before it), and a Vite
+// The notes are files in apps/game/release-notes/ (one per release, and one per
+// PR for the release not yet cut; older releases are read out of git instead).
+// scripts/release-notes.ts reads them when the game is built, and a Vite
 // plugin hands them to the client and the Worker as `virtual:release-notes`.
 // Both halves come from the same build, so they always agree on the list.
 //

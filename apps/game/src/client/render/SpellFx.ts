@@ -28,7 +28,7 @@ import type { WorldRenderer } from "./WorldRenderer";
 import { AMBER, BARK_BROWN, BONE_WHITE, CREAM_GLOW, DUST_BROWN, FROST_PALE, GOLD, ICE_WHITE, MUD_BROWN, PALE_GOLD, SAND, YELLOW } from "./fxPalette";
 
 /** Something that flies from one point to another. */
-export type Missile = "arrow" | "bolt" | "flask" | "meteor" | "water";
+export type Missile = "arrow" | "bolt" | "flask" | "meteor" | "water" | "buoy";
 
 /**
  * What comes up out of the ground over the hexes a spell covers: thorns or kelp winding up round whoever stands there,
@@ -48,13 +48,12 @@ const FETTER_LINKS = 12;
 /** How high a fetter's stake stands, to its ring, where the chain is made fast (SpellFx.fetter). */
 const FETTER_HEAD = 0.95;
 
-/** How a song moves its notes: a lively shanty's bob up, a dour one's rise slowly and sink back, the wind-god's swirl. */
-export type SongMood = "lively" | "dour" | "wind";
+/** How a song moves its notes: a lively shanty's bob up, a dour one's rise slowly and sink back, the wind-god's swirl, a revitalizing one's drift up swaying. */
+export type SongMood = "lively" | "dour" | "wind" | "warm";
 
 /** A blow of sound (see SpellFx.sound): plain, heavy (Lead by Example), ringing like a bell (Peal), or out of tune (Dissonance). */
 export type SoundKind = "plain" | "heavy" | "bell" | "discord";
 
-/** Vines caught round someone (see SpellFx.wrap): where their feet are now (null once they are gone), and whether they are still caught. */
 /** The colours of a great arm's coils (SpellFx.coil): its skin, the bands between (else its skin), and its suckers. */
 export interface CoilLook {
   skin: string;
@@ -62,6 +61,19 @@ export interface CoilLook {
   pale: string;
 }
 
+/** How barbs biting back out of someone's armor look (see `barbs`): the spines, their points, and the chips struck off. */
+export interface BarbLook {
+  color: string;
+  tip: string;
+  chips: string;
+}
+
+/** How a blow glancing off someone onto another looks (see `ricochet`): the colour of its glint and trail. */
+export interface RicochetLook {
+  color: string;
+}
+
+/** Vines caught round someone (see SpellFx.wrap): where their feet are now (null once they are gone), and whether they are still caught. */
 export interface Binding {
   /** Who is caught: vines caught round them again send the old ones withering. */
   key: string;
@@ -175,6 +187,16 @@ const softTex = painted(64, 64, (ctx) => radial(ctx, 64, [[0, 1], [0.18, 0.75], 
 const ringTex = painted(128, 128, (ctx) => radial(ctx, 128, [[0, 0.04], [0.6, 0.1], [0.8, 0.5], [0.9, 1], [0.95, 0.4], [1, 0]]));
 /** Across a streak of light (a beam, a bolt's tail, lightning): nothing at the edges, white down the middle. */
 const streakTex = painted(4, 32, (ctx) => linear(ctx, 4, 32, [[0, 0], [0.28, 0.25], [0.5, 1], [0.72, 0.25], [1, 0]]));
+/** Across a beam that thins out along its length (u runs along it): soft at the edges, bright at its root, gone at its far end. */
+const fadingBeamTex = painted(32, 32, (ctx) => {
+  linear(ctx, 32, 32, [[0, 0], [0.28, 0.25], [0.5, 1], [0.72, 0.25], [1, 0]]);
+  const g = ctx.createLinearGradient(0, 0, 32, 0);
+  for (const [at, a] of [[0, 1], [0.35, 0.7], [0.75, 0.25], [1, 0]] as const) g.addColorStop(at, `rgba(255,255,255,${a})`);
+  ctx.globalCompositeOperation = "destination-in";
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 32, 32);
+  ctx.globalCompositeOperation = "source-over";
+});
 /** Up a column of light: strong at its foot, gone at its head. */
 const columnTex = painted(4, 64, (ctx) => linear(ctx, 4, 64, [[0, 0], [0.55, 0.25], [0.92, 0.85], [1, 0.5]]));
 
@@ -445,6 +467,10 @@ export class SpellFx {
   private stop: () => void;
   /** Where the camera is, so a streak of light can be turned to face it. */
   private eye = new THREE.Vector3(0, 20, 20);
+  /** Where the camera is now (as of the last frame): one object, refilled each frame, so copy what you keep. For turning a flat thing to face the viewer. */
+  get camera(): THREE.Vector3 {
+    return this.eye;
+  }
   /** Seconds of effects run, for flickering a meteor's flame. */
   private clock = 0;
   /**
@@ -597,7 +623,7 @@ export class SpellFx {
 
   /** How high the arc of a throw or a shot stands over the straight line between its ends. */
   static arcHeight(kind: Missile | "spell", distance: number): number {
-    return kind === "flask" || kind === "water" ? 1.3 + distance * 0.22 : kind === "arrow" ? 0.35 + distance * 0.09 : kind === "meteor" ? 0 : 0.25 + distance * 0.04;
+    return kind === "flask" || kind === "water" || kind === "buoy" ? 1.3 + distance * 0.22 : kind === "arrow" ? 0.35 + distance * 0.09 : kind === "meteor" ? 0 : 0.25 + distance * 0.04;
   }
 
   /** A point `t` of the way along an arc from `from` to `to`. */
@@ -615,14 +641,14 @@ export class SpellFx {
     // A meteor comes down out of the sky, wherever it was called from.
     const start = kind === "meteor" ? to.clone().add(new THREE.Vector3(-3.5, 9, -2)) : from.clone();
     const distance = start.distanceTo(to);
-    const speed = kind === "arrow" ? 15 : kind === "bolt" ? 11 : kind === "flask" || kind === "water" ? 7.5 : 19;
+    const speed = kind === "arrow" ? 15 : kind === "bolt" ? 11 : kind === "flask" || kind === "water" || kind === "buoy" ? 7.5 : 19;
     const time = Math.max(0.22, Math.min(0.95, distance / speed));
     const height = SpellFx.arcHeight(kind, distance);
-    const body = kind === "arrow" ? this.arrow(color) : kind === "flask" ? this.flask(color) : kind === "water" ? this.globe(color) : kind === "meteor" ? this.meteor() : this.orb(color);
+    const body = kind === "arrow" ? this.arrow(color) : kind === "flask" ? this.flask(color) : kind === "buoy" ? this.buoy(color) : kind === "water" ? this.globe(color) : kind === "meteor" ? this.meteor() : this.orb(color);
     body.position.copy(start);
     // What it leaves behind it: a streak of air, a tail of light, a trail of fire.
     const tail =
-      kind === "flask" || kind === "water"
+      kind === "flask" || kind === "water" || kind === "buoy"
         ? null
         : new Ribbon(kind === "arrow" ? 6 : 14, kind === "bolt" ? tinted(color, 0.9, streakTex()) : light(kind === "meteor" ? "#f08a24" : "#ffffff", kind === "arrow" ? 0.35 : 0.85, streakTex()));
     if (tail) this.add(tail.mesh);
@@ -645,6 +671,8 @@ export class SpellFx {
         body.position.copy(at);
         if (kind === "arrow") body.lookAt(ahead);
         else if (kind === "flask") body.rotation.set(t * 14, t * 5, 0);
+        // A buoy spins flat as it sails, tipping a little.
+        else if (kind === "buoy") body.rotation.set(0.5 + Math.sin(t * 6) * 0.25, t * 16, 0);
         else if (kind === "meteor") body.rotation.set(t * 6, t * 4, 0);
         else if (kind === "water") {
           // It wobbles as it flies, squashing one way and then the other.
@@ -687,6 +715,7 @@ export class SpellFx {
         } else if (kind === "bolt") this.burst(to, color, 10);
         else if (kind === "flask") this.shatter(to, color);
         else if (kind === "water") this.splat(to, color);
+        else if (kind === "buoy") this.fling(to, "#ffffff", 6, { out: 0.9, up: 1.1 });
         else this.crash(to);
         onLand?.();
         return false;
@@ -876,6 +905,24 @@ export class SpellFx {
     const cork = new THREE.Mesh(CORK, flat("#9a7046"));
     g.add(body, cork);
     g.scale.setScalar(0.32);
+    return g;
+  }
+
+  /** A lifebuoy: a ring of white banded in `color` at four places round it. */
+  private buoy(color: string): THREE.Group {
+    const g = this.add(new THREE.Group());
+    const white = new THREE.Mesh(new THREE.TorusGeometry(1, 0.38, 6, 16), flat("#f4f1ea"));
+    white.rotation.x = Math.PI / 2;
+    g.add(white);
+    for (let i = 0; i < 4; i++) {
+      const band = new THREE.Mesh(new THREE.TorusGeometry(1, 0.41, 6, 3, Math.PI / 5), flat(color));
+      band.rotation.set(Math.PI / 2, 0, (i * Math.PI) / 2);
+      g.add(band);
+    }
+    g.traverse((o) => {
+      if ((o as THREE.Mesh).isMesh) o.userData.ownGeometry = true;
+    });
+    g.scale.setScalar(0.3);
     return g;
   }
 
@@ -2139,6 +2186,130 @@ export class SpellFx {
     this.fling(at, "#ffe9a8", 5, { out: 2.2, up: 2, fall: 8, life: 0.35, size: 0.36 });
   }
 
+  /**
+   * Barbs biting back out of someone's armor at whoever struck them up close (Barnacle Mail's Thorns, or anything that
+   * takes a BarbLook): a crown of spines flaring out of them all round, and a few lancing out across to the one who
+   * struck, chips of `look.chips` flying where they go in. `at` is the chest of the one wearing them, `toward` the
+   * chest of the one struck back; `onLand` runs as the barbs go in. Returns how long they take to get there, in seconds.
+   */
+  barbs(at: THREE.Vector3, toward: THREE.Vector3, look: BarbLook, onLand?: () => void): number {
+    const out = toward.clone().sub(at);
+    const dist = out.length();
+    const aim = dist > 0.01 ? out.clone().normalize() : new THREE.Vector3(1, 0, 0);
+    const spine = grown(look.color, 0.15);
+    const point = grown(look.tip, 0.25);
+    // One spine: a thorn from the body's surface out along `dir`, a pale point on it.
+    const barb = (dir: THREE.Vector3, r: number) => {
+      const holder = this.add(new THREE.Group());
+      holder.quaternion.setFromUnitVectors(UP, dir);
+      holder.position.copy(at).addScaledVector(dir, 0.22);
+      const body = new THREE.Mesh(THORN, spine);
+      const tip = new THREE.Mesh(THORN, point);
+      body.scale.set(r, 1, r);
+      tip.scale.set(r * 0.55, 0.3, r * 0.55);
+      tip.position.y = 0.7;
+      holder.add(body, tip);
+      holder.scale.set(1, 0.001, 1);
+      return holder;
+    };
+    // The crown: short spines standing out all round, in a band about the chest.
+    const crown = Array.from({ length: 11 }, (_, i) => {
+      const a = (i / 11) * Math.PI * 2 + rand(-0.2, 0.2);
+      const up = rand(-0.35, 0.55);
+      const dir = new THREE.Vector3(Math.cos(a) * Math.cos(up), Math.sin(up), Math.sin(a) * Math.cos(up));
+      return { h: barb(dir, rand(0.05, 0.07)), len: rand(0.26, 0.4), late: rand(0, 0.05) };
+    });
+    // The lances: three long ones at the one who struck, a little apart, reaching just into them.
+    const reach = Math.max(0.3, dist - 0.22 - 0.1);
+    const side = new THREE.Vector3(-aim.z, 0, aim.x).normalize();
+    const lances = [-1, 0, 1].map((n) => {
+      const end = toward.clone().addScaledVector(side, n * 0.16).add(new THREE.Vector3(0, n === 0 ? 0.08 : -0.1, 0));
+      const dir = end.sub(at).normalize();
+      return { h: barb(dir, n === 0 ? 0.075 : 0.06), len: reach * (n === 0 ? 1 : 0.9), late: 0.07 + Math.abs(n) * 0.025 };
+    });
+    const strike = 0.08 + 0.11;
+    this.flash(at, paler(look.color, 0.3), 0.8);
+    this.later(strike, () => {
+      this.flash(toward, paler(look.tip, 0.2), 0.9);
+      this.chips(toward.clone().setY(toward.y - 0.5), look.chips, 5, 0.06, diamond);
+      this.fling(toward, look.tip, 5, { out: 1.6, up: 1.4, life: 0.35, size: 0.36 });
+      this.renderer.shake(0.04, 0.15);
+      onLand?.();
+    });
+    const life = 0.62;
+    this.run([...crown.map((c) => c.h), ...lances.map((l) => l.h)], (age) => {
+      // The crown springs out, holds, and draws back in.
+      for (const c of crown) {
+        const t = age - c.late;
+        const grow = t <= 0 ? 0 : springOut(Math.min(1, t / 0.12));
+        const back = Math.max(0, Math.min(1, (age - 0.38) / 0.2));
+        c.h.scale.set(1, Math.max(0.001, c.len * grow * (1 - back)), 1);
+      }
+      // The lances shoot out fast (eased to a stop as they go in), hold a moment in them, and are torn back out.
+      for (const l of lances) {
+        const t = (age - l.late) / 0.11;
+        const shoot = t <= 0 ? 0 : 1 - (1 - Math.min(1, t)) ** 3;
+        const back = Math.max(0, Math.min(1, (age - 0.34) / 0.16));
+        l.h.scale.set(1, Math.max(0.001, l.len * shoot * (1 - back * back)), 1);
+      }
+      return age < life;
+    });
+    return strike;
+  }
+
+  /**
+   * A blow glancing off someone onto another (Deflect, or anything that takes a RicochetLook): a glint flashes where it
+   * strikes them, and a twinkling spark of it bounces off on a low arc, trailing light, onto the one it is turned on.
+   * `at` is the chest of the one it glances off, `toward` the chest of the one it lands on; `onLand` runs as it gets
+   * there. Returns how long the flight takes, in seconds.
+   */
+  ricochet(at: THREE.Vector3, toward: THREE.Vector3, look: RicochetLook, onLand?: () => void): number {
+    const distance = at.distanceTo(toward);
+    const time = Math.max(0.25, Math.min(0.7, distance / 10));
+    const height = 0.45 + distance * 0.07;
+    const pale = paler(look.color, 0.5);
+    // The glint off whatever turned it: a sharp flash and a little star of it, specks thrown back the way it came.
+    this.flash(at, pale, 1.0);
+    this.fling(at, pale, 6, { out: 1.6, up: 1.2, fall: 4, life: 0.3, kind: "spark", size: 0.4 });
+    this.renderer.shake(0.03, 0.1);
+    const core = this.speck("spark", "#ffffff", at, 0.6);
+    core.renderOrder = 8;
+    const glow = this.halo(at, look.color, 0.9, 0.8);
+    const tail = new Ribbon(12, light(pale, 0.9, streakTex()));
+    this.add(tail.mesh);
+    const carried = this.lamp(look.color, 3.5);
+    const trail: THREE.Vector3[] = [at.clone()];
+    let shed = 0;
+    this.run([core, glow, tail.mesh], (age, dt) => {
+      const t = Math.min(1, age / time);
+      const p = SpellFx.arcPoint(at, toward, height, t);
+      core.position.copy(p);
+      glow.position.copy(p);
+      // It twinkles and turns as it flies, a glint catching the light.
+      const twinkle = 0.75 + 0.35 * Math.abs(Math.sin(age * 26));
+      core.scale.setScalar(0.6 * twinkle);
+      core.material.rotation = age * 12;
+      glow.scale.setScalar(0.8 + 0.25 * twinkle);
+      trail.unshift(p);
+      if (trail.length > 80) trail.pop();
+      tail.lay(behind(trail, 0.9 * Math.min(1, age * 6), tail.n), (k) => 0.18 * (1 - k) ** 1.4 + 0.01, this.eye);
+      carried(p, 4);
+      shed -= dt;
+      if (shed <= 0 && t < 1) {
+        this.fling(p, pale, 1, { out: 0.25, up: 0.2, fall: 1, life: 0.3, kind: "spark", size: 0.28 });
+        shed = 0.04;
+      }
+      if (t < 1) return true;
+      carried(p, 0);
+      this.flash(toward, pale, 1.0);
+      this.fling(toward, pale, 7, { out: 1.8, up: 1.6, fall: 6, life: 0.35, kind: "spark", size: 0.36 });
+      this.fling(toward, look.color, 4, { out: 1.4, up: 1.2, life: 0.4 });
+      onLand?.();
+      return false;
+    });
+    return time;
+  }
+
   /** Someone thrown bodily at another (Overwhelm): a slam of dust and chips round the one struck, and the ground jolted. */
   slam(at: THREE.Vector3, color: string) {
     const feet = at.clone().setY(at.y - 0.75);
@@ -2172,7 +2343,10 @@ export class SpellFx {
     this.bound.get(bind.key)?.();
     this.bound.set(bind.key, release);
     const N = 10;
-    const beams = [0, Math.PI].map((off) => ({ off, r: new Ribbon(N, light(color, 0, streakTex())) }));
+    const beams = [0, Math.PI].map((off) => ({ off, r: new Ribbon(N, light(color, 0, fadingBeamTex())) }));
+    // Light through leaves, not a solid: no depth test, so a tree or the ground never cuts it off in a hard line, and it
+    // thins to nothing along its length so it is never seen ending anywhere.
+    for (const b of beams) b.r.material.depthTest = false;
     for (const b of beams) this.add(b.r.mesh);
     const lamp = this.halo(new THREE.Vector3(), paler(color, 0.4), 0.9, 0);
     const pool = this.sheet(new THREE.Vector3(), color, softTex(), 0);
@@ -2190,9 +2364,9 @@ export class SpellFx {
         pool.material.opacity = 0.35 * k;
         for (const b of beams) {
           const a = age * 1.1 + b.off;
-          const dir = new THREE.Vector3(Math.cos(a), -0.12, Math.sin(a));
+          const dir = new THREE.Vector3(Math.cos(a), 0.04, Math.sin(a));
           const line = Array.from({ length: N }, (_, i) => src.clone().addScaledVector(dir, (i / (N - 1)) * 3.6));
-          b.r.material.opacity = 0.42 * k;
+          b.r.material.opacity = 0.36 * k;
           b.r.lay(line, (t) => 0.12 + 1.1 * t, this.eye);
         }
       }
@@ -2324,6 +2498,93 @@ export class SpellFx {
       }
       if (k <= 0 && gone >= 0 && this.bound.get(bind.key) === release) this.bound.delete(bind.key);
       return gone < 0 || k > 0;
+    });
+  }
+
+  /**
+   * Tendrils writhing over the ground round someone (a Shambler's Lashing Tendrils), for as long as `bind.holding()` says,
+   * following them: root-brown strands reaching out from their feet to `radius`, each arching up off the ground and sinking
+   * back as it sways, a little green light on the ground under them, and now and then a leaf shed. They are drawn in
+   * over a moment when it starts and sink away over a moment when it ends. `color` is the green of the light; `strand` the
+   * brown of the roots.
+   */
+  tendrils(bind: Binding, color: string, radius: number, strand = "#4d3822") {
+    let released = false;
+    const release = () => {
+      released = true;
+    };
+    this.bound.get(bind.key)?.();
+    this.bound.set(bind.key, release);
+    const N = 9;
+    const ribbons = Array.from({ length: N }, () => new Ribbon(12, tinted(strand, 0, streakTex())));
+    const inks = Array.from({ length: N }, () => new Ribbon(12, tinted(OUTLINE, 0, streakTex())));
+    for (const r of [...inks, ...ribbons]) this.add(r.mesh);
+    const strands = ribbons.map((_, i) => ({ a: (i / N) * Math.PI * 2 + rand(-0.2, 0.2), phase: rand(0, Math.PI * 2), curl: rand(0.5, 1.1) * (i % 2 ? 1 : -1), pace: rand(1.4, 2.4) }));
+    const haze = this.sheet(new THREE.Vector3(), color, softTex(), 0);
+    let gone = -1;
+    let next = 0.3;
+    this.run([...ribbons.map((r) => r.mesh), ...inks.map((r) => r.mesh), haze], (age) => {
+      const feet = bind.follow();
+      if (gone < 0 && (released || !feet || (age > GRACE && !bind.holding()) || age > 600)) gone = age;
+      const k = gone < 0 ? Math.min(1, age / 0.5) : Math.max(0, 1 - (age - gone) / 0.6);
+      if (feet) {
+        haze.position.copy(feet).setY(feet.y + 0.06);
+        haze.scale.setScalar(radius * 1.6);
+        haze.material.opacity = 0.2 * k;
+        ribbons.forEach((g, i) => {
+          const st = strands[i];
+          const line = Array.from({ length: 12 }, (_, j) => {
+            const t = j / 11;
+            const a = st.a + st.curl * t + Math.sin(age * st.pace * 0.6 + st.phase) * 0.35;
+            const r = radius * (0.12 + 0.88 * t ** 0.85) * (0.9 + 0.1 * Math.sin(age * st.pace + st.phase));
+            const up = 0.5 * Math.sin(t * Math.PI) * (0.55 + 0.45 * Math.sin(age * st.pace * 1.3 + st.phase)) + 0.04;
+            return new THREE.Vector3(feet.x + Math.cos(a) * r, feet.y + up, feet.z + Math.sin(a) * r);
+          });
+          const thick = (t: number) => 0.05 + 0.09 * (1 - t) ** 0.8;
+          g.material.opacity = 0.95 * k;
+          inks[i].material.opacity = 0.5 * k;
+          g.lay(line, thick, this.eye);
+          inks[i].lay(line, (t) => thick(t) + 0.045, this.eye);
+        });
+        if (gone < 0 && age >= next) {
+          next = age + rand(0.25, 0.5);
+          const a = Math.random() * Math.PI * 2;
+          const d = Math.sqrt(Math.random()) * radius * 0.9;
+          this.fling(feet.clone().add(new THREE.Vector3(Math.cos(a) * d, 0.15, Math.sin(a) * d)), "#7fae45", 1, { out: 0.2, up: 0.9, fall: -0.5, life: 1 });
+        }
+      }
+      if (k <= 0 && gone >= 0 && this.bound.get(bind.key) === release) this.bound.delete(bind.key);
+      return gone < 0 || k > 0;
+    });
+  }
+
+  /**
+   * A whip of vine cracking from `from` to `to` and snapping back (a Shambler's Lashing Tendrils on whoever is caught in
+   * them): a thorny brown strand with a pale green light along it, snaking as it flies out, held a moment, and fading, over
+   * about a third of a second.
+   */
+  whip(from: THREE.Vector3, to: THREE.Vector3, color: string, strand = "#4d3822") {
+    const body = new Ribbon(14, tinted(strand, 0.95, streakTex()));
+    const edge = new Ribbon(14, tinted(OUTLINE, 0.5, streakTex()));
+    const glint = new Ribbon(14, light(color, 0.8, streakTex()));
+    for (const r of [edge, body, glint]) this.add(r.mesh);
+    const side = new THREE.Vector3(-(to.z - from.z), 0, to.x - from.x).normalize();
+    const LIFE = 0.34;
+    this.run([edge.mesh, body.mesh, glint.mesh], (age) => {
+      const out = Math.min(1, age / (LIFE * 0.4));
+      const fade = age < LIFE * 0.6 ? 1 : Math.max(0, 1 - (age - LIFE * 0.6) / (LIFE * 0.4));
+      const line = Array.from({ length: 14 }, (_, j) => {
+        const t = (j / 13) * out;
+        const wiggle = Math.sin(t * 11 - age * 30) * 0.22 * (1 - out * 0.7) * Math.sin(Math.PI * Math.min(1, t * 1.2));
+        return from.clone().lerp(to, t).addScaledVector(side, wiggle).setY(from.y + (to.y - from.y) * t + 0.3 * Math.sin(t * Math.PI) * (1 - out * 0.6));
+      });
+      body.material.opacity = 0.95 * fade;
+      edge.material.opacity = 0.5 * fade;
+      glint.material.opacity = 0.8 * fade;
+      body.lay(line, (t) => 0.12 * (1 - 0.6 * t), this.eye);
+      edge.lay(line, (t) => 0.12 * (1 - 0.6 * t) + 0.05, this.eye);
+      glint.lay(line, (t) => 0.05 * (1 - 0.5 * t), this.eye);
+      return age < LIFE;
     });
   }
 
@@ -2850,10 +3111,12 @@ export class SpellFx {
   }
 
   /**
-   * A fire bomb slipped to someone (Contraband): a round black bomb with a sputtering fuse, tossed from `from` to `to`
-   * on a high arc (or just popped into hand when they are the same), landing with a pop of sparks.
+   * Something slipped to someone (Contraband), tossed from `from` to `to` on a high arc (or just popped into hand when
+   * they are the same). A fire bomb is a round black bomb with a sputtering fuse, landing with a pop of sparks; given
+   * `flask`, it is a flask of that colour instead, landing with a flash of it.
    */
-  bomb(from: THREE.Vector3, to: THREE.Vector3) {
+  smuggle(from: THREE.Vector3, to: THREE.Vector3, flask?: string) {
+    if (flask) return this.tossFlask(from, to, flask);
     const g = this.add(new THREE.Group());
     const ink = inkLine(new THREE.MeshBasicMaterial({ color: OUTLINE, side: THREE.BackSide, transparent: true }));
     const ball = new THREE.Mesh(new THREE.IcosahedronGeometry(0.16, 1), new THREE.MeshLambertMaterial({ color: "#2a2730" }));
@@ -2884,6 +3147,21 @@ export class SpellFx {
       if (t < 1) return true;
       this.flash(to, AMBER, 0.8);
       this.fling(to, YELLOW, 6, { out: 1.2, up: 1.4, life: 0.4, size: 0.36 });
+      return false;
+    });
+  }
+
+  /** A flask of `color` tossed on smuggle's arc, tumbling, and a flash of its colour where it is caught. */
+  private tossFlask(from: THREE.Vector3, to: THREE.Vector3, color: string) {
+    const g = this.flask(color);
+    const time = from.distanceTo(to) < 0.3 ? 0.25 : Math.max(0.35, Math.min(0.7, from.distanceTo(to) / 7));
+    const height = 0.6 + from.distanceTo(to) * 0.2;
+    this.run([g], (age) => {
+      const t = Math.min(1, age / time);
+      g.position.copy(SpellFx.arcPoint(from, to, height, t));
+      g.rotation.z = Math.sin(t * Math.PI * 2) * 0.5;
+      if (t < 1) return true;
+      this.flash(to, color, 0.6);
       return false;
     });
   }
@@ -2960,6 +3238,29 @@ export class SpellFx {
     this.later(0.22, () => {
       this.fling(at.clone().setY(at.y + 0.8), "#2a2440", 10, { out: 1.8, up: 1.6, fall: 3, life: 0.5 });
       this.fling(at.clone().setY(at.y + 0.8), color, 5, { out: 1.4, up: 1.4, fall: 3, life: 0.45 });
+    });
+  }
+
+  /**
+   * A small star hung in the air over a hex (where Constellation's lines start): it pops out with a flash and a soft
+   * glow, twinkles for `hold` seconds, then fades away.
+   */
+  star(at: THREE.Vector3, color: string, hold: number) {
+    const core = this.speck("spark", paler(color, 0.35), at, 0);
+    core.renderOrder = 8;
+    const glow = this.halo(at, color, 0, 0);
+    this.flash(at, paler(color, 0.4), 0.9);
+    this.lightUp(at, color, 6, 3, hold + 0.5);
+    const fade = 0.5;
+    this.run([core, glow], (age) => {
+      const grown = springOut(Math.min(1, age / 0.2));
+      const k = age < hold ? 1 : Math.max(0, 1 - (age - hold) / fade);
+      const twinkle = 0.85 + 0.15 * Math.sin(age * 9);
+      core.scale.setScalar(0.7 * grown * twinkle * (0.6 + 0.4 * k));
+      core.material.opacity = k;
+      glow.scale.setScalar(1.3 * grown);
+      glow.material.opacity = 0.55 * k;
+      return age < hold + fade;
     });
   }
 
@@ -3137,8 +3438,10 @@ export class SpellFx {
       const slow = mood === "dour" ? 0.6 : 1;
       const a = mood === "wind" ? angle + t * 2.6 : angle;
       const out = speed * slow * t * (1 - k * 0.5);
-      const rise = mood === "lively" ? t * 1.2 + Math.abs(Math.sin(t * 9)) * 0.15 : mood === "dour" ? t * 0.55 - k * k * 0.4 : t * 0.9;
-      s.position.set(at.x + Math.cos(a) * out, at.y + rise, at.z + Math.sin(a) * out);
+      const rise = mood === "lively" ? t * 1.2 + Math.abs(Math.sin(t * 9)) * 0.15 : mood === "dour" ? t * 0.55 - k * k * 0.4 : mood === "warm" ? t * 0.75 : t * 0.9;
+      // A warm song's notes sway from side to side as they drift up, across the way they go.
+      const sway = mood === "warm" ? Math.sin(t * 4 + wiggle) * 0.14 : 0;
+      s.position.set(at.x + Math.cos(a) * out - Math.sin(a) * sway, at.y + rise, at.z + Math.sin(a) * out + Math.cos(a) * sway);
       s.scale.setScalar(size * Math.min(1, k / 0.12));
       s.material.opacity = 1 - k * k;
       s.material.rotation = Math.sin(t * 6 + wiggle) * 0.3;
@@ -3252,13 +3555,13 @@ export class SpellFx {
     });
   }
 
-  /** A puff of smoke round someone, as they slip out of sight or away. */
-  puff(at: THREE.Vector3, color = "#d8d2c8") {
+  /** A puff of smoke round someone, as they slip out of sight or away, with `fleck` for the bits flung off it. */
+  puff(at: THREE.Vector3, color = "#d8d2c8", fleck = "#cfc8bd") {
     for (let i = 0; i < 9; i++) {
       const a = (i / 9) * Math.PI * 2;
       this.smoke(at.clone().add(new THREE.Vector3(Math.cos(a) * 0.3, rand(0, 0.8), Math.sin(a) * 0.3)), color, rand(1.3, 1.8), 0.85);
     }
-    this.fling(at.clone().setY(at.y + 0.4), "#cfc8bd", 5, { out: 1.2, up: 1, fall: 1, life: 0.6 });
+    this.fling(at.clone().setY(at.y + 0.4), fleck, 5, { out: 1.2, up: 1, fall: 1, life: 0.6 });
   }
 
   /**

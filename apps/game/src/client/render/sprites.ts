@@ -5,7 +5,7 @@
 // (figures.ts) by portraits.ts.
 
 import * as THREE from "three";
-import { SLOTS, appearanceKey, parseAppearance, type Appearance, type Outfit } from "@gantt-quest/world";
+import { SLOTS, appearanceKey, parseAppearance, type Appearance, type Outfit } from "@heylets/world";
 import { outlines } from "./fancy";
 import { LOOKS, mergeLook, type Look, type LookPalette } from "./looks";
 import { PIXEL_LINE_ROWS, canDrawPixelText, drawPixelText, pixelTextWidth } from "./pixelFont";
@@ -176,9 +176,12 @@ const RES = 4;
 const PX = RES / 2;
 
 const NAME_FONT = `${16 * PX}px "IM Fell English SC", "IM Fell English", Georgia, serif`;
-const LEVEL_FONT = `${14 * PX}px "Pirata One", "IM Fell English", Georgia, serif`;
-/** The level's face at `scale` times its usual size (see PlateStats.medal). */
-const levelFont = (scale: number) => (scale === 1 ? LEVEL_FONT : `${Math.round(14 * PX * scale)}px "Pirata One", "IM Fell English", Georgia, serif`);
+/**
+ * The level's number: bold IM Fell English, as the shield's points are. Not the blackletter of titles (Pirata One),
+ * whose 0 is so narrow and barred that at a badge's size a 10 reads as 18.
+ */
+const levelFont = (scale: number) => `bold ${Math.round(14 * PX * scale)}px "IM Fell English", Georgia, serif`;
+const LEVEL_FONT = levelFont(1);
 const SHIELD_FONT = `bold ${11 * PX}px "IM Fell English", Georgia, serif`;
 
 /** Screen pixels: the clear border round everything (room for the outline and a glow), the bars' width and heights. */
@@ -835,6 +838,8 @@ const GLYPHS: Record<string, string[]> = {
   bleeding: ["...#...", "...#...", "..###..", ".#####.", ".#####.", ".#####.", "..###.."],
   burning: ["...#...", "..##...", "..###..", ".####.#", ".######", ".#####.", "..###.."],
   stunned: ["#.....#", ".#...#.", "...#...", "..###..", "...#...", ".#...#.", "#.....#"],
+  // A snowflake.
+  frozen: ["#..#..#", ".#.#.#.", "..###..", "#######", "..###..", ".#.#.#.", "#..#..#"],
   guarded: [".#####.", "#######", "#######", "#######", ".#####.", "..###..", "...#..."],
   taunting: ["...#...", "..###..", "..###..", "...#...", "...#...", ".......", "...#..."],
   slowed: ["...#...", "...#...", "...#...", "#..#..#", ".#.#.#.", "..###..", "...#..."],
@@ -845,36 +850,68 @@ const GLYPHS: Record<string, string[]> = {
   memento_mori: [".#####.", "#######", "#..#..#", "#######", ".##.##.", "..###..", "..#.#.."],
   sundered: ["#.#.#.#", "#######", "#..#..#", "##.#.##", "#..#..#", "#######", ".#.#.#."],
   poisoned: ["..###..", ".#####.", "##.#.##", ".#####.", "..#.#..", ".......", ".#.#.#."],
+  // A wound split open, weeping.
+  // A drop of poison with a fang over it.
+  venom: ["..#.#..", "..#.#..", "...#...", "..###..", ".#####.", ".#####.", "..###.."],
+  festering: ["...#...", "#..#..#", ".#.#.#.", "#######", ".#.#.#.", "#..#..#", "...#..."],
+  // Three claw marks raked across.
+  deep_cuts: ["...#..#", "..#..#.", "..#..#.", ".#..#..", ".#..#..", "#..#...", "#..#..."],
   prone: [".......", ".......", "##.....", "#######", "#######", ".......", "......."],
   // A weight pressing down.
   reeling: ["#######", ".#####.", "...#...", "...#...", ".......", "#######", "#######"],
   // A cracked shield: the worse at shaking things off.
   weakened: ["#######", "#..#..#", "#.#...#", "#..#..#", ".#.#.#.", "..#.#..", "...#..."],
+  // A skull shaken, lines of the shudder either side.
+  rattled: ["#.###.#", ".#####.", "##.#.##", "#######", ".##.##.", "#.###.#", "..#.#.."],
+  // A heart with its life drawn up out of the top of it.
+  vit_drain: ["..#.#..", "...#...", ".##.##.", "#######", ".#####.", "..###..", "...#..."],
+  // A fist, a drop falling away under it.
+  str_drain: [".####..", "######.", "######.", ".#####.", ".......", "...#...", "..###.."],
+  // A gaping face: two sockets and a mouth stretched long.
+  terrifying_visage: [".#####.", "#.###.#", "#######", "##...##", "##...##", ".#...#.", "..###.."],
   tailwind: ["##.....", "..#.##.", "##.#..#", "....##.", ".###...", "#...#..", ".###..."],
   wet: ["..#....", ".###...", ".###.#.", "..#.###", "....###", ".....#.", "......."],
   beacon: ["#..#..#", ".#.#.#.", "..###..", "###.###", "..###..", ".#.#.#.", "#..#..#"],
-  mending: ["..###..", "..#.#..", "###.###", "#.....#", "###.###", "..#.#..", "..###.."],
+  healing_aura: ["..###..", "..#.#..", "###.###", "#.....#", "###.###", "..#.#..", "..###.."],
+  // A raised fist in a ring of light (Might Aura on its bearer); a fist alone (Mighty); an eye dazzled by rays (Blinded).
+  might: ["#..#..#", ".......", "..###..", ".#####.", ".#####.", "..###..", "#..#..#"],
+  mighty: [".#.#.#.", ".#####.", ".#####.", "######.", ".#####.", "..###..", "..###.."],
+  blinded: ["#..#..#", "..###..", ".#...#.", "#..#..#", ".#...#.", "..###..", "#..#..#"],
   bolstered: ["#######", "#.....#", "#.###.#", "#.###.#", ".#.#.#.", "..#.#..", "...#..."],
-  invisible: ["..###..", ".#...#.", "#.#.#.#", "#.....#", "#.....#", "#.#.#.#", ".#.#.#."],
-  contraband: ["...##..", "..#....", ".#####.", "#######", "#######", "#######", ".#####."],
+  // A puff of smoke (Obscured).
+  obscured: ["..##...", ".####.#", "######.", ".######", "#######", ".#####.", "..#.#.."],
+  unseen: ["..###..", ".#...#.", "#.#.#.#", "#.....#", "#.....#", "#.#.#.#", ".#.#.#."],
+  // What Contraband smuggles: a bomb, a flask with a skull's eyes, a flask with a cross; `smuggled` for anything else.
+  smuggled_fire: ["...##..", "..#....", ".#####.", "#######", "#######", "#######", ".#####."],
+  smuggled_poison: ["..###..", "...#...", "..###..", ".#####.", "##.#.##", "#######", ".#####."],
+  smuggled_healing: ["..###..", "...#...", ".#####.", "###.###", "#.....#", "###.###", ".#####."],
+  smuggled: ["..###..", "...#...", "..###..", ".#####.", "#######", "#######", ".#####."],
   regenerating: ["...#...", "..###..", ".#####.", ".##.##.", "##...##", ".#...#.", "..###.."],
   rallied: ["..#.#..", ".#####.", "#######", ".#####.", "..###..", "...#...", "...#..."],
   rejuvenating: ["..#.#..", ".#####.", ".#####.", "..###..", "...#...", "..###..", ".#...#."],
   lively_shanty: ["...##..", "...#.#.", "...#..#", "...#...", ".###...", "####...", ".##...."],
   dour_shanty: ["....##.", "....#.#", "....#..", "....#..", "..###..", ".####..", "..##..."],
   windgod_shanty: ["#####..", "......#", "####..#", "....##.", "######.", "......#", "#####.."],
+  revitalizing_shanty: [".##.##.", "#######", "#######", ".#####.", "..###..", "...#...", "......."],
+  // Two chevrons pointing up: more to spend.
+  vigor: ["...#...", "..###..", ".##.##.", "...#...", "..###..", ".##.##.", "##...##"],
   inspired: ["...#...", "...#...", "#######", ".#####.", "..###..", ".##.##.", "#.....#"],
   guiding_light: ["...#...", ".#.#.#.", "..###..", "#######", "..###..", ".#.#.#.", "...#..."],
   north_star: ["...#...", "...#...", "..###..", "#######", "..###..", "...#...", "...#..."],
+  motes: ["...#...", ".#.....", ".....#.", "..#....", "....#..", "#.....#", "...#..."],
   // Rings spreading slowly out from it.
   slowing_field: ["..###..", ".#...#.", "#..#..#", "#.#.#.#", "#..#..#", ".#...#.", "..###.."],
   // A snowflake.
   blizzard_aura: ["#..#..#", ".#.#.#.", "..###..", "#######", "..###..", ".#.#.#.", "#..#..#"],
+  // Strands whipping out from a middle.
+  lashing_tendrils: ["#..#..#", ".#.#.#.", "#..#..#", "..###..", "#..#..#", ".#.#.#.", "#..#..#"],
   // A chain's links, running down to a stake.
   fettered: ["##.....", "#.#....", ".###...", "..#.#..", "...###.", "....#.#", ".....##"],
   // Claw marks torn across it.
   frenzied: ["#..#...", ".#..#..", "..#..#.", "#..#..#", ".#..#..", "..#..#.", "...#..#"],
   taunted: ["##...##", "#.#.#.#", "...#...", ".#####.", "#.....#", ".......", "..###.."],
+  // A star with a trail behind it, falling toward its mark (Destined).
+  destined: ["#.....#", ".#...#.", "..#.###", "....###", "....###", ".......", "......."],
   charted: ["#.....#", ".#...#.", "..#.#..", "...#...", "..#.#..", ".#...#.", "#.....#"],
   // The Warlock's: bubbles rising off a sinking head; a hand reaching up out of the waves; a black spot on a scrap of paper; a red sun on the sea.
   drowning: [".#...#.", "....#..", ".#.....", "..###..", ".#####.", "#.#.#.#", ".#.#.#."],
@@ -977,7 +1014,7 @@ export function badgeTexture(badges: readonly Badge[]): { texture: THREE.CanvasT
     ctx.strokeStyle = b.color;
     ctx.lineWidth = 2;
     ctx.strokeRect(x + 1, 1, SIZE - 2, SIZE - 2);
-    const glyph = GLYPHS[b.kind] ?? GLYPHS.exposed;
+    const glyph = GLYPHS[b.kind] ?? (b.kind.startsWith("smuggled_") ? GLYPHS.smuggled : GLYPHS.exposed);
     ctx.fillStyle = b.color;
     glyph.forEach((row, y) => [...row].forEach((c, gx) => c === "#" && ctx.fillRect(x + 3 + gx * 2, 3 + y * 2, 2, 2)));
     ctx.font = "bold 9px ui-monospace, Menlo, monospace";

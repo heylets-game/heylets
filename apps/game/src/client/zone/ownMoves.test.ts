@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ENEMIES, ENEMY_ABILITIES } from "@gantt-quest/world";
+import { ENEMIES, ENEMY_ABILITIES } from "@heylets/world";
 import { SIGNATURE_MOVES } from "../render/signatureMoves";
 import { RETORTS, ownMove } from "./ownMoves";
 

@@ -3,8 +3,8 @@
 // long as the panel is up, and setting everyone round it from your seat.
 
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
-import type { HexPos } from "@gantt-quest/core";
-import type { Outfit } from "@gantt-quest/world";
+import type { HexPos } from "@heylets/core";
+import type { Outfit } from "@heylets/world";
 import { TableStage, type SeatInfo, type TableAction, type TableKind } from "./render/TableStage";
 import type { WorldRenderer } from "./render/WorldRenderer";
 import { sounds } from "./audio/gameSounds";

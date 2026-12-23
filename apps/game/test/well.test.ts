@@ -3,7 +3,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { LUCK_MAX, WELL_SKINS, WISHES_PER_DAY, WISH_COST } from "@gantt-quest/world";
+import { LUCK_MAX, WELL_SKINS, WISHES_PER_DAY, WISH_COST } from "@heylets/world";
 import { fillSkin, returnLuck, takeLuck, tossCoin, wellView } from "../src/server/well";
 import { addHero, openDb, type Row } from "./d1";
 

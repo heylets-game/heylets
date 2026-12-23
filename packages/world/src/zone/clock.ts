@@ -14,8 +14,10 @@
 // falls due (nextTick), so a round is seen to pass when it passes.
 // In a fight, rounds are the fight's own, and the clock only keeps up.
 
-import { DRUID_REGEN, ENEMIES } from "../content";
-import { UNTIMED, countDown, has, heal, regenOf, regrow, removeCondition, tickStacks, type Ctx } from "./engine";
+import { ENEMIES } from "../content";
+import { LOSES_TURN, UNTIMED } from "./conditions";
+import { countDown, regenOf, removeCondition } from "./unitstate";
+import { heal, regrow, tickStacks, type Ctx } from "./engine";
 import { EXPLORE_ROUND_MS, TORCH_ROUND_MS } from "./kit";
 import { tickWeather } from "./weather";
 import { standInSurface, tickLights, tickSurfaces } from "./surfaces";
@@ -34,10 +36,9 @@ export function exploreRound(ctx: Ctx, unit: Unit): void {
   if (unit.down) return;
   removeCondition(unit, "guarded");
   removeCondition(unit, "taunting");
-  removeCondition(unit, "stunned");
+  for (const c of LOSES_TURN) removeCondition(unit, c);
   tickStacks(ctx, unit);
   if (unit.down) return;
-  if (unit.kind === "backend_druid" && unit.hp < unit.maxHp) heal(ctx, unit, DRUID_REGEN, { actor: unit.id, what: "regen" });
   regrow(ctx, unit);
   const grows = regenOf(ctx.state, unit);
   if (grows) heal(ctx, unit, grows.amount, { actor: unit.id, what: grows.name });
@@ -79,7 +80,7 @@ function roundDue(state: ZoneState): boolean {
   return state.units.some((u) => {
     if (u.down) return false;
     if (Object.keys(u.cooldowns).length > 0 || u.conditions.some((c) => !UNTIMED.has(c.kind))) return true;
-    if (u.hp < u.maxHp && (u.kind === "backend_druid" || (u.side === "enemy" && ENEMIES[u.kind]?.regen))) return true;
+    if (u.hp < u.maxHp && u.side === "enemy" && ENEMIES[u.kind]?.regen) return true;
     return !!state.surfaces[`${u.pos.q},${u.pos.r}`];
   });
 }

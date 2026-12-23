@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import { at, flatBoard, must, standEnemy as enemy, standHero, unit } from "../test/zoneBoard";
 import { makeRng } from "../rng";
 import { ENEMIES, SQUID_REGEN, SQUID_WEAKNESS } from "../content";
-import { damage, elementOfHit, regenOf, tick, weakness, type Ctx } from "./engine";
+import { damage, tick, type Ctx } from "./engine";
+import { elementOfHit, regenOf, weakness } from "./unitstate";
+import { enemyHp, enemyRegen } from "./enemystats";
 import { placeSurface } from "./surfaces";
 import type { ZoneEvent, ZoneState } from "./types";
 
@@ -10,7 +12,7 @@ import type { ZoneEvent, ZoneState } from "./types";
 // at the start of each of its turns while it is in water, open sea or a wet patch (EnemyDef regen `where`), unless it
 // is Burning.
 
-const hero = { classId: "qa_paladin", level: 1, armor: 0, power: 1, abilities: ["bash"], items: {} };
+const hero = { classId: "paladin", level: 1, armor: 0, power: 1, abilities: ["bash"], items: {} };
 const ctxOf = (state: ZoneState, seed = 1): Ctx => ({ state: structuredClone(state), rng: makeRng(seed), events: [] as ZoneEvent[], effects: [] });
 
 function board(opts: { water?: boolean } = {}) {
@@ -39,19 +41,19 @@ describe("a Spitting Squid", () => {
   });
 
   it("knows a hit's element from the hero's ability, the enemy's, or the thing thrown", () => {
-    expect(elementOfHit({ what: "Branding Strike", ability: "branding_strike" })).toBe("fire");
-    expect(elementOfHit({ what: "Frost Mote", ability: "frost_mote" })).toBe("ice");
+    expect(elementOfHit({ what: "branding_strike" })).toBe("fire");
+    expect(elementOfHit({ what: "frost_mote" })).toBe("ice");
     expect(elementOfHit({ what: "throw:fire" })).toBe("fire");
     expect(elementOfHit({ what: "throw:acid" })).toBeUndefined();
-    expect(elementOfHit({ what: "bash", ability: "bash" })).toBeUndefined();
+    expect(elementOfHit({ what: "bash" })).toBeUndefined();
   });
 
   it("takes half again from a fire or an ice hit, and the hit says so", () => {
     const { state, id } = board();
     for (const [opts, expected, weak] of [
-      [{ what: "bash", ability: "bash" }, 10, undefined],
+      [{ what: "bash" }, 10, undefined],
       [{ what: "throw:fire" }, 15, "fire"],
-      [{ what: "Frost Mote", ability: "frost_mote" }, 15, "ice"],
+      [{ what: "frost_mote" }, 15, "ice"],
     ] as const) {
       const ctx = ctxOf(state);
       const squid = unit(ctx.state, id);
@@ -101,6 +103,26 @@ describe("a Spitting Squid", () => {
   });
 });
 
+describe("regeneration by tier", () => {
+  it("grows with the tier as HP does: about the same share of its health at every tier, and never below 1", () => {
+    for (const kind of ["troll", "squid", "kraken"]) {
+      const share = (tier: number) => enemyRegen(ENEMIES[kind], tier) / enemyHp(kind, tier);
+      expect(enemyRegen(ENEMIES[kind], 1)).toBe(ENEMIES[kind].regen!.amount);
+      for (const tier of [0, 5, 10, 20]) expect(Math.abs(share(tier) - share(1)), `${kind} at ${tier}`).toBeLessThan(0.02);
+    }
+    expect(enemyRegen(ENEMIES.troll, 20)).toBeGreaterThan(enemyRegen(ENEMIES.troll, 1));
+    expect(enemyRegen(ENEMIES.troll, 0)).toBeGreaterThanOrEqual(1);
+  });
+
+  it("is what a squid of a higher tier grows back on its turn", () => {
+    const sea = board({ water: true });
+    const u = unit(sea.state, sea.id);
+    u.tier = 12;
+    u.hp = 1;
+    expect(regenOf(sea.state, u)).toMatchObject({ amount: enemyRegen(ENEMIES.squid, 12) });
+  });
+});
+
 describe("what a player reads of it", () => {
   it("says what it is weak to and that it mends in water", async () => {
     const { enemyTraits } = await import("../enemytraits");
@@ -110,5 +132,7 @@ describe("what a player reads of it", () => {
     ]);
     // A troll's regeneration reads as it always has.
     expect(enemyTraits(ENEMIES.troll)[0]).toMatchObject({ id: "regen", name: "Regenerate" });
+    // Read at a tier, it says what it grows back there.
+    expect(enemyTraits(ENEMIES.squid, 10).find((t) => t.id === "regen")?.text).toContain(`Grows back ${enemyRegen(ENEMIES.squid, 10)} HP`);
   });
 });

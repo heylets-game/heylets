@@ -6,7 +6,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
-import { ATLAS_HOME, FERRY, HULL_PER_WOOD, SHIPS, atlasNodeById, atlasPassages, atlasView, atlasWay, passageId, crewShip, projectById, stoneItem, type AtlasNode, type ZoneOptions } from "@gantt-quest/world";
+import { ATLAS_HOME, FERRY, HULL_PER_WOOD, SHIPS, atlasNodeById, atlasPassages, atlasView, atlasWay, passageId, crewShip, projectById, charterItem, type AtlasNode, type ZoneOptions } from "@heylets/world";
 import { atlasSeed, clearNode, openNode, scoutNode } from "../src/server/atlas";
 import { harborBoard } from "../src/server/db";
 import { mendShip, shipOf } from "../src/server/db/ships";
@@ -47,7 +47,7 @@ async function reached(ring: number, crew = CREW): Promise<AtlasNode> {
   for (const n of through) await clearNode(db, crew, n.id);
   return place;
 }
-const giveStone = (who = "ann") => sql.prepare("INSERT INTO consumables (player_id, kind, qty) VALUES (?, ?, 1) ON CONFLICT(player_id, kind) DO UPDATE SET qty = qty + 1").run(who, stoneItem([]));
+const giveCharter = (who = "ann") => sql.prepare("INSERT INTO consumables (player_id, kind, qty) VALUES (?, ?, 1) ON CONFLICT(player_id, kind) DO UPDATE SET qty = qty + 1").run(who, charterItem([]));
 const launch = (ship: string, crew = CREW) => sql.prepare("INSERT INTO crew_projects (crew_id, project_id, built_at) VALUES (?, ?, 1)").run(crew, ship);
 const wood = (who: string) => (sql.prepare("SELECT qty FROM resources WHERE player_id = ? AND kind = 'wood'").get(who) as { qty: number } | undefined)?.qty ?? 0;
 const stock = (who: string, kind: string, qty: number) => sql.prepare("INSERT INTO resources (player_id, kind, qty) VALUES (?, ?, ?) ON CONFLICT(player_id, kind) DO UPDATE SET qty = excluded.qty").run(who, kind, qty);
@@ -79,13 +79,13 @@ describe("the crew's ship", () => {
 describe("how far she sails", () => {
   it("lets the Sloop set out for ring 3 and no further, and says what would", async () => {
     const near = await reached(3);
-    giveStone();
+    giveCharter();
     expect(await scoutNode(db, CREW, near.id, "")).toMatchObject({ node: near.id });
     expect(await openNode(db, CREW, "ann", near.id, 1, "")).toMatchObject({ fresh: true });
 
     await clearNode(db, CREW, near.id);
     const far = await reached(4);
-    giveStone();
+    giveCharter();
     const why = `${far.name} lies too far out for the Sloop: she sails no further than 3 landfalls from the Harbor. The Brig will reach it, once the crew has built her at the works.`;
     expect(await scoutNode(db, CREW, far.id, "")).toEqual({ error: why, status: 409 });
     expect(await openNode(db, CREW, "ann", far.id, 1, "")).toEqual({ error: why, status: 409 });
@@ -100,7 +100,7 @@ describe("how far she sails", () => {
   it("lets the Brig go to ring 7 and the Galleon past it", async () => {
     launch("brig");
     const far = await reached(8);
-    giveStone();
+    giveCharter();
     expect(await openNode(db, CREW, "ann", far.id, 1, "")).toMatchObject({ error: expect.stringMatching(/too far out for the Brig.*The Galleon will reach it/) });
     launch("galleon");
     expect(await openNode(db, CREW, "ann", far.id, 1, "")).toMatchObject({ fresh: true });
@@ -110,7 +110,7 @@ describe("how far she sails", () => {
     // Opened before ships (as if through the waygate): a map at ring 5, still live, the crew with only its Sloop.
     launch("brig");
     const far = await reached(5);
-    giveStone();
+    giveCharter();
     const went = await openNode(db, CREW, "ann", far.id, 1, "");
     if ("error" in went) throw new Error(went.error);
     sql.prepare("DELETE FROM crew_projects WHERE crew_id = ?").run(CREW);

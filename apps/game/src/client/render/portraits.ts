@@ -4,7 +4,7 @@
 // renderer, made the first time a picture is asked for, draws them all.
 
 import * as THREE from "three";
-import { ENEMIES, type Outfit } from "@gantt-quest/world";
+import { ENEMIES, type Outfit } from "@heylets/world";
 import { FOUR_LEGGED, SEEN_FROM_ABOVE, makeFigure } from "./figures";
 import { makeRenderer } from "./graphics";
 import type { Look } from "./looks";

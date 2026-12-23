@@ -18,10 +18,11 @@
 
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import * as THREE from "three";
-import { hexDistance, type HexPos } from "@gantt-quest/core";
-import { ENEMIES, LEAKS, holdWood, SEA_THINGS, DECK_MARGIN, DECK_RISE, QUARTERDECK, onDeck, onQuarterdeck, HAUL_XP, SHIPS, DRIFT_PACE, LANES, STATIONS, driftField, framePage, hullOf, hullStrikes, lanesOver, leeway, LANE, LANE_MS, TROUBLE_N, troublePlan, groupKinds, seaOf, shipFrame, stationsOn, type Drifting, type SeaThingId, type Station, type Unit, type VoyageOptions, type VoyageState, type ZoneEvent, type ZoneView } from "@gantt-quest/world";
+import { hexDistance, type HexPos } from "@heylets/core";
+import { ENEMIES, LEAKS, holdWood, SEA_THINGS, DECK_MARGIN, DECK_RISE, QUARTERDECK, onDeck, onQuarterdeck, HAUL_XP, SHIPS, DRIFT_PACE, LANES, STATIONS, driftField, framePage, hullOf, hullStrikes, lanesOver, leeway, LANE, LANE_MS, TROUBLE_N, troublePlan, troubleSeed, groupKinds, seaOf, shipFrame, stationsOn, type Drifting, type SeaThingId, type Station, type Unit, type VoyageOptions, type VoyageState, type ZoneEvent, type ZoneView } from "@heylets/world";
 import type { ZoneSend } from "../useZone";
 import { api } from "../api";
+import { useZoneDev } from "./zoneDev";
 
 /** Go on from a beaten passage to the place past it: the atlas, opened with that place picked (AtlasView's FOCUS_KEY). */
 function sailOn(node: string) {
@@ -1868,7 +1869,7 @@ class VoyageLayer {
     const planned = troublePlan(seaOf(this.voyage))[thing.n - TROUBLE_N];
     if (!planned || planned.trouble.what !== "board") return undefined;
     const heroes = this.units.filter((u) => u.side === "hero").length;
-    return groupKinds(planned.trouble.lead, Math.max(1, Math.min(6, heroes)));
+    return groupKinds(planned.trouble.lead, Math.max(1, Math.min(6, heroes)), troubleSeed(this.voyage, thing.n));
   }
 
   /** What is adrift now, in the ship's frame. */
@@ -2132,6 +2133,21 @@ export function useVoyage(renderer: RefObject<WorldRenderer | null>, state: Zone
       });
   }, [v, code]);
   const running = !!voyage && !voyage.outcome && !state?.encounter;
+
+  // Skip voyages (dev toolbox): through as soon as she is under way, and ashore where she was bound, once each.
+  const skip = useZoneDev().skipVoyages;
+  const skipped = useRef<"through" | "ashore" | null>(null);
+  const outcome = voyage?.outcome;
+  useEffect(() => {
+    if (!skip || !v) return;
+    if (!outcome && !state?.encounter && !skipped.current) {
+      skipped.current = "through";
+      send({ type: "dev", dev: { op: "through" } });
+    } else if (outcome === "through" && v.bound && skipped.current !== "ashore") {
+      skipped.current = "ashore";
+      api.landfall(code).then((r) => { location.hash = `zone/${r.code}`; }).catch((e: unknown) => setHint(e instanceof Error ? e.message : "Landfall could not be made."));
+    }
+  }, [skip, v, outcome, state?.encounter, send, code]);
 
   useEffect(() => {
     if (!v || !voyage || !renderer.current) return;

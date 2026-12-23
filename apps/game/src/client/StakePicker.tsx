@@ -3,7 +3,7 @@
 // Shoals, and Cargo and Krakens tables.
 
 import { useState } from "react";
-import { STAKE_MAX, STAKE_PICKS, stakeLabel } from "@gantt-quest/world";
+import { STAKE_MAX, STAKE_PICKS, stakeLabel } from "@heylets/world";
 
 export function StakePicker({ gold, again, open, also = "" }: {
   gold: number;

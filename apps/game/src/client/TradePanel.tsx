@@ -17,7 +17,7 @@
 // itself, but the server decides.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { itemCells, sideIsEmpty, sideProblem, tradeRoomProblem, type TradeSide } from "@gantt-quest/world";
+import { itemCells, sideIsEmpty, sideProblem, tradeRoomProblem, type TradeSide } from "@heylets/world";
 import type { TradeList, TradeOutcome, TradeView } from "../server/trade";
 import { api, type Me } from "./api";
 import { InventoryScreen } from "./InventoryScreen";
@@ -228,7 +228,8 @@ export function Trading({ me, partners, withId, onWith, refresh, nudge }: Props)
   const problem = (() => {
     if (!table || !mine || !theirs || !c) return null;
     if (sideIsEmpty(mine) && theirs.gear.length === 0 && theirs.gold === 0 && Object.keys(theirs.resources).length === 0) return "Put something in the trade first.";
-    const held = { gold: c.gold, resources: me.materials ?? {}, items: me.inventory.map((i) => ({ id: i.id, equipped: !!i.equipped, name: itemName(i), cells: itemCells(i) })) };
+    // The gold and materials the party holds between them: a trade is paid out of all of them (server/purse.ts).
+    const held = { gold: c.gold, resources: me.purse?.materials ?? me.materials ?? {}, items: me.inventory.map((i) => ({ id: i.id, equipped: !!i.equipped, name: itemName(i), cells: itemCells(i) })) };
     const short = sideProblem(mine, held);
     if (short) return short;
     if (!me.carry) return null;

@@ -1,18 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { hexDistance } from "@gantt-quest/core";
+import { hexDistance } from "@heylets/core";
 import { at, flatBoard, must, standEnemy as enemy, standHero, unit } from "../test/zoneBoard";
 import { makeRng } from "../rng";
-import { enemyAct, sweepHexes } from "./combat";
-import { enemyStrikes } from "./kit";
+import { enemyAct } from "./combat";
+import { sweepHexes } from "./aim";
+import { enemyStrikes } from "./enemystats";
 import { ENEMY_ABILITIES } from "./enemyabilities";
 import type { Ctx } from "./engine";
 import type { ZoneEvent } from "./types";
 
 // A brute's Great Cleave: one swing through two arcs of three hexes, the one beside it and the one beyond, that
-// everyone in them saves against for half.
+// everyone in them saves against for a weak hit.
 
 const cleave = enemyStrikes("brute", 1).find((s) => s.name === "Great Cleave")!;
-const hero = { classId: "qa_paladin", level: 1, armor: 0, power: 1, abilities: ["bash"], items: {} };
+const hero = { classId: "paladin", level: 1, abilities: ["bash"], items: {} };
 
 function swing(seed: number) {
   let state = flatBoard({ rng: 12345, start: at(2, 6), options: { party: 3 }, flags: { shareTurns: true } });
@@ -27,9 +28,9 @@ function swing(seed: number) {
 }
 
 describe("a brute's Great Cleave", () => {
-  it("does 9, waits 4 turns, and weighs twice what Beatdown does", () => {
-    expect(ENEMY_ABILITIES.great_cleave).toMatchObject({ damage: 9, cooldown: 4, weight: 2, spread: { shape: "sweep", rows: 2 } });
-    expect(ENEMY_ABILITIES.beatdown.weight).toBe(1);
+  it("does 11, waits 4 turns, and weighs twice what Beatdown does", () => {
+    expect(ENEMY_ABILITIES.great_cleave).toMatchObject({ damage: 11, cooldown: 4, reach: { spread: { shape: "sweep", rows: 2 } } });
+    expect(ENEMY_ABILITIES.beatdown.weight).toBeLessThan(ENEMY_ABILITIES.great_cleave.weight);
   });
 
   it("sweeps six hexes: three beside it, three just beyond", () => {
@@ -41,11 +42,11 @@ describe("a brute's Great Cleave", () => {
     expect(hexes.filter((p) => hexDistance(p, from) === 2)).toHaveLength(3);
   });
 
-  it("has every hero in its two rows save for half, and no one further", () => {
+  it("has every hero in its two rows save for a weak hit, and no one further", () => {
     for (let seed = 1; seed <= 10; seed++) {
       const { events } = swing(seed);
-      expect(events.some((e) => e.t === "miss"), `seed ${seed}`).toBe(false);
-      const tried = (id: string) => events.some((e) => e.t === "hit" && e.target === id);
+      expect(events.some((e) => e.t === "miss" && !e.saved), `seed ${seed}`).toBe(false);
+      const tried = (id: string) => events.some((e) => (e.t === "hit" || e.t === "miss") && e.target === id);
       expect(tried("ann"), `seed ${seed}`).toBe(true);
       expect(tried("bob"), `seed ${seed}`).toBe(true);
       expect(tried("cal"), `seed ${seed}`).toBe(false);

@@ -13,7 +13,7 @@
 // railed with no masts stepped yet.
 
 import type * as THREE from "three";
-import type { ShipDef } from "@gantt-quest/world";
+import type { ShipDef } from "@heylets/world";
 import { buildShip, hullSpec, type HullScale, type ShipBuild } from "./shipHull";
 
 /** How the Harbor draws a ship: a hex of her deck this big, her deck this far over the water, her rails and castles this high. */

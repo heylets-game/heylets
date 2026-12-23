@@ -11,11 +11,11 @@
 // round as buildings (`BUILDINGS`), which are a hut's plot and stand a little askew (`HUT_KINDS`), and which
 // stand in the sea (`buildPois`).
 
-import type { PoiKind } from "@gantt-quest/world";
+import type { PoiKind } from "@heylets/world";
 import { landing, cache, gate, cave, crate, glowcap, bell } from "./maps";
 import { lot, site, plot } from "./huts";
 import { garden } from "./garden";
-import { pub, shop, lapidary, finishes } from "./harborTown";
+import { pub, shop, chartmaker, finishes } from "./harborTown";
 import { works, fountain, townchest, board } from "./harborSquare";
 import { ship } from "./shipyard";
 import { workshop } from "./workshops";
@@ -39,7 +39,7 @@ export const PLACE_MODELS: PlaceModels = new Map<PoiKind, PlaceModel>([
   ["pub", pub],
   ["shop", shop],
   ["finishes", finishes],
-  ["lapidary", lapidary],
+  ["chartmaker", chartmaker],
   ["works", works],
   ["fountain", fountain],
   ["ship", ship],

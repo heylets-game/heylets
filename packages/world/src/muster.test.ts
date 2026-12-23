@@ -5,7 +5,7 @@ const ann: MusterMember = { id: "a", name: "Ann" };
 const bo: MusterMember = { id: "b", name: "Bo" };
 const cy: MusterMember = { id: "c", name: "Cy" };
 const NOW = 1_000_000;
-const called = (asked: MusterMember[] = [bo, cy]) => callMuster("m1", ann, { node: "2,-1", place: "Petrel Spit", site: "Cove", level: 4 }, asked, NOW);
+const called = (asked: MusterMember[] = [bo, cy]) => callMuster("m1", ann, { node: "2,-1", place: "Petrel Spit", site: "Cove", tier: 4 }, asked, NOW);
 /** Answer, and expect it to be taken. */
 function said(m: Muster, who: MusterMember, answer: Parameters<typeof answerMuster>[2], now = NOW + 1000) {
   const res = answerMuster(m, who, answer, now);
@@ -16,7 +16,7 @@ function said(m: Muster, who: MusterMember, answer: Parameters<typeof answerMust
 describe("a muster", () => {
   it("is called by whoever sets out, who is ready from the first; it waits a minute for those who were in town", () => {
     const m = called([ann, bo, cy]);
-    expect(m).toMatchObject({ id: "m1", by: ann, node: "2,-1", place: "Petrel Spit", site: "Cove", level: 4, deadline: NOW + MUSTER_MS, ready: [ann], declined: [] });
+    expect(m).toMatchObject({ id: "m1", by: ann, node: "2,-1", place: "Petrel Spit", site: "Cove", tier: 4, deadline: NOW + MUSTER_MS, ready: [ann], declined: [] });
     // The caller is not among those asked, even if handed in with them.
     expect(m.asked).toEqual([bo, cy]);
     expect(MUSTER_MS).toBe(60_000);

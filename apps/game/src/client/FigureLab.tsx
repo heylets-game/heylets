@@ -16,7 +16,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
-import { ENEMIES, GEAR_BASES, HERO_CLASSES, RARITIES, SLOTS, SLOT_LABEL, WEAPONS, WEAPON_ICON, parseAppearance, slotOfRef, type Outfit, type Rarity, type Slot } from "@gantt-quest/world";
+import { ENEMIES, GEAR_BASES, HERO_CLASSES, RARITIES, SLOTS, SLOT_LABEL, WEAPONS, WEAPON_ICON, parseAppearance, slotOfRef, type Outfit, type Rarity, type Slot } from "@heylets/world";
 import type { Me } from "./api";
 import { label } from "./labels";
 import { makeFigure, type Figure } from "./render/figures";
@@ -26,7 +26,7 @@ import { fxTexture, lookFor } from "./render/sprites";
 import "./figureLab.css";
 
 /** The kinds drawn as creatures, with a body of their own: they wear no gear (dressed, a kind is drawn as a person). */
-const CREATURES = new Set(["wolf", "alpha", "bear", "great_bear", "dummy", "shade", "haunt", "bat", "skeleton", "slime", "ogre", "troll", "spider", "broodmother", "spiderling", "frost_wolf", "ember_hound", "snow_bear", "wraith", "kraken", "kraken_arm"]);
+const CREATURES = new Set(["wolf", "scarred_wolf", "pack_leader", "bear", "giant_wolverine", "great_bear", "dummy", "shade", "haunt", "bat", "skeleton", "skeleton_archer", "grave_hulk", "specter", "slime", "ogre", "troll", "shambler", "spider", "huntsman_spider", "spitting_spider", "giant_tarantula", "orbweaver", "broodmother", "spiderling", "sea_imp", "frost_wolf", "ember_hound", "snow_bear", "wraith", "kraken", "kraken_arm"]);
 const HEROES = HERO_CLASSES.map((c) => c.id);
 const FOES = Object.keys(ENEMIES);
 const TOWNSFOLK = Object.keys(LOOKS).filter((k) => !HEROES.includes(k) && !FOES.includes(k));
@@ -308,7 +308,7 @@ export default function FigureLab({ me, onClose }: { me: Me; onClose(): void }) 
           jolt: () => {},
         };
         const began = t;
-        play(stage, { figure, hitAt, dir, crit: false, onImpact: () => setNote(`The blow is told ${(t - began).toFixed(2)}s in.`) });
+        play(stage, { figure, hitAt, head: new THREE.Vector3(0, SIZE * 0.85, TARGET_AHEAD), dir, crit: false, onImpact: () => setNote(`The blow is told ${(t - began).toFixed(2)}s in.`) });
         return "";
       }
       if (action === "hit") {
@@ -620,16 +620,21 @@ export default function FigureLab({ me, onClose }: { me: Me; onClose(): void }) 
         </div>
         <div className="dev-row">
           <label title="Down in a fight, or on a bedroll.">
-            <input type="checkbox" checked={live.lying} onChange={(e) => set({ lying: e.target.checked })} /> Lying
+            <input type="checkbox" checked={live.lying} onChange={(e) => {
+              if (!e.target.checked) stage.current?.figure?.setDim(false);
+              set({ lying: e.target.checked });
+            }} /> Lying
           </label>
           <button
             className="small"
-            title="Killed: it goes limp and falls where it stands, knocked backward by the blow (a ragdoll), as anyone downed in a fight does. Untick Lying and it gets up again."
+            title="Killed: it goes limp and falls where it stands, knocked backward by the blow (a ragdoll; a slime melts), as anyone downed in a fight does. Untick Lying and it gets up again."
             onClick={() => {
               const figure = stage.current?.figure;
               if (!figure) return;
               liveRef.current = { ...liveRef.current, lying: true };
               set({ lying: true });
+              // Greyed as the dead are in the game, which is also how a figure that dies in its own way (a slime) knows it has.
+              figure.setDim(true);
               figure.fall(new THREE.Vector3(0, 0, -1).applyQuaternion(figure.root.getWorldQuaternion(new THREE.Quaternion())));
             }}
           >
@@ -643,6 +648,7 @@ export default function FigureLab({ me, onClose }: { me: Me; onClose(): void }) 
               if (!figure) return;
               liveRef.current = { ...liveRef.current, lying: true };
               set({ lying: true });
+              figure.setDim(false);
               figure.fall(new THREE.Vector3(0, 0, -1).applyQuaternion(figure.root.getWorldQuaternion(new THREE.Quaternion())));
               setTimeout(() => {
                 liveRef.current = { ...liveRef.current, lying: false };

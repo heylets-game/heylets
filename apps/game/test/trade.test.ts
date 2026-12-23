@@ -3,7 +3,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
-import { PACK_CELLS, TRADE_TTL_MS, type TradeSide } from "@gantt-quest/world";
+import { PACK_CELLS, TRADE_TTL_MS, type TradeSide } from "@heylets/world";
 import { acceptTrade, closeTrade, listTrades, openTrade, setTradeSide, settleStatements } from "../src/server/trade";
 import { addHero, openDb, type Row } from "./d1";
 

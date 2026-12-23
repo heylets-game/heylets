@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hexDistance } from "@gantt-quest/core";
+import { hexDistance } from "@heylets/core";
 import { BAIT_IDS, BAIT_SALE, baitBuyProblem, baitEaten } from "./fishing";
 import { fishFrom, fishingHoles } from "./fishingholes";
 import { FISHMONGER, FISHMONGER_ADVICE, FISHMONGER_ADVICE_DONE, FISHMONGER_POS, fishmongerAdvice } from "./fishmonger";

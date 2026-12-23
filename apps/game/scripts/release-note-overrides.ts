@@ -3,8 +3,9 @@
 // value is the lines to show instead, each read like a subject
 // ("Area: text"). An empty list leaves the commit out.
 //
-// For new work, write the subject or a Release-note: trailer instead (see
-// release-notes.ts); this list is only for the past.
+// Only for releases cut before the notes files (apps/game/release-notes/):
+// those are still read out of git. Nothing new goes here: new notes are
+// written, and fixed, in the files.
 
 export const OVERRIDES: Record<string, string[]> = {
   // Charter & Trade as a shop (#688). Players knew the chartmaker as Tilda Glint from game-v2026.11.27.3, so her new

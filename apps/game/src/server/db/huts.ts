@@ -3,7 +3,7 @@
 // holds is in containers.ts, what is built and bought in spending.ts, and
 // the ground the hut stands on in plots.ts.
 
-import { RESOURCE_KINDS, STARTER_BLUEPRINTS, cleanFinish, type FurnishingGrant, type HutSummary, type ResourceKind, type Resources } from "@gantt-quest/world";
+import { RESOURCE_KINDS, STARTER_BLUEPRINTS, cleanFinish, type FurnishingGrant, type HutSummary, type ResourceKind, type Resources } from "@heylets/world";
 import { homeCrewSql, homeFurnishingIdsSql, inHomeSql, newFurnishingCrewSql, now, type Env } from "./rows";
 
 // ---------- huts: materials, blueprints and furnishings ----------
@@ -64,7 +64,7 @@ export async function getHut(db: D1Database, playerId: string, crewId?: string |
       .all<HutSummary["stash"][number]>(),
     db
       .prepare(
-        `SELECT id AS itemId, stored_in AS containerId, name, icon, slot, rarity, kind, ref, power, level_req, stat_bonus_json, upgrades, perk_amount FROM inventory
+        `SELECT id AS itemId, stored_in AS containerId, name, icon, slot, rarity, kind, ref, tier, stat_bonus_json, traits_json, rarity_raised FROM inventory
          WHERE player_id = ?1 AND stored_in IN ${inHome} ORDER BY id`,
       )
       .bind(playerId, ...world.bind)

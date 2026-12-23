@@ -81,7 +81,7 @@
 .atlas-env { display: block; }
 .atlas-clime { font-weight: bold; }
 .atlas-clime.greenwood { color: #8fcf6a; } .atlas-clime.frost { color: #cfe8f7; } .atlas-clime.dunes { color: #e8c07a; } .atlas-clime.mire { color: #9aa86a; } .atlas-clime.ash { color: #ff8a55; }
-/* The place's one slot, and the lodestones in your pack to put into it. */
+/* The place's one slot, and the charters in your pack to put into it. */
 .atlas-slot-row { display: flex; align-items: center; gap: 10px; }
 .atlas-view button.atlas-slot {
   flex: none; display: grid; place-items: center; width: 56px; height: 56px; padding: 0; border-radius: 4px;
@@ -92,7 +92,7 @@
 .atlas-view button.atlas-slot.wanting { animation: atlas-slot-wants 1.8s ease-in-out infinite; }
 @keyframes atlas-slot-wants { 50% { border-color: #cfe9ff; box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.6), 0 0 10px rgba(120, 190, 255, 0.5); } }
 .atlas-view button.atlas-slot[aria-disabled="true"] { cursor: default; }
-/* With the bag open, the empty slot is where a lodestone is to be dropped. */
+/* With the bag open, the empty slot is where a charter is to be dropped. */
 .atlas-view:has(.bag-overlay) button.atlas-slot:not(.filled) { border-color: #cfe9ff; }
 .atlas-view .atlas-slot-row.shut button.atlas-slot { border-style: solid; border-color: rgba(120, 132, 160, 0.6); box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.6); cursor: default; }
 .atlas-pack { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; min-width: 0; }
@@ -105,7 +105,7 @@
 .atlas-view .timber button.atlas-slot:hover:not(:disabled), .atlas-view .timber button.atlas-slot:active:not(:disabled) { background: radial-gradient(circle at 50% 45%, rgba(63, 169, 255, 0.22), rgba(8, 10, 20, 0.7) 70%); }
 .atlas-view .timber button.atlas-pack-stone:hover:not(:disabled), .atlas-view .timber button.atlas-pack-stone:active:not(:disabled) { background: rgba(8, 10, 20, 0.6); box-shadow: none; }
 .atlas-pack-qty { position: absolute; right: 2px; bottom: 0; font-size: 11px; font-weight: bold; color: #fff; text-shadow: 0 1px 0 #000, 0 0 3px #000; }
-/* What the lodestone pointed at carries: a card standing out from the panel's far side. */
+/* What the charter pointed at carries: a card standing out from the panel's far side. */
 .atlas-stone-card { position: absolute; left: calc(100% + 8px); top: 0; width: 230px; display: flex; flex-direction: column; gap: 6px; padding: 10px; pointer-events: none; }
 .atlas-panel-at.left .atlas-stone-card { left: auto; right: calc(100% + 8px); }
 .atlas-stone-card ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }

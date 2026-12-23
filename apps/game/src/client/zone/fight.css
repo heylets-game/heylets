@@ -548,7 +548,6 @@
 .fl-math { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 5px; margin-top: 1px; color: #d9c7ab; font-variant-numeric: tabular-nums; }
 .fl-math strong { color: #fff3d6; font-size: 13px; }
 .fl-math i { font-style: normal; color: #a98a72; }
-.fl-math .fl-nd { color: #a98a72; }
 .fl-math .fl-mod { padding: 0 4px; font-size: 10px; line-height: 14px; letter-spacing: 0.04em; text-transform: uppercase; border: 1px solid; }
 .fl-math .fl-mod.adv { color: var(--f-good); }
 .fl-math .fl-mod.dis { color: var(--f-bad); }
@@ -556,7 +555,7 @@
 .fl-math .fl-mod.even, .fr-who em.even { color: #d9c7ab; }
 .fl-mod.even .for, .fr-who em.even .for { color: var(--f-good); }
 .fl-mod.even .against, .fr-who em.even .against { color: var(--f-bad); }
-.fl-math .fl-mod.half { color: #9ec9ff; }
+.fl-math .fl-mod.soft { color: #9ec9ff; }
 .fl-math .fl-mod.blk { color: #d6dde8; border: none; padding: 0; text-transform: none; font-size: 12px; }
 /* A hit of something the target is weak to (fire on a squid). */
 .fl-math .fl-mod.weak { color: #ffb36b; border-color: rgba(255, 179, 107, 0.5); }
@@ -585,20 +584,18 @@
 
 /* A die, as a chip in its own shape: three corners for a d4, a square d6, a d8's diamond, a kite, a d12's five
    sides, a d20's six. Bone, with the number inked on; the one dropped is struck through. */
-.fd { --s: 19px; position: relative; flex: none; display: inline-grid; place-items: center; width: var(--s); height: var(--s); vertical-align: middle; filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.7)); }
+.fd { --s: 23px; --shape: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); position: relative; flex: none; display: inline-grid; place-items: center; width: var(--s); height: var(--s); vertical-align: middle; filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.7)); }
 .fd::before { content: ""; position: absolute; inset: 0; background: linear-gradient(160deg, #fff6dc, #e3cf9f 60%, #bfa670); clip-path: var(--shape); }
 .fd > span { position: relative; font: bold 11px/1 ui-monospace, Consolas, monospace; color: #2a160c; letter-spacing: -0.04em; }
-.fd.d4 { --s: 19px; --shape: polygon(50% 2%, 100% 94%, 0 94%); }
-.fd.d4 > span { translate: 0 3px; font-size: 10px; }
-.fd.d6 { --s: 17px; --shape: polygon(8% 0, 92% 0, 100% 8%, 100% 92%, 92% 100%, 8% 100%, 0 92%, 0 8%); }
-.fd.d8 { --s: 21px; --shape: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
-.fd.d8 > span { font-size: 10px; }
-.fd.d10 { --s: 21px; --shape: polygon(50% 0, 100% 40%, 50% 100%, 0 40%); }
-.fd.d10 > span { translate: 0 -1px; font-size: 10px; }
-.fd.d12 { --s: 21px; --shape: polygon(50% 0, 100% 38%, 81% 100%, 19% 100%, 0 38%); }
-.fd.d20 { --s: 23px; --shape: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
 .fd.top::before { background: linear-gradient(160deg, #fffbe6, #ffe08a 55%, #e0a534); }
 .fd.low::before { background: linear-gradient(160deg, #ffd9cf, #e8907e 60%, #b8503e); }
+/* Damage or healing rolled in its range: the range, a bar of where in it the number came, what was added, what it came to. */
+.rr { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 3px 5px; }
+.rr-of { color: #a98a72; }
+.rr-bar { flex: none; width: 30px; height: 5px; background: #2a160c; border: 1px solid #6d5440; }
+.rr-bar > i { display: block; height: 100%; background: #d9c7ab; }
+.rr-bar.top > i { background: #ffe08a; }
+.rr-crit { color: #ffe08a; }
 .fd.dropped { opacity: 0.8; }
 .fd.dropped::before { background: linear-gradient(160deg, #a89c84, #7b705c); }
 .fd.dropped > span { color: #3a2c20; }
@@ -700,8 +697,7 @@
 .fight-roll.landed .fr-part.swung { animation: fr-lit 0.5s ease-out 0.75s both; }
 .fight-roll.landed .fr-swing { animation: fr-rise 0.3s ease-out 0.8s both; }
 @keyframes fr-lit { from { box-shadow: none; background: transparent; scale: 1; } 40% { scale: 1.12; } to { scale: 1; } }
-.fr-dmg .fd { --s: 26px; }
-.fr-dmg .fd > span { font-size: 13px; }
+.fr-dmg .rr-bar { width: 48px; height: 7px; }
 
 /* ==========================================================================
    The loot window: a fallen enemy, a chest, or the spoils of a place, as a
@@ -762,27 +758,36 @@
 .loot-card .detail p, .loot-card .mat-detail p { margin: 0; }
 .loot-card .loot-how { color: var(--f-brass-hi); font-size: 12px; }
 /* The sea bag while loot is dragged over it: it is where the loot goes. */
-.bag.panel.loot-over, .bag.panel[data-drag-over] { outline: 3px solid var(--good, #86d86c); outline-offset: 4px; box-shadow: 0 0 0 9px rgba(134, 216, 108, 0.16), 0 9px 0 16px rgba(0, 0, 0, 0.45); }
+.overlay .bag.panel.window.loot-over, .overlay .bag.panel.window[data-drag-over] { outline: 3px solid var(--good, #86d86c); outline-offset: 4px; box-shadow: 0 0 0 1px var(--t-rim), 0 0 0 4px var(--t-out), 0 0 0 9px rgba(134, 216, 108, 0.16), 0 14px 40px rgba(0, 0, 0, 0.65); }
 
 /* ==========================================================================
    A phone held upright: the turn bar is two rows (whose turn and End Turn
    over, the points and the walking under), so the points are never squeezed
-   out, and what stands above it stands clear of the taller bar.
+   out, and what stands above it stands clear of the taller bar. Both rows are
+   kept squat, so the bar covers as little of the map as it can.
    ========================================================================== */
 @container fight-turn (max-width: 600px) {
-  .fight-turn-bar { flex-wrap: wrap; height: auto; gap: 5px 8px; padding: 0 7px 6px 0; }
-  .ft-plate { flex: 1 1 0; width: auto; min-width: 0; height: 54px; margin: -7px 0 0 -7px; }
-  .ft-plate-in { padding: 0 24px 2px 12px; }
-  .ft-plate strong, .fight-turn.waiting .ft-plate strong { font-size: 21px; }
-  .fight-turn.mine .ft-plate strong { font-size: 27px; }
-  .fight-ui button.ft-end { align-self: flex-start; width: 150px; height: 46px; margin-top: 3px; gap: 7px; padding: 0 8px 0 5px; }
-  .ft-end-text strong { font-size: 22px; }
-  .ft-ring { width: 36px; height: 36px; }
-  .ft-ring b { font-size: 14px; }
-  .ft-res { order: 3; flex: 1 0 100%; padding-left: 9px; }
-  .ft-sockets { justify-content: flex-start; gap: 7px; }
-  .ft-sockets i { width: 36px; height: 36px; }
-  .ft-walk { gap: 6px; font-size: 12px; }
+  .fight-turn-bar { flex-wrap: wrap; height: auto; gap: 2px 8px; padding: 0 7px 4px 0; }
+  .ft-plate { flex: 1 1 0; width: auto; min-width: 0; height: 42px; margin: -7px 0 0 -7px; }
+  .ft-plate-in { padding: 0 22px 1px 12px; }
+  .ft-plate small { font-size: 11px; line-height: 1.05; }
+  .ft-plate strong, .fight-turn.waiting .ft-plate strong { font-size: 19px; }
+  .fight-turn.mine .ft-plate strong { font-size: 23px; }
+  .fight-ui button.ft-end { align-self: flex-start; width: 140px; height: 38px; margin-top: 2px; gap: 6px; padding: 0 8px 0 4px; }
+  .ft-end-text strong { font-size: 20px; }
+  .ft-ring { width: 30px; height: 30px; }
+  .ft-ring b { font-size: 12px; }
+  .ft-res { order: 3; flex: 1 0 100%; gap: 3px; padding-left: 9px; }
+  .ft-ap { gap: 7px; }
+  .ft-ap-num { width: 40px; }
+  .ft-ap-num b { font-size: 30px; line-height: 24px; }
+  .ft-ap-num i { font-size: 16px; }
+  .ft-ap-num small { font-size: 10px; }
+  .ft-sockets { justify-content: flex-start; gap: 6px; }
+  .ft-sockets i { width: 30px; height: 30px; }
+  .ft-sockets i::before { inset: 3px; }
+  .ft-sockets i::after { inset: 5px; }
+  .ft-walk { gap: 6px; height: 19px; padding-top: 2px; font-size: 12px; }
   .ft-tip { left: 0; translate: 0 4px; max-width: min(270px, 100cqw); }
   :hover > .ft-tip, :focus-visible > .ft-tip { translate: 0 0; }
   /* No room off the end of the bar: the songs are a row over it, each a smaller square. */
@@ -793,9 +798,69 @@
   .ft-song-text strong { font-size: 18px; }
 }
 @media (max-width: 640px) {
-  .fight-ui { --f-turn-h: var(--fight-turn-h, 180px); }
+  .fight-ui { --f-turn-h: var(--fight-turn-h, 150px); }
   /* The log keeps to the left, clear of the camera's buttons down the right edge. */
   .fight-log { right: auto; left: 12px; }
+}
+
+/* ==========================================================================
+   A phone, held either way (useMedia PHONE_QUERY): the turn order, the log
+   and the roll each take a form of their own rather than shrinking.
+   ========================================================================== */
+@media (max-width: 760px), (max-height: 520px) {
+  /* The turn order: from beside the button of more in the top-left corner (--rail-w, render/camera.css) to the party's
+     portraits down the right edge, never past either. Smaller faces, and a narrower round. */
+  .fight-order {
+    --room: calc(100vw / var(--ui-z, 1) - var(--rail-w, 0px) - 66px);
+    --face: clamp(24px, calc((var(--room) - 64px) / var(--n, 8) - 6px), 36px);
+    left: var(--rail-w, 6px); translate: none; animation-name: fo-in-phone;
+  }
+  @keyframes fo-in-phone { from { translate: 0 -110%; } to { translate: 0 0; } }
+  .fo-round { width: 40px; font-size: 9px; letter-spacing: 0.06em; }
+  .fo-round strong { font-size: 24px; }
+  .fo-track { gap: 5px; padding: 6px 7px 0; }
+  .fo-now { font-size: 12px; max-width: 130px; }
+
+  /* The log, opened from the button of more (ZoneView), is a sheet over the top of the map: beside that button's column,
+     under the turn order in a fight (clear of its largest faces and the name hung under whoever's turn it is), left of
+     the portraits, and ending above the turn bar and the bar (--view-foot, render/camera.css). Its head shuts it. */
+  .fight-log.sheet {
+    --sheet-top: 8px;
+    left: var(--rail-w, 6px); right: 62px; top: var(--sheet-top); bottom: auto; width: auto;
+    max-height: max(120px, min(360px, calc((100dvh - var(--view-foot, 0px)) / var(--ui-z, 1) - var(--sheet-top) - 12px)));
+  }
+  .run:has(.fight-order) .fight-log.sheet { --sheet-top: 116px; }
+  .fight-log.sheet .fl-body { min-height: 40px; }
+
+  /* The roll: a slim strip over the turn bar, the die small beside who rolled and how it came out. What made the
+     difference and the damage's makings are left to the log. */
+  .fight-roll { gap: 10px; padding: 6px 30px 7px; bottom: calc(var(--view-foot, var(--hud-h, 0px)) / var(--ui-z, 1) + 6px); max-width: calc(100% - 12px); }
+  .fr-dice { height: 44px; gap: 4px; }
+  .fr-d20 { width: 42px; height: 42px; }
+  .fr-d20 b { font-size: 18px; }
+  .fight-roll.landed .fr-d20.dropped { margin: 0 -8px; }
+  .fr-text { min-width: 0; gap: 1px; }
+  .fr-who { font-size: 12px; letter-spacing: 0.03em; white-space: normal; }
+  .fr-who em { margin-left: 4px; padding: 0 4px; font-size: 9px; }
+  .fr-line { gap: 10px; min-height: 0; }
+  .fr-sum { font-size: 12px; }
+  .fr-sum strong { font-size: 18px; margin: 0 2px; }
+  .fr-out, .fight-roll.crit .fr-out { font-size: 24px; }
+  .fr-dmg { font-size: 12px; }
+  .fr-dmg strong { font-size: 16px; }
+  .fr-dmg .rr-bar { width: 32px; height: 5px; }
+  .fr-parts, .fr-swing { display: none; }
+}
+/* A phone on its side, where height is what is short: the turn bar drawn smaller (from its foot, so it still stands on
+   the bar), smaller faces in the turn order, and the log a sheet down the left, beside the button of more, as tall as
+   the room above the turn bar. */
+@media (max-height: 520px) and (min-width: 561px) {
+  .fight-turn { scale: 0.78; transform-origin: 50% 100%; }
+  .fight-order { --face: clamp(22px, calc((var(--room) - 64px) / var(--n, 8) - 6px), 28px); }
+  .fight-log.sheet, .run:has(.fight-order) .fight-log.sheet {
+    --sheet-top: 8px; right: auto; width: min(360px, 48vw); z-index: 15;
+    max-height: max(120px, calc((100dvh - var(--view-foot, 0px)) / var(--ui-z, 1) - 16px));
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

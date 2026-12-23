@@ -1,6 +1,8 @@
-/* The renderer's camera buttons, at the right edge of the map: a touch screen's only. A computer has keys for them
-   (the menu's Keys page lists them), so the column is not shown there. */
+/* The renderer's camera buttons, at the right edge of the map: a touch screen's, or a phone-sized window's. A computer
+   has keys for them (the menu's Keys page lists them), so on a wide screen with a mouse the column is not shown. */
 .camera-rotate { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); z-index: 8; display: flex; flex-direction: column; gap: 6px; }
+/* Its buttons are part of the UI, drawn at the UI scale the player chose, though they sit on the stage (which undoes it, styles.css). */
+.camera-rotate { zoom: var(--ui-z, 1); }
 .camera-rotate button { width: 34px; height: 34px; padding: 0; font-size: 18px; line-height: 1; background: var(--raise, rgba(27, 24, 48, 0.9)); }
 @media (pointer: coarse) { .camera-rotate button { width: 44px; height: 44px; font-size: 22px; } }
 /* Follow my hero: lit gold while it is on. */
@@ -12,15 +14,41 @@
 .camera-rotate .camera-cutaway[aria-pressed="true"] { color: var(--gold, #ffd23f); border-color: var(--gold, #ffd23f); background: #4a4320; }
 .camera-rotate .camera-cutaway[hidden] { display: none; }
 
-/* The camera button: only on a touch screen, where it folds the column away. */
+/* What a view puts in the column (WorldRenderer `rail`: a map's combat log and emotes, on a phone): buttons like the
+   camera's own, in among them. */
+/* The pinned ones (WorldRenderer `pinned`) stay out, under the column's button, when it is folded. */
+.camera-rail, .camera-pinned { display: contents; }
+:is(.camera-rail, .camera-pinned) button { display: grid; place-items: center; color: var(--brass-hi, #c9c3e6); }
+:is(.camera-rail, .camera-pinned) button:is([aria-pressed="true"], [aria-expanded="true"]) { color: var(--gold, #ffd23f); border-color: var(--gold, #ffd23f); background: #4a4320; }
+
+/* The column is a touch screen's, or a phone-sized window's: a wide screen with a mouse has keys for most of it. The
+   follow and the combat view stay buttons there too (the latter only on a battle map), and the column is not shown
+   without one of them. */
 .camera-rotate .camera-fold { display: none; }
-@media (pointer: fine) { .camera-rotate { display: none; } }
-@media (pointer: coarse) {
-  /* Opening downward from where the camera button stands, so it stays put under the finger. */
-  .camera-rotate { top: calc(50% - 22px); transform: none; }
+@media (pointer: fine) and (min-width: 761px) and (min-height: 521px) {
+  .camera-rotate > :not(.camera-follow, .camera-cutaway, .dev-corner) { display: none; }
+  .camera-rotate .camera-cutaway { margin-top: 0; }
+  .camera-rotate:not(:has(:is(.camera-follow, .camera-cutaway):not([hidden]))) { display: none; }
+}
+@media (pointer: coarse), (max-width: 760px), (max-height: 520px) {
+  /* Folded behind a button of three dots; opened, what it holds lines up beside it. */
   .camera-rotate .camera-fold { display: grid; place-items: center; color: var(--brass-hi, #c9c3e6); }
   .camera-rotate .camera-fold[aria-expanded="true"] { color: var(--gold, #ffd23f); border-color: var(--gold, #ffd23f); background: #4a4320; }
-  /* Folded: the camera button alone. Opened: what it holds, under it. */
-  .camera-rotate:not(.open) > :not(.camera-fold) { display: none; }
+  .camera-rotate:not(.open) > :not(.camera-fold, .camera-pinned) { display: none; }
   .camera-rotate .camera-cutaway { margin-top: 0; }
+  /* A bigger touch screen: half way down the right edge, opening as a row out to its left. */
+  .camera-rotate { top: calc(50% - 22px); transform: none; flex-direction: row-reverse; align-items: center; }
+  /* How much of the screen's foot is taken (the bar, and in a fight the turn bar over it): what hangs from the top on a
+     phone (the party's portraits, the combat log) stops above it. */
+  :root { --view-foot: max(var(--hud-all-h, 0px), var(--turn-all-h, 0px)); }
+}
+@media (max-width: 760px), (max-height: 520px) {
+  /* A phone: in the top-left corner, opening downward, over whatever else is there while it is open. What sits in that
+     corner otherwise (the turn order, the place's name) starts beside it, --rail-w in. */
+  :root { --rail-w: 58px; }
+  .camera-rotate { left: 8px; right: auto; top: 8px; z-index: 16; flex-direction: column; }
+}
+@media (max-height: 520px) and (min-width: 561px) {
+  /* On its side, there is no height to open down into: it opens as a row out to the right instead. */
+  .camera-rotate { flex-direction: row; }
 }

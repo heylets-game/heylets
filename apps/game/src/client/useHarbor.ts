@@ -16,8 +16,8 @@
 // way (who left, XP, looks, the chat), is useRoom.ts.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { HexPos } from "@gantt-quest/core";
-import { HARBOR_NAME, generateHarbor, harborPath, type HarborBoard, type HarborClientMessage, type HarborPlayer, type HarborServerMessage, type Muster, type XpMessage } from "@gantt-quest/world";
+import type { HexPos } from "@heylets/core";
+import { HARBOR_NAME, generateHarbor, harborPath, type HarborBoard, type HarborClientMessage, type HarborPlayer, type HarborServerMessage, type Muster, type XpMessage } from "@heylets/world";
 import { PROFILE } from "./api";
 import { sounds } from "./audio/gameSounds";
 import { useAwake } from "./awake";

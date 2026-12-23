@@ -22,20 +22,28 @@
 .run:has(> .hud) .overlay.bag-overlay { padding-top: 38px; padding-bottom: calc(var(--hud-h, 140px) / var(--ui-z, 1) + 12px); }
 .overlay .bag.panel { --u: 51px; position: relative; pointer-events: auto; width: calc(var(--u) * 12 + 46px); max-width: 100%; max-height: 100%; display: flex; flex-direction: column; gap: 8px; padding: 22px 18px 14px; gap: 10px; }
 /* The sea bag and the windows beside it (a chest, the town chest, a trade) are boards of the same tarred timber as the
-   bottom bar and the shops' shelves, in the window's copper frame with the logbook's brass corners over it. */
+   bottom bar and the shops' shelves, rimmed as a wood window is (ui/wood.css), with the logbook's brass corners over it.
+   They are `timber`, so every control in them takes the new UI's look (theme.css). */
 .overlay .bag.panel.window {
-  --corner-at: -19px; --corner-size: 46px;
+  /* The brass sits over the timber's edge as on every wood window (ui/wood.css): the same 3px edge, the same corners. */
+  --corner-at: -13px; --corner-size: 40px;
   background:
     linear-gradient(180deg, rgba(255, 214, 170, 0.08), rgba(0, 0, 0, 0) 30%, rgba(0, 0, 0, 0.32)),
     linear-gradient(rgba(96, 30, 24, 0.34), rgba(96, 30, 24, 0.34)),
     var(--tex-wood, none) 0 0 / 128px 128px,
     #2a1614;
+  border: 3px solid var(--t-out); border-image: none; border-radius: 0;
+  box-shadow: inset 0 1px 0 rgba(214, 150, 96, 0.25), 0 0 0 1px var(--t-rim), 0 0 0 4px var(--t-out), 0 14px 40px rgba(0, 0, 0, 0.65);
 }
 /* Minimized, the bag is one row: smaller corners. */
-.overlay .bag.panel.window.folded { --corner-at: -16px; --corner-size: 32px; }
+.overlay .bag.panel.window.folded { --corner-at: -10px; --corner-size: 30px; }
+@media (max-width: 760px) {
+  .overlay .bag.panel.window { --corner-at: -10px; --corner-size: 30px; }
+}
 .bag.folded > .brass-corner { display: block; }
 .bag-close { position: absolute; top: -6px; right: -6px; width: 30px; height: 30px; font-size: 20px; line-height: 1; z-index: 5; }
-.bag-top { display: flex; align-items: center; gap: 10px; flex: none; }
+/* Its buttons go onto a second row where the bag is too narrow for them (a phone). */
+.bag-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; flex: none; }
 .bag-top .bag-close { position: relative; top: auto; right: auto; }
 .bag-top .bag-min { font-size: 18px; font-weight: bold; }
 /* Minimized: only its top row, the rest put away. */
@@ -68,6 +76,9 @@
 .doll-slot.lifted > .voxel-icon { opacity: 0.25; }
 /* Worn but hidden on the hero: still there, shown faint. */
 .doll-slot.unseen > .voxel-icon { opacity: 0.4; filter: grayscale(0.6); }
+/* The off hand beside a two-handed weapon: the weapon, ghosted, for it is held in both (InventoryScreen slotCell). The slot
+   wears its rarity's colour as a filled one does (theme.css), a little fainter. */
+.doll-slot.both-hands > :is(.voxel-icon, .pixel-icon) { opacity: 0.6; filter: grayscale(0.25); }
 /* The eye in a worn slot's top-right corner (a sibling laid over it, as the slot is a button): shows or hides the piece on the hero.
    Scoped under .bag so it outweighs the theme's button, hover and pressed looks. */
 .bag .gear-eye {
@@ -79,25 +90,24 @@
 .bag .gear-eye:hover:not(:disabled) { background: rgba(10, 8, 6, 0.9); border-color: var(--brass-hi); box-shadow: 0 0 6px rgba(227, 183, 87, 0.45); opacity: 1; }
 .bag .gear-eye[aria-pressed="true"] { color: var(--muted); background: rgba(10, 8, 6, 0.85); border-color: var(--brass-lo); box-shadow: none; opacity: 1; }
 .bag.holding .gear-eye { pointer-events: none; }
-/* A lit torch held in a hand, on a map: it lies across the top of that hand's slot (a sibling laid over it, as the slot
-   is a button), glowing, and what is worn there is shown faint under it: put away while the torch is held. */
-.doll-slot.aside > .voxel-icon { opacity: 0.35; filter: grayscale(0.5); }
+/* The eye has the top-right corner, so a worn piece's trait mark (items.tsx TraitBadge) takes the top-left, on every
+   slot of the figure alike. */
+.doll-slot .badge.tr { right: auto; left: 0; }
+/* A lit torch held in the off hand, on a map: it fills that hand's slot (a sibling laid over it, as the slot is a
+   button), glowing, for it is what the hand holds. A shield worn there is set aside under it, out of sight. */
+.doll-slot.aside > * { visibility: hidden; }
 .bag .doll-torch {
-  position: absolute; z-index: 2; translate: 3px 8px; min-height: calc(var(--u) * 1.15); padding: 2px 4px 2px 2px;
-  display: flex; align-items: center; gap: 2px; text-align: left;
-  color: #ffe08a; background: rgba(38, 18, 8, 0.92); border: 1px solid #c8762c; border-radius: 0;
-  box-shadow: inset 0 0 10px rgba(255, 150, 60, 0.55), 0 0 10px rgba(255, 150, 60, 0.45); text-shadow: 0 1px 0 #1a0c06; cursor: pointer;
+  position: absolute; z-index: 2; translate: 3px 8px; padding: 0; display: grid; place-items: center;
+  color: #ffe08a; background: radial-gradient(circle at 50% 35%, #3a1c0a, #140a05 85%); border: 1px solid #c8762c; border-radius: 0;
+  box-shadow: inset 0 0 14px rgba(255, 150, 60, 0.55), 0 0 10px rgba(255, 150, 60, 0.45); text-shadow: 0 1px 0 #1a0c06; cursor: pointer;
 }
-.bag .doll-torch:hover:not([aria-disabled="true"]) { background: rgba(64, 30, 12, 0.95); border-color: #ffd23f; box-shadow: inset 0 0 12px rgba(255, 170, 70, 0.7), 0 0 12px rgba(255, 170, 70, 0.6); }
+.bag .doll-torch:hover:not([aria-disabled="true"]) { background: radial-gradient(circle at 50% 35%, #57290e, #1f0f07 85%); border-color: #ffd23f; box-shadow: inset 0 0 12px rgba(255, 170, 70, 0.7), 0 0 12px rgba(255, 170, 70, 0.6); }
 .bag .doll-torch[aria-disabled="true"] { cursor: not-allowed; }
-.bag .doll-torch .voxel-icon, .bag .doll-torch .pixel-icon { flex: none; }
-.doll-torch-text { display: grid; font-size: 10px; line-height: 1.15; min-width: 0; }
+.doll-torch-text { position: absolute; left: 0; right: 0; bottom: 3px; display: grid; text-align: center; font-size: 10px; line-height: 1.15; pointer-events: none; }
 .doll-torch-text strong { font-size: 11px; white-space: nowrap; }
 .bag.holding .doll-torch { pointer-events: none; }
 
 /* A slot for gear still to come: there, but faint, and nothing to press. */
-.doll-slot.to-come { opacity: 0.6; cursor: default; }
-.doll-slot.to-come.belt .slot-name { bottom: 50%; translate: 0 50%; }
 
 .bag-hint { font-size: 12px; margin: 0; text-align: center; min-height: 26px; }
 .bag-hint kbd { font: inherit; color: var(--brass-hi); border: 1px solid var(--brass-lo); padding: 0 4px; background: var(--well); }
@@ -111,13 +121,13 @@
     var(--tex-cell, none) 0 0 / var(--u) var(--u),
     #0a0806;
 }
-.pack-item {
+.bag .pack-item {
   position: absolute; padding: 0; display: grid; place-items: center; border: 2px solid transparent; border-radius: 0; background-clip: padding-box;
   background-color: color-mix(in srgb, var(--tint, #8a7a5c) 14%, rgba(22, 18, 14, 0.9));
   background-image: radial-gradient(ellipse at 50% 30%, color-mix(in srgb, var(--tint, #8a7a5c) 22%, transparent), transparent 75%);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tint, #8a7a5c) 60%, #000), inset 0 0 10px rgba(0, 0, 0, 0.55); text-shadow: none;
 }
-.pack-item:hover:not(:disabled) { background-color: color-mix(in srgb, var(--tint, #8a7a5c) 28%, rgba(22, 18, 14, 0.9)); background-image: radial-gradient(ellipse at 50% 30%, color-mix(in srgb, var(--tint, #8a7a5c) 34%, transparent), transparent 75%); border-color: transparent; box-shadow: inset 0 0 0 1px var(--tint, var(--brass-hi)), 0 0 10px color-mix(in srgb, var(--tint, #e3b757) 45%, transparent); }
+.bag .pack-item:hover:not(:disabled) { background-color: color-mix(in srgb, var(--tint, #8a7a5c) 28%, rgba(22, 18, 14, 0.9)); background-image: radial-gradient(ellipse at 50% 30%, color-mix(in srgb, var(--tint, #8a7a5c) 34%, transparent), transparent 75%); border-color: transparent; box-shadow: inset 0 0 0 1px var(--tint, var(--brass-hi)), 0 0 10px color-mix(in srgb, var(--tint, #e3b757) 45%, transparent); }
 .pack-item.locked { background-color: rgba(120, 30, 24, 0.45); }
 .pack-item.lifted > * { opacity: 0.2; }
 .pack-item.spilt { box-shadow: inset 0 0 0 1px var(--bad); }
@@ -155,10 +165,16 @@
   .overlay .bag.panel { padding: 18px 10px 10px; }
 }
 @media (max-width: 760px) {
-  .overlay.bag-overlay { padding: 34px 14px 14px; }
-  /* Its squares (--u, set by InventoryScreen) shrink until the pack fits across the screen. */
-  .overlay .bag.panel { padding: 18px 8px 10px; }
+  /* As wide as the screen allows (InventoryScreen's NARROW_SIDES counts these): its squares (--u, set by InventoryScreen)
+     shrink until the pack fits across it. */
+  .overlay.bag-overlay { padding: 34px 6px 14px; }
+  .overlay .bag.panel { padding: 18px 6px 10px; }
   .bag-card { position: fixed; right: 14px; left: 14px; top: auto; bottom: 14px; width: auto; max-height: 45%; z-index: 6; }
+  /* Small squares: the eye is smaller and sits on the slot's corner, half outside it, so it never covers what is worn
+     (a ring's or an amulet's slot is a single square); and a count is smaller, in its square's corner. */
+  .bag .gear-eye { width: 15px; height: 15px; translate: calc(3px - 50%) calc(8px - 50%); opacity: 0.9; }
+  .bag .gear-eye svg { width: 11px; height: 11px; }
+  .bag .pack-item .badge.qty { font-size: 10px; right: 1px; bottom: 0; }
 }
 
 /* ---------- A chest, open beside the bag ----------
@@ -207,7 +223,7 @@
 
 /* ---------- The town chest, in a chest's place ----------
    Its tabs run across the top (chest/townchest.css). A general tab is a grid like any chest's. The materials
-   tab and the lodestones tab are ledgers: a place for each kind of thing, as tall as a general tab so the
+   tab and the charters tab are ledgers: a place for each kind of thing, as tall as a general tab so the
    window does not jump from one to the next, and what is in hand goes in wherever on them it is set down. */
 .town-ledger {
   flex: 0 1 auto; min-height: calc(var(--u) * 8 + 8px); overflow: hidden auto; display: flex; flex-direction: column; gap: 12px; padding: 12px;
@@ -218,7 +234,7 @@
 .town-ledger.takes { box-shadow: inset 0 0 0 2px var(--good), inset 0 0 30px rgba(127, 227, 166, 0.22); }
 .town-ledger.refuses { box-shadow: inset 0 0 0 2px var(--bad), inset 0 0 30px rgba(255, 90, 70, 0.2); }
 .town-places { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
-.town-ledger.lodestones .town-places { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.town-ledger.charters .town-places { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .bag .town-place {
   display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; padding: 8px 4px 6px; border: 1px solid transparent; border-radius: 0; text-shadow: none;
   background: radial-gradient(circle at 50% 30%, #2a2119, #0d0a08 90%) padding-box, linear-gradient(135deg, #a48652 0, #4a3a23 45%, #2e2416 60%, #7d6540 100%) border-box;
@@ -239,6 +255,11 @@
 .town-shelf h3 .muted { font-family: var(--font-body, inherit); font-size: 12px; letter-spacing: 0; }
 .town-none { grid-column: 1 / -1; font-size: 13px; padding: 2px 0; }
 @media (max-width: 760px) {
-  .town-places, .town-ledger.lodestones .town-places { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .town-places, .town-ledger.charters .town-places { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 .town-window .bag-foot button { flex: none; white-space: nowrap; }
+
+/* A thing's card opened by a finger's press and hold (InventoryScreen): over the whole screen, closed by its X. */
+.bag-card.bag-sheet { position: fixed; inset: 12px; width: auto; max-height: none; z-index: 40; padding: 44px 16px 16px; pointer-events: auto; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+.bag-sheet-close { position: absolute; top: 8px; right: 8px; width: 34px; height: 34px; font-size: 22px; line-height: 1; }
+.bag-sheet-foot { display: flex; justify-content: flex-end; margin-top: auto; }

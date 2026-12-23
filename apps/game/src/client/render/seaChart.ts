@@ -8,7 +8,7 @@
 // pixel by pixel for the paper and the water, then inked over with the atlas's own pens (chartInk.ts).
 
 import * as THREE from "three";
-import { makeRng, seedFromString, type Rng } from "@gantt-quest/world";
+import { makeRng, seedFromString, type Rng } from "@heylets/world";
 import { CHALK, INK, INK_STRENGTH, drawRose, inkCanvas, waves } from "./chartInk";
 
 /** How many pixels across a chart is painted. */

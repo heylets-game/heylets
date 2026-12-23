@@ -52,7 +52,7 @@ function appFor(db: D1Database) {
 }
 
 function giveHero(sql: DatabaseSync, playerId: string, name: string) {
-  sql.prepare("INSERT INTO characters (player_id, name, class_id, status, level, str, int_stat, vit, agi, dex, gold, created_at) VALUES (?, ?, 'qa_paladin', 'active', 1, 5, 5, 5, 5, 5, 0, 0)").run(playerId, name);
+  sql.prepare("INSERT INTO characters (player_id, name, class_id, status, level, str, int, vit, agi, dex, gold, created_at) VALUES (?, ?, 'paladin', 'active', 1, 5, 5, 5, 5, 5, 0, 0)").run(playerId, name);
 }
 
 function inWorld(sql: DatabaseSync, playerId: string, crew: string) {
@@ -115,6 +115,23 @@ describe("a party of an account's heroes", () => {
     expect(await partyOf(db, second)).toEqual([first]);
   });
 
+  it("keeps the party together when someone else joins another world", async () => {
+    const { db, sql, app, first, second } = await threeHeroes("stranger@example.com");
+    await app.call("/api/party/add", { id: second });
+    const other = appFor(db);
+    await other.call("/api/auth/sign-up/email", { email: "stranger2@example.com", password: "a long password", name: "stranger" });
+    const stranger = (await other.whoami()).id;
+    giveHero(sql, stranger, "Stranger");
+    inWorld(sql, stranger, "WORLDC");
+    // The last to join any world, whatever the clock said.
+    sql.prepare("UPDATE crew_members SET joined_at = joined_at + 60000 WHERE player_id = ?").run(stranger);
+
+    expect(await partyOf(db, first)).toEqual([second]);
+    const listed = (await app.call("/api/heroes")).data as { heroes: { id: string; crew: { id: string } | null }[] };
+    expect(listed.heroes.find((h) => h.id === first)?.crew?.id).toBe("WORLDA");
+    expect(listed.heroes.find((h) => h.id === second)?.crew?.id).toBe("WORLDA");
+  });
+
   it("takes at most four heroes, the one being played among them", async () => {
     const { db, sql, app, first, second, third } = await threeHeroes("four@example.com");
     const more: string[] = [];
@@ -134,6 +151,24 @@ describe("a party of an account's heroes", () => {
     sql.prepare("UPDATE players SET party = 1 WHERE id = ?").run(more[1]);
     inWorld(sql, more[1], "WORLDA");
     expect(await partyOf(db, first)).toEqual([second, third, more[0]]);
+  });
+
+  it("counts a new hero, made and played in the party's world, in each member's party", async () => {
+    const { db, sql, app, first, second, third } = await threeHeroes("newlead@example.com");
+    await app.call("/api/party/add", { id: second });
+    await app.call("/api/party/add", { id: third });
+    const lead = (await app.call("/api/heroes/new", {})).data.id as string;
+    giveHero(sql, lead, "Lead");
+    inWorld(sql, lead, "WORLDA");
+    // Never added (its flag is not set), but it is the hero being played.
+    expect((await partyOf(db, lead)).sort()).toEqual([first, second, third].sort());
+    expect(await partyOf(db, second)).toEqual([lead, first, third]);
+    // Played alone on another device, a hero outside the party does not take it in.
+    const alone = (await app.call("/api/heroes/new", {})).data.id as string;
+    giveHero(sql, alone, "Alone");
+    inWorld(sql, alone, "WORLDA");
+    expect((await app.call("/api/heroes/choose", { id: lead })).status).toBe(200);
+    expect(await partyOf(db, alone)).toEqual([first, second, third]);
   });
 
   it("leaves out a member who has gone into another world", async () => {

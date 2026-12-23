@@ -6,7 +6,7 @@
 // per class, since what there is to put on it depends on the class and the
 // weapon in hand.
 
-import type { CommonAction, Throwable } from "@gantt-quest/world";
+import { formerIds, renameIdsIn, type CommonAction, type Throwable } from "@heylets/world";
 
 export const BAR_ROW = 10;
 /** How wide a row was before it grew to ten: a bar saved then is widened, not thrown away. */
@@ -46,7 +46,10 @@ function widened(saved: unknown): unknown {
 export function loadBar(kind: string, abilities: string[]): string[] {
   let saved: unknown = null;
   try {
-    saved = widened(JSON.parse(localStorage.getItem(key(kind)) ?? "null"));
+    // A bar kept under the class's old id (oldids.ts) is the same class's, its abilities renamed.
+    const raw = [kind, ...formerIds(kind)].map((k) => localStorage.getItem(key(k))).find((v) => v !== null) ?? "null";
+    saved = widened(JSON.parse(raw));
+    if (Array.isArray(saved)) saved = saved.map((s) => (typeof s === "string" ? renameIdsIn(s) : s));
   } catch {
     // Blocked or broken storage: the default it is.
   }

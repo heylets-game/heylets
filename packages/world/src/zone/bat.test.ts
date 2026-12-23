@@ -1,22 +1,23 @@
 import { describe, expect, it } from "vitest";
 import { at, flatBoard, must, standEnemy as enemy, standHero, unit } from "../test/zoneBoard";
 import { makeRng } from "../rng";
-import { dashWay, enemyAct } from "./combat";
-import { enemyStrikes, mindOf } from "./kit";
+import { dashWay } from "./aim";
+import { enemyAct } from "./combat";
+import { enemyStrikes } from "./enemystats";
+import { mindOf } from "./kit";
 import { ENEMIES } from "../content";
 import { ENEMY_ABILITIES } from "./enemyabilities";
-import { behaviourOf } from "./behaviours";
+import { HIT_WORTH, behaviourOf } from "./behaviours";
 import { checkStrike, strikeAim, strikeHexes } from "./strikes";
-import { diceAverage } from "./rules";
 import type { Ctx } from "./engine";
-import type { HexPos } from "@gantt-quest/core";
+import type { HexPos } from "@heylets/core";
 import type { ZoneEvent } from "./types";
 
 // A Cave Bat: a plain Bite, and a Fell Swoop that dashes it straight through a line of heroes, each saving for half
 // and Bleeding on a fail, to come to rest beyond them.
 
 const swoop = () => enemyStrikes("bat", 1).find((s) => s.id === "fell_swoop")!;
-const hero = { classId: "qa_paladin", level: 1, armor: 0, power: 1, abilities: ["bash"], items: {} };
+const hero = { classId: "paladin", level: 1, abilities: ["bash"], items: {} };
 
 /** A bat at (1,6), Ann and Bob in a row east of it (two and three hexes off), Cal off the line; `more` stood too. */
 function board(more: [string, HexPos][] = []) {
@@ -40,7 +41,7 @@ describe("a Cave Bat", () => {
   it("bites, and swoops", () => {
     expect(ENEMIES.bat.abilities).toEqual(["bat_bite", "fell_swoop"]);
     expect(ENEMY_ABILITIES.bat_bite.saveOr).toBeUndefined();
-    expect(ENEMY_ABILITIES.fell_swoop).toMatchObject({ name: "Fell Swoop", dash: true, range: 4, cooldown: 2, saveOr: { effect: "bleeding" } });
+    expect(ENEMY_ABILITIES.fell_swoop).toMatchObject({ name: "Fell Swoop", reach: { kind: "dash", range: 4 }, cooldown: 2, saveOr: { effect: "bleeding" } });
     expect(strikeAim(swoop())).toBe("hex");
   });
 
@@ -54,11 +55,14 @@ describe("a Cave Bat", () => {
       expect(jump.dash?.through).toEqual([at(2, 6), at(3, 6), at(4, 6)]);
       expect(events.some((e) => e.t === "roll" && e.roll.kind === "attack")).toBe(false);
       const hits = events.filter((e): e is Extract<ZoneEvent, { t: "hit" }> => e.t === "hit");
-      expect(hits.map((h) => h.target).sort(), `seed ${seed}`).toEqual(["ann", "bob"]);
+      // Everyone it passes is hurt, or saved with a natural 20 and unharmed.
+      const unharmed = events.flatMap((e) => (e.t === "miss" && e.saved ? [e.target] : []));
+      expect([...hits.map((h) => h.target), ...unharmed].sort(), `seed ${seed}`).toEqual(["ann", "bob"]);
       for (const hit of hits) {
         const save = events.find((e): e is Extract<ZoneEvent, { t: "roll" }> => e.t === "roll" && e.roll.id === hit.target && e.roll.kind === "save")!;
         seen.add(save.roll.ok);
-        expect(hit.amount).toBe(Math.max(1, save.roll.ok ? Math.floor(hit.dice!.total / 2) : hit.dice!.total));
+        expect(hit.dice!.weak).toBe(save.roll.ok ? "save" : undefined);
+        expect(hit.amount).toBe(hit.dice!.total);
         expect(unit(state, hit.target).conditions.some((c) => c.kind === "bleeding")).toBe(!save.roll.ok);
       }
     }
@@ -68,8 +72,8 @@ describe("a Cave Bat", () => {
   it("comes to rest on the furthest hex of its line it can stand on, so a line ending in heroes stops short of them", () => {
     const { state, bat } = board([["dan", at(5, 6)]]);
     // Ann, Bob and Dan fill the far end: the only hex left to come down on is the first.
-    expect(dashWay(state, unit(state, bat), unit(state, bat).pos, at(5, 6), 4)).toEqual({ through: [], land: at(2, 6) });
-    expect(dashWay(state, unit(state, bat), unit(state, bat).pos, at(5, 6), 3)).toEqual({ through: [], land: at(2, 6) });
+    expect(dashWay(state, unit(state, bat), unit(state, bat).pos, at(5, 6), 4)).toEqual({ through: [], struck: [], land: at(2, 6) });
+    expect(dashWay(state, unit(state, bat), unit(state, bat).pos, at(5, 6), 3)).toEqual({ through: [], struck: [], land: at(2, 6) });
     const { events, state: after } = swoopAt(at(5, 6), 3, [["dan", at(5, 6)]]);
     expect(unit(after, bat).pos).toEqual(at(2, 6));
     expect(events.some((e) => e.t === "hit")).toBe(false);
@@ -97,7 +101,7 @@ describe("a Cave Bat", () => {
     const b = unit(state, bat);
     const heroes = state.units.filter((u) => u.side !== b.side);
     const use = behaviourOf(swoop()).value({ state, enemy: b, mind: mindOf("bat") }, b.pos, swoop(), heroes)!;
-    expect(use.worth).toBeCloseTo(diceAverage(swoop().dice) * 0.75 * 2);
+    expect(use.worth).toBeCloseTo(2 * HIT_WORTH);
     const way = dashWay(state, b, b.pos, use.at!, 4)!;
     expect(["ann", "bob"].every((id) => way.through.some((p) => p.q === unit(state, id).pos.q && p.r === unit(state, id).pos.r))).toBe(true);
   });

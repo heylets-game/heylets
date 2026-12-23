@@ -3,7 +3,7 @@
 // whose attachments hold who each player is and where they stand.
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { HARBOR_SPAWN, UNSTICK_COOLDOWN_MS, type HarborPlayer } from "@gantt-quest/world";
+import { HARBOR_SPAWN, UNSTICK_COOLDOWN_MS, type HarborPlayer } from "@heylets/world";
 import { HarborSocket } from "./rooms";
 
 const { HarborRoom } = await import("../src/server/harbor-room");

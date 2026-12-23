@@ -9,11 +9,11 @@
 // alone, so every browser in a crew draws the same holes, and the server works out the same ones again when a
 // line is cast. It never takes the client's word for where the hero stands or which hole they are at.
 
-import { hexDistance, type HexPos } from "@gantt-quest/core";
+import { hexDistance, type HexPos } from "@heylets/core";
 import { FISH, FISH_IDS, type FishDef, type FishRarity, type Water } from "./fishcatalog";
 import { FISH_SPOTS, bitesUnder, type CastSky, type FishSpot, type Vessel } from "./fishing";
 import { GAME_DAY_MS, harborSky } from "./gameclock";
-import { HARBOR_BERTHS, HARBOR_BOATS, HARBOR_BRIDGE, HARBOR_CAVE, HARBOR_LAPIDARY, HARBOR_PLOTS, HARBOR_RING, HARBOR_GATHER, HARBOR_LIGHTHOUSE, HARBOR_PIERS, HARBOR_PUB, HARBOR_ROCKS, HARBOR_SIDES, HARBOR_SPAWN, HARBOR_WRECK, fishSpotAt, generateHarbor, seaEdge, waterSpotAt } from "./harbor";
+import { HARBOR_BERTHS, HARBOR_BOATS, HARBOR_BRIDGE, HARBOR_CAVE, HARBOR_CHARTMAKER, HARBOR_PLOTS, HARBOR_RING, HARBOR_GATHER, HARBOR_LIGHTHOUSE, HARBOR_PIERS, HARBOR_PUB, HARBOR_ROCKS, HARBOR_SIDES, HARBOR_SPAWN, HARBOR_WRECK, fishSpotAt, generateHarbor, seaEdge, waterSpotAt } from "./harbor";
 import { tileAt, type WorldMap } from "./map";
 import { makeRng, seedFromString, type Rng } from "./rng";
 
@@ -150,7 +150,7 @@ const LANDMARKS: { at: HexPos; name: string }[] = [
   { at: HARBOR_GATHER.quarry, name: "the quarry" },
   { at: HARBOR_CAVE, name: "the caverns" },
   { at: HARBOR_RING, name: "the sparring ring" },
-  { at: HARBOR_LAPIDARY, name: "the chart shop" },
+  { at: HARBOR_CHARTMAKER, name: "the chart shop" },
   { at: HARBOR_PLOTS[HARBOR_PLOTS.length - 1], name: "the huts" },
 ];
 function whereOf(p: HexPos, near: boolean): string {

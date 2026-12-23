@@ -25,7 +25,7 @@ import {
   type FishBuyer,
   type GatherState,
   type Resources,
-} from "@gantt-quest/world";
+} from "@heylets/world";
 import { crewFor } from "./db";
 import { newFurnishingCrewSql } from "./db/rows";
 import { boardFor, iceboxGrams } from "./fishmarket";

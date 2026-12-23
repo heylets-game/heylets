@@ -11,7 +11,9 @@
 // A pool of takes is named with `#`, a take number: "sfx/combat/heal_#" is heal_01, heal_02 and so on, and
 // never catches "sfx/combat/heal_fail_01", which belongs to another sound. `*` matches anything but a slash.
 
-import { ABILITIES, ENEMIES, ENEMY_ABILITIES, type EffectKind } from "@gantt-quest/world";
+import { ABILITIES, ENEMIES, ENEMY_ABILITIES, type EffectKind } from "@heylets/world";
+import { lookEvents } from "../render/conditions";
+import { moveEvents } from "../render/moves";
 import { slug } from "./select";
 import type { AudioManifest, Follow, MusicByHour, SoundEvent } from "./types";
 
@@ -61,6 +63,7 @@ export const AUDIO: AudioManifest = {
     footstep: step("grass", "grass"),
     "footstep.plains": step("grass", "grass"),
     "footstep.forest": step("grass", "grass"),
+    "footstep.undergrowth": step("grass", "grass"),
     "footstep.hills": step("stone", "stone"),
     "footstep.cobble": step("stone", "stone"),
     "footstep.rampart": step("stone", "stone"),
@@ -77,8 +80,14 @@ export const AUDIO: AudioManifest = {
     "attack.howl": { files: "sfx/combat/howl_#", fallback: built("howl"), pitch: [-1, 1], reverb: -4 },
     // A Guardian's Slowing Field: a hum built up through it, and let go as the field goes out.
     "attack.slowing_field": { files: "sfx/combat/slowing_field_#", fallback: built("channel"), pitch: [-1, 1], reverb: -4 },
+    // A Shambler's blows: its Root Slam a heavy, low swing, its Wall of Vines a long low lash, and its Lashing Tendrils a quick high whip.
+    "attack.root_slam": { files: "sfx/combat/swing_#", fallback: built("swing"), pitch: [-5, -3], volume: [-1, 1], reverb: -8 },
+    "attack.wall_of_vines": { files: "sfx/combat/swing_#", fallback: built("swing"), pitch: [-2, 0], reverb: -8 },
+    "attack.lashing_tendrils": { files: "sfx/combat/swing_#", fallback: built("swing"), pitch: [3, 5], reverb: -6 },
     // A Skeleton's Memento Mori: bones clattering as it twitches, over a low, sour drone.
     "attack.memento_mori": { files: "sfx/combat/memento_mori_#", fallback: built("rattle"), pitch: [-1, 1], reverb: -4 },
+    // A Fanatic's Blood Rite: the low, sour drone and rattle of the dead's reminder, for a ritual that spends its own blood.
+    "attack.blood_rite": { files: "sfx/combat/memento_mori_#", fallback: built("rattle"), pitch: [-3, -1], reverb: -4 },
     // A Shade's Wail, a ghost's scream heard all round it; and its Chill Touch, a cold breath and a frost.
     "attack.wail": { files: "sfx/combat/wail_#", fallback: built("wail"), pitch: [-1, 1], reverb: -4 },
     "attack.chill_touch": { files: "sfx/combat/chill_touch_#", fallback: built("chill"), pitch: [-1, 1], reverb: -8 },
@@ -93,6 +102,9 @@ export const AUDIO: AudioManifest = {
     "attack.frost_mote": { files: "sfx/combat/frost_mote_#", fallback: built("chill"), pitch: [2, 3], reverb: -8 },
     "attack.icy_bomb": { files: "sfx/combat/icy_bomb_#", fallback: built("ice"), pitch: [-3, -2], reverb: -6 },
     "attack.ghastly_fetter": { files: "sfx/combat/ghastly_fetter_#", fallback: built("chains"), pitch: [-1, 1], reverb: -6 },
+    // A pistol fired (a Gunner's Pistol Shot, or a hero's), and a Gunner's steadier, heavier Headshot.
+    "attack.pistol_shot": { files: "sfx/combat/pistol_shot_#", fallback: built("gunshot"), pitch: [-1, 1], reverb: -8 },
+    "attack.headshot": { files: "sfx/combat/headshot_#", fallback: built("gunshot_heavy"), pitch: [-1, 1], reverb: -6 },
     // A blow landing: a blunt thump by hand, unless it cuts or bites (blade abilities, below).
     impact: { files: "sfx/combat/hit_#", fallback: built("blunt"), pitch: [-2, 2], volume: [-2, 0], reverb: -8 },
     "impact.ranged": { files: "sfx/combat/arrow_hit_#", fallback: built("arrow_hit"), pitch: [-2, 2], reverb: -8 },
@@ -102,10 +114,25 @@ export const AUDIO: AudioManifest = {
     "impact.shock": { files: "sfx/combat/zap_#", fallback: built("zap"), pitch: [-2, 2], reverb: -6 },
     "impact.chain_lightning": { files: "sfx/combat/zap_#", fallback: built("zap"), pitch: [-2, 2], reverb: -6 },
     "impact.lightning_strike": { files: "sfx/combat/zap_#", fallback: built("zap"), pitch: [-3, -1], reverb: -4 },
+    // The Mage's ice landing: a Snowstorm's bite as a long cold breath, Sleet as ice forming (the Rime Wraith's sounds).
+    "impact.snowstorm": { files: "sfx/combat/frost_breath_#", fallback: built("chill"), pitch: [-1, 1], reverb: -6 },
+    "impact.sleet": { files: "sfx/combat/icy_bomb_#", fallback: built("ice"), pitch: [-1, 1], reverb: -6 },
     // A critical hit, laid over the blow: a hero's flares bright and sparkles; an enemy's is a heavy sword blow, the
     // blade's shwink and a hard, dark impact, so a crit against you is felt rather than cheered.
     "impact.crit.hero": { files: "sfx/combat/crit_#", fallback: built("crit"), gainDb: -2 },
     "impact.crit.enemy": { files: "sfx/combat/crit_enemy_#", fallback: built("crit_blade"), gainDb: -2, pitch: [-1, 1], reverb: -8 },
+    // A weak hit, or a save made against a blow: played in place of the impact. It connects but does not bite, a muffled
+    // thud and a scrape with nothing ringing after; a spell's is its own hit, smaller, lower and duller.
+    "impact.weak": { files: "sfx/combat/glance_#", fallback: built("glance"), pitch: [-2, 2], volume: [-2, 0], reverb: -10 },
+    "impact.weak.magic": { files: "sfx/combat/magic_glance_#", fallback: built("spell_hit"), pitch: [-5, -3], gainDb: -7, reverb: -8 },
+    // What a d20 came to, laid over the blow once for everything one move does: a save made (a brace), a natural 1 to
+    // hit (a hero's is an "oops", an enemy's a dropped weapon clattering), and a natural 20 on a save (a hero's twists
+    // clear bright and rising; an enemy's slips yours, two dull notes always stepping down a tritone). A natural 1 on a save is a crit (impact.crit.*).
+    "save.made": { files: "sfx/combat/brace_#", fallback: built("brace"), gainDb: -6, pitch: [-2, 2], reverb: -12 },
+    "fumble.hero": { files: "sfx/combat/fumble_#", fallback: built("fumble_hero"), gainDb: -3, pitch: [-1, 1], reverb: -10 },
+    "fumble.enemy": { files: "sfx/combat/fumble_enemy_#", fallback: built("fumble_enemy"), gainDb: -3, pitch: [-1, 1], reverb: -8 },
+    "save.perfect.hero": { files: "sfx/combat/evade_#", fallback: built("evade_hero"), gainDb: -3, reverb: -8 },
+    "save.perfect.enemy": { files: "sfx/combat/evade_enemy_#", fallback: built("evade_enemy"), gainDb: -4, pitch: [-1, 1], reverb: -8 },
     miss: { files: "sfx/combat/miss_#", fallback: built("whiff"), pitch: [-2, 2], gainDb: -4 },
     "miss.magic": { files: "sfx/combat/fizzle_#", fallback: built("fizzle"), pitch: [-2, 2], gainDb: -4 },
     heal: { files: "sfx/combat/heal_#", fallback: built("heal") },
@@ -230,6 +257,13 @@ export const AUDIO: AudioManifest = {
     "stinger.boss": { files: "music/stingers/boss", fallback: built("boss"), group: "music", cooldown: 2 },
     "stinger.victory": { files: "music/stingers/victory", fallback: built("victory"), group: "music" },
     "stinger.defeat": { files: "music/stingers/defeat", fallback: built("defeat"), group: "music" },
+
+    // ----- what each ability's move sounds like -----
+    // Declared in the move's own file (render/moves/<id>.ts), gathered by render/moves/index.ts. Last, so a move's own
+    // sound beats a shared one above it.
+    ...moveEvents,
+    // And what each condition's look declares (render/conditions/<kind>.ts): the tell as it is put on, and its own cues.
+    ...lookEvents,
   },
 
   // Loops that play from where things are on the map: quieter, duller and off to one side as you
@@ -308,6 +342,8 @@ export const AUDIO: AudioManifest = {
     // Under the rocks: no sky, no weather, and no music between fights. Silent until the caverns have an atmosphere of their own.
     caverns: { music: null },
     battle: { music: "battle", ambience: ["day", "night", "rain", "rainstorm"] },
+    // A fight under the rocks: the battle music and nothing from the sky.
+    cave_battle: { music: "battle" },
     // Under way on a voyage: no birds or crickets, only the sea and the weather.
     voyage: { music: null, ambience: ["waves", "rough_waves", "rain", "rainstorm"] },
     // A fight on deck: the battle music over the sea.
@@ -319,7 +355,7 @@ export const AUDIO: AudioManifest = {
 
 function bladeImpacts(): Record<string, SoundEvent> {
   /** Cutting and biting blows, heroes' and enemies': these land with a blade's bite rather than a thump. */
-  const BLADE = new Set(["Cleave", "Stab", "Eviscerate", "Tear", "Slash", "Cheap Shot", "Bite", "Savage Bite", "Great Lunge", "Rake", "Rending Cleave", "Fell Swoop"]);
+  const BLADE = new Set(["Cleave", "Stab", "Eviscerate", "Tear", "Slash", "Cheap Shot", "Shadowstep", "Bite", "Savage Bite", "Great Lunge", "Rake", "Rending Cleave", "Fell Swoop", "Ritual Cut", "Blood Rite", "Spiked Blow", "Serrated Shield"]);
   const names = new Set([...Object.values(ABILITIES).map((a) => a.name), ...Object.values(ENEMY_ABILITIES).map((a) => a.name)]);
   const out: Record<string, SoundEvent> = {};
   for (const name of names) {
@@ -330,9 +366,9 @@ function bladeImpacts(): Record<string, SoundEvent> {
 
 /** The short tell of each effect taking hold: a drip, a crackle, stars, and a rise or fall for the rest. */
 function effectTells(): Record<string, SoundEvent> {
-  const tell = (e: EffectKind) => (e === "bleeding" ? "bleed" : e === "burning" ? "burn" : e === "stunned" ? "stun" : e === "guarded" || e === "taunting" || e === "hasted" ? "buff" : "debuff");
+  const tell = (e: EffectKind) => (e === "bleeding" ? "bleed" : e === "burning" ? "burn" : e === "stunned" || e === "frozen" ? "stun" : e === "guarded" || e === "taunting" || e === "hasted" ? "buff" : "debuff");
   const out: Record<string, SoundEvent> = { effect: { files: "sfx/combat/effect_#", fallback: built("debuff"), gainDb: -4 } };
-  const all: EffectKind[] = ["bleeding", "burning", "stunned", "guarded", "taunting", "slowed", "hasted", "fumbling", "exposed", "prone", "sundered", "reeling", "memento_mori", "weakened"];
+  const all: EffectKind[] = ["bleeding", "burning", "stunned", "guarded", "taunting", "slowed", "hasted", "fumbling", "exposed", "prone", "sundered", "reeling", "memento_mori", "weakened", "frozen", "blinded", "festering", "deep_cuts", "venom", "rattled", "vit_drain", "str_drain", "terrifying_visage"];
   for (const e of all) out[`effect.${e}`] = { files: `sfx/combat/effect_${e}_#`, fallback: built(tell(e)), gainDb: -4 };
   return out;
 }

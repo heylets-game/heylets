@@ -4,8 +4,8 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
-import { hexDistance } from "@gantt-quest/core";
-import { ALERT_RANGE, zoneOptions, type ZoneView } from "@gantt-quest/world";
+import { hexDistance } from "@heylets/core";
+import { ALERT_RANGE, zoneOptions, type ZoneView } from "@heylets/world";
 import { createZoneRow } from "../src/server/zones";
 import { addHero, openDb } from "./d1";
 import { FakeSocket as RoomSocket, fakeRoomState, fakeUpgrades } from "./rooms";
@@ -59,9 +59,9 @@ const presence = (id: string) => sql.prepare("SELECT code, fighting FROM zone_pr
 beforeEach(() => {
   ({ sql, db } = openDb());
   const at = Date.now();
-  for (const [id, name] of [["ann", "Ann"], ["bo", "Bo"], ["cy", "Cy"]]) addHero(sql, { id, name, str: 9, int_stat: 4, vit: 9, agi: 4, dex: 4, crew: CREW, at });
+  for (const [id, name] of [["ann", "Ann"], ["bo", "Bo"], ["cy", "Cy"]]) addHero(sql, { id, name, str: 9, int: 4, vit: 9, agi: 4, dex: 4, crew: CREW, at });
   // Dee is in no crew: there is no Harbor to tell of her.
-  addHero(sql, { id: "dee", name: "Dee", str: 9, int_stat: 4, vit: 9, agi: 4, dex: 4, at });
+  addHero(sql, { id: "dee", name: "Dee", str: 9, int: 4, vit: 9, agi: 4, dex: 4, at });
   refreshed = [];
   behind = [];
   state = fakeRoomState<FakeSocket>();

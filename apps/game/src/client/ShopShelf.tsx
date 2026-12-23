@@ -15,6 +15,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { sounds } from "./audio/gameSounds";
 import { DragPanel } from "./DragPanel";
 import { uiZoom } from "./uiScale";
+import { frozenClass, keepWheel, useAltFrozen } from "./ui/altFreeze";
 import "./shelf.css";
 
 /** One thing on a shelf. */
@@ -58,7 +59,7 @@ export interface Shelf {
   wares: ShelfWare[];
   /** Said on the shelf when there is nothing on it. */
   empty?: string;
-  /** Something of the keeper's own in place of a row of wares (the Lapidary's bench). */
+  /** Something of the keeper's own in place of a row of wares (the Chartmaker's bench). */
   body?: ReactNode;
 }
 
@@ -112,7 +113,10 @@ export function ShopShelf({ id, title, keeper, says, said, purse, shelves, notes
 
   const all = shelves.flatMap((s) => s.wares);
   const pickedWare = all.find((w) => w.key === picked) ?? null;
-  const hoverWare = hover ? all.find((w) => w.key === hover.key) ?? null : null;
+  // Holding Alt keeps the card that was up, to scroll it (altFreeze.ts).
+  const shownHover = useAltFrozen(hover);
+  const shownAt = shownHover.value;
+  const hoverWare = shownAt ? all.find((w) => w.key === shownAt.key) ?? null : null;
   // Gone from the shelf (sold off a day's table, say): off the counter too.
   useEffect(() => {
     if (picked && !pickedWare) setPicked(null);
@@ -213,8 +217,8 @@ export function ShopShelf({ id, title, keeper, says, said, purse, shelves, notes
         {/* (Nothing on any shelf, as with the galley's cook: no counter either.) */}
         {(all.length > 0 || loading) && <Counter ware={pickedWare} hop={!!pickedWare && hop?.key === pickedWare.key} onAct={act} />}
 
-        {hoverWare && hover && (
-          <aside className={`shelf-card ${hover.left ? "left" : ""}`} style={{ top: hover.top, "--c": hoverWare.color ?? "#e3b757" } as CSSProperties} aria-hidden>
+        {hoverWare && shownAt && (
+          <aside className={`shelf-card ${shownAt.left ? "left" : ""} ${frozenClass(shownHover.frozen)}`} style={{ top: shownAt.top, "--c": hoverWare.color ?? "#e3b757" } as CSSProperties} aria-hidden={!shownHover.frozen} onWheel={keepWheel}>
             {hoverWare.detail ?? (
               <>
                 <h4 className="sc-name">{hoverWare.name}</h4>

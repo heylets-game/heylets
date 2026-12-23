@@ -1,13 +1,17 @@
 import { describe, expect, it } from "vitest";
+import { effectOf } from "./spec";
+import { rangeAverage } from "./rules";
 import { GRID, at, fails, flatBoard, has, must, standEnemy as enemy, standHero, unit } from "../test/zoneBoard";
-import { hexDistance, posKey, type HexPos } from "@gantt-quest/core";
+import { hexDistance, posKey, type HexPos } from "@heylets/core";
 import { makeRng } from "../rng";
-import { checkAbility, enemyAct, push, shift } from "./combat";
+import { checkAbility } from "./aim";
+import { enemyAct } from "./combat";
+import { push, shift } from "./movement";
 import { covers, gapTo, roomFor, span, unitAt, zoneReach } from "./geometry";
 import { loadZone } from "./zone";
-import { BEHAVIOURS } from "./behaviours";
+import { BEHAVIOURS, behaviourOf } from "./behaviours";
 import { ENEMIES } from "../content";
-import { enemyStrikes } from "./kit";
+import { enemyStrikes } from "./enemystats";
 import { quakeAtTurn, tickWeather } from "./weather";
 import type { Ctx } from "./engine";
 import type { ZoneEvent, ZoneState } from "./types";
@@ -24,7 +28,7 @@ function setUp(guardAt: HexPos, heroes: HexPos[]) {
   let state = flatBoard({ rng: 12345, start: at(2, 6), options: { party: heroes.length }, flags: { shareTurns: true } });
   state.aiOff = true;
   const ids = ["ann", "bo", "cy"].slice(0, heroes.length);
-  ids.forEach((id, i) => Object.assign(standHero(state, id, heroes[i], { classId: "qa_paladin", level: 1, armor: 0, power: 1, abilities: ["bash"], items: {} }), { hp: 900, maxHp: 900 }));
+  ids.forEach((id, i) => Object.assign(standHero(state, id, heroes[i], { classId: "paladin", level: 1, abilities: ["bash"], items: {} }), { hp: 900, maxHp: 900 }));
   const guardian = enemy(state, "guardian", guardAt).id;
   state = must(state, { type: "dev", by: "ann", dev: { op: "start_fight" } });
   return { state, guardian, ids };
@@ -48,7 +52,8 @@ describe("a Guardian's Stone Fist", () => {
       const ctx = ctxOf(state, seed);
       const was = { ...unit(ctx.state, "ann").pos };
       enemyAct(ctx, unit(ctx.state, guardian), stoneFist, unit(ctx.state, "ann"));
-      const hit = ctx.events.some((e) => e.t === "hit" && e.target === "ann");
+      // A hit that got through: a weak one knocks nobody back.
+      const hit = ctx.events.some((e) => e.t === "hit" && e.target === "ann" && !e.dice?.weak);
       const now = unit(ctx.state, "ann").pos;
       if (!hit) {
         expect(now, `seed ${seed}`).toEqual(was);
@@ -66,7 +71,7 @@ describe("a Guardian's Stone Fist", () => {
 describe("a Guardian's Earthquake", () => {
   it("costs 4 AP and waits 4 turns", () => {
     expect(earthquake).toMatchObject({ cost: 4, cooldown: 4, burst: true });
-    expect(earthquake.kit.aftershock?.saveOr).toEqual({ effect: "prone", turns: 1 });
+    expect(earthquake.aftershock?.saveOr).toEqual({ effect: "prone", turns: 1 });
   });
 
   it("shakes everyone within 2 hexes of any of its hexes now, for half on a save, and leaves the ground there cracked", () => {
@@ -125,9 +130,7 @@ describe("a Guardian's Earthquake", () => {
   });
 
   it("deals more on the heave than on the first shaking", () => {
-    expect(earthquake.kit.aftershock!.dice.n * (earthquake.kit.aftershock!.dice.d + 1) / 2 + earthquake.kit.aftershock!.dice.plus).toBeGreaterThan(
-      earthquake.dice.n * (earthquake.dice.d + 1) / 2 + earthquake.dice.plus,
-    );
+    expect(rangeAverage(earthquake.aftershock!.dice)).toBeGreaterThan(rangeAverage(earthquake.dice));
   });
 
   it("heaves when the Guardian's turn comes round in the fight, not before", () => {
@@ -230,7 +233,7 @@ describe("a Guardian is three hexes big", () => {
     const { state, guardian } = setUp(at(8, 6), [at(2, 2)]);
     const g = unit(state, guardian);
     // Someone stands where its east hex would be.
-    Object.assign(standHero(state, "bo", at(9, 6), { classId: "qa_paladin", level: 1, armor: 0, power: 1, abilities: [], items: {} }), {});
+    Object.assign(standHero(state, "bo", at(9, 6), { classId: "paladin", level: 1, abilities: [], items: {} }), {});
     state.encounter = null;
     loadZone(state);
     expect(roomFor(state, g, g.pos)).toBe(true);
@@ -248,8 +251,9 @@ describe("a Guardian's Slowing Field", () => {
   const slowingField = strike("Slowing Field");
 
   it("costs 2 AP, waits 4 turns, does no harm, and is weighed as a field", () => {
-    expect(slowingField).toMatchObject({ cost: 2, cooldown: 4, harmless: true, behaviour: "field" });
-    expect(slowingField.kit.field).toEqual({ rounds: 3, radius: 2, kind: "slowing_field", slows: true });
+    expect(slowingField).toMatchObject({ cost: 2, cooldown: 4, harmless: true });
+    expect(behaviourOf(slowingField)).toBe(BEHAVIOURS.field);
+    expect(effectOf(slowingField.spec, "field")).toEqual({ kind: "field", rounds: 3, radius: 2, field: "slowing_field", slows: true });
     expect(slowingField.weight).toBeGreaterThanOrEqual(2);
   });
 

@@ -10,7 +10,7 @@ import type { ZoneEvent } from "./types";
 // An archer's Rain of Arrows: thrown at a hex, it comes down on it and the ring round it. It is aimed wherever catches
 // the most, a hex nobody stands on as readily as a hero's.
 
-const hero = { classId: "qa_paladin", level: 1, armor: 0, power: 1, abilities: ["bash"], items: {} };
+const hero = { classId: "paladin", level: 1, abilities: ["bash"], items: {} };
 
 function turn(seed: number) {
   let state = flatBoard({ rng: 12345, start: at(2, 6), options: { party: 2 }, flags: { shareTurns: true } });
@@ -27,9 +27,9 @@ function turn(seed: number) {
 }
 
 describe("an archer's Rain of Arrows", () => {
-  it("does 5 to a hex and the ring round it, for 4 AP, every 4th turn, and is the archer's favourite", () => {
-    expect(ENEMY_ABILITIES.rain_of_arrows).toMatchObject({ damage: 5, spread: { shape: "cluster", size: 7 }, cost: 4, cooldown: 3, weight: 2 });
-    expect(ENEMY_ABILITIES.volley.weight).toBe(1);
+  it("does 6 to a hex and the ring round it, for 4 AP, every 4th turn, and is the archer's favourite", () => {
+    expect(ENEMY_ABILITIES.rain_of_arrows).toMatchObject({ damage: 6, reach: { spread: { shape: "cluster", size: 7 } }, cost: 4, cooldown: 3 });
+    expect(ENEMY_ABILITIES.volley.weight).toBeLessThan(ENEMY_ABILITIES.rain_of_arrows.weight);
     expect(ENEMIES.archer.abilities).toEqual(["volley", "rain_of_arrows"]);
   });
 
@@ -37,7 +37,9 @@ describe("an archer's Rain of Arrows", () => {
     for (let seed = 1; seed <= 10; seed++) {
       const events = turn(seed);
       expect(events, `seed ${seed}`).toContainEqual(expect.objectContaining({ t: "used", name: "Rain of Arrows", at: at(6, 6) }));
-      for (const id of ["ann", "bob"]) expect(events.some((e) => e.t === "hit" && e.target === id), `seed ${seed}: ${id}`).toBe(true);
+      // Each is hit, or kept clear of it with a natural 20 on their save.
+      const clear = (id: string) => events.some((e) => e.t === "roll" && e.roll.kind === "save" && e.roll.id === id && e.roll.kept === 20);
+      for (const id of ["ann", "bob"]) expect(events.some((e) => e.t === "hit" && e.target === id) || clear(id), `seed ${seed}: ${id}`).toBe(true);
     }
   });
 });

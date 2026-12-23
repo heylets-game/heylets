@@ -3,7 +3,7 @@
 // tested in zone/zone.test.ts.
 
 import { describe, expect, it } from "vitest";
-import { hexDistance, posKey } from "@gantt-quest/core";
+import { hexDistance, posKey } from "@heylets/core";
 import { generateCaverns, reachable, tileAt, type WorldMap } from "./index";
 
 const poiById = (map: WorldMap, id: string) => map.pois.find((p) => p.id === id);

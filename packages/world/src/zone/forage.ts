@@ -6,7 +6,7 @@
 //
 // They grow on the floor and stand in nobody's way.
 
-import { hexDistance } from "@gantt-quest/core";
+import { hexDistance } from "@heylets/core";
 import type { Poi } from "../map";
 import type { Ctx } from "./engine";
 import type { Unit, ZoneState } from "./types";

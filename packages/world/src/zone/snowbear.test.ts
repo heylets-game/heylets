@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { effectOf } from "./spec";
 import { at, has, must, standEnemy as enemy, standHero, flatBoard, unit } from "../test/zoneBoard";
-import type { HexPos } from "@gantt-quest/core";
+import type { HexPos } from "@heylets/core";
 import { makeRng } from "../rng";
 import { enemyAct, fieldsCatch } from "./combat";
-import { BEHAVIOURS } from "./behaviours";
+import { BEHAVIOURS, behaviourOf } from "./behaviours";
 import { ENEMIES } from "../content";
-import { enemyStrikes } from "./kit";
+import { enemyStrikes } from "./enemystats";
 import type { Ctx } from "./engine";
 import type { ZoneEvent, ZoneState } from "./types";
 
@@ -20,7 +21,7 @@ function setUp(bearAt: HexPos, heroes: HexPos[]) {
   let state = flatBoard({ rng: 12345, start: at(2, 6), options: { party: heroes.length }, flags: { shareTurns: true } });
   state.aiOff = true;
   const ids = ["ann", "bo", "cy"].slice(0, heroes.length);
-  ids.forEach((id, i) => Object.assign(standHero(state, id, heroes[i], { classId: "qa_paladin", level: 1, armor: 0, power: 1, abilities: ["bash"], items: {} }), { hp: 900, maxHp: 900 }));
+  ids.forEach((id, i) => Object.assign(standHero(state, id, heroes[i], { classId: "paladin", level: 1, abilities: ["bash"], items: {} }), { hp: 900, maxHp: 900 }));
   const bear = enemy(state, "snow_bear", bearAt).id;
   state = must(state, { type: "dev", by: "ann", dev: { op: "start_fight" } });
   return { state, bear, ids };
@@ -37,14 +38,15 @@ function annsTurn(state: ZoneState): ZoneState {
 
 describe("a Snow Bear's kit", () => {
   it("is the Cave Bear's Rending Swipe, a Blizzard Aura and a Shove", () => {
-    expect(ENEMIES.snow_bear.abilities).toEqual(["mauling_swipe", "blizzard_aura", "shove"]);
+    expect(ENEMIES.snow_bear.abilities).toEqual(["rending_swipe", "blizzard_aura", "shove"]);
   });
 });
 
 describe("a Snow Bear's Blizzard Aura", () => {
   it("lasts 3 of its turns, a hex deep, waits 4 turns, and leaves Reeling 1 for a turn on a failed save", () => {
-    expect(blizzard).toMatchObject({ cooldown: 4, harmless: false, behaviour: "field", saveOr: { effect: "reeling", turns: 1, amount: 1 } });
-    expect(blizzard.kit.field).toEqual({ rounds: 3, radius: 1, kind: "blizzard_aura" });
+    expect(behaviourOf(blizzard)).toBe(BEHAVIOURS.field);
+    expect(blizzard).toMatchObject({ cooldown: 4, harmless: false, saveOr: { effect: "reeling", turns: 1, amount: 1 } });
+    expect(effectOf(blizzard.spec, "field")).toEqual({ kind: "field", rounds: 3, radius: 1, field: "blizzard_aura" });
   });
 
   it("goes up round it and harms nobody yet", () => {

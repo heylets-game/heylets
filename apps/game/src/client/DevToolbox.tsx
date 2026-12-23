@@ -12,15 +12,21 @@
 //   Audio/visual  open the model preview, a stage for trying any figure's
 //                 animations (FigureLab.tsx), or the sound lab, every sound
 //                 in the game to search and play (SoundLab.tsx), or (local dev only)
-//                 go to the fight UI lab (zone/FightUiLab.tsx); hold the time of day and the
+//                 go to the fight UI lab (zone/FightUiLab.tsx) or the
+//                 wardrobe lab (WardrobeLab.tsx); hold the time of day and the
 //                 weather where you want them, and see what the audio engine
 //                 is doing. Your own tab only.
-//   Items         add gold to your hero's purse, or take it away; put a
+//   Characters/Items  set your hero's level (or the whole party's); add gold to your hero's purse, or take it away; put a
 //                 chosen piece of gear, or some of a material, in your
 //                 hero's pack, or take a material away.
 //   Maps/combat   make a zone (a map to walk and fight on) and walk into it;
 //                 while one is on screen, place enemies, paint the ground and
 //                 the rest (zone/MapsTab.tsx).
+//   Animations    every ability's own animation and every condition's own look, to play on demand in the fight on
+//                 screen (zone/AnimationsTab.tsx).
+//   Metrics       open the combat metrics: every fight played, by the commit
+//                 it was played on, added up by class, enemy kind and
+//                 ability, to look at and export (metrics/MetricsPage.tsx).
 //
 // Gold and items are changed on the server (server/dev.ts), which refuses
 // outside a development deployment. They are your own hero's alone.
@@ -32,7 +38,7 @@
 
 import { Suspense, lazy, useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { GEAR_BASES, HERO_CLASSES, RARITIES, RESOURCE_KINDS, SLOTS, SLOT_LABEL, WEAPONS, slotOfRef, type Rarity, type ResourceKind, type Slot } from "@gantt-quest/world";
+import { GEAR_BASES, HERO_CLASSES, MAX_LEVEL, RARITIES, RESOURCE_KINDS, SLOTS, SLOT_LABEL, WEAPONS, slotOfRef, type Rarity, type ResourceKind, type Slot } from "@heylets/world";
 import { api, type Me } from "./api";
 import { SkyControls, SoundReadout } from "./audio/SoundButton";
 import { itemName, label } from "./labels";
@@ -40,19 +46,23 @@ import { PixelIcon } from "./PixelIcon";
 import { BLOCKY_KEY } from "./render/figures";
 import { DevSection } from "./DevSection";
 import { WRENCH } from "./ui/menuIcons";
+import { AnimationsTab } from "./zone/AnimationsTab";
 import { MapsTab } from "./zone/MapsTab";
 
 /** Loaded only when it is opened: it is a dev tool, and no part of the game. */
 const FigureLab = lazy(() => import("./FigureLab"));
 const SoundLab = lazy(() => import("./SoundLab"));
+const MetricsPage = lazy(() => import("./metrics/MetricsPage"));
 
 const OPEN_KEY = "gq.dev.readout";
 const TAB_KEY = "gq.dev.tab";
 const FOLDED_KEY = "gq.dev.folded";
 const TABS = [
   ["av", "Audio/visual"],
-  ["items", "Items"],
+  ["items", "Characters/Items"],
   ["maps", "Maps/combat"],
+  ["anim", "Animations"],
+  ["metrics", "Metrics"],
 ] as const;
 type Tab = (typeof TABS)[number][0];
 
@@ -76,17 +86,21 @@ const remember = (key: string, value: string | null) => {
 };
 
 /**
- * The camera's column of buttons on the right edge of the map on screen (render/WorldRenderer.ts builds it, outside
- * React), so the spanner can sit at its foot. Null on a screen with no map. A window's view in a hut is drawn by a
- * renderer of its own, with a column nobody sees, so only one that is laid out counts.
+ * The camera's column of buttons on the map on screen (render/WorldRenderer.ts builds it, outside React), so the
+ * spanner can sit in it. `column` is null on a screen with no map, and on a desktop, where the column is hidden
+ * (render/camera.css): a window's view in a hut is drawn by a renderer of its own, with a column nobody sees, so only
+ * one that is laid out counts. `onMap` says a map is up all the same, for the spanner to go to the top-left corner.
  */
-function useCameraColumn(): HTMLElement | null {
+function useCameraColumn(): { column: HTMLElement | null; onMap: boolean } {
   const [column, setColumn] = useState<HTMLElement | null>(null);
+  const [onMap, setOnMap] = useState(false);
   useEffect(() => {
     const find = () => {
-      const shown = [...document.querySelectorAll<HTMLElement>(".camera-rotate")].filter((el) => el.getClientRects().length > 0);
+      const all = [...document.querySelectorAll<HTMLElement>(".camera-rotate")];
+      const shown = all.filter((el) => el.getClientRects().length > 0);
       const next = shown[shown.length - 1] ?? null;
       setColumn((prev) => (prev === next ? prev : next));
+      setOnMap(all.length > 0);
     };
     find();
     // Looked for again once a frame at most, however much of the page changes in it.
@@ -100,7 +114,36 @@ function useCameraColumn(): HTMLElement | null {
       cancelAnimationFrame(frame);
     };
   }, []);
-  return column;
+  return { column, onMap };
+}
+
+/** The panel in the top-left corner of a map: a walk-in place's name and buttons, or a voyage's bar. */
+const CORNER_PANEL = ".top-bar > :first-child, .voyage-bar > :first-child";
+const SPANNER_GAP = 6;
+
+/**
+ * Where the spanner sits on a map with no camera column: just below the corner's panel, at its left edge, measured on
+ * the screen (the panel's height changes with its name and the UI scale), looked at twice a second and on resizing.
+ * Null: no panel on screen, so the spanner keeps the corner itself.
+ */
+function useBelowCornerPanel(on: boolean): { top: number; left: number } | null {
+  const [at, setAt] = useState<{ top: number; left: number } | null>(null);
+  useEffect(() => {
+    if (!on) return setAt(null);
+    const measure = () => {
+      const r = [...document.querySelectorAll<HTMLElement>(CORNER_PANEL)].map((el) => el.getBoundingClientRect()).find((b) => b.width > 0);
+      const next = r ? { top: Math.round(r.bottom + SPANNER_GAP), left: Math.round(r.left) } : null;
+      setAt((prev) => (prev?.top === next?.top && prev?.left === next?.left ? prev : next));
+    };
+    measure();
+    const timer = setInterval(measure, 500);
+    addEventListener("resize", measure);
+    return () => {
+      clearInterval(timer);
+      removeEventListener("resize", measure);
+    };
+  }, [on]);
+  return at;
 }
 
 /** The bottom bar and the turn bar over it: the toolbox stays to the left of both. */
@@ -135,12 +178,13 @@ function useDockWidth(): number | null {
 }
 
 export function DevToolbox({ me, refresh }: { me: Me; refresh(): Promise<void> }) {
-  const column = useCameraColumn();
+  const { column, onMap } = useCameraColumn();
   const [open, setOpen] = useState(() => recall(OPEN_KEY) === "1");
   // (Gold, Sky & sound and Figures had tabs of their own once: they are on Items and Audio/visual now.)
   const [tab, setTab] = useState<Tab>(() => TABS.find(([id]) => id === (FORMER_TABS[recall(TAB_KEY) ?? ""] ?? recall(TAB_KEY)))?.[0] ?? "av");
   const [lab, setLab] = useState(false);
   const [soundLab, setSoundLab] = useState(false);
+  const [metrics, setMetrics] = useState(false);
   // The old box people had a switch here once; with it gone, nobody is left stuck with them (from the next reload).
   useEffect(() => {
     if (recall(BLOCKY_KEY) === "1") remember(BLOCKY_KEY, null);
@@ -174,8 +218,11 @@ export function DevToolbox({ me, refresh }: { me: Me; refresh(): Promise<void> }
     remember(TAB_KEY, id);
     setTab(id);
   };
+  const below = useBelowCornerPanel(!column && onMap);
+  // The spanner is zoomed by the UI scale (sound.css), so its own top and left are in zoomed pixels.
+  const zoomed = (px: number) => `calc(${px}px / var(--ui-z, 1))`;
   const spanner = (
-    <button type="button" className={`dev-corner ${column ? "in-column" : ""} ${open ? "selected" : ""}`} title="Dev toolbox (T)" aria-label="Dev toolbox" aria-keyshortcuts="T" aria-pressed={open} onClick={() => show(!open)}>
+    <button type="button" className={`dev-corner ${column ? "in-column" : onMap ? "on-map" : ""} ${open ? "selected" : ""}`} style={!column && below ? { top: zoomed(below.top), left: zoomed(below.left) } : undefined} title="Dev toolbox (T)" aria-label="Dev toolbox" aria-keyshortcuts="T" aria-pressed={open} onClick={() => show(!open)}>
       <PixelIcon rows={WRENCH} size={column ? 18 : 14} />
     </button>
   );
@@ -221,6 +268,15 @@ export function DevToolbox({ me, refresh }: { me: Me; refresh(): Promise<void> }
                   </div>
                 </DevSection>
               )}
+              {/* Like the fight UI lab, built into local dev alone (App.tsx). */}
+              {import.meta.env.DEV && (
+                <DevSection id="av.wardrobe" title="Wardrobe" open>
+                  <p className="muted">Every armor and trinket piece on a hero beside its icons, slot by slot, to hold each look up against its name.</p>
+                  <div className="dev-row">
+                    <button className="small primary" onClick={() => (location.hash = "#lab/wardrobe")}>Open the wardrobe lab</button>
+                  </div>
+                </DevSection>
+              )}
               <DevSection id="av.sound" title="Sound" open>
                 <p className="muted">Every sound in the game, to search and play at will: each event as the game plays it, each of its takes, and all the music and atmosphere.</p>
                 <div className="dev-row">
@@ -233,9 +289,25 @@ export function DevToolbox({ me, refresh }: { me: Me; refresh(): Promise<void> }
               </DevSection>
             </div>
           )}
+          {tab === "metrics" && (
+            <div className="dev-seed">
+              <DevSection id="metrics.combat" title="Combat metrics" open>
+                <p className="muted">
+                  Every fight is kept when it ends, tagged with the commit the server was running: each hero's and enemy's damage by ability, hits and
+                  misses both ways, crits, saves, healing, shields, kills and turns. Look at them by commit, class, enemy kind and ability, and export them.
+                </p>
+                <div className="dev-row">
+                  <button className="small primary" onClick={() => setMetrics(true)}>Open combat metrics</button>
+                </div>
+              </DevSection>
+            </div>
+          )}
+          {tab === "anim" && <AnimationsTab />}
           {tab === "maps" && (me.character?.status === "active" ? <MapsTab /> : <p className="muted">Create a character first: there is no hero to walk in.</p>)}
           {tab === "items" && <Seeding key="items" me={me} refresh={refresh}>{(seed) => (
             <>
+              <h4>Level</h4>
+              <LevelSeed me={me} seed={seed} />
               <h4>Gold</h4>
               <GoldSeed me={me} seed={seed} />
               <ItemSeed me={me} seed={seed} />
@@ -253,6 +325,11 @@ export function DevToolbox({ me, refresh }: { me: Me; refresh(): Promise<void> }
       {soundLab && (
         <Suspense fallback={null}>
           <SoundLab onClose={() => setSoundLab(false)} />
+        </Suspense>
+      )}
+      {metrics && (
+        <Suspense fallback={null}>
+          <MetricsPage onClose={() => setMetrics(false)} />
         </Suspense>
       )}
     </>
@@ -290,6 +367,47 @@ function Seeding({ me, refresh, children }: { me: Me; refresh(): Promise<void>; 
 const count = (n: number) => n.toLocaleString("en");
 /** A whole number above nothing from a field, or null if it is not one. */
 const wholeOf = (text: string) => (/^\d+$/.test(text.trim()) && Number(text) > 0 ? Number(text) : null);
+
+/**
+ * Take the hero straight to a level, or every hero in their party with them. Up, as levelling would (their class stat
+ * and free points for each level); down, those taken back off (or their stats reset, if they placed more free points
+ * than the level gives). XP starts the level over. A map they are on reads them again, though not in a fight.
+ */
+function LevelSeed({ me, seed }: { me: Me; seed: Seed }) {
+  const c = me.character!;
+  const [level, setLevel] = useState(String(c.level));
+  const n = wholeOf(level);
+  const ok = n !== null && n <= MAX_LEVEL;
+  const set = (party: boolean) =>
+    seed(() => api.devLevel(n!, party), (r) => `${r.heroes.map((h) => h.name).join(", ")} ${r.heroes.length === 1 ? "is" : "are"} now level ${r.heroes[0]?.level ?? n}.`);
+  return (
+    <>
+      <p>
+        {c.name} is level <strong>{c.level}</strong>.
+      </p>
+      <div className="dev-row">
+        <input type="number" min={1} max={MAX_LEVEL} value={level} aria-label="Level" onChange={(e) => setLevel(e.target.value)} />
+        <button className="small primary" disabled={!ok} onClick={() => set(false)}>
+          Set
+        </button>
+        <button className="small" disabled={!ok} onClick={() => set(true)} title="This hero and every hero in their party">
+          Set whole party
+        </button>
+      </div>
+      <label className="dev-row" title="Every class ability and passive can be slotted and works in fights, whatever this hero's level. Turned off, what their level does not reach stays slotted but does nothing. This hero alone.">
+        <input
+          type="checkbox"
+          checked={!!c.dev_unlock_all}
+          onChange={(e) => {
+            const on = e.target.checked;
+            seed(() => api.devUnlockAll(on), () => (on ? `Every class ability and passive is open to ${c.name}.` : `${c.name}'s class abilities and passives open by level again.`));
+          }}
+        />{" "}
+        Every class ability and passive open, whatever the level
+      </label>
+    </>
+  );
+}
 
 function GoldSeed({ me, seed }: { me: Me; seed: Seed }) {
   const c = me.character!;

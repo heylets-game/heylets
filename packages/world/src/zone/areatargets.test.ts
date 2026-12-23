@@ -1,18 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { hexDistance } from "@gantt-quest/core";
+import { hexDistance } from "@heylets/core";
 import { at, flatBoard, must, standEnemy as enemy, standHero, unit } from "../test/zoneBoard";
 import { makeRng } from "../rng";
 import { enemyAct } from "./combat";
-import { unseen, type Ctx } from "./engine";
+import { unseen } from "./unitstate";
+import { type Ctx } from "./engine";
 import { inFight } from "./geometry";
-import { abilityStrikes } from "./kit";
+import { abilityStrikes } from "./enemystats";
 import type { ZoneEvent, ZoneState } from "./types";
 
 // An enemy's area attacks (a burst, a rain of arrows, a dash, a Club Smash's shock) hit whoever stands under them, a
 // hidden hero or one outside the fight too. What an enemy weighs when it picks an attack does not count such heroes:
 // to it they are not there.
 
-const hero = { classId: "qa_paladin", level: 3, armor: 0, power: 1, abilities: ["bash"], items: {} };
+const hero = { classId: "paladin", level: 3, abilities: ["bash"], items: {} };
 const sturdy = <T extends { hp: number; maxHp: number }>(u: T): T => Object.assign(u, { hp: 900, maxHp: 900 });
 const ctxOf = (state: ZoneState, seed = 1): Ctx => ({ state: structuredClone(state), rng: makeRng(seed), events: [] as ZoneEvent[], effects: [] });
 const hurt = (events: ZoneEvent[], id: string) => events.filter((e) => e.t === "hit" && e.target === id);
@@ -22,7 +23,7 @@ describe("who an enemy's area attack hits", () => {
     let state = flatBoard({ rng: 12345, start: at(2, 6), options: { party: 2 }, flags: { shareTurns: true } });
     state.aiOff = true;
     sturdy(standHero(state, "ann", at(5, 6), hero));
-    sturdy(standHero(state, "bob", at(6, 6), hero)).conditions.push({ kind: "invisible", rounds: 3 });
+    sturdy(standHero(state, "bob", at(6, 6), hero)).conditions.push({ kind: "unseen", rounds: 3 });
     const archer = enemy(state, "archer", at(9, 6)).id;
     state = must(state, { type: "dev", by: "ann", dev: { op: "start_fight" } });
     const ctx = ctxOf(state);
@@ -95,7 +96,7 @@ describe("what an enemy weighs when it picks an attack", () => {
     for (let seed = 1; seed <= 6; seed++) {
       let state = flatBoard({ rng: seed, start: at(2, 6), options: { party: 2 }, flags: { shareTurns: true } });
       sturdy(standHero(state, "ann", at(3, 6), hero));
-      sturdy(standHero(state, "bob", at(9, 6), hero)).conditions.push({ kind: "invisible", rounds: 9 });
+      sturdy(standHero(state, "bob", at(9, 6), hero)).conditions.push({ kind: "unseen", rounds: 9 });
       const archer = enemy(state, "archer", at(11, 6), "g1", { hp: 900, maxHp: 900 }).id;
       state = must(state, { type: "dev", by: "ann", dev: { op: "start_fight" } });
       const events: ZoneEvent[] = [];
@@ -110,5 +111,44 @@ describe("what an enemy weighs when it picks an attack", () => {
         if (e.t === "used" && e.id === archer) expect(e.target, `seed ${seed}`).not.toBe("bob");
       }
     }
+  });
+
+  it("a burst reaches round a wall, unless its ability says it needs sight of them", () => {
+    let state = flatBoard({ rng: 12345, start: at(2, 6), options: { party: 2 }, flags: { shareTurns: true } });
+    state.aiOff = true;
+    sturdy(standHero(state, "ann", at(4, 6), hero));
+    sturdy(standHero(state, "cal", at(8, 6), hero));
+    const skeleton = enemy(state, "skeleton", at(6, 6)).id;
+    // A wall between the skeleton and Cal: it cannot see them.
+    const wall = at(7, 6);
+    state.map.tiles = state.map.tiles.map((t) => (t.q === wall.q && t.r === wall.r ? { ...t, biome: "rock" } : t));
+    state = must(state, { type: "dev", by: "ann", dev: { op: "start_fight" } });
+    const wail = abilityStrikes(["wail"], 3)[0];
+    expect(wail.range).toBeGreaterThanOrEqual(2);
+    const round = ctxOf(state);
+    enemyAct(round, unit(round.state, skeleton), wail, null);
+    expect(hurt(round.events, "cal").length).toBe(1);
+    const seen = ctxOf(state);
+    enemyAct(seen, unit(seen.state, skeleton), { ...wail, spec: { ...wail.spec, reach: { kind: "around", range: wail.range, sight: true } } }, null);
+    expect(hurt(seen.events, "cal").length).toBe(0);
+    expect(hurt(seen.events, "ann").length).toBe(1);
+  });
+
+  it("a crate an enemy's burst breaks spills what it held onto its hex, for anyone to search", () => {
+    let state = flatBoard({ rng: 12345, start: at(2, 6), options: { party: 2 }, flags: { shareTurns: true } });
+    state.aiOff = true;
+    sturdy(standHero(state, "ann", at(4, 6), hero));
+    const skeleton = enemy(state, "skeleton", at(6, 6)).id;
+    const pos = at(7, 6);
+    state.map.pois.push({ id: "box", kind: "crate", pos, hidden: false, cleared: false, usedBy: [], enemies: [], hp: 1, maxHp: 1 });
+    state = must(state, { type: "dev", by: "ann", dev: { op: "start_fight" } });
+    const ctx = ctxOf(state);
+    enemyAct(ctx, unit(ctx.state, skeleton), abilityStrikes(["wail"], 3)[0], null);
+    expect(ctx.events.some((e) => e.t === "crate_broken" && e.poi === "box")).toBe(true);
+    // Nobody is paid for it: it lies there instead.
+    expect(ctx.effects.some((e) => e.type === "grant")).toBe(false);
+    const spot = ctx.state.loot?.find((l) => l.id === "box");
+    expect(spot).toMatchObject({ kind: "crate", pos });
+    expect(spot!.shared!.some((i) => i.t === "res" && i.kind === "wood")).toBe(true);
   });
 });

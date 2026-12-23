@@ -7,8 +7,8 @@
 // day), or says goodbye. Escape, or walking off, ends it.
 
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import type { HexPos } from "@gantt-quest/core";
-import { PUB_MAX_TALK, loneChoice, moreToSay, pagesOf, type Conversation, type TalkChoice } from "@gantt-quest/world";
+import type { HexPos } from "@heylets/core";
+import { PUB_MAX_TALK, loneChoice, moreToSay, pagesOf, type Conversation, type TalkChoice } from "@heylets/world";
 import { api } from "./api";
 import { sounds } from "./audio/gameSounds";
 import { Dialogue } from "./Dialogue";

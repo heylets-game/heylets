@@ -9,7 +9,7 @@
 // (Garden.tsx) asks where each bed is on the screen to hang its tag there.
 
 import * as THREE from "three";
-import type { Crop } from "@gantt-quest/world";
+import type { Crop } from "@heylets/world";
 import { bedLayout, PATCH } from "./places/garden";
 import type { WorldMinigame, WorldRenderer } from "./WorldRenderer";
 

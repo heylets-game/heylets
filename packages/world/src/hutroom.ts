@@ -7,7 +7,7 @@
 
 import { onFloorPart, squaredWalls, wallOutline, type WallCut } from "./roomedges";
 import type { HutFinish } from "./finishes";
-import { allHexesInGrid, posKey, type HexGrid, type HexPos } from "@gantt-quest/core";
+import { allHexesInGrid, posKey, type HexGrid, type HexPos } from "@heylets/core";
 import { harborPoi, type HarborPlayer, type EmoteMessage, type EmoteRequest, type LookMessage, type LookRequest, type XpMessage } from "./harbor";
 import { FURNISHINGS, HUT_TIERS, SEATS, type Furnishing, type HutTier } from "./hut";
 import { BASE_HEIGHT, findPath, poiAt, tileAt, type Tile, type WorldMap } from "./map";

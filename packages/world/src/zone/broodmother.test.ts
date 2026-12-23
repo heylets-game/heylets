@@ -1,9 +1,10 @@
+import { BEHAVIOURS, behaviourOf } from "./behaviours";
 import { describe, expect, it } from "vitest";
-import { hexDistance, posKey, type HexPos } from "@gantt-quest/core";
+import { hexDistance, posKey, type HexPos } from "@heylets/core";
 import { at, flatBoard, must, standEnemy as enemy, standHero, unit } from "../test/zoneBoard";
 import { makeRng } from "../rng";
 import { enemyAct } from "./combat";
-import { enemyStrikes } from "./kit";
+import { enemyStrikes } from "./enemystats";
 import { ENEMIES } from "../content";
 import { ENEMY_ABILITIES } from "./enemyabilities";
 import { enterSurface, placeSurface, standInSurface } from "./surfaces";
@@ -15,7 +16,7 @@ import type { ZoneEvent, ZoneState } from "./types";
 // a spider, and quickens a spider), and Brood Swarm, calling two Spiderlings to its side.
 
 const strike = (name: string) => enemyStrikes("broodmother", 1).find((s) => s.name === name)!;
-const hero = { classId: "qa_paladin", level: 1, armor: 0, power: 1, abilities: ["bash"], items: {} };
+const hero = { classId: "paladin", level: 1, abilities: ["bash"], items: {} };
 
 function board(spider = true) {
   let state = flatBoard({ rng: 12345, start: at(1, 6), options: { party: 2 }, flags: { shareTurns: true } });
@@ -34,8 +35,9 @@ describe("a Broodmother", () => {
   it("carries Impaling Fang, Spin Web and Brood Swarm", () => {
     expect(ENEMIES.broodmother.abilities).toEqual(["impaling_fang", "spin_web", "brood_swarm"]);
     expect(ENEMY_ABILITIES.impaling_fang.saveOr).toEqual({ effect: "sundered", turns: 2 });
-    expect(strike("Spin Web")).toMatchObject({ range: 3, cooldown: 4, harmless: true, kit: { spread: { shape: "blast", radius: 2 }, surface: { kind: "web" } } });
-    expect(strike("Brood Swarm")).toMatchObject({ cost: 1, cooldown: 2, behaviour: "summon", kit: { summon: { kind: "spiderling", count: 2, most: 14, share: 1 } } });
+    expect(strike("Spin Web")).toMatchObject({ range: 3, cooldown: 4, harmless: true, spec: { reach: { spread: { shape: "blast", radius: 2 } }, effects: [{ kind: "ground", surface: "web" }] } });
+    expect(behaviourOf(strike("Brood Swarm"))).toBe(BEHAVIOURS.summon);
+    expect(strike("Brood Swarm")).toMatchObject({ cost: 1, cooldown: 2, spec: { effects: [{ kind: "summon", call: { kind: "spiderling", count: 2, most: 14, share: 1 } }] } });
   });
 
   it("spins web over every hex within two of where it aims, hurting nobody, and slowing whoever is caught", () => {

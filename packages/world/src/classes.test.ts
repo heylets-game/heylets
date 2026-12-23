@@ -3,12 +3,12 @@
 // in a fight is in zone/zone.test.ts.
 
 import { describe, expect, it } from "vitest";
-import { LEVELUP_AUTO_ALLOC, STARTING_STATS } from "@gantt-quest/core";
+import { LEVELUP_AUTO_ALLOC, STARTING_STATS } from "@heylets/core";
 import { ABILITIES, HERO_CLASSES, SHIPS_GUNS, WEAPONS, WEAPON_ICON, equipProblem, makeRng, rollItem, weaponItem } from "./index";
 
 describe("hero classes", () => {
   it("offers all eight, each with stats, levelling, weapons of its own and abilities that exist", () => {
-    expect(HERO_CLASSES.map((c) => c.id)).toEqual(["qa_paladin", "devops_mage", "refactor_rogue", "backend_druid", "frontend_bard", "staff_sage", "sre_warden", "data_warlock"]);
+    expect(HERO_CLASSES.map((c) => c.id)).toEqual(["paladin", "mage", "rogue", "druid", "bard", "sage", "warden", "warlock"]);
     for (const cls of HERO_CLASSES) {
       expect(STARTING_STATS[cls.id], cls.id).toBeDefined();
       expect(LEVELUP_AUTO_ALLOC[cls.id]?.length, cls.id).toBeGreaterThan(0);
@@ -45,30 +45,26 @@ describe("hero classes", () => {
 
   it("gives every new class a starting weapon that can both hurt and, for the healers, heal", () => {
     const start = (id: string) => WEAPONS[HERO_CLASSES.find((c) => c.id === id)!.weapons[0]].abilities.map((a) => ABILITIES[a]);
-    for (const id of ["backend_druid", "frontend_bard", "staff_sage", "sre_warden", "data_warlock"]) expect(start(id).some((a) => a.damage)).toBe(true);
-    for (const id of ["backend_druid", "frontend_bard"]) expect(start(id).some((a) => a.heal && a.target === "ally")).toBe(true);
+    for (const id of ["druid", "bard", "sage", "warden", "warlock"]) expect(start(id).some((a) => a.damage)).toBe(true);
+    for (const id of ["druid", "bard"]) expect(start(id).some((a) => a.heal && a.target === "ally")).toBe(true);
   });
 });
 
-describe("signature weapons", () => {
-  it("every class has a signature weapon of its own, with its own ability first", () => {
-    for (const c of HERO_CLASSES) {
-      const w = WEAPONS[c.signature];
-      expect(w?.classId).toBe(c.id);
-      expect(ABILITIES[w.abilities[0]]).toBeTruthy();
-      expect(WEAPONS[w.looksLike!]).toBeTruthy();
+describe("weapon drops", () => {
+  it("rolls each of a class's weapons about as often as the next, however good the loot", () => {
+    for (const quality of [0, 0.9]) {
+      const count: Record<string, number> = {};
+      for (let seed = 0; seed < 3000; seed++) {
+        const ref = rollItem(makeRng(seed), "paladin", quality, 3, "main_hand", { guns: false }).ref;
+        count[ref] = (count[ref] ?? 0) + 1;
+      }
+      const weapons = HERO_CLASSES.find((c) => c.id === "paladin")!.weapons;
+      expect(Object.keys(count).sort()).toEqual([...weapons].sort());
+      for (const w of weapons) expect(count[w], `${w} at ${quality}`).toBeGreaterThan(3000 / weapons.length * 0.85);
     }
   });
 
-  it("drops only from good loot", () => {
-    const sig = new Set(HERO_CLASSES.map((c) => c.signature));
-    let low = 0;
-    let high = 0;
-    for (let seed = 0; seed < 400; seed++) {
-      if (sig.has(rollItem(makeRng(seed), "qa_paladin", 0.2, 3, "main_hand").ref)) low += 1;
-      if (sig.has(rollItem(makeRng(seed), "qa_paladin", 0.6, 3, "main_hand").ref)) high += 1;
-    }
-    expect(low).toBe(0);
-    expect(high).toBeGreaterThan(50);
+  it("draws a weapon with no shape of its own like another of the class's", () => {
+    for (const w of Object.values(WEAPONS)) if (w.looksLike) expect(WEAPONS[w.looksLike]?.classId, w.id).toBe(w.classId);
   });
 });

@@ -3,7 +3,7 @@
 // map, with now and then a gem or some XP back out of the well.
 
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { CAN_CAPACITY, HARBOR_WELL_AT, LUCK_MAX, WELL_SKINS, WISHES_PER_DAY, WISH_COST } from "@gantt-quest/world";
+import { CAN_CAPACITY, HARBOR_WELL_AT, LUCK_MAX, WELL_SKINS, WISHES_PER_DAY, WISH_COST } from "@heylets/world";
 import { api } from "./api";
 import { Icon } from "./items";
 import type { WorldRenderer } from "./render/WorldRenderer";

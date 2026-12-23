@@ -10,12 +10,12 @@
 //               one, and not while the band that guards it still stands.
 //               Opening it pays a little XP (the hoard, to everyone); what
 //               is inside is then there to take.
-//   the spoils  on a map the atlas made (options.tier): once it is cleared
+//   the spoils  on a map the atlas made (options.rings): once it is cleared
 //               (no enemy left standing; in a sea cave, nothing left unopened) every
 //               player's hero on it is paid its XP, and the place's spoils
 //               are heaped beside whoever finished it. More the further out
 //               the node lies, more again for each of its perils, and its
-//               lodestones with them (lodestone.ts).
+//               charters with them (charter.ts).
 //
 // Whose it is depends on which it is:
 //
@@ -26,7 +26,8 @@
 //                     who looks sees the same things, and what one hero
 //                     takes is gone for all of them.
 //   the spoils        each hero's own share, rolled for them the first
-//                     time they look, and nobody else's to take.
+//                     time they look, and nobody else's to take (a party's one
+//                     share holds half a portion a hero: partyPortions).
 //
 // Looking (`look`) is free and can be done from beside it at any time out
 // of a fight; so is taking (`take`), a thing at a time or all at once. A
@@ -35,7 +36,7 @@
 // for or are told it has gone. Everything taken is an effect the server
 // carries out (ZoneRoom), and a `took` event the client tells.
 
-import { hexDistance } from "@gantt-quest/core";
+import { hexDistance } from "@heylets/core";
 import { ENEMIES } from "../content";
 import type { Resources } from "../hut";
 import type { Poi } from "../map";
@@ -43,8 +44,9 @@ import { tileAt } from "../map";
 import type { Ctx } from "./engine";
 import { freeHexNear } from "./gen";
 import { blockerAt, inFight, unitAt } from "./geometry";
+import { unitTier } from "./enemystats";
 import { modsOf } from "./mods";
-import { bountyPay, rollBody, rollChest, rollSpoils, type Pay } from "./spoils";
+import { bountyPay, rollBody, rollChest, rollSpoils, tidy, type Pay } from "./spoils";
 import type { LootItem, LootSpot, Throwable, Unit, ZoneEffect, ZoneState } from "./types";
 
 export { bountyPay } from "./spoils";
@@ -60,6 +62,14 @@ export const CHEST_PAY: Record<Loot, Pay> = {
 
 const lootOf = (chest: Poi): Loot => (chest.loot === "hoard" || chest.loot === "vault" ? chest.loot : "chest");
 const CHEST_NAME: Record<Loot, string> = { chest: "Chest", vault: "Strongbox", hoard: "The hoard" };
+
+/**
+ * How many portions of the spoils a party's one share holds, for each hero in it: half a portion each, rounded down,
+ * and never less than one. A party of 1–3 has one, 4–5 two, 6 three. Each portion is rolled for a different hero of
+ * the party (their class and level), so any of their gear can turn up in it.
+ */
+export const PARTY_SPOILS_PER_HERO = 0.5;
+export const partyPortions = (heroes: number): number => Math.max(1, Math.floor(heroes * PARTY_SPOILS_PER_HERO));
 
 /** The id of the heap a cleared place's spoils lie in. */
 export const SPOILS_ID = "spoils";
@@ -105,7 +115,7 @@ export function openChest(ctx: Ctx, unit: Unit, chest: Poi): void {
 /** An enemy that has fallen and been cleared out of the fight lies where it fell, to be searched. One lost to a pit leaves nothing. */
 export function leaveBody(state: ZoneState, unit: Unit): void {
   if (unit.lost || unit.summon || !ENEMIES[unit.kind] || unit.kind === "dummy") return;
-  (state.loot ??= []).push({ id: unit.id, kind: "body", name: unit.name, pos: { q: unit.pos.q, r: unit.pos.r }, unit: unit.kind, level: unit.level, loot: {} });
+  (state.loot ??= []).push({ id: unit.id, kind: "body", name: unit.name, pos: { q: unit.pos.q, r: unit.pos.r }, unit: unit.kind, tier: unitTier(unit), loot: {} });
 }
 
 /**
@@ -115,10 +125,10 @@ export function leaveBody(state: ZoneState, unit: Unit): void {
  */
 export function payBounty(ctx: Ctx, by?: Unit): void {
   const { state } = ctx;
-  if (!state.options.tier || state.bounty || !zoneCleared(state)) return;
+  if (!state.options.rings || state.bounty || !zoneCleared(state)) return;
   state.bounty = true;
   const sum = modsOf(state.options);
-  const xp = bountyPay(state.options.tier, sum.pay, sum).xp;
+  const xp = bountyPay(state.options.rings, sum.pay, sum).xp;
   const heroes = players(state);
   for (const hero of heroes) payXp(ctx, hero, xp);
   const near = (by && by.side === "hero" ? by : heroes[0])?.pos ?? state.start;
@@ -187,11 +197,12 @@ export function look(ctx: Ctx, hero: Unit, spot: LootSpot): LootItem[] {
   // Whose a piece of gear in it would be: the looker's, in a share of their own. In what is everyone's, one of the
   // players' heroes on the map as the dice have it, so that what is found is nothing to do with who looked first.
   const owner = shared ? (ctx.rng.pick(players(ctx.state)) ?? hero) : hero;
-  const who = { classId: owner.kind, level: owner.level };
   const rolled =
-    spot.kind === "body" ? rollBody(ctx.rng, spot.unit ?? "", spot.level ?? 1, who, options)
-    : spot.kind === "chest" ? rollChest(ctx.rng, CHEST_PAY[spot.chest ?? "chest"], who)
-    : rollSpoils(ctx.rng, who, options);
+    spot.kind === "body" ? rollBody(ctx.rng, spot.unit ?? "", spot.tier ?? 1, owner.kind, options)
+    : spot.kind === "chest" ? rollChest(ctx.rng, CHEST_PAY[spot.chest ?? "chest"], owner.kind, options.tier)
+    // A crate's is rolled as it breaks (crates.ts spill): there is nothing left to roll.
+    : spot.kind === "crate" ? []
+    : tidy(partyRollers(ctx, hero, key).flatMap((u) => rollSpoils(ctx.rng, u.kind, options)));
   const found = rolled.map((item, i) => ({ ...item, uid: i + 1 }));
   if (shared) spot.shared = found;
   else {
@@ -203,9 +214,23 @@ export function look(ctx: Ctx, hero: Unit, spot: LootSpot): LootItem[] {
 }
 
 /**
+ * Who a share of the spoils is rolled for, a portion each: `hero` alone for a share of their own; for a party's share
+ * (`key`), as many of the party's heroes on the map as it has portions (partyPortions), `hero` first and the rest as
+ * the dice have them.
+ */
+function partyRollers(ctx: Ctx, hero: Unit, key: string): Unit[] {
+  if (key === hero.id) return [hero];
+  const others = players(ctx.state).filter((u) => u.party === key && u.id !== hero.id);
+  const out = [hero];
+  const portions = partyPortions(others.length + 1);
+  while (out.length < portions && others.length > 0) out.push(others.splice(Math.floor(ctx.rng.next() * others.length), 1)[0]);
+  return out;
+}
+
+/**
  * Take from a spot: the thing with this `uid` (or, in a share of `hero`'s own, the `index`th), or with neither all
  * that is there. Out of a body or a chest it is gone for everyone, and whoever reaches for it next is told so. Gold,
- * materials and what there is to drink or throw go as one grant; each piece of gear, lodestone, blueprint or
+ * materials and what there is to drink or throw go as one grant; each piece of gear, charter, blueprint or
  * furnishing past the first is a grant of its own. All of them to `hero`, and each thing once.
  */
 export function take(ctx: Ctx, hero: Unit, spot: LootSpot, which: { index?: number; uid?: number } = {}): string | null {

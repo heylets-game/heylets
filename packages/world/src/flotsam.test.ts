@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hexDistance } from "@gantt-quest/core";
+import { hexDistance } from "@heylets/core";
 import { BOTTLE_NOTES, COASTAL_PIECES, FLOTSAM_TIDE_MS, JUNK, OPEN_PIECES, SHALLOWS_PIECES, flotsamAt, flotsamFind, flotsamReachProblem, flotsamWithin } from "./flotsam";
 import { shoreAt } from "./fishingholes";
 import { HARBOR_GATHER, HARBOR_SPAWN, coastal, generateHarbor, harborPath } from "./harbor";

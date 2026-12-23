@@ -5,8 +5,8 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { BOOK_TITLE, FISH, HARBOR_FISH_SPOTS, QUAY_RATE, fishBoard, fishSalePrice, HARBOR_SIDES, HARBOR_SPAWN, PAGE_REWARD, SITTING_IDLE_MS, castMetres, fishFrom, fishingHoles, gatherDay, generateHarbor, holeAt, seaEdge, shoreAt, tileAt, type GatherChoice, type GatherView, type ShoreSpot } from "@gantt-quest/world";
-import type { HexPos } from "@gantt-quest/core";
+import { BOOK_TITLE, FISH, HARBOR_FISH_SPOTS, QUAY_RATE, fishBoard, fishSalePrice, HARBOR_SIDES, HARBOR_SPAWN, PAGE_REWARD, SITTING_IDLE_MS, castMetres, fishFrom, fishingHoles, gatherDay, generateHarbor, holeAt, seaEdge, shoreAt, tileAt, type GatherChoice, type GatherView, type ShoreSpot } from "@heylets/world";
+import type { HexPos } from "@heylets/core";
 import { catchBook, hangAtHome, mountInPub, unmountInPub } from "../src/server/catchbook";
 import { getHut, type Env } from "../src/server/db";
 import { playFight } from "../../../packages/world/src/fishbot";
