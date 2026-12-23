@@ -187,6 +187,8 @@ export const BELL_PAN_MS = 500;
 export function dwell(ev: ZoneEvent, many: boolean, next: ZoneEvent | undefined, carried = false): number {
   const follows = (id: string) => !!next && ((next.t === "down" && next.id === id) || (next.t === "condition" && !next.spent && next.target === id));
   switch (ev.t) {
+    // Not a thing done: what it tells is seen with what is around it.
+    case "changed": return 0;
     case "moved": return Math.min(2400, (ev.path.length * 400) / (gaitOf(ev.via)?.hurry ?? 1));
     // A roll a blow carries is read as the blow lands: the blow's own dwell is the time to read it.
     case "roll": return ev.roll.kind === "initiative" ? 110 : many || carried ? 0 : 440;
@@ -300,7 +302,7 @@ export function marches(events: ZoneEvent[], where: { id: string; side: string; 
     }
     let end = i + 1;
     while (end < events.length && events[end].t === "moved" && doer(events[end]) === ev.id) end++;
-    const after = events[end];
+    const after = events.slice(end).find((e) => e.t !== "changed");
     const alone = last !== ev.id && (!after || after.t === "turn" || after.t === "began" || after.t === "round" || after.t === "fight_end" || (doer(after) !== null && doer(after) !== ev.id));
     if (alone && far(ev.id)) for (let k = i; k < end; k++) out[k] = true;
     last = ev.id;

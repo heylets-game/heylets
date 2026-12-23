@@ -1,7 +1,7 @@
 // Playing out one update from the server: what happened in it, shown event by event on its own clock.
 
 import { hexDistance, posKey, type HexPos } from "@heylets/core";
-import { ABILITIES, SPURS, CONDITION_INFO, ENEMY_ABILITIES, effectOf, SUMMON_CALLS, spreadOf, clusterHexes, SURFACE_INFO, WEATHER_INFO, THROWABLES, abilityArea, shantyOf, constellationLinks, crateHp, formOf, isCrateId, tacticOf, tileAt, covers, span, big, lootIn, lootGroup, sharedLoot, strikes, type FieldKind, type Roll, type RollMod, type Throwable, type Unit, type ZoneEvent, type ZoneState, shownOf, type Shown, modName, charterName, TRAITS } from "@heylets/world";
+import { ABILITIES, SPURS, CONDITION_INFO, ENEMY_ABILITIES, effectOf, SUMMON_CALLS, spreadOf, clusterHexes, SURFACE_INFO, WEATHER_INFO, THROWABLES, abilityArea, shantyOf, constellationLinks, isCrateId, tacticOf, tileAt, covers, span, big, lootIn, lootGroup, sharedLoot, strikes, type FieldKind, type Roll, type RollMod, type Throwable, type Unit, type ZoneEvent, type ZoneState, shownOf, shownDiff, applyEvent, type Shown, modName, charterName, TRAITS } from "@heylets/world";
 import { sounds } from "../audio/gameSounds";
 import { FIELD_WHIPS, gaitOf } from "../render/signatureMoves";
 import * as THREE from "three";
@@ -300,9 +300,13 @@ export function playOut({ next, events, prev, told }: Queued, c: PlayCtx) {
       owed.current.add(id);
       later(() => owed.current.delete(id));
     };
+    // The picture moves on by this event, here and nowhere else (docs/shown-state.md). What was so before it, where
+    // that is still needed, is taken first.
+    const stoodAt = ev.t === "blinked" ? (find(ev.id)?.pos ?? null) : null;
+    const boxed = ev.t === "crate_broken" ? draft.pois.find((p) => p.id === ev.poi) : undefined;
+    const whole = boxed ? { ...boxed, cleared: false } : null;
+    applyEvent(draft, ev, next);
     if (ev.t === "moved") {
-      const u = find(ev.id);
-      if (u) u.pos = ev.path[ev.path.length - 1];
       const rest = ev.path.slice(already);
       if (rest.length > 0) {
         // Given to the renderer at its time, or at once should this playback be cut short before then (see unwalked).
@@ -316,8 +320,6 @@ export function playOut({ next, events, prev, told }: Queued, c: PlayCtx) {
         owe(ev.id);
       }
     } else if (ev.t === "jumped") {
-      const u = find(ev.id);
-      if (u) u.pos = ev.to;
       // A leap, not a walk; the view sounds it, timed to the landing. The leap of a Lunge is held for its blow,
       // which carries the leaper there itself (signatureMoves.ts wolfLunge), and the blow's sound is its own.
       const lunge = lungeBlow(events, i, find);
@@ -335,15 +337,12 @@ export function playOut({ next, events, prev, told }: Queued, c: PlayCtx) {
       later(() => unwalked.current.delete(go) && go());
       owe(ev.id);
     } else if (ev.t === "blinked") {
-      const u = find(ev.id);
-      const was = u ? u.pos : null;
-      if (u) u.pos = ev.to;
       // How it looks is its own ability's, or Phase Treads', or else a puff of smoke (render/fx/blinkLooks.ts).
       const look = blinkLookFor(ev);
       later(() =>
         look.play({
           id: ev.id,
-          from: was,
+          from: stoodAt,
           to: ev.to,
           fx: () => spells.current,
           view,
@@ -355,8 +354,6 @@ export function playOut({ next, events, prev, told }: Queued, c: PlayCtx) {
       owe(ev.id);
     } else if (ev.t === "dived") {
       // Under the water and up across her (a Kraken's Dive): a heave of sea where it goes down, and where it comes up.
-      const u = find(ev.id);
-      if (u) u.pos = ev.to;
       later(() => {
         view?.diveUnit(ev.id, ev.to);
         const fx = spells.current;
@@ -382,10 +379,8 @@ export function playOut({ next, events, prev, told }: Queued, c: PlayCtx) {
       });
       say(`${name(ev.id)} catches the edge, and does not go over.`);
     } else if (ev.t === "sunk") {
-      const u = find(ev.id);
-      const gone = u?.side === "enemy";
-      // An enemy that goes in is not seen again: it is off the picture from here.
-      if (u && gone) u.lost = ev.pit;
+      // An enemy that goes in is not seen again.
+      const gone = find(ev.id)?.side === "enemy";
       owe(ev.id);
       later(() => {
         sounds.zone("shove", view?.whereIs(ev.id));
@@ -415,8 +410,6 @@ export function playOut({ next, events, prev, told }: Queued, c: PlayCtx) {
       later(() => view?.pickups(ev.id, ev.items.map((item) => ({ text: `+${lootLine(item)}`, color: item.t === "gold" ? "#ffd23f" : item.t === "gear" ? "#c4b5fd" : item.t === "stone" ? "#7fd0ff" : "#e8dcc0" }))));
       if (ownHero(next, ev.id)) later(() => void refresh());
     } else if (ev.t === "seen") {
-      const u = find(ev.id);
-      if (u) u.conditions = u.conditions.filter((c) => c.kind !== "unseen");
       later(() => view?.floatOver(ev.id, "Seen!", CONDITION_INFO.unseen.color));
       say(`${name(ev.id)} gives themselves away.`);
     } else if (ev.t === "heavy") {
@@ -425,9 +418,7 @@ export function playOut({ next, events, prev, told }: Queued, c: PlayCtx) {
       later(() => view?.floatOver(ev.id, why ? `${why}!` : "Too Heavy!", "#e6e1d6"));
       say(why ? `${name(ev.id)} holds their ground (${why}).` : `${name(ev.id)} is too heavy to move.`);
     } else if (ev.t === "shoved") {
-      const u = find(ev.target);
       const to = ev.to;
-      if (u && to) u.pos = to;
       // Swept away by a wave: not till it reaches them. Everything after waits too, so the picture never has them
       // at the end of the line before the wave gets there.
       const wave = use && use.id === ev.id ? use.wave : undefined;
@@ -449,10 +440,6 @@ export function playOut({ next, events, prev, told }: Queued, c: PlayCtx) {
       say(ev.flung && to ? `${name(ev.target)} is thrown up into the air.` : !to ? `${name(ev.id)} shoves ${name(ev.target)}, who has nowhere to go and falls.` : ev.pulled ? `${name(ev.id)} hauls ${name(ev.target)} in.` : wave ? `${name(ev.target)} is swept away.` : `${name(ev.id)} shoves ${name(ev.target)} back.`);
     } else if (ev.t === "dragged") {
       // Backs away along `path` with `target` hauled along behind it over `trail`, both at once and neither struck at.
-      const user = find(ev.id);
-      const hauled = find(ev.target);
-      if (user) user.pos = ev.path[ev.path.length - 1];
-      if (hauled) hauled.pos = ev.trail[ev.trail.length - 1];
       const go = () => {
         // The one dragging walks (scrabbling, by its ability's gait); the one dragged is slid along on their feet, heels dug in.
         view?.walkUnit(ev.id, ev.path, gaitOf(ev.via));
@@ -956,19 +943,7 @@ export function playOut({ next, events, prev, told }: Queued, c: PlayCtx) {
       if (hit && ev.actor && ev.actor !== ev.target) struck.set(ev.target, ev.actor);
       const target = find(ev.target);
       const actor = ev.actor ? find(ev.actor) : undefined;
-      if (hit && target) target.hp = Math.max(0, target.hp - ev.amount);
       const blocked = hit && ev.blocked ? ev.blocked : 0;
-      if (blocked && target) {
-        // The shield takes what it can, then a form's own HP the rest (as the rules do: engine.ts damage).
-        let left = blocked;
-        for (const held of [target.conditions.find((c) => c.kind === "bolstered"), formOf(target)]) {
-          if (!held || left <= 0) continue;
-          const took = Math.min(held.amount ?? 0, left);
-          held.amount = (held.amount ?? 0) - took;
-          left -= took;
-          if (!held.amount) target.conditions = target.conditions.filter((c) => c !== held);
-        }
-      }
       const card = cards.get(i);
       const how = outcomes.get(i);
       // A weak hit hurts, but nothing else comes of it: what an attack's picture does once it has got through waits on this.
@@ -1246,8 +1221,6 @@ export function playOut({ next, events, prev, told }: Queued, c: PlayCtx) {
         });
       });
     } else if (ev.t === "heal") {
-      const u = find(ev.target);
-      if (u) u.hp = Math.min(u.maxHp, u.hp + ev.amount);
       later(() => {
         logAdd({ k: "heal", ...(ev.actor ? { actor: name(ev.actor) } : {}), target: name(ev.target), what: blowName(ev.what.replace(/^(drink|throw):/, "")), amount: ev.amount, ...(ev.dice ? { dice: ev.dice } : {}), ...(ev.regen ? { regen: true as const } : {}) });
         const healed = find(ev.target);
@@ -1274,8 +1247,6 @@ export function playOut({ next, events, prev, told }: Queued, c: PlayCtx) {
         else go();
       });
     } else if (ev.t === "tick") {
-      const u = find(ev.target);
-      if (u) u.hp = Math.max(0, u.hp - ev.amount);
       const what = ev.kind in SURFACE_INFO ? SURFACE_INFO[ev.kind as keyof typeof SURFACE_INFO].name : CONDITION_INFO[ev.kind as keyof typeof CONDITION_INFO].name;
       later(() => {
         sounds.tick(ev.kind, view?.whereIs(ev.target));
@@ -1283,22 +1254,8 @@ export function playOut({ next, events, prev, told }: Queued, c: PlayCtx) {
       });
       // As a hit with no one behind it (as a fall is), so a shield's share and a weakness show as on any hit.
       later(() => logAdd({ k: "hit", side: "none", target: name(ev.target), what, amount: ev.amount, ...(ev.cut ? { cut: ev.cut } : {}), ...(ev.weak ? { weak: ev.weak } : {}) }));
-    } else if (ev.t === "condition" && ev.spent) {
-      // One use of it spent (a lucky roll, a Frenzied attack): its badge counts down now, and goes with the last.
-      const u = find(ev.target);
-      const held = u?.conditions.find((c) => c.kind === ev.kind);
-      if (u && held) {
-        if (ev.amount) held.amount = ev.amount;
-        else u.conditions = u.conditions.filter((c) => c !== held);
-      }
-    } else if (ev.t === "condition") {
-      const u = find(ev.target);
-      const held = u?.conditions.find((c) => c.kind === ev.kind);
-      if (u && !held) u.conditions.push({ kind: ev.kind, rounds: ev.rounds, ...(ev.amount !== undefined ? { amount: ev.amount } : {}), ...(ev.at ? { at: ev.at } : {}) });
-      if (held) held.rounds = Math.max(held.rounds, ev.rounds);
-      // Fettered again somewhere else: its chain goes to the new spot.
-      if (held && ev.at) held.at = ev.at;
-      if (held && ev.amount !== undefined) held.amount = ev.amount;
+    } else if (ev.t === "condition" && !ev.spent) {
+      // (One use of it spent only counts its badge down, with nothing to say.)
       // A shield is no condition to be named: it goes up on the HP bars (and the ward's own effect plays), and the log says how big.
       if (ev.kind === "bolstered") {
         later(() => sounds.effect(ev.kind, view?.whereIs(ev.target)));
@@ -1318,8 +1275,6 @@ export function playOut({ next, events, prev, told }: Queued, c: PlayCtx) {
       }
     } else if (ev.t === "down" || ev.t === "up") {
       const u = find(ev.id);
-      if (u) u.down = ev.t === "down";
-      if (u && ev.t === "down") u.hp = 0;
       if (u && ev.t === "down") {
         const by = struck.get(ev.id);
         // Once the picture has them down: they fall then, limp and away from the blow, and nothing more is shown
@@ -1336,15 +1291,11 @@ export function playOut({ next, events, prev, told }: Queued, c: PlayCtx) {
       }
       say(ev.t === "down" ? `${name(ev.id)} is down.` : `${name(ev.id)} is back up.`);
     } else if (ev.t === "stood") {
-      // Up off the ground before it does anything else: the picture has it on its feet from here.
-      const u = find(ev.id);
-      if (u) u.conditions = u.conditions.filter((c) => c.kind !== "prone");
+      // Up off the ground before it does anything else.
       later(() => view?.floatOver(ev.id, "Gets up", CONDITION_INFO.prone.color));
       say(`${name(ev.id)} gets up.`);
     } else if (ev.t === "reeled") {
       // Shaken by a heavy blow: the turn starts short.
-      const u = find(ev.id);
-      if (u) u.conditions = u.conditions.filter((c) => c.kind !== "reeling");
       later(() => view?.floatOver(ev.id, `Reeling −${ev.ap} AP`, CONDITION_INFO.reeling.color));
       say(`${name(ev.id)} is Reeling and has ${ev.ap} less AP this turn.`, find(ev.id)?.side === "hero" ? "bad" : "good");
     } else if (ev.t === "vigor") {
@@ -1372,10 +1323,6 @@ export function playOut({ next, events, prev, told }: Queued, c: PlayCtx) {
         });
       say(ev.kind === "wall" ? "A wall goes up." : ev.kind === "mine" ? `${name(ev.by)} sets a mine.` : ev.kind === "quake" ? `The ground round ${name(ev.by)} cracks, and keeps shaking.` : ev.kind ? `${WEATHER_INFO[ev.kind].name} gathers.` : "The weather clears.");
     } else if (ev.t === "surface") {
-      for (const p of ev.hexes) {
-        if (ev.kind) draft.surfaces[posKey(p)] = { kind: ev.kind, rounds: 1, by: null };
-        else delete draft.surfaces[posKey(p)];
-      }
       if (ev.kind && ev.hexes[0]) later(() => sounds.surface(ev.kind!, hexToWorld(ev.hexes[0])));
     } else if (ev.t === "detonated") {
       // A mine set off (a Depth Charge): a flash, debris and a ring of water thrown out over the hexes beside it.
@@ -1547,7 +1494,6 @@ export function playOut({ next, events, prev, told }: Queued, c: PlayCtx) {
       say(`${name(ev.id)} makes for the alarm bell! Stop it before it rings.`, "bad");
     } else if (ev.t === "bell") {
       const bell = draft.pois.find((p) => p.id === ev.poi);
-      if (bell) bell.cleared = true;
       const bellAt = bell?.pos;
       later(() => {
         // The camera swings over to it; then it swings hard, and waves of sound pulse out from it.
@@ -1567,7 +1513,6 @@ export function playOut({ next, events, prev, told }: Queued, c: PlayCtx) {
       say(`The alarm is up. The whole place is roused: ${ev.units.length} more ${ev.units.length === 1 ? "is" : "are"} coming.`, "bad");
     } else if (ev.t === "opened") {
       const chest = draft.pois.find((p) => p.id === ev.poi);
-      if (chest) chest.cleared = true;
       later(() => {
         const top = chest ? view?.poiSpot(chest) : null;
         sounds.zone("chest_open", top ? { x: top.x, z: top.z } : undefined);
@@ -1578,7 +1523,6 @@ export function playOut({ next, events, prev, told }: Queued, c: PlayCtx) {
       say(`${name(ev.id)} opens ${ev.loot === "hoard" ? "the hoard" : ev.loot === "vault" ? "the strongbox" : "a chest"}.`);
     } else if (ev.t === "crate_hit") {
       const box = draft.pois.find((p) => p.id === ev.poi);
-      if (box) box.hp = Math.max(0, crateHp(box) - ev.amount);
       const shown = box ? { ...box } : null;
       // A blow by hand, a shot or a spark is shown reaching it; a blast, a bomb or the fire under it is already playing.
       const mine = use && use.id === ev.actor ? use : null;
@@ -1609,9 +1553,6 @@ export function playOut({ next, events, prev, told }: Queued, c: PlayCtx) {
       });
       say(`The crate takes ${ev.amount}${ev.what === "fire" ? " from the fire" : ""}.`);
     } else if (ev.t === "crate_broken") {
-      const box = draft.pois.find((p) => p.id === ev.poi);
-      const whole = box ? { ...box, cleared: false } : null;
-      if (box) Object.assign(box, { cleared: true, hp: 0 });
       later(() => {
         const at = whole ? view?.poiSpot(whole) : null;
         sounds.zone("crate_break", at ? { x: at.x, z: at.z } : undefined);
@@ -1641,15 +1582,10 @@ export function playOut({ next, events, prev, told }: Queued, c: PlayCtx) {
     } else if (ev.t === "joined") {
       say(`${name(ev.id)} arrives.`);
     } else if (ev.t === "summoned") {
-      // In the picture from now, on the hex it was called to (its walk from there, if it takes a turn in this, is told
-      // after), and otherwise as it is at the end of this (it is gone again by then if it fell in it).
-      const called = next.units.find((u) => u.id === ev.id);
-      if (called && !find(ev.id)) draft.units.push({ ...structuredClone(called), pos: { ...ev.at } });
       // One flung from afar (KinCall `onto`: a Kraken's Squid Toss) is thrown, not called.
       const caller = find(ev.by);
       say(`${name(ev.by)} ${caller && hexDistance(caller.pos, ev.at) > 1 ? "throws" : "calls"} a ${name(ev.id)}.`);
     } else if (ev.t === "dismissed") {
-      draft.units = draft.units.filter((u) => u.id !== ev.id);
       say(`The ${name(ev.id)} is gone.`);
     }
     // What the picture shows once this event has been seen.
@@ -1708,6 +1644,12 @@ export function playOut({ next, events, prev, told }: Queued, c: PlayCtx) {
   void lines;
   if (marchEnd > at) at = marchEnd;
   later(() => {
+    // In a dev build: the events should have brought the picture to where this update ends, and where they have not,
+    // something is drawn that no event tells (docs/shown-state.md). Not asked once something newer has come in.
+    if (import.meta.env.DEV && settled.current === end) {
+      const apart = shownDiff(draft, shownOf(next));
+      if (apart.length > 0) console.warn(`[shown] after ${events.map((e) => e.t).join(" ")}:\n${apart.join("\n")}`);
+    }
     // Where it all stands now: this update's end, or a later one's that had nothing to show (see the top).
     setPicture(settled.current ?? end);
     replaying.current = false;
