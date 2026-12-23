@@ -27,7 +27,7 @@ import { hexDistance, hexNeighbors, posKey, type HexPos, type Stats } from "@hey
 import { ABILITIES, ENEMIES, type AbilityDef, type Inflict } from "../content";
 import { tileAt, type Poi } from "../map";
 import { DEBUFFS } from "./conditions";
-import { advantageDiceOf, blocked, windFrees, saveDcOf, UNTIMED_KEEPS, attackContext, defenceOf, has, inWater, removeCondition, liveBudget, shieldOf, unseen, type Blow } from "./unitstate";
+import { getUp, advantageDiceOf, blocked, windFrees, saveDcOf, UNTIMED_KEEPS, attackContext, defenceOf, has, inWater, removeCondition, liveBudget, shieldOf, unseen, type Blow } from "./unitstate";
 import { inPlay, attackMade, inflictAll, inspireNearest, land, saveAgainst, addCondition, addPart, addUses, addShield, addStacks, healBack, inflict, keepIn, attackRoll, damage, giveAway, heal, saveRoll, shieldUnit, type Ctx } from "./engine";
 import { hooksOf } from "./passivehooks";
 import { react } from "./traitreactions";
@@ -1483,7 +1483,7 @@ export function doCommon(ctx: Ctx, unit: Unit, what: CommonAction, aim: Aim, bud
   }
   else if (what === "help") {
     const target = unitById(ctx.state, aim.target!)!;
-    target.down = false;
+    getUp(target);
     target.hp = 0;
     ctx.events.push({ t: "up", id: target.id });
     heal(ctx, target, 1, { actor: unit.id, what: "help" });

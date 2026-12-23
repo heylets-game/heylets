@@ -12,7 +12,7 @@ import type { Ctx } from "./engine";
 import { formOf } from "./forms";
 import { inFight } from "./geometry";
 import { TORCH_GROUND_ROUNDS, TORCH_HELD_ROUNDS, WEATHER } from "./kit";
-import { removeCondition, syncDrainedHp, UNTIMED_KEEPS } from "./unitstate";
+import { getUp, removeCondition, syncDrainedHp, UNTIMED_KEEPS } from "./unitstate";
 import type { Encounter, GroundSurface, LootSpot, Seats, Unit, UnitCondition, Weather, ZoneEvent, ZoneState, ZoneView } from "./types";
 
 export interface Shown {
@@ -47,7 +47,7 @@ export const shownOf = (view: ZoneView): Shown => ({
  * The parts of a unit that are drawn, and so all a `changed` carries of one: never its sheet, items or cooldowns.
  * (`hpDrained` is not itself drawn, but max HP is worked out from it as a drain goes on or comes off: applyEvent.)
  */
-const DRAWN = ["pos", "hp", "maxHp", "hpDrained", "down", "lost", "torch", "conditions"] as const;
+const DRAWN = ["pos", "hp", "maxHp", "hpDrained", "down", "lost", "under", "torch", "conditions"] as const;
 
 // ---------- moving it on ----------
 
@@ -69,7 +69,7 @@ function bring(shown: Shown, then: ZoneView, id: string, fresh?: Partial<Unit>):
   shown.units.push(unit);
   return unit;
 }
-const untouched = (u: Unit | undefined): Partial<Unit> => (u ? { hp: u.maxHp, down: false, conditions: [], lost: undefined } : {});
+const untouched = (u: Unit | undefined): Partial<Unit> => (u ? { hp: u.maxHp, down: false, conditions: [], lost: undefined, under: undefined } : {});
 const arrives = (shown: Shown, then: ZoneView, id: string) => bring(shown, then, id, untouched(then.units.find((u) => u.id === id)));
 
 function move(shown: Shown, then: ZoneView, id: string, to: HexPos): void {
@@ -147,7 +147,7 @@ function changed(shown: Shown, ev: Ev<"changed">, then: ZoneView): void {
     for (const key of DRAWN) {
       if (!(key in fields)) continue;
       // Gone is sent as null, since JSON drops what is undefined.
-      if (fields[key] === null || fields[key] === undefined) delete unit[key as "torch" | "lost" | "hpDrained"];
+      if (fields[key] === null || fields[key] === undefined) delete unit[key as "torch" | "lost" | "under" | "hpDrained"];
       else Object.assign(unit, { [key]: structuredClone(fields[key]) });
     }
   }
@@ -223,12 +223,12 @@ const RULES: { [T in ZoneEvent["t"]]: Rule<T> } = {
   down: (shown, ev) => {
     const unit = unitIn(shown, ev.id);
     if (!unit) return;
-    Object.assign(unit, { down: true, hp: 0, conditions: [] });
+    Object.assign(unit, { down: true, hp: 0, conditions: [], ...(ev.into ? { under: ev.into } : {}) });
     syncDrainedHp(unit);
   },
   up: (shown, ev) => {
     const unit = unitIn(shown, ev.id);
-    if (unit) unit.down = false;
+    if (unit) getUp(unit);
   },
   surface: (shown, ev, then) => {
     for (const p of ev.hexes) {

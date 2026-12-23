@@ -36,7 +36,7 @@ import { checkStrike } from "./strikes";
 import { tallyStep } from "./metrics";
 import { ruleOf } from "./conditions";
 import { LOSES_TURN } from "./conditions";
-import { strideAfter, windFrees, turnLost, UNTIMED_KEEPS, advantageOf, bonusMods, countDown, syncAuras, syncDrainedHp, leaveFight, momentOf, regenOf, removeCondition, unseen, untilOver, usesLeft } from "./unitstate";
+import { getUp, strideAfter, windFrees, turnLost, UNTIMED_KEEPS, advantageOf, bonusMods, countDown, syncAuras, syncDrainedHp, leaveFight, momentOf, regenOf, removeCondition, unseen, untilOver, usesLeft } from "./unitstate";
 import { addCondition, damage, heal, regenerate, regrow, tickStacks, type Ctx } from "./engine";
 import { react } from "./traitreactions";
 import { GEAR_TRAITS, TRAITS } from "../gear/traits";
@@ -1053,7 +1053,7 @@ function aftermath(ctx: Ctx, enc: Encounter, { fighters, heroes, foes, won, fled
   // However it ended, every hero who was in it is whole again: the fallen get up, and nobody carries a wound out.
   for (const h of heroes) {
     if (h.down) {
-      h.down = false;
+      getUp(h);
       ctx.events.push({ t: "up", id: h.id });
     }
     h.hp = h.maxHp;
@@ -1374,7 +1374,7 @@ function dev(ctx: Ctx, by: string, op: DevOp): string | null {
   } else if (op.op === "heal") {
     quietly(ctx, () => {
       for (const h of state.units.filter((u) => u.side === "hero")) {
-        h.down = false;
+        getUp(h);
         h.hp = h.maxHp;
         // Restocked: brought up to the starting kit, with anything more they carry left alone.
         for (const kind of THROWABLE_KINDS) if ((STARTING_ITEMS[kind] ?? 0) > (h.items[kind] ?? 0)) h.items[kind] = STARTING_ITEMS[kind];
@@ -1994,7 +1994,7 @@ export function stepZone(prev: ZoneState, action: ZoneAction): ZoneStep {
   // Out of a fight nobody stays down: a hero who falls to the ground alone gets back up on 1 HP.
   quietly(ctx, () => {
     for (const h of state.units.filter((u) => u.side === "hero" && u.down && !inFight(state, u.id))) {
-      h.down = false;
+      getUp(h);
       h.hp = 1;
       h.conditions = [];
       ctx.events.push({ t: "up", id: h.id });

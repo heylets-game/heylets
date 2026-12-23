@@ -343,13 +343,13 @@ function shiftIn(ctx: Ctx, f: Force, dest: HexPos, dc?: number): Shift {
 
 /**
  * Someone goes into a pit: deep water, lava, or over the edge of the land. An enemy is gone for good, with whatever
- * it carried. A hero (or what a hero called) is hauled back to the brink they went over, down, to be got up again
- * like anyone who has fallen.
+ * it carried. A hero (or what a hero called) is down, their body under (Unit `under`), and still counts as on the brink
+ * they went over, to be got up again there like anyone who has fallen.
  */
 export function sink(ctx: Ctx, unit: Unit, into: HexPos, pit: Pit, by: string | null): void {
   ctx.events.push({ t: "sunk", id: unit.id, by, from: unit.pos, into, pit, ...(unit.side === "enemy" ? {} : { hauled: true as const }) });
   if (unit.side === "enemy") unit.lost = pit;
-  strikeDown(ctx, unit);
+  strikeDown(ctx, unit, unit.side === "enemy" ? undefined : pit);
 }
 
 /**

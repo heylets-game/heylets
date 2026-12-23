@@ -71,7 +71,7 @@ In this order, each a branch that can ship by itself.
 2. **The scene as a pure function.** What `ZoneView.tsx` builds for the renderer becomes `sceneOf(shown, ...)` in a file of its own
    that is never handed the server's state, so drawing from the truth by mistake is no longer possible. Tested. An enemy's shield
    goes to its bar here (it is left out today). **Built:** `client/zone/scene.ts`, and the outlines of how things stand
-   in `client/zone/aiming.ts`; the shield is handed to the renderer, which does not draw it yet (docs/todo/ui.md).
+   in `client/zone/aiming.ts`; an enemy's shield is on its bar.
 3. **One clock.** The 20 or so loose `setTimeout`s in the playback go on the main clock: they neither speed up when updates are waiting,
    nor wait when it is held, nor all stop with it. Then `dwell`, the table of guessed waits: where an animation can say when it
    landed and when it is over, that is waited for, and the guess stays only as the pause for reading.
@@ -85,7 +85,7 @@ In this order, each a branch that can ship by itself.
    as fights), with a frame loop of hundreds of lines. It becomes a thin `WorldRenderer` that keeps its public methods, so no user changes, over parts that each own
    their fields and have their own `setState`, `step(dt)` and `dispose`. One part a commit, moved and not rewritten, in this order:
    - **figures' motion** (`render/world/motion.ts`: walk, leap, dash, knock, fling, sink, blink, fall, `whenThere`). **Done early, before step 3**:
-     when a figure has arrived or landed is what the one clock waits on, and a shoved hero hauled back up a ledge is in here.
+     when a figure has arrived or landed is what the one clock waits on, and a hero shoved into a pit is in here.
    - **blows** (`blows.ts`: attack, cast, burst, lunge, pounce, recoil, arrows). Before step 4, which plugs into it.
    - **words and plates** (bubbles, floats, pickups, HP plates and their layout).
    - **ground and buildings** (terrain, walls, panes, props, places on the map).

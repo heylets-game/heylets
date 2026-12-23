@@ -73,6 +73,31 @@ describe("the scene", () => {
     expect(drawn).not.toContain(second.id);
   });
 
+  it("marks a hero a pit has as having no body to draw, and no one else", () => {
+    const shown = picture();
+    expect(sceneOf(shown, around()).world.heroes[0].under).toBeUndefined();
+    Object.assign(annIn(shown), { down: true, hp: 0, under: "lava" });
+    expect(sceneOf(shown, around()).world.heroes[0]).toMatchObject({ down: true, under: true });
+  });
+
+  it("keeps a doorway shut till its door is seen to open", () => {
+    const shown = picture();
+    const at = view.map.tiles[0];
+    // The rules have it open already: cave floor.
+    const tiles = view.map.tiles.map((t, i) => (i === 0 ? { ...t, biome: "cave" as const } : t));
+    const door = { id: "door", kind: "gate" as const, pos: hex(at.q, at.r), hidden: false, cleared: false, usedBy: [], enemies: [] };
+    const map = { ...view.map, tiles };
+    shown.pois = [door];
+    const drawn = () => sceneOf(shown, around({ map })).world.map.tiles;
+    const first = drawn();
+    expect(first[0].biome).toBe("gate");
+    expect(first.slice(1)).toEqual(tiles.slice(1));
+    // The same ground again until something changes, so it is not all drawn anew.
+    expect(drawn()).toBe(first);
+    shown.pois = [{ ...door, cleared: true }];
+    expect(drawn()).toBe(tiles);
+  });
+
   it("lights a cave from the picture's torches", () => {
     const shown = picture();
     shown.lights = { [posKey(hex(1, 2))]: { rounds: 3, by: null } };

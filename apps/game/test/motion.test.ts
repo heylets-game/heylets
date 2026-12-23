@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
 import type { HexPos } from "@heylets/core";
 import { hexToWorld } from "../src/client/render/places/placing";
-import { Motion, type MotionHost, type MovingFigure } from "../src/client/render/world/motion";
+import { Motion, PITS, pitTime, type MotionHost, type MovingFigure } from "../src/client/render/world/motion";
 
 /** A figure with only what walking a flat path asks of it. */
 function figureAt(at: HexPos): MovingFigure {
@@ -95,5 +95,37 @@ describe("figures' motion", () => {
     motion.walkUnit("ann", [c]);
     motion.stopWalkAt("ann", a);
     expect(motion.walkLeft("ann")).toEqual([a]);
+  });
+
+  it("takes a hero into each pit, out of sight, and has them back where they stood", () => {
+    for (const pit of ["water", "lava", "void"] as const) {
+      const unit = figureAt(a);
+      const brink = unit.root.position.clone();
+      let now = 0;
+      const due: { time: number; run: () => void }[] = [];
+      const host = { unit: () => unit, now: () => now, gone: () => false, standAt: () => new THREE.Vector3(), at: (time: number, run: () => void) => due.push({ time, run }) } as unknown as MotionHost<MovingFigure>;
+      const motion = new Motion(host);
+      const splash = vi.fn();
+      motion.sink("ann", b, pit, false, splash);
+      let lowest = 0;
+      const until = (time: number) => {
+        for (; now < time; now += 1 / 60) {
+          for (const d of due.filter((d) => d.time <= now)) due.splice(due.indexOf(d), 1)[0].run();
+          motion.stepFigure(unit, 1 / 60);
+          lowest = Math.min(lowest, unit.root.position.y);
+        }
+      };
+      until(PITS[pit].fall * 0.9);
+      expect(motion.bodyless(unit, false), pit).toBe(false);
+      until(pitTime(pit));
+      // Nothing is drawn of them, whether or not the picture has them down yet; and only the void has no surface to meet.
+      expect(motion.bodyless(unit, false), pit).toBe(true);
+      expect(lowest, pit).toBeLessThan(-PITS[pit].depth * 0.8);
+      expect(splash, pit).toHaveBeenCalledTimes(pit === "void" ? 0 : 1);
+      expect(unit.root.position.distanceTo(brink), pit).toBeLessThan(0.05);
+      until(pitTime(pit) + 1);
+      expect(motion.bodyless(unit, true), pit).toBe(true);
+      expect(motion.bodyless(unit, false), pit).toBe(false);
+    }
   });
 });

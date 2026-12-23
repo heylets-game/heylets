@@ -384,13 +384,14 @@ export function playOut({ next, events, prev, told }: Queued, c: PlayCtx) {
       owe(ev.id);
       later(() => {
         sounds.zone("shove", view?.whereIs(ev.id));
-        view?.sink(ev.id, ev.into, !!gone, (at) => {
+        // (The void has no surface to meet: nothing is heard or seen of it.)
+        view?.sink(ev.id, ev.into, ev.pit, !!gone, (at) => {
           sounds.surface(ev.pit === "lava" ? "fire" : "water", { x: at.x, z: at.z });
-          if (ev.pit !== "void") spells.current?.ring(at, 2.2, ev.pit === "lava" ? "#ff8a3a" : "#7dd3fc");
+          spells.current?.ring(at, 2.2, ev.pit === "lava" ? "#ff8a3a" : "#7dd3fc");
         });
       });
       const where = ev.pit === "lava" ? "into the lava" : ev.pit === "water" ? "into the deep water" : "over the edge";
-      say(gone ? `${name(ev.id)} goes ${where}, and is gone.` : `${name(ev.id)} goes ${where}, and is hauled back to the brink, down.`, gone ? "good" : "bad");
+      say(gone ? `${name(ev.id)} goes ${where}, and is gone.` : `${name(ev.id)} goes ${where}, and is down. An ally can still reach them from the edge.`, gone ? "good" : "bad");
     } else if (ev.t === "looked") {
       // Your own look into something (or one of your party's): its window opens. Anyone else's is their own business.
       if (ownHero(next, ev.id)) {

@@ -176,6 +176,11 @@ export interface Unit {
   picked?: boolean;
   /** Enemies: gone into a pit (deep water, lava, off the edge of the land): it is down for good, and leaves no body to search. */
   lost?: "water" | "lava" | "void";
+  /**
+   * Heroes: down, and gone into this pit. They still count as on the hex they went over the edge from, to be got up there
+   * like anyone who has fallen, but there is no body on it to see. Gone as they get up (unitstate.ts getUp).
+   */
+  under?: "water" | "lava" | "void";
   /** Given a dev kit (DevOp "kit", the Maps tab): coming back to the map does not put the hero's own sheet back on. */
   devKit?: boolean;
   /**
@@ -870,8 +875,8 @@ type ZoneEventBody =
   | { t: "fell"; id: string; levels: number }
   /** Someone knocked toward a drop or a pit (`at`) catches the edge, and stays where they are. */
   | { t: "held"; id: string; at: HexPos }
-  /** Someone goes into a pit: deep water, lava, or over the edge of the land. An enemy is gone; a hero is hauled back to the brink, down. */
-  /** `hauled`: they are pulled back out onto the brink (a hero), not gone for good (an enemy). */
+  /** Someone goes into a pit: deep water, lava, or over the edge of the land. An enemy is gone for good. */
+  /** `hauled`: they can be got up again, on the brink they went over from (a hero; their `down` event says `into`). */
   | { t: "sunk"; id: string; by: string | null; from: HexPos; into: HexPos; pit: "water" | "lava" | "void"; hauled?: true }
   /**
    * A condition put on, or lengthened; `spent`: one use of an untimed one spent, `amount` what is left (0: it is gone).
@@ -895,7 +900,7 @@ type ZoneEventBody =
   | { t: "vigor"; id: string; ap: number }
   /** Drowning: it failed to hold its breath, and loses 2 of its AP this turn. */
   | { t: "choked"; id: string }
-  | { t: "down"; id: string }
+  | { t: "down"; id: string; /** Into this pit: no body lies where they stood (Unit `under`). */ into?: "water" | "lava" | "void" }
   | { t: "up"; id: string }
   | { t: "surface"; kind: SurfaceKind | null; hexes: HexPos[] }
   | { t: "burst"; hexes: HexPos[] }

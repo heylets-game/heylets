@@ -43,7 +43,7 @@ export { MAX_CATCHUP_ROUNDS, nextTick } from "./clock";
 export { CHEST_PAY, PARTY_SPOILS_PER_HERO, SPOILS_ID, bountyPay, checkOpen, checkLoot, lootGroup, lootIn, partyPortions, sharedLoot, unopened, unlooted, zoneCleared } from "./loot";
 export { ENEMY_FAMILY, FAMILY_LOOT, BOSS_LOOT, rollBody, rollChest, rollSpoils, type Family } from "./spoils";
 export { ENEMY_DEV_MAX_TIER, HAUL_XP, KIT_MAX_LEVEL, troubleBand, watchedHexes } from "./zone";
-export { FORCE_DC, NOISE_RANGE, checkUnlock, doorAt } from "./doors";
+export { FORCE_DC, NOISE_RANGE, checkUnlock, doorAt, tilesShown } from "./doors";
 export { GLOWCAP_LIGHT, GLOWCAP_MUSHROOMS, checkForage } from "./forage";
 export { CRATE_HP, CRATE_PAY, crateAt, crateById, crateHp, isCrateId } from "./crates";
 export { ENEMY_ABILITIES, type EnemyAbilityDef } from "./enemyabilities";

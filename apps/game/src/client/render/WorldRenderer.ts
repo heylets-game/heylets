@@ -8,6 +8,7 @@
 import { makeWorldAnchors, placeAnchors, type AnchorSpec, type WorldAnchors } from "./fx/anchors";
 import * as THREE from "three";
 import { LYING, Motion, SEA_LEVEL, type MotionHost, type MovingFigure } from "./world/motion";
+import { bodyBack, makeOrb, type Orb } from "./world/orb";
 import { flamesIn, flickerFlame, torchFlame } from "./torchFlame";
 import { buildCaveDressing } from "./caveDressing";
 import { reportEnv } from "../ui/env";
@@ -18,7 +19,7 @@ import "./camera.css";
 import { MORE_ICON, PINCH_PAN_SLACK, followIconSvg, pixelGlyphSvg, readFollow, writeFollow } from "./cameraFollow";
 import type { HexPos } from "@heylets/core";
 import { hexDistance } from "@heylets/core";
-import { lookStep, lookYaw, BASE_HEIGHT, HARBOR_HEART_AT, BIG_REACH, ENEMIES, SUMMONS, HEX_DIRS, SEATS, onFloorPart, spanAt, squaredWalls, tileCost, WALL_FACE_HALF, WALL_ITEM_BOTTOM, WALL_ITEM_TOP, hexAt, reachable, tileAt, wallFace, wallFaces, wallOutline, wallSheets, type WallSheet, type Biome, type Clime, type Emote, type Outfit, type Poi, type Tile, type WorldMap, type FloorLook, type WallCut, type WallLook } from "@heylets/world";
+import { lookStep, lookYaw, BASE_HEIGHT, HARBOR_HEART_AT, BIG_REACH, ENEMIES, SUMMONS, HEX_DIRS, SEATS, onFloorPart, spanAt, squaredWalls, tileCost, WALL_FACE_HALF, WALL_ITEM_BOTTOM, WALL_ITEM_TOP, hexAt, reachable, tileAt, wallFace, wallFaces, wallOutline, wallSheets, type WallSheet, type Biome, type Clime, type Emote, type Outfit, type Pit, type Poi, type Tile, type WorldMap, type FloorLook, type WallCut, type WallLook } from "@heylets/world";
 import { fancy, fancyGrass, inkLine } from "./fancy";
 import { NightLife } from "./nightlife";
 import { Storm } from "./storm";
@@ -230,6 +231,9 @@ export interface RenderUnit {
   name?: string;
   /** Shown as a bar over its head when set: 0 to 1 of what it can take. */
   hp?: number;
+  /** Its shield, as its bar shows it: a share of what it can take, and its points. */
+  shield?: number;
+  shieldPoints?: number;
   down?: boolean;
   /** Knocked flat (Prone) but still in the fight. */
   prone?: boolean;
@@ -277,6 +281,8 @@ export interface RenderHero {
   shield?: number;
   /** Knocked down in a fight: drawn lying where they fell. */
   down?: boolean;
+  /** Down with no body to show (gone into deep water, lava or the void): a small glowing orb is drawn on their hex instead, until they are up. */
+  under?: boolean;
   /** Gone for good when it falls (a creature called into a fight), not lying there to be got up: no mark that it is down. */
   fleeting?: boolean;
   /** Knocked flat (Prone) but still in the fight: lying, not dimmed. */
@@ -546,7 +552,7 @@ const GREY_SEA = new THREE.Color("#2f4a5f");
 // Where a hex is in the world: kept with how places are stood (places/placing.ts), and still given out from here.
 export { hexToWorld };
 // What a fight waits out (playOut.tsx), kept with the moves they time.
-export { DIVE, SINK } from "./world/motion";
+export { DIVE, pitTime } from "./world/motion";
 
 export const tileTop = (t: Tile | undefined) => (!t ? 0.2 : t.biome === "water" ? 0.14 : 0.35 + t.h * 1.1);
 /** A room's floor, which wall pieces' heights are measured from. */
@@ -692,6 +698,10 @@ interface Unit extends MovingFigure {
   badgesKey?: string;
   /** Its mark (UnitWant.mark), and what it was last drawn for. */
   mark?: THREE.Sprite | null;
+  /** What is drawn in place of its body while a pit has it (UnitWant.under). */
+  orb?: Orb | null;
+  /** Its body is not drawn just now (Motion.bodyless). */
+  bodyless?: boolean;
   markKey?: string;
   label: THREE.Sprite | null;
   labelText: string;
@@ -776,6 +786,8 @@ interface Want {
   down?: boolean;
   /** Seen going down (a hero or an enemy), it falls limp (a ragdoll) rather than being laid out. */
   falls?: boolean;
+  /** Down with no body to show: an orb stands for it (RenderHero.under). */
+  under?: boolean;
   /** Its name tag goes once it is down and lying (a dead enemy): it would only be in the way. A fallen hero keeps theirs, to be found and helped up. */
   nameless?: boolean;
   /** Knocked flat but not out: lying, in full colour. */
@@ -2008,8 +2020,8 @@ export class WorldRenderer {
   fling(id: string, to: HexPos) {
     this.motion.fling(id, to);
   }
-  sink(id: string, into: HexPos, gone: boolean, splash?: (at: THREE.Vector3) => void) {
-    this.motion.sink(id, into, gone, splash);
+  sink(id: string, into: HexPos, pit: Pit, gone: boolean, splash?: (at: THREE.Vector3) => void) {
+    this.motion.sink(id, into, pit, gone, splash);
   }
   diveUnit(id: string, to: HexPos) {
     this.motion.diveUnit(id, to);
@@ -5284,7 +5296,7 @@ export class WorldRenderer {
       const label = plate && full && !h.fleeting ? firstName(full) : full;
       // A player's hero is named in their side's colour: yours gold, the rest sea-green. Townsfolk in plain parchment.
       const tone: PlateTone = !plate ? "plain" : h.id === state.you ? "you" : "ally";
-      want.set(h.id, { kind: h.classId, pace: h.pace, outfit: h.outfit, pos, hex: key(h.pos), ...(wide ? { hexes: spanAt(h.pos, hexesOf(h.classId)).map(key) } : {}), size: wide ? enemySize(h.classId) : 1.5, label, plate: label ? plate : undefined, tone, stack: i, ring: colorOf(h.id), through: colorOf(h.id), pulse: !!h.active, asleep: h.asleep, rod: h.rod, boat: h.boat, down: h.down, falls: true, prone: h.prone, effects: h.effects, mark: h.down && !h.fleeting ? DOWN_MARK : undefined, seat: seat?.top, floorSit: h.floorSit, unseen: h.unseen });
+      want.set(h.id, { kind: h.classId, pace: h.pace, outfit: h.outfit, pos, hex: key(h.pos), ...(wide ? { hexes: spanAt(h.pos, hexesOf(h.classId)).map(key) } : {}), size: wide ? enemySize(h.classId) : 1.5, label, plate: label ? plate : undefined, tone, stack: i, ring: colorOf(h.id), through: colorOf(h.id), pulse: !!h.active, asleep: h.asleep, rod: h.rod, boat: h.boat, down: h.down, under: h.down && h.under, falls: !h.under, prone: h.prone, effects: h.effects, mark: h.down && !h.fleeting ? DOWN_MARK : undefined, seat: seat?.top, floorSit: h.floorSit, unseen: h.unseen });
     }
     // A zone's enemies: beside whoever else is on their hex. The fallen lie in the middle of theirs.
     for (const u of state.units ?? []) {
@@ -5300,7 +5312,7 @@ export class WorldRenderer {
         pos.x += (slot - (n - 1) / 2) * 0.6;
       }
       // With its HP to show (in a fight, or hurt), an enemy's plate has a red bar of it under the name.
-      const plate: PlateStats | undefined = u.hp !== undefined && !u.down ? { hp: u.hp } : undefined;
+      const plate: PlateStats | undefined = u.hp !== undefined && !u.down ? { hp: u.hp, ...(u.shield ? { shield: u.shield, shieldPoints: u.shieldPoints } : {}) } : undefined;
       want.set(u.id, { kind: u.kind, pos, hex: key(u.pos), ...(big ? { hexes: spanAt(u.pos, hexesOf(u.kind)).map(key) } : {}), faceKey: u.id, size: enemySize(u.kind), label: u.name ?? (plate ? "" : undefined), plate, tone: "foe", ring: u.hostile && !u.down ? ENEMY_RED : undefined, through: u.hostile ? ENEMY_RED : undefined, pulse: !!u.active, hp: u.hp, down: u.down, falls: true, nameless: true, prone: u.prone, effects: u.effects, stack: slot });
     }
 
@@ -5327,6 +5339,7 @@ export class WorldRenderer {
         unit.badges.material.dispose();
       }
       unit.mark = this.markSprite(unit.mark ?? null, undefined);
+      unit.orb?.dispose();
       this.clearArrows(unit);
       this.dropLabel(unit);
       this.units.delete(id);
@@ -5430,6 +5443,16 @@ export class WorldRenderer {
       if (markKey !== (unit.markKey ?? "")) {
         unit.markKey = markKey;
         unit.mark = this.markSprite(unit.mark ?? null, w.mark);
+      }
+      if (w.under && !unit.orb) {
+        unit.orb = makeOrb();
+        unit.orb.root.visible = false;
+        this.unitGroup.add(unit.orb.root);
+      } else if (!w.under && unit.orb) {
+        // Got up: the body is back where the orb was, in a flash.
+        unit.orb.dispose();
+        unit.orb = null;
+        this.waves.push(bodyBack(this.fxGroup, unit.feet));
       }
     }
   }
@@ -6632,6 +6655,16 @@ export class WorldRenderer {
       const rowing = this.rowingPose(unit, p, dt);
       if (rowing === undefined) unit.oarPull = undefined;
       unit.figure.update({ time: this.clock, stride: unit.stride, walking: unit.path.length > 0 && !unit.rush && !unit.leap, lean: unit.lean, lying: flat, rowing, sitting: unit.boatKind === "rowboat" && unit.boat?.visible ? 1 : unit.sit || undefined, floor: unit.floor || undefined, talking: this.talking.has(id), afloat: this.afloat(unit.root.position), grip: !!unit.manning && unit.path.length === 0 });
+      const bodyless = this.motion.bodyless(unit, !!unit.orb);
+      if (bodyless !== !!unit.bodyless) {
+        unit.bodyless = bodyless;
+        unit.figure.setShown(!bodyless);
+        this.ambience.stir(p);
+      }
+      if (unit.orb) {
+        unit.orb.root.visible = bodyless;
+        unit.orb.step(p, this.clock);
+      }
       const ground = p.y;
       unit.feet.set(p.x, ground, p.z);
       if (landing === "jump") this.touchdown(unit);

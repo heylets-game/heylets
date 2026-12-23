@@ -17,7 +17,7 @@ import { shoveBonus } from "./combat";
 import { strikeReaches } from "./ai";
 import { BY_HAND, ENEMY_ABILITIES, HIT } from "./enemyabilities";
 import { attackContext, defenceOf } from "./unitstate";
-import { type Ctx } from "./engine";
+import { heal, type Ctx } from "./engine";
 import { ALERT_RANGE } from "./gen";
 import { HEX_DIRS, HEX_ROOM, MAX_ELEV, elevOf, heldAgainst, isDead, ladderBetween, pitAt, roomAt, sees, stepCost, strikes, unitsAt, solid, zoneReach } from "./geometry";
 import { ACTION_AP, AP_MAX, AP_TURN, POTION_DRINK_PCT, SUMMON_AP_TURN, COMMON_ACTIONS, JUMP_DOWN, JUMP_UP, tacticOf } from "./kit";
@@ -994,7 +994,7 @@ describe("knocked into a pit", () => {
     expect(after.loot ?? []).toEqual([]);
   });
 
-  it("a hero who goes in is hauled back to the brink, down where they stood, to be got up like anyone who has fallen", () => {
+  it("a hero who goes in is down, their body under, and still counts as on the brink, to be got up there like anyone who has fallen", () => {
     for (const what of ["water", "lava", "void"] as const) {
       const { state, foe, pit } = atThePit(what);
       // The bandit shoves her instead: she stands with her back to it.
@@ -1010,8 +1010,12 @@ describe("knocked into a pit", () => {
       expect(save, what).toMatchObject({ id: "ann", ok: false, vs: edgeDc(unit(state, foe)) });
       expect(sunk!.events, what).toContainEqual({ t: "sunk", id: "ann", by: foe, from: at(6, 6), into: pit, pit: what, hauled: true });
       const ann = unit(sunk!.state, "ann");
-      expect(ann, what).toMatchObject({ down: true, hp: 0, pos: at(6, 6) });
+      expect(ann, what).toMatchObject({ down: true, hp: 0, pos: at(6, 6), under: what });
+      expect(sunk!.events, what).toContainEqual({ t: "down", id: "ann", into: what });
       expect(ann.lost, what).toBeUndefined();
+      heal(sunk!, ann, 5, { actor: null, what: "help" });
+      expect(ann, what).toMatchObject({ down: false, hp: 5, pos: at(6, 6) });
+      expect("under" in ann, what).toBe(false);
     }
   });
 
@@ -1382,6 +1386,7 @@ describe("the enemy uses the ground", () => {
     expect(sunk.events).toContainEqual({ t: "fight_end", outcome: "defeat" });
     expect(unit(sunk.state, "ann")).toMatchObject({ down: false, hp: unit(sunk.state, "ann").maxHp });
     expect(unit(sunk.state, "ann").lost).toBeUndefined();
+    expect(unit(sunk.state, "ann").under).toBeUndefined();
     expect(hexDistance(unit(sunk.state, "ann").pos, sunk.state.start)).toBeLessThanOrEqual(1);
   });
 

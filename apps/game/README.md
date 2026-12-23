@@ -113,7 +113,7 @@ A tab left open on an older build is told when a newer one is out (`src/client/N
 
 ## The renderer's parts
 
-`WorldRenderer.ts` is being split into parts under `render/world/`, one job to a file (the order is in [`docs/shown-state.md`](../../docs/shown-state.md), "The second round"). `WorldRenderer` keeps its public methods and passes them on, so nothing that uses it changes. The first part is figures' motion (`world/motion.ts`: walking, leaping, dashing, being knocked, sunk and blinked, falling, and waiting for figures to arrive). A new part follows it:
+`WorldRenderer.ts` is being split into parts under `render/world/`, one job to a file (the order is in [`docs/shown-state.md`](../../docs/shown-state.md), "The second round"). `WorldRenderer` keeps its public methods and passes them on, so nothing that uses it changes. The first part is figures' motion (`world/motion.ts`: walking, leaping, dashing, being knocked, sunk and blinked, falling, and waiting for figures to arrive); `world/orb.ts` is the light drawn for a hero whose body a pit has. A new part follows it:
 
 - **It owns the fields only it uses**, the per-figure ones too: it declares them in an interface (`MovingFigure`) that the renderer's `Unit` extends.
 - **It is given a small typed host** (`MotionHost`), made of what it needs of the renderer and no more, never the renderer itself. A test stands in for it (`test/motion.test.ts`).

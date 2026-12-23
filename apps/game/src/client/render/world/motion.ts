@@ -3,7 +3,7 @@
 // as a MotionHost, and the renderer keeps the public methods and passes them on.
 import * as THREE from "three";
 import type { HexPos } from "@heylets/core";
-import { tileAt, type WorldMap } from "@heylets/world";
+import { tileAt, type Pit, type WorldMap } from "@heylets/world";
 import { sounds } from "../../audio/gameSounds";
 import type { Fighter } from "../../audio/names";
 import { ownMove } from "../../zone/ownMoves";
@@ -24,10 +24,17 @@ const LEAP = { air: 0.3, airPer: 0.045, longest: 0.56, high: 0.45, highPer: 0.13
 /** How long a shove that knocks someone off their feet keeps them down, at least, before they get up (longer if Prone). */
 const FLOORED_S = 1.4;
 /**
- * Going overboard and being hauled back (Motion.overboard), seconds: the fall in, how long under, how long
- * afloat with their head out, and the scramble back up onto the brink. ZoneView waits it out (dwell "sunk").
+ * How each pit takes whoever goes into it (Motion.sink), seconds: the fall to its surface, going down through that, and
+ * how long nothing is seen of them after; and how deep they go, in world units (the void, with no surface: how far they
+ * fall before they are lost to sight). The playback waits it out (pitTime).
  */
-export const SINK = { fall: 0.7, under: 0.6, afloat: 0.9, climb: 0.7 };
+export const PITS: Record<Pit, { fall: number; sink: number; under: number; depth: number }> = {
+  water: { fall: 0.6, sink: 0.3, under: 0.5, depth: 1.8 },
+  lava: { fall: 0.6, sink: 1.1, under: 0.3, depth: 1.8 },
+  void: { fall: 1, sink: 0, under: 0.3, depth: 9 },
+};
+/** How long going into a pit takes to see, in seconds, before what became of whoever went in is told. */
+export const pitTime = (pit: Pit): number => PITS[pit].fall + PITS[pit].sink + PITS[pit].under;
 /** A dive under the water and up elsewhere (Motion.diveUnit): how long it takes, in seconds, and how far under it goes. */
 export const DIVE = { s: 2.4, depth: 7 };
 /** The dust a unit moved by force leaves behind it (Motion.trailDust): a puff each `every` seconds, each lasting `life`. */
@@ -51,6 +58,8 @@ export interface MovingFigure {
   dustAt?: number;
   /** Going into a pit (see sink): until the render clock passes this, nothing else lays it out or clears it away. */
   sinkUntil?: number;
+  /** When (render clock) it is out of sight under the pit it last went into. */
+  underAt?: number;
   /** What it was set to keep its eyes on (faceOnArrival: a kraken on her helm): it turns back to it after a dive. */
   watches?: { x: number; z: number };
   /** Going under and coming up elsewhere (diveUnit): since when, where it comes up, and whether it has been moved there yet. */
@@ -549,68 +558,57 @@ export class Motion<U extends MovingFigure> {
   }
 
   /**
-   * A unit goes into a pit (deep water, lava, off the edge of the land): flung out over it and down out of sight.
-   * `gone`: it is not seen again (an enemy lost to it); else it is hauled back to where it stood, flat on the ground.
-   * `splash` runs as it goes under, with where.
+   * A unit goes into a pit (deep water, lava, off the edge of the land): over the edge, down onto what is there, and
+   * under it, as PITS says for each. `gone`: it is not seen again (an enemy lost to it). Else its body is kept out of
+   * sight (bodyless) until the picture says what became of it: down, it is an orb where it stood; still up, it is back.
+   * `splash` runs as it meets the surface, with where; never for the void, which has none.
    */
-  sink(id: string, into: HexPos, gone: boolean, splash?: (at: THREE.Vector3) => void) {
+  sink(id: string, into: HexPos, pit: Pit, gone: boolean, splash?: (at: THREE.Vector3) => void) {
     const unit = this.host.unit(id);
     if (!unit) return;
-    const { x, z } = hexToWorld(into);
+    const { fall, sink, under, depth } = PITS[pit];
     const from = unit.root.position.clone();
-    if (!gone) return this.overboard(unit, from, new THREE.Vector3(x, 0, z), splash);
-    const under = new THREE.Vector3(x, -1.6, z);
-    unit.path = [new THREE.Vector3(x, from.y, z), under, ...(gone ? [] : [from])];
-    unit.rush = 3.2;
-    unit.bob = 0.22;
-    unit.dying = undefined;
-    unit.felled = undefined;
-    const fallFor = (Math.hypot(x - from.x, z - from.z) + from.y + 1.6) / (4.2 * 3.2);
-    this.host.at(this.host.now() + fallFor * 0.8, () => splash?.(new THREE.Vector3(x, 0.15, z)));
-    if (gone) this.host.at(this.host.now() + fallFor + 0.05, () => { unit.root.visible = false; });
-    else this.knockDown(unit, new THREE.Vector3(from.x - x, 0, from.z - z), FLOORED_S + fallFor * 2);
-    // Until it is under (or back), nothing else lays it out or clears it away.
-    unit.sinkUntil = this.host.now() + fallFor * (gone ? 1 : 2) + 0.1;
-  }
-
-  /**
-   * Someone who goes in and is hauled back out (a hero shoved off a ship's side, into deep water): played whole and
-   * unhurried. They tip over the edge and fall in with a splash, go under, come up again, and are back on the brink
-   * they went from, knocked flat. SINK says how long each part takes.
-   */
-  private overboard(unit: U, from: THREE.Vector3, at: THREE.Vector3, splash?: (at: THREE.Vector3) => void) {
+    const brink = unit.goal.clone();
+    const { x, z } = hexToWorld(into);
+    const ground = pit === "void" ? 0 : this.host.standAt(into).y;
+    const surface = pit === "void" ? from.y : pit === "water" ? Math.max(SEA_LEVEL, ground) : ground;
+    const edge = new THREE.Vector3(x, from.y + 0.2, z);
+    const met = new THREE.Vector3(x, pit === "void" ? from.y - depth : surface, z);
+    const deep = new THREE.Vector3(x, surface - depth, z);
     unit.dying = undefined;
     unit.felled = undefined;
     unit.leaps?.clear();
-    const water = SEA_LEVEL;
-    const edge = new THREE.Vector3(at.x, from.y + 0.2, at.z);
-    const under = new THREE.Vector3(at.x, water - 1.1, at.z);
-    const up = new THREE.Vector3(at.x, water - 0.45, at.z);
-    // Over the edge and down, at a falling pace.
-    unit.path = [edge, under];
-    unit.holdAt = under;
-    const fall = (edge.distanceTo(from) + edge.y - under.y) / 4.2;
-    unit.rush = fall / SINK.fall;
+    unit.path = [edge, met];
+    unit.holdAt = met;
+    unit.rush = (edge.distanceTo(from) + edge.distanceTo(met)) / FIGURE_SPEED / fall;
+    // Through the air, not over the ground: no dust.
+    unit.glide = true;
     unit.bob = 0.2;
     const t = this.host.now();
-    this.host.at(t + SINK.fall * 0.75, () => splash?.(new THREE.Vector3(at.x, water, at.z)));
-    // Under a moment, then up with their head out of the water.
-    this.host.at(t + SINK.fall + SINK.under, () => {
-      unit.path = [up];
-      unit.holdAt = up;
-      unit.rush = 0.35;
-    });
-    // Hauled back up onto the brink: a scramble up and over, landing flat.
-    this.host.at(t + SINK.fall + SINK.under + SINK.afloat, () => {
-      unit.rush = undefined;
+    if (pit !== "void") {
+      this.host.at(t + fall, () => {
+        splash?.(new THREE.Vector3(x, surface, z));
+        unit.path = [deep];
+        unit.holdAt = deep;
+        unit.rush = met.distanceTo(deep) / FIGURE_SPEED / sink;
+        unit.glide = true;
+      });
+    }
+    unit.underAt = t + fall + sink;
+    this.host.at(unit.underAt, () => {
+      unit.path = [];
       unit.holdAt = undefined;
-      const back = from.clone();
-      unit.path = [back];
-      (unit.leaps ??= new Map()).set(back, true);
-      splash?.(new THREE.Vector3(at.x, water, at.z));
+      unit.rush = unit.glide = undefined;
+      if (gone) unit.root.visible = false;
+      else unit.root.position.copy(brink);
     });
-    this.host.at(t + SINK.fall + SINK.under + SINK.afloat + SINK.climb, () => this.knockDown(unit, new THREE.Vector3(from.x - at.x, 0, from.z - at.z), FLOORED_S));
-    unit.sinkUntil = t + SINK.fall + SINK.under + SINK.afloat + SINK.climb + 0.1;
+    // Until then nothing else lays it out or clears it away; a hero, till a little after the time their going down is due.
+    unit.sinkUntil = unit.underAt + (gone ? 0.1 : under + 0.4);
+  }
+
+  /** Under a pit's surface, or not come back out of it yet: there is no body to draw. `under`: the picture has it down there. */
+  bodyless(unit: U, under: boolean): boolean {
+    return this.host.now() >= (unit.underAt ?? 0) && (under || this.sinking(unit));
   }
 
   /**

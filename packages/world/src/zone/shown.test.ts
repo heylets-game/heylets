@@ -3,9 +3,9 @@
 
 import { describe, expect, it } from "vitest";
 import { band, CLASSES, ENEMY_KINDS, everyEnemy, everyHeroAbility, everyStrike, HERO_ABILITIES, play, Run, startFight, STRIKES, VIEWER, walk } from "../test/replay";
-import { eventsSent } from "./shown";
+import { applyEvent, eventsSent, type Shown } from "./shown";
 import { createZone, standInHero } from "./zone";
-import type { ZoneEvent } from "./types";
+import type { ZoneEvent, ZoneView } from "./types";
 
 /** The first few of the differences: enough to say what is wrong. */
 const found = (runs: Run[]) => runs.flatMap((r) => r.wrong).slice(0, 12);
@@ -104,5 +104,23 @@ describe("the picture replayed", { timeout: 60_000 }, () => {
     const out = eventsSent(state, [hidden], events);
     expect(out).toEqual([{ t: "changed", units: { seen: { hp: 2 } } }, { t: "changed", weather: [] }]);
     expect(JSON.stringify(out)).not.toContain(`"${hidden}"`);
+  });
+});
+
+describe("a hero a pit has", () => {
+  it("has no body from when they are told down until they are up, told or not", () => {
+    const ann = { id: "ann", side: "hero", pos: { q: 0, r: 0 }, hp: 9, maxHp: 9, down: false, conditions: [] };
+    const shown = { units: [structuredClone(ann)] } as unknown as Shown;
+    const then = { units: [ann] } as unknown as ZoneView;
+    const under = () => shown.units[0].under;
+    applyEvent(shown, { t: "sunk", id: "ann", by: null, from: ann.pos, into: { q: 1, r: 0 }, pit: "void", hauled: true }, then);
+    expect(under()).toBeUndefined();
+    applyEvent(shown, { t: "down", id: "ann", into: "void" }, then);
+    expect(under()).toBe("void");
+    applyEvent(shown, { t: "up", id: "ann" }, then);
+    expect(shown.units[0]).not.toHaveProperty("under");
+    applyEvent(shown, { t: "down", id: "ann", into: "lava" }, then);
+    applyEvent(shown, { t: "changed", units: { ann: { down: false, under: null } } } as unknown as ZoneEvent, then);
+    expect(shown.units[0]).not.toHaveProperty("under");
   });
 });

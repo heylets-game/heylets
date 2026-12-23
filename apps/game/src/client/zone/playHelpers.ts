@@ -7,7 +7,7 @@ import type { Fighter, Outcome, RollMoment } from "../audio/names";
 import * as THREE from "three";
 import { blinkLookFor } from "../render/fx/blinkLooks";
 import { gaitOf } from "../render/signatureMoves";
-import { DIVE, SINK, WorldRenderer } from "../render/WorldRenderer";
+import { DIVE, pitTime, WorldRenderer } from "../render/WorldRenderer";
 import { ownMove } from "./ownMoves";
 import { type Settled } from "./ahead";
 import { playback } from "./playback";
@@ -210,8 +210,8 @@ export function dwell(ev: ZoneEvent, many: boolean, next: ZoneEvent | undefined,
     // Backing away with one hauled along: as long as the walk of its hexes, the user's scrabbling a little hurried.
     case "dragged": return Math.min(2400, (ev.path.length * 400) / (gaitOf(ev.via)?.hurry ?? 1)) + 200;
     case "shoved": return Math.max(ev.flung ? 900 : 400, shoveLands(ev) + 140);
-    // Gone in: an enemy is gone as it goes under; a hero goes in, comes up and is hauled out, waited out whole.
-    case "sunk": return ev.hauled ? 1000 * (SINK.fall + SINK.under + SINK.afloat + SINK.climb) : 500;
+    // Gone in: an enemy is gone as it goes under; a hero is seen all the way under, before they are told down.
+    case "sunk": return ev.hauled ? 1000 * pitTime(ev.pit) : 500;
     // The crouch, the leap and the landing: what follows waits for the feet to come down.
     case "jumped": return 700;
     case "blinked": return blinkLookFor(ev).ms;
