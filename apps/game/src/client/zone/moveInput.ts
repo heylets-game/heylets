@@ -124,7 +124,7 @@ function frozenGround(groundAt: (hex: HexPos) => MoveGround, hexes: readonly Hex
 
 /** Everything `prepare` needs, from the units as they stood when the ability was used. */
 export function moveInputFor(o: {
-  renderer: WorldRenderer;
+  renderer: Pick<WorldRenderer, "unitAnchors" | "unitFeet">;
   /** The ground at the middle of a hex, lifted by `lift` (ZoneView's `point`). */
   point: (hex: HexPos, lift?: number) => THREE.Vector3;
   ability: { id: string; name: string; color: string };

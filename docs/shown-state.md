@@ -9,7 +9,8 @@ The rules that stop them:
 1. **All that is drawn is read from one `Shown`** (`packages/world/src/zone/shown.ts`). The truth is read only for what
    a player may do: legality, reach, costs, what is under the pointer to click, AP left, the turn timer.
 2. **An event changes the shown state in one place, `applyEvent`**, a pure function with no timing in it. When the change
-   is seen is the playback's business (`apps/game/src/client/zone/playOut.tsx`), and what it looks like the moves'.
+   is seen is the playback's business (`apps/game/src/client/zone/playOut.tsx`, with a handler for each event's type in
+   `zone/play/`, gathered by `zone/play/table.ts`: a new event does not compile without one), and what it looks like the moves'.
 3. **Nothing drawn changes without an event.** What no event of its own tells is told by the general one, `changed`.
 4. **Replaying a step's events over the state before it gives the state after it.** `shownDiff` says where it does not:
    a test asks it over whole fights, and a dev build after every update.
@@ -62,12 +63,10 @@ Not tried in a browser: a move cut off by hiding the tab.
 
 In this order, each a branch that can ship by itself.
 
-1. **`playOut` in pieces.** One function of 1,700 lines, with a branch for each event and some 30 variables they share, that no test
-   can run. Each event gets a handler in a table keyed by its type (`zone/play/<area>.ts`: walking, blows, ground, turns, loot),
-   given one `Playing` object (the clock, the picture, the renderer, the log). The table is typed so that a new event without a
-   handler does not compile. The renderer and the effects are reached through a small interface a test can stand in for, so a
-   test plays a whole fight with no screen and asks: is everything shown once, in order, and does the clock never hang?
-   Nothing should look different after this.
+1. **`playOut` in pieces.** Built. `zone/playOut.tsx` keeps what every event shares (what waits for what, the picture moving on,
+   the pace, the end of the update); each event is shown by its handler in `zone/play/<area>.ts`, given one `Playing`
+   (`zone/play/playing.ts`), through narrow types of the renderer and effects that `test/playStandIn.ts` stands in for.
+   `test/playOut.test.ts` plays fights with no screen.
 2. **The scene as a pure function.** What `ZoneView.tsx` builds for the renderer becomes `sceneOf(shown, ...)` in a file of its own
    that is never handed the server's state, so drawing from the truth by mistake is no longer possible. Tested. An enemy's shield
    goes to its bar here (it is left out today). **Built:** `client/zone/scene.ts`, and the outlines of how things stand
