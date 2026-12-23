@@ -613,7 +613,6 @@ export class Motion<U extends MovingFigure> {
     unit.sinkUntil = t + SINK.fall + SINK.under + SINK.afloat + SINK.climb + 0.1;
   }
 
-  /** A unit gone from where it stands and on another hex at once (a blink): whatever it was walking is dropped. */
   /**
    * Under the water and up again elsewhere (a Kraken's Dive): it sinks out of sight where it is, is moved while it is
    * under, and rises where it comes up, its eyes on what it watches (faceOnArrival), else facing back the way it went
@@ -629,6 +628,7 @@ export class Motion<U extends MovingFigure> {
     unit.dive = { at: this.host.now(), from: unit.root.position.clone(), to: at, moved: false };
   }
 
+  /** A unit gone from where it stands and on another hex at once (a blink): whatever it was walking is dropped. */
   blinkUnit(id: string, to: HexPos) {
     const unit = this.host.unit(id);
     if (!unit) return;
