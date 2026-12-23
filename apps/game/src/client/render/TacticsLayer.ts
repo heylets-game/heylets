@@ -21,9 +21,6 @@ import { hexToWorld, tileTop, type WorldRenderer } from "./WorldRenderer";
 /** Where Siren's Call's cast (moves/sirens_call.ts) leaves her: her waist this high above the hex, at this scale. */
 const SIREN_WAIST = 1.9;
 const SIREN_SCALE = 1.2;
-/** Longest a lasting image is kept hidden for a move to hand over to it, seconds. */
-const IMAGE_HOLD = 12;
-
 /**
  * A compass rose, drawn once: an inked ring with a tick for each point, four long points and four short ones between,
  * the north point red and the rest brass and parchment. Real colours, not a shape to be tinted.
@@ -242,15 +239,6 @@ export class TacticsLayer {
   private quakes: THREE.Group[] = [];
   /** Each siren's image (Siren's Call): the figure, bobbing and swaying, and the rings of her song spreading out (see siren). */
   private sirens: { body: THREE.Group; fig: SirenFigure; rings: THREE.Mesh[]; phase: number; yaw: number; last: number }[] = [];
-  /**
-   * Lasting images kept out of sight for now, by hex (holdImage): an ability's move that leads into what it leaves on the
-   * ground (a siren, a wall, a mine) shows its own figure first and hands over (revealImage). The value is the clock a hold
-   * was first seen at (-1 until then): one never revealed (the move was lost) is let go after IMAGE_HOLD seconds, so an
-   * image is never hidden for good.
-   */
-  private heldImages = new Map<string, number>();
-  /** Everything each weather drew (its wash and outline and any figure), with the hexes it lies on: hidden while any is held. */
-  private images: { keys: string[]; parts: THREE.Object3D[] }[] = [];
   /** Each Destiny's mark: a star turning slowly over its hex, bobbing, in a column of pale light (see fated). */
   private fates: THREE.Group[] = [];
   /** Each wall of roots or vines standing (fx/vineWall.ts), by its hexes: when it was first seen, so it grows up once and not again each time the sky is redrawn. */
@@ -727,17 +715,10 @@ export class TacticsLayer {
     this.winds = [];
     this.quakes = [];
     this.sirens = [];
-    this.images = [];
     this.smokes = [];
     this.anemones = [];
     this.fates = [];
-    for (const w of list) {
-      const before = this.sky.children.length;
-      this.drawWeather(w);
-      const image = { keys: w.hexes.map(posKey), parts: this.sky.children.slice(before) };
-      this.images.push(image);
-      this.showImage(image);
-    }
+    for (const w of list) this.drawWeather(w);
   }
 
   /** One weather's look, added to the sky (see setWeather). */
@@ -1074,27 +1055,11 @@ export class TacticsLayer {
   }
 
   /**
-   * Keep whatever lasting weather lies on these hexes out of sight (all of it, its outline too), whether it is drawn yet or
-   * not, until `revealImage` (or IMAGE_HOLD).
+   * A wall on these hexes, next it is drawn, is already up: it does not grow out of the ground, as a move has just
+   * shown it doing and hands over to it (MoveCtx `handOver`).
    */
-  holdImage(hexes: HexPos[]) {
-    for (const h of hexes) this.heldImages.set(posKey(h), -1);
-    for (const image of this.images) this.showImage(image);
-  }
-
-  /** Show what was held on these hexes (a no-op for any not held). */
-  revealImage(hexes: HexPos[]) {
-    this.revealKeys(hexes.map(posKey));
-  }
-
-  private revealKeys(keys: string[]) {
-    for (const k of keys) this.heldImages.delete(k);
-    for (const image of this.images) this.showImage(image);
-  }
-
-  private showImage(image: { keys: string[]; parts: THREE.Object3D[] }) {
-    const on = !image.keys.some((k) => this.heldImages.has(k));
-    for (const part of image.parts) part.visible = on;
+  stand(hexes: HexPos[]) {
+    this.wallBorn.set(hexes.map(posKey).join(","), -Infinity);
   }
 
   /**
@@ -1303,10 +1268,6 @@ export class TacticsLayer {
   private tickSky(clock: number) {
     const m = SKY_M;
     // A siren bobs and sways as she sings; the rings of her song spread out to 3 hexes and fade.
-    for (const [key, since] of this.heldImages) {
-      if (since < 0) this.heldImages.set(key, clock);
-      else if (clock - since > IMAGE_HOLD || clock < since) this.revealKeys([key]);
-    }
     for (const s of this.sirens) {
       // A small sway about the way she faces, no wider than the cast's own, so the cast hands over to her without a turn.
       s.body.rotation.y = s.yaw + Math.sin(clock * 0.6 + s.phase) * 0.12;

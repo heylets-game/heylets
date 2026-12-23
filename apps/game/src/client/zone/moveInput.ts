@@ -2,6 +2,7 @@
 // who used it, who it reaches and how it fared against each, and the hexes it covers. Used by the playback
 // (ZoneView) and by the dev toolbox's Animations panel, so a move sees the same thing in both.
 
+import type { HandOver } from "../render/fx/handOver";
 import * as THREE from "three";
 import type { HexPos } from "@heylets/core";
 import { SUMMONS, spanAt, type ZoneEvent } from "@heylets/world";
@@ -143,8 +144,8 @@ export function moveInputFor(o: {
   /** The ground on a hex (its tile and what lies on it) now: read for every covered hex as the move is made, so later changes do not reach it. */
   groundAt?: (hex: HexPos) => MoveGround;
   holds: (unitId: string, condition: string) => boolean;
-  /** Shows the lasting image held back for this move (see MoveDef `laysImage`); not given where none is laid. */
-  revealImage?: () => void;
+  /** Where the move gives way to what it leaves on the ground (MoveDef `handsOver`); not given where nothing follows it. */
+  handOver?: HandOver;
   /** The points of shield a unit has now on the picture on screen. */
   shield?: (unitId: string) => number;
   /** Whether the fight's later events reach the move (false for the dev toolbox). Default true. */
@@ -224,7 +225,7 @@ export function moveInputFor(o: {
     hexPoint: point,
     ...(o.groundAt ? { groundAt: frozenGround(o.groundAt, [...o.covered, ...o.picked, ...(aimed ? [aimed] : []), ...(o.aimed ? [o.aimed] : [])]) } : {}),
     holds: o.holds,
-    ...(o.revealImage ? { revealImage: o.revealImage } : {}),
+    ...(o.handOver ? { handOver: o.handOver } : {}),
     ...(o.shield ? { shield: o.shield } : {}),
     ...(o.told === false ? { told: false } : {}),
     ...(o.strikes ? { strikes: o.strikes } : {}),

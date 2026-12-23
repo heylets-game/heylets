@@ -112,12 +112,12 @@ const QUAKES = new Set(["Slam", "Earthquake"]);
 /** How an attack travels, for its sound: the same split the effects above are drawn by. */
 const attackStyle = (ability: string): AttackStyle => (SPELL_COLOR[ability] ? "magic" : ARROW_ABILITIES.has(ability) || THROWN[ability] ? "ranged" : "melee");
 /**
- * What an enemy's blow lays that lasts, for a move of its own that leads into it (SignatureMove `laysImage`): the hexes it lies on
- * (as the fight told them: none on a miss, or where no hex could hold it), and how to show it, held out of sight till then (TacticsLayer.revealImage).
+ * What an enemy's blow lays that lasts, for a move of its own that leads into it (SignatureMove `handsOver`): the hexes the
+ * fight laid it on, and where the move gives way to it (MoveCtx `handOver`).
  */
 export interface Laying {
-  hexes(): HexPos[];
-  reveal(): void;
+  hexes: HexPos[];
+  handOver(hide: () => void): void;
 }
 const isBoss = (kind: string) => !!ENEMIES[kind]?.boss;
 /** Rank-and-file drawn a size up: the heavy hitters. */
@@ -2991,8 +2991,7 @@ export class WorldRenderer {
     if (signature) {
       const stage = this.moveStage(actorId, targetId, ability, t, dir, landed);
       if (ownSweep && !caughtAlready) this.quakeAt.set(actorId, this.clock);
-      const laid = lays?.hexes();
-      signature.play(stage, { figure: a.figure, hitAt, head: this.unitAnchors(targetId)?.head, dir, crit, onImpact, echo: caughtAlready, ...(landed ? {} : { missed: true }), ...(lays ? { revealImage: lays.reveal } : {}), ...(laid ? { lays: laid } : {}) });
+      signature.play(stage, { figure: a.figure, hitAt, head: this.unitAnchors(targetId)?.head, dir, crit, onImpact, echo: caughtAlready, ...(landed ? {} : { missed: true }), ...(lays ? { lays: lays.hexes, leaves: true, handOver: lays.handOver } : {}) });
       return;
     }
     const rock = THROWN[ability];

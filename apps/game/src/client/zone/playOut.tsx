@@ -24,7 +24,9 @@ import { Strikes } from "../render/fx/strikes";
 import { type LogEntry } from "./CombatLog";
 import { type TurnBannerShow } from "./TurnBanner";
 import type { Dispatch, MutableRefObject, SetStateAction } from "react";
-import { involved, AFTER_MANY, ARRIVE_MAX_MS, BEGIN_PAN_MS, BELL_PAN_MS, BUOY_COLOR, CAUSES, CHAIN_HOP_MS, MARCH_MS, SEA_FOAM, TURN_BEAT, TURN_END_BEAT, WALK_MS, blowName, cardsFor, dwell, lungeBlow, marches, outcomesFor, paceBehind, runs, shotFloor, shoveLands, shoveReaches, type Queued, type Wave } from "./playHelpers";
+import { flushSync } from "react-dom";
+import { HandOver } from "../render/fx/handOver";
+import { involved, AFTER_MANY, ARRIVE_MAX_MS, BEGIN_PAN_MS, BELL_PAN_MS, BUOY_COLOR, CAUSES, CHAIN_HOP_MS, MARCH_MS, SEA_FOAM, TURN_BEAT, TURN_END_BEAT, WALK_MS, blowName, cardsFor, dwell, lungeBlow, marches, outcomesFor, paceBehind, raisedBy, runs, shotFloor, shoveLands, shoveReaches, type Queued, type Wave } from "./playHelpers";
 import { asState, lootLine, ownHero, stacksOf } from "./viewShared";
 
 /** A log line without its id (the log numbers its own). */
@@ -47,6 +49,8 @@ export interface PlayCtx {
   names: MutableRefObject<Map<string, string>>;
   timers: MutableRefObject<ReturnType<typeof setTimeout>[]>;
   playing: MutableRefObject<Playback | null>;
+  /** The moves still waiting to give way to what they leave on the ground (render/fx/handOver.ts). */
+  handOvers: MutableRefObject<Set<HandOver>>;
   settled: MutableRefObject<Shown | null>;
   replaying: MutableRefObject<boolean>;
   backlog: MutableRefObject<Queued[]>;
@@ -77,7 +81,7 @@ export function playNextIn(c: PlayCtx) {
 
 /** Play out one update from the server: what happened in it, shown in turn, on its own clock (zone/playback.ts). */
 export function playOut({ next, events, prev, told }: Queued, c: PlayCtx) {
-  const { renderer, layer, spells, movers, looks, voyageNow, shownNow, names, timers, playing, settled, replaying, backlog, owed, unwalked, lootingNow, point, logAdd, announce, ringOut, refresh, setPicture, setSpot, setWatching, setRoll, setNote, setClearedAsk, setChartAsk, setLooting } = c;
+  const { renderer, layer, spells, movers, looks, voyageNow, shownNow, names, timers, playing, handOvers, settled, replaying, backlog, owed, unwalked, lootingNow, point, logAdd, announce, ringOut, refresh, setPicture, setSpot, setWatching, setRoll, setNote, setClearedAsk, setChartAsk, setLooting } = c;
   const playNext = () => playNextIn(c);
   // What a voyage plays of its own (a harpoon's flight, and its catch hauled in).
   voyageNow.current?.onEvents(events);
@@ -109,6 +113,13 @@ export function playOut({ next, events, prev, told }: Queued, c: PlayCtx) {
   let played = walked ? performance.now() - walked.at : 0;
   /** Your own action's name went up over the hero at the click: it is not put up a second time. */
   let named = told?.entry?.kind === "act" && told.entry.named ? told.entry.unit : null;
+  // A move of the last one still waiting to give way (it was cut short): shown as it stood at that one's end, and let go.
+  if (handOvers.current.size > 0) {
+    const stood = from ?? end;
+    flushSync(() => setPicture(stood));
+    for (const h of handOvers.current) h.show();
+    handOvers.current.clear();
+  }
   if (!prev || !from || events.length === 0) {
     // Nothing to play out: whatever was being shown is over.
     replaying.current = false;
@@ -229,16 +240,21 @@ export function playOut({ next, events, prev, told }: Queued, c: PlayCtx) {
   });
   /** Whether an attack roll has come up since the last thing anyone set out to do (CAUSES): the saves after it are not given cards of their own. */
   let attacked = false;
-  /**
-   * An enemy's blow whose move of its own leads into what it leaves on the ground (SignatureMove `laysImage`: a Shambler's
-   * Wall of Vines), waiting for the weather it raises: that is kept out of sight until the move hands over to it.
-   */
-  let laying: { by: string; hexes: HexPos[] | null } | null = null;
+  /** The moves of these events that lead into what they leave on the ground, by the index of its `weather` event. */
+  const leading = new Map<number, HandOver>();
+  /** A move for `by`, used at `i`, that leads into what it leaves: where it is to give way, if it left anything. */
+  const leadsInto = (i: number, by: string) => {
+    const k = raisedBy(events, i, by);
+    if (k < 0) return undefined;
+    const handOver = new HandOver();
+    leading.set(k, handOver);
+    handOvers.current.add(handOver);
+    return handOver;
+  };
   for (const [i, ev] of events.entries()) {
     // (A shove's driving them back is still the attack's doing: catching the edge after it is one of its saves.)
     if (CAUSES.has(ev.t) && ev.t !== "shoved") attacked = false;
     if (CAUSES.has(ev.t) && ev.t !== "shoved") inMove = false;
-    if (CAUSES.has(ev.t) && ev.t !== "shoved") laying = null;
     // What is not a far-off march waits for the marchers before it to finish their walks: nothing is cut short.
     if (!marching[i] && marchEnd > at) at = marchEnd;
     // What happened on the hex a forced movement was passing (an `along` event) is shown as the figure reaches it,
@@ -471,11 +487,7 @@ export function playOut({ next, events, prev, told }: Queued, c: PlayCtx) {
       if (moveDef && user && movers.current) {
         const results = resultsOf(events, i, ev.what, CAUSES);
         const call = effectOf(tacticOf(ev.what), "callAlly")?.call;
-        // What it leaves on the ground (Siren's Call's siren, a Stone Wall, a Depth Charge's mine) is kept out of sight
-        // on every hex it was laid on until the move hands over to it (MoveDef laysImage).
-        const laid = ev.hexes?.length ? ev.hexes : ev.at ? [ev.at] : [];
-        const holdAt = moveDef.laysImage && laid.length ? laid : null;
-        if (holdAt) layer.current?.holdImage(holdAt);
+        const handOver = moveDef.handsOver ? leadsInto(i, ev.id) : undefined;
         const run = movers.current.prepare(
           moveDef,
           moveInputFor({
@@ -495,7 +507,7 @@ export function playOut({ next, events, prev, told }: Queued, c: PlayCtx) {
             summons: summonsFrom(events, i, ev.id, CAUSES, (id, nth) => next.units.find((u) => u.id === id)?.kind ?? (call ? SUMMON_CALLS[call][nth] : undefined)),
             shield: (uid) => shownNow.current?.units.find((u) => u.id === uid && u.hp > 0)?.conditions.find((c) => c.kind === "bolstered")?.amount ?? 0,
             holds: (id, kind) => !!shownNow.current?.units.find((u) => u.id === id && u.hp > 0)?.conditions.some((c) => c.kind === kind),
-            ...(holdAt ? { revealImage: () => layer.current?.revealImage(holdAt) } : {}),
+            ...(handOver ? { handOver } : {}),
           }),
         );
         use.move = { def: moveDef, run };
@@ -1010,8 +1022,10 @@ export function playOut({ next, events, prev, told }: Queued, c: PlayCtx) {
       if (mine && to) mine.last = to;
       // Anything that flies to them from further off than a hand reaches: the view takes in both ends till it lands.
       const shot = ev.actor && kind !== "melee" && kind !== "none" && kind !== "ground" && kind !== "barbs" ? shotFrom(ev.actor, target?.pos, ev.target) : null;
-      // A blow of its own that lays something lasting (a wall of vines): what it lays is held for it (the `weather` event below).
-      const lays = own === "blow" && actor && ev.actor && ownMove(what, actor, ev.what)?.laysImage ? (laying = { by: ev.actor, hexes: null }) : null;
+      // A blow of its own that leaves something lasting (a wall of vines) leads into it (SignatureMove `handsOver`).
+      const left = own === "blow" && actor && ev.actor && ownMove(what, actor, ev.what)?.handsOver ? leadsInto(i, ev.actor) : undefined;
+      const weather = left ? events[raisedBy(events, i, ev.actor!)] : undefined;
+      const lays = left && weather?.t === "weather" ? { hexes: weather.hexes, handOver: (hide: () => void) => left.offer(hide) } : undefined;
       later(() => {
         framed = shot?.();
         const fxs = spells.current;
@@ -1052,7 +1066,7 @@ export function playOut({ next, events, prev, told }: Queued, c: PlayCtx) {
             }
           };
           if (!view) return mark();
-          return view.blow(ev.actor!, ev.target, what, { crit: hit && ev.crit, landed: hit, onImpact: landedBlow, color: mine && ABILITIES[mine.what] ? mine.look.color : undefined, how, ...(lays ? { lays: { hexes: () => lays.hexes ?? [], reveal: () => lays.hexes && layer.current?.revealImage(lays.hexes) } } : {}) });
+          return view.blow(ev.actor!, ev.target, what, { crit: hit && ev.crit, landed: hit, onImpact: landedBlow, color: mine && ABILITIES[mine.what] ? mine.look.color : undefined, how, ...(lays ? { lays } : {}) });
         }
         if (kind === "move" && mine?.move) {
           // The move strikes each target on its own say (all together, for an area): the flinch, the number over their
@@ -1349,12 +1363,13 @@ export function playOut({ next, events, prev, told }: Queued, c: PlayCtx) {
       later(() => view?.floatOver(ev.id, "No breath", CONDITION_INFO.drowning.color));
       say(`${name(ev.id)} chokes on seawater and loses its Action.`);
     } else if (ev.t === "weather") {
-      // Raised by an enemy's blow whose move leads into it: out of sight until the move hands over (see `laying`).
-      if (laying && ev.by === laying.by && ev.kind && ev.hexes.length > 0) {
-        laying.hexes = ev.hexes;
-        layer.current?.holdImage(ev.hexes);
-        laying = null;
-      }
+      // A move leading into it has the clock wait till it is ready to give way.
+      const leads = leading.get(i);
+      if (leads)
+        later(() => {
+          const release = play.hold();
+          leads.whenReady(() => release());
+        });
       say(ev.kind === "wall" ? "A wall goes up." : ev.kind === "mine" ? `${name(ev.by)} sets a mine.` : ev.kind === "quake" ? `The ground round ${name(ev.by)} cracks, and keeps shaking.` : ev.kind ? `${WEATHER_INFO[ev.kind].name} gathers.` : "The weather clears.");
     } else if (ev.t === "surface") {
       for (const p of ev.hexes) {
@@ -1640,8 +1655,16 @@ export function playOut({ next, events, prev, told }: Queued, c: PlayCtx) {
     // What the picture shows once this event has been seen.
     const shown: Shown = structuredClone(draft);
     const then = afterShown as (() => void) | null;
+    const leads = leading.get(i);
+    const hexes = ev.t === "weather" ? ev.hexes : [];
     later(() => {
-      setPicture(shown);
+      if (leads) {
+        // Drawn there and then, the wall or whatever it is already up, and the move's figure gone in the same frame.
+        layer.current?.stand(hexes);
+        flushSync(() => setPicture(shown));
+        leads.show();
+        handOvers.current.delete(leads);
+      } else setPicture(shown);
       then?.();
       // (Run after everything this event held the clock for: the blow has landed, the spell has come down.)
       framed?.();

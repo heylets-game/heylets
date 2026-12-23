@@ -3,8 +3,8 @@
 // sequence (0.15 s apart) the ground heaves and splits, rubble and clods burst up and a rough slab of stone grinds up
 // out of it, shedding pebbles, dust rolling out along its base, so by the end dust and rubble run the length of the
 // wall. A heavy settling thud shakes a dust ring out from the whole wall. The slabs are a touch smaller than the lasting
-// wall the view draws on the same hexes (TacticsLayer `stones`), so they rise inside it; in a fight that wall is held out
-// of sight until the thud, when the slabs hand over to it (`laysImage`). About 1.6 s.
+// wall the view draws on the same hexes (TacticsLayer `stones`), so they rise inside it; in a fight the slabs hand
+// over to that wall on the thud (`handsOver`). About 1.6 s.
 import * as THREE from "three";
 import { defineSounds } from "../../audio/moveSounds";
 import { defineMove } from "./types";
@@ -23,7 +23,7 @@ export const move = defineMove({
   magic: false,
   strikes: "manual",
   lasts: 2,
-  laysImage: true,
+  handsOver: true,
   play(ctx) {
     const spots = (ctx.pickedGround.length ? ctx.pickedGround : [ctx.areaCentre]).map((g) => g.clone());
     const n = spots.length;
@@ -85,9 +85,9 @@ export const move = defineMove({
     // The settling thud once the last slab is up.
     const THUD = arrive(n - 1) + RISE;
     // In a fight the lasting wall takes over from the slabs on the thud; elsewhere (the dev toolbox) they stand a moment longer.
-    const handOver = ctx.imageHeld ? THUD : THUD + 0.35;
+    const stands = ctx.leaves ? Infinity : THUD + 0.35;
     ctx.after(THUD, () => {
-      ctx.revealImage();
+      if (ctx.leaves) ctx.handOver(() => slabs.forEach((s) => ctx.remove(s.mesh)));
       ctx.sound("boom", ctx.areaCentre);
       ctx.strikeAll();
       const R = ctx.areaRadius + 0.6;
@@ -101,7 +101,7 @@ export const move = defineMove({
     ctx.every((_dt, age) => {
       for (const s of slabs) {
         const t = Math.max(0, Math.min(1, (age - s.born) / RISE));
-        s.mesh.visible = t > 0 && age < handOver;
+        s.mesh.visible = t > 0 && age < stands;
         const e = 1 - (1 - t) * (1 - t);
         s.mesh.scale.y = Math.max(0.01, HEIGHT * e);
         // A slab shudders as it grinds up, and settles dead still.

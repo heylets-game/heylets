@@ -128,6 +128,21 @@ export function lungeBlow(events: ZoneEvent[], i: number, unitOf: (id: string) =
   return false;
 }
 
+/** What ends the doing of one thing, for what it leaves on the ground: the next thing anyone does. */
+const PAST_IT = new Set<ZoneEvent["t"]>(["used", "reaction", "moved", "turn", "round", "began", "fight_end"]);
+
+/**
+ * Where in `events` the weather is that what was done at `i` by `by` left on the ground (a wall, a siren, a mine):
+ * the event's index, or -1 if it left none. A move that leads into it hands over there (MoveDef `handsOver`).
+ */
+export function raisedBy(events: ZoneEvent[], i: number, by: string): number {
+  for (let k = i + 1; k < events.length && !PAST_IT.has(events[k].t); k++) {
+    const ev = events[k];
+    if (ev.t === "weather" && ev.by === by && ev.kind && ev.hexes.length > 0) return k;
+  }
+  return -1;
+}
+
 /** An update from the server waiting to be played out, its answer to anything of your own already settled. */
 export type Queued = { next: ZoneViewState; events: ZoneEvent[]; prev: ZoneViewState | null; told: Settled | null };
 

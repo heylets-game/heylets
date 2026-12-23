@@ -149,30 +149,37 @@ export function standWall(group: THREE.Group, k: number): void {
  * A wall of roots laid for a move to show it going up (a Shambler's Wall of Vines): the same wall the layer then keeps standing
  * (vineWall: drawn from the same hexes, so it is the same to the root), grown up out of the ground, held `hold` seconds, and
  * sunk away. For a stage's `lay`: `after` seconds in it begins to grow. It takes itself away when it is done. `handOver`: once
- * held, it is gone at once instead of sinking, and this is called in the same frame (the lasting wall shown in its place).
+ * held, it stands instead of sinking till the lasting wall takes its place (MoveCtx `handOver`).
  */
-export function layVineWall(hexes: HexPos[], at: (p: HexPos) => THREE.Vector3, o: { after: number; hold: number; look?: WallLook; handOver?: () => void }): (group: THREE.Object3D) => (dt: number) => boolean {
+export function layVineWall(hexes: HexPos[], at: (p: HexPos) => THREE.Vector3, o: { after: number; hold: number; look?: WallLook; handOver?: (hide: () => void) => void }): (group: THREE.Object3D) => (dt: number) => boolean {
   return (group) => {
     const wall = vineWall(hexes, at, o.look);
     wall.visible = false;
     group.add(wall);
     let age = 0;
+    let handing = false;
+    let gone = false;
+    const take = () => {
+      gone = true;
+      group.remove(wall);
+      wall.traverse((m) => {
+        if (m instanceof THREE.Mesh) {
+          m.geometry.dispose();
+          for (const mat of Array.isArray(m.material) ? m.material : [m.material]) mat.dispose();
+        }
+      });
+    };
     return (dt) => {
       age += dt;
       const t = age - o.after;
-      if (o.handOver && t >= WALL_GROW + o.hold) o.handOver();
-      if (t >= WALL_GROW + o.hold + (o.handOver ? 0 : WALL_WITHER)) {
-        group.remove(wall);
-        wall.traverse((m) => {
-          if (m instanceof THREE.Mesh) {
-            m.geometry.dispose();
-            for (const mat of Array.isArray(m.material) ? m.material : [m.material]) mat.dispose();
-          }
-        });
-        return false;
+      if (o.handOver && !handing && t >= WALL_GROW + o.hold) {
+        handing = true;
+        o.handOver(take);
       }
+      if (!o.handOver && t >= WALL_GROW + o.hold + WALL_WITHER) take();
+      if (gone) return false;
       wall.visible = t >= 0;
-      standWall(wall, t < WALL_GROW + o.hold ? growWall(t) : Math.max(0, 1 - (t - WALL_GROW - o.hold) / WALL_WITHER));
+      standWall(wall, o.handOver || t < WALL_GROW + o.hold ? growWall(t) : Math.max(0, 1 - (t - WALL_GROW - o.hold) / WALL_WITHER));
       return true;
     };
   };

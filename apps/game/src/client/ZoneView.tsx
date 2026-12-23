@@ -62,6 +62,7 @@ import { fxFor } from "./zone/abilityFx";
 import { SEA_STATES } from "./render/seaState";
 import { COMMON_ICON, ITEM_ICON, abilityIcon } from "./zone/actionIcons";
 import { BAR_SLOTS, assignSlot, barChoices, loadBar, moveSlot, saveBar } from "./zone/hotbar";
+import type { HandOver } from "./render/fx/handOver";
 import { believe, believeShown, foreseeWalk, giveUp, settle, type Ahead, type Settled } from "./zone/ahead";
 import { playback, type Playback } from "./zone/playback";
 import { ParticleFx } from "./render/fx/particles";
@@ -265,6 +266,8 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   /** The update being played out (zone/playback.ts): its clock stops while a blow is on its way. */
   const playing = useRef<Playback | null>(null);
+  /** Moves waiting to give way to what they leave on the ground (zone/playOut.tsx). */
+  const handOvers = useRef(new Set<HandOver>());
   const settled = useRef<Shown | null>(null);
   /** An update is being played out, its last step (the picture it ends on) still to come. */
   const replaying = useRef(false);
@@ -314,7 +317,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
 
   /** What playing out an update reaches for (zone/playOut.ts). */
   const play: PlayCtx = {
-    renderer, layer, spells, movers, looks, voyageNow, shownNow, names, timers, playing, settled, replaying, backlog, owed, unwalked, lootingNow,
+    renderer, layer, spells, movers, looks, voyageNow, shownNow, names, timers, playing, handOvers, settled, replaying, backlog, owed, unwalked, lootingNow,
     point, logAdd, announce, ringOut: (poiId) => ringOut(poiId), refresh,
     setPicture, setSpot, setWatching, setRoll, setNote, setClearedAsk, setChartAsk, setLooting,
   };
