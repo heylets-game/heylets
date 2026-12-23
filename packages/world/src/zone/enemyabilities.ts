@@ -302,7 +302,7 @@ export const ENEMY_ABILITIES: Record<string, EnemyAbilityDef> = {
   grave_roar: { id: "grave_roar", name: "Grave Roar", reach: onto({ shape: "line", length: 4, around: 1 }), lands: SAVE, damage: 9, potency: 4, saveOr: { effect: "rattled", stacks: 1 }, cost: 2, cooldown: 3, weight: 2.3 },
   // Every drop of water within 2 hexes of it (under it too) is dried up, and each hero there saves against high damage.
   // Three AP, ready again in 4 turns.
-  desiccation: { id: "desiccation", name: "Desiccation", reach: around(2), lands: SAVE, effects: [{ kind: "clearGround", surfaces: ["water"], underUser: true }], damage: 13, potency: 4, cost: 3, cooldown: 4, weight: 2.4 },
+  desiccation: { id: "desiccation", name: "Desiccation", reach: around(2), lands: SAVE, effects: [{ kind: "clearGround", surfaces: ["water"], underUser: true }], damage: 15, potency: 4, cost: 3, cooldown: 4, weight: 2.4 },
   // ---- the specter ----
   // Its everyday touch, a cold hand laid on whoever is beside it, rolled to hit: whoever it touches then saves, and on a failure
   // is left a stack of Vitality Drain, 2 Vitality at tier 1 (grown with its tier) for 3 turns. Stacks add up, each on its own count.

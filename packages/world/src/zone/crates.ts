@@ -36,7 +36,7 @@ export const CRATE_PAY = {
   goldChance: 0.6,
   gold: [2, 8] as [number, number],
   /** The chance of a healing potion, and of a torch. */
-  potion: 0.12,
+  potion: 0.06,
   torch: 0.15,
 };
 
