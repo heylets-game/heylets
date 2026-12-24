@@ -72,6 +72,6 @@
 }
 @media (pointer: coarse) {
   .hs-stat { padding: 6px 0; }
-  .hs-own-actions button, .hs-rename button { min-height: 36px; }
+  .hs-own-actions button, .hs-rename button, .hs-sheet .logbook-btn { min-height: 36px; }
   .hs-sheet > button.wood-close { width: 38px; height: 38px; }
 }

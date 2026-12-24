@@ -133,3 +133,12 @@ body.changing-look .hud { display: none !important; }
 }
 .ink-stamp:hover, .ink-stamp:focus-visible { border-color: #ffd23f; }
 .ink-stamp canvas { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
+@media (pointer: coarse) { .look-stage-row button, .look-dice { min-height: 34px; } }
+@media (max-height: 360px) and (min-width: 641px) {
+  .look-plinth, .look-plinth .figure-preview { width: 84px !important; height: 84px !important; }
+  .look-stage-row { flex-wrap: nowrap; }
+  .look-stage-row button { flex: 1; padding-inline: 4px; }
+  .look-walk, .look-zoom { left: calc(100% + 4px); right: auto; width: 52px; }
+  .look-walk { bottom: 44px; }
+  .look-zoom-word { display: none; }
+}
