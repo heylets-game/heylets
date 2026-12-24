@@ -181,6 +181,8 @@ input[type="checkbox"]:checked {
 /* The fold button sits on the title's own line, at the panel's right-hand padding. */
 .panel-tools { background: none; border: none; top: 9px; right: 10px; gap: 2px; align-items: center; }
 .grip, .min-btn { width: 20px; height: 20px; line-height: 20px; }
+/* By finger: the same small mark on the title's line, with room round it to press. */
+@media (pointer: coarse) { .grip, .min-btn { position: relative; } :is(.grip, .min-btn)::after { content: ""; position: absolute; inset: -9px; } }
 .folded > .panel-tools { top: 3px; right: 8px; }
 .chat.panel > .panel-tools { top: 5px; right: 6px; }
 .chat.panel.folded > .panel-tools { top: 3px; }

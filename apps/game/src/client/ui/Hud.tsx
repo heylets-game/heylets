@@ -59,7 +59,8 @@ import { ITEM_ICON } from "../zone/actionIcons";
 import { logbookNews, openedLevel } from "../Logbook";
 import { GOLD_ICON, ThingIcon } from "../thingIcons";
 import { BAR_ROW } from "../zone/hotbar";
-import { PHONE_QUERY, useMedia } from "../useMedia";
+import { SEEN_MS, type FingerPress } from "../holdTap";
+import { PHONE_QUERY, TOUCH_QUERY, useMedia } from "../useMedia";
 import { frozenClass, keepWheel, useAltFrozen } from "./altFreeze";
 import "./hud.css";
 
@@ -80,7 +81,7 @@ export interface HudPips {
 }
 
 /** One of the nine slots, when the view fills them itself: something the hero can do now, by button or number key. */
-/** How long a finger rests on a slot used by holding it (HudSlot.hold) before it goes: as long as a hex's hold. */
+/** How long a finger rests on a slot used by holding it (HudSlot.press) before it goes: as long as a hex's hold. */
 const HOLD_USE_MS = 400;
 
 export interface HudSlot {
@@ -101,10 +102,10 @@ export interface HudSlot {
   picked?: boolean;
   /** Cannot be used right now: too few AP left, on cooldown, none to throw. */
   spent?: boolean;
-  /** Used by a finger held on it, not a tap (a tap on a touch screen shows its card): for what goes off at once, with
-   *  nothing to aim, where a stray tap should not spend it (Hold to confirm, in a fight). A held finger does not pick it
-   *  up to move it then. */
-  hold?: boolean;
+  /** How a finger uses it, where a quick tap should not (that only shows its card): by letting go after holding it, or
+   *  by holding it until it goes (holdTap.ts). For what goes off at once in a fight, with nothing to aim. A held finger
+   *  does not pick it up to move it then. None, or "tap": a tap uses it. */
+  press?: FingerPress;
   run?(): void;
 }
 
@@ -197,8 +198,8 @@ export function HudBar({ me, place, children, hp, meter: given, pips = [], chips
     addEventListener("pointerdown", close, { capture: true });
     return () => removeEventListener("pointerdown", close, { capture: true });
   }, [kept]);
-  /** A finger held on a slot that is used by holding it (HudSlot.hold): which, and the wait for it. */
-  const held = useRef<{ id: string; timer: number; used: boolean } | null>(null);
+  /** A finger down on a slot that a tap does not use (HudSlot.press): which, and the wait for it to go of itself. */
+  const held = useRef<{ id: string; timer: number; used: boolean; since: number } | null>(null);
   const [holding, setHolding] = useState<string | null>(null);
   const letGo = () => {
     if (held.current) clearTimeout(held.current.timer);
@@ -247,6 +248,7 @@ export function HudBar({ me, place, children, hp, meter: given, pips = [], chips
 
   // On a phone, one row of the slots is shown at a time: which one (0 the top row, 1 the bottom).
   const phone = useMedia(PHONE_QUERY);
+  const finger = useMedia(TOUCH_QUERY);
   const [row, setRow] = useState(0);
 
   // The newest slots, for the key handler, which is not rebound each time they change.
@@ -308,7 +310,7 @@ export function HudBar({ me, place, children, hp, meter: given, pips = [], chips
     () => rack.current.light?.(),
   );
   /** A slot as something to drag: pressing it also hides its tip (a finger's press shows it). One used by holding it
-   *  (HudSlot.hold) is not picked up by a finger: held still, it is used, once HOLD_USE_MS have passed. */
+   *  or letting go of it (HudSlot.press) is not picked up by a finger. */
   const slotDrag = (i: number, s: HudSlot | null, tip: ReactNode) => {
     const d = dragSource({ kind: "slot", index: i }, { onLift: () => setTip(null) });
     return {
@@ -316,10 +318,14 @@ export function HudBar({ me, place, children, hp, meter: given, pips = [], chips
       onPointerDown: (e: ReactPointerEvent<HTMLElement>) => {
         pressTip(e, tip);
         held.current = null;
-        if (!(s?.hold && e.pointerType === "touch")) return d.onPointerDown?.(e);
+        if (!s?.press || s.press === "tap" || e.pointerType !== "touch") return d.onPointerDown?.(e);
         if (!s.run || s.spent) return;
         const run = s.run;
-        const press = { id: s.id, used: false, timer: window.setTimeout(() => {
+        if (s.press === "release") {
+          held.current = { id: s.id, used: false, timer: 0, since: e.timeStamp };
+          return;
+        }
+        const press = { id: s.id, used: false, since: e.timeStamp, timer: window.setTimeout(() => {
           press.used = true;
           setHolding(null);
           setTip(null);
@@ -329,7 +335,16 @@ export function HudBar({ me, place, children, hp, meter: given, pips = [], chips
         held.current = press;
         setHolding(s.id);
       },
-      onPointerUp: letGo,
+      onPointerUp: (e: ReactPointerEvent<HTMLElement>) => {
+        letGo();
+        const press = held.current;
+        if (s?.press !== "release" || press?.id !== s.id || press.used || e.timeStamp - press.since < SEEN_MS) return;
+        // A finger's press stays with the slot it began on: slid off it, letting go calls it off.
+        if (!e.currentTarget.contains(document.elementFromPoint(e.clientX, e.clientY))) return;
+        press.used = true;
+        setTip(null);
+        if (!s.spent) s.run?.();
+      },
       onPointerCancel: letGo,
     };
   };
@@ -413,9 +428,9 @@ export function HudBar({ me, place, children, hp, meter: given, pips = [], chips
       },
     };
     if (!s) {
-      return <button key={`empty${i}`} className="hud-slot act empty" aria-label={`Empty slot ${keys}`} onClick={() => onSlotMenu?.(i)} {...arrange} {...hover(<Tip name="Empty slot" line={onSlotMenu ? "Click to choose what goes here." : "Drag a slot here to move it."} more={onSlotMenu ? "Drag a slot onto another to swap them; right-click one to change it." : undefined} keys={keys} />)} />;
+      return <button key={`empty${i}`} className="hud-slot act empty" aria-label={`Empty slot ${keys}`} onClick={() => onSlotMenu?.(i)} {...arrange} {...hover(<Tip name="Empty slot" line={onSlotMenu ? `${finger ? "Tap" : "Click"} to choose what goes here.` : "Drag a slot here to move it."} more={onSlotMenu ? finger ? "Hold a slot and drag it onto another to swap them; hold one still to change it." : "Drag a slot onto another to swap them; right-click one to change it." : undefined} keys={keys} />)} />;
     }
-    const tip = <Tip name={s.name} line={s.line} more={s.hold ? [s.more, "Hold it to use it."].filter(Boolean).join(" ") : s.more} keys={keys} detail={s.detail} />;
+    const tip = <Tip name={s.name} line={s.line} more={finger && s.press && s.press !== "tap" ? [s.more, s.press === "hold" ? "Hold it to use it." : "Hold it, then let go to use it."].filter(Boolean).join(" ") : s.more} keys={keys} detail={s.detail} />;
     return (
       <button
         key={s.id}
@@ -425,7 +440,7 @@ export function HudBar({ me, place, children, hp, meter: given, pips = [], chips
         aria-pressed={!!s.picked}
         aria-disabled={!s.run || !!s.spent}
         onClick={() => {
-          // A finger's press on one used by holding it: the tap only showed its card (or the hold has used it already).
+          // A finger's press on one a tap does not use: it only showed its card (or has used it already).
           const press = held.current;
           held.current = null;
           if (press?.id === s.id) return;

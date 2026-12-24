@@ -6,6 +6,7 @@
 // (useConversation), and what they deal in opens from it.
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode, type RefObject, useLayoutEffect } from "react";
+import { TOUCH_QUERY, useMedia } from "./useMedia";
 import { useAudioScene } from "./audio/useAudioScene";
 import { hexDistance, hexNeighbors, type HexPos } from "@heylets/core";
 import { PUB_BARKEEP, PUB_BARKEEP_POS, PUB_COUNTER, PUB_FITTINGS, PUB_GRID, PUB_LEADERBOARD, PUB_SALESMAN_POS, PUB_SEATS, PUB_TRADER, dueIn, gatherDay, poiAt, pubMountSpots, pubPath, pubRoom, PUB_MOUNT_SLOTS, ROOM_WALL_HEIGHT, regularsOn, salesman, outfitOf, barkeepTalk, regularTalk, salesmanTalk, type PubClientMessage, type RegularId, type XpMessage } from "@heylets/world";
@@ -123,6 +124,7 @@ const onBoard = (pos: HexPos) => BOARD_HEXES.some((h) => same(h, pos));
  * of its panels up. It is made that way with the game (App's Buildings), so that walking in is at once.
  */
 export function PubView({ me, refresh, onLeave, resting = false }: { me: Me; refresh(): Promise<unknown>; onLeave(): void; resting?: boolean }) {
+  const finger = useMedia(TOUCH_QUERY);
   useAudioScene("pub", !resting);
   const born = useRef(resting);
   const mount = useRef<HTMLDivElement>(null);
@@ -590,7 +592,7 @@ export function PubView({ me, refresh, onLeave, resting = false }: { me: Me; ref
               : near ? <span>Beside {near.name}, {near.trade}.</span>
               : atTrader ? (seller ? <span>At {seller.name}'s table.</span> : <span className="muted">The corner is empty.{due && ` ${due.name} is due ${dueIn(visitor.next!.startsAt - visitor.now)}.`}</span>)
               : seller ? <span className="pub-visitor">{seller.name}, {seller.trade}, is in the corner by the far wall.</span>
-              : <span className="muted">Click a hex to walk. Order at the menu board; the game tables are across the room, with their leaderboard on the back wall.</span>}
+              : <span className="muted">{finger ? "Tap" : "Click"} a hex to walk. Order at the menu board; the game tables are across the room, with their leaderboard on the back wall.</span>}
           </>
         }
         chips={pub.status !== "open" && !pub.error ? <span className="hud-chip bad">connecting…</span> : undefined}

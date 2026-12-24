@@ -2,6 +2,18 @@
 // fight only shows where it would take you, and holding a finger still on it
 // for a moment is what moves or acts. So the map can be dragged about without
 // a stray tap walking your hero off. Off until chosen; remembered on this device.
+//
+// With it off, whatever is aimed in a fight (or goes off at once from the bar) still never goes unseen: holding a
+// finger down shows what it would do, letting go does it, and sliding off calls it off. A quick tap only shows it.
+
+/**
+ * What a finger's press does in a fight: "tap" acts on any tap; "release" shows while it is down and acts on letting
+ * go, once it has been down for SEEN_MS; "hold" acts by itself once held long enough ("Hold to confirm in fights").
+ */
+export type FingerPress = "tap" | "release" | "hold";
+
+/** How long a finger must have been down for what it shows to have been seen, before letting go acts on it. */
+export const SEEN_MS = 200;
 
 const KEY = "gq.holdTap";
 

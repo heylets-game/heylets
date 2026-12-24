@@ -628,7 +628,7 @@ body.mining .hud-left, body.fishing .hud-left, .harbor-view.felling .hud-left { 
   .run .party-roster .roster-avatars .roster { max-height: max(60px, calc((100dvh - var(--view-foot, 0px)) / var(--ui-z, 1) - 80px)); padding: 4px 8px 10px; }
 }
 
-/* A finger held on a slot used by holding it (HudSlot.hold): brass rises up its well until it goes. */
+/* A finger held on a slot used by holding it (HudSlot.press): brass rises up its well until it goes. */
 .hud .hud-slot.act.holding::after {
   content: ""; position: absolute; inset: 2px; pointer-events: none; border-radius: inherit;
   background: linear-gradient(to top, rgba(255, 210, 63, 0.45) 50%, transparent 50%) bottom / 100% 200% no-repeat;

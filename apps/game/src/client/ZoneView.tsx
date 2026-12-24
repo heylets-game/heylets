@@ -27,7 +27,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { holdTap } from "./holdTap";
+import { holdTap, type FingerPress } from "./holdTap";
 import { hexDistance, posKey, type HexPos } from "@heylets/core";
 import { ABILITIES, onlyWalked, COMMON_ACTIONS, CONDITION_INFO, conditionText, CRATE_HP, ENEMIES, enemyTraits, stationsOn, mastSteps, boardingHexes, ENEMY_ABILITIES, effectOf, SUMMON_CALLS, summonSpots, weatherRule, clusterHexes, retortDamage, unitTier, modsOf, strikeAim, unitStrike, FLEE_RANGE, FREE_WALK, pathIn, HARBOR_CAVE, HARBOR_SHIP, siteInside, zoneCleared, SURFACE_INFO, groundBonusText, WEATHER_INFO, THROWABLES, itemsHeld, abilityArea, damageRoll, healShown, abilityBreakdown, summonBreakdown, extraSources, joinable, courseFor, courseMarks, CHART, checkAbility, goldPrice, FIGHTS_ONLY, onlyInFights, checkCommon, checkThrow, commonCost, commonCostFor, isBlink, AP_MAX, AP_TURN, SUMMON_AP_TURN, ITEM_AP, moveLeft, crateBlow, crateHp, defenceOf, shieldOf, rangeText, previewAttack, WEAK_SHARE, sameHex, lineThrough, HEX_DIRS, tacticFor, tacticOf, tileAt, FORCE_DC, BELL_AP, covers, nearOf, span, big, unopened, lootIn, lootGroup, sharedLoot, checkLoot, shoveStep, heldAgainst, edgeDc, strikes, pitAt, propOf, unitsAt, type LootSpot, zoneBlast, zoneReach, watchedHexes, shownOf, type Shown, type CommonAction, type Roll, type Throwable, type Budget, type Unit, type ZoneEvent, type ShantyKind, type ZoneState, type ZoneView as ZoneViewState, type Lean, GUARDED_CUT_PCT } from "@heylets/world";
 import "./zone/zone.css";
@@ -770,11 +770,15 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
     if (!phone) return void renderer.current?.setClear(0, 0);
     return onScreenFoot(["hud-h", "turn-h"], (px) => renderer.current?.setClear(shownFighting ? ORDER_TALL : 0, px));
   }, [phone, known, shownFighting]);
-  // Hold to confirm (Options, on a touch screen): in a fight, a tap on the map only shows the hex until it is held.
+  // By finger, in a fight (holdTap.ts): what is aimed shows while the finger is down and goes on letting go. With Hold to
+  // confirm on (Options), a tap on the map only shows the hex, walking there included, until it is held.
   const holdOn = useSyncExternalStore(holdTap.subscribe, holdTap.get);
+  const aiming = !!pick;
+  /** How a finger uses what goes off at once from the bar, in a fight. */
+  const barPress: FingerPress = holdOn ? "hold" : "release";
   useEffect(() => {
-    renderer.current?.setHoldToTap(fighting && holdOn);
-  }, [fighting, holdOn]);
+    renderer.current?.setFingerPress(!fighting ? "tap" : holdOn ? "hold" : aiming ? "release" : "tap");
+  }, [fighting, holdOn, aiming]);
 
   // What lasts as long as something on the map does (zone/lasting.ts): asked for whenever it is shown, and again every so
   // often, so that it is there too after a reload, for a latecomer, or once it comes back into view.
@@ -1535,8 +1539,8 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       picked: (pick?.kind === "ability" && pick.id === id) || taken.has(`ab:${id}`),
       // One for fights alone (onlyInFights) is shown spent out of one, while no fight is on for it to reach a friend in.
       spent: !canPay(tactic.cost) || poor || (fighting && wait > 0) || (!fighting && onlyInFights(def) && !state.encounter),
-      // Hold to confirm, in a fight: what goes off at once is held to use, as a hex is held to act on.
-      hold: holdOn && fighting && atOnce(id),
+      // In a fight, what goes off at once is used by finger as a hex is acted on: never by a quick tap.
+      press: fighting && atOnce(id) ? barPress : undefined,
       run: () => choose(id),
     };
   }
@@ -1551,7 +1555,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       more: what === "flee" && myTurn && fleeBlock ? `${COMMON_ACTIONS[what].blurb} ${fleeBlock}` : what === "disengage" && disengaged ? `${COMMON_ACTIONS[what].blurb} You have already disengaged this fight.` : COMMON_ACTIONS[what].blurb,
       picked: (pick?.kind === "common" && pick.what === what) || taken.has(`do:${what}`),
       spent: !canPay(cost) || (needsFight && !fighting) || (what === "flee" && !!fleeBlock) || (what === "disengage" && disengaged),
-      hold: holdOn && fighting && needsFight,
+      press: fighting && needsFight ? barPress : undefined,
       run: () => (needsFight ? common(what) : setPick((p) => (p?.kind === "common" && p.what === what ? null : { kind: "common", what }))),
     };
   }
@@ -1766,7 +1770,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
           {aimHint
             ?? (pick.kind === "item" && THROWABLES[pick.item].drink ? "Tap where to throw it, or yourself to drink it"
               : pick.kind === "item" && THROWABLES[pick.item].light && !act.torch ? "Tap where to throw it, or yourself to hold it lit"
-              : holdOn && fighting ? "Hold a finger on the target" : "Tap a target")}
+              : !fighting ? "Tap a target" : holdOn ? "Hold a finger on the target" : "Hold on a target to see it, let go to use it")}
         </small>
       </span>
       {pick.kind === "ability" && laid > 0 && (

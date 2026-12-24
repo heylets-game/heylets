@@ -130,7 +130,7 @@
 /* ---------- Phones ---------- */
 /* Docked along the bottom, clear of the way back to the conversation; the list above the bench, the whole body scrolling. */
 @media (max-width: 760px) {
-  .story.pub-bar.smithy-panel:not(.folded) { top: auto; left: 6px; bottom: 58px; width: calc(100vw / var(--ui-z, 1) - 12px); height: auto; max-height: calc(68vh / var(--ui-z, 1)); z-index: 14; animation-name: smithy-up; }
+  .story.pub-bar.smithy-panel:not(.folded) { top: auto; left: 6px; bottom: 62px; width: calc(100vw / var(--ui-z, 1) - 12px); height: auto; max-height: calc(68vh / var(--ui-z, 1)); z-index: 14; animation-name: smithy-up; }
   @keyframes smithy-up { from { opacity: 0; translate: 0 30px; } }
   .smithy-crown { padding: 6px 40px 6px 8px; gap: 8px; }
   .smithy-face { width: 40px; height: 40px; }

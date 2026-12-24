@@ -68,6 +68,16 @@
   .look-explain, .ink-explain { display: none; }
 }
 
+/* A phone on its side: a small figure with its buttons under it, all in view beside the choices. */
+@media (max-height: 520px) and (min-width: 641px) {
+  .look-builder { grid-template-columns: 210px minmax(0, 1fr); gap: 12px; }
+  .look-stage { gap: 5px; padding: 6px; }
+  .look-plinth, .look-plinth .figure-preview { width: 130px !important; height: 130px !important; }
+  .look-stage-row { flex-wrap: wrap; justify-content: center; }
+  .look-stage .hint { display: none; }
+}
+@media (pointer: coarse) { .look-chip { min-height: 36px; } .look-swatch { width: 34px; height: 34px; } }
+
 /* The tattoo editor (InkEditor.tsx): tools over a paper doll, front and back. */
 .ink-editor { display: flex; flex-direction: column; gap: 6px; }
 .ink-tools { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }

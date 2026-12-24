@@ -17,6 +17,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useLayoutEffect } from "react";
 import * as THREE from "three";
 import { type HexPos } from "@heylets/core";
+import { TOUCH_QUERY, useMedia } from "./useMedia";
 import { useOwnLook } from "./ownLook";
 import { KEEPER_PLACES, dealerTalk, fittingHexes, keeperPath, keeperRoom, keeperTalk, keeperWallPieces, outfitOf, type Conversation, type KeeperHouse, type KeeperPartner } from "@heylets/world";
 import { api, type ApothecaryView, type GalleyView, type Me, type SmithyView } from "./api";
@@ -54,6 +55,7 @@ const partnerTalk = (p: KeeperPartner) => PARTNER_DEALS[p.deals].talk();
  * heard, none of its panels up. It is made that way with the game (App's Buildings), so that walking in is at once.
  */
 export function KeeperView({ shop, me, refresh, onLeave, resting = false }: { shop: KeeperHouse; me: Me; refresh(): Promise<unknown>; onLeave(): void; resting?: boolean }) {
+  const finger = useMedia(TOUCH_QUERY);
   useAudioScene("hut", !resting);
   const born = useRef(resting);
   const away = useRef(resting);
@@ -333,7 +335,7 @@ export function KeeperView({ shop, me, refresh, onLeave, resting = false }: { sh
         <TopBar
           sign
           title={place.title}
-          help={<>Click {keeper.short} to walk up: {shop === "chartmaker" ? "have charters drawn up and worked, or sell gems." : shop === "galley" ? "he has nothing to sell." : shop === "smithy" ? "have gear raised, or a new piece made." : "buy, brew, or haggle."}{partners.map((p) => ` ${p.keeper.short}, at the counter, ${PARTNER_DEALS[p.deals].does}.`).join("")}</>}
+          help={<>{finger ? "Tap" : "Click"} {keeper.short} to walk up: {shop === "chartmaker" ? "have charters drawn up and worked, or sell gems." : shop === "galley" ? "he has nothing to sell." : shop === "smithy" ? "have gear raised, or a new piece made." : "buy, brew, or haggle."}{partners.map((p) => ` ${p.keeper.short}, at the counter, ${PARTNER_DEALS[p.deals].does}.`).join("")}</>}
           items={[
             ...(refused ? [] : [
               { key: "keeper", label: `Talk to ${keeper.short}`, icon: TALK, title: `Walk up to ${keeper.name}, ${keeper.trade}`, primary: !atPartner && !atDoor, run: () => talkTo.current() },

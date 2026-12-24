@@ -47,6 +47,7 @@ import { Rise } from "./rise";
 import { gaze } from "../gaze";
 import { emotes } from "../emotes";
 import { NIGHT, VEIL_CLEAR_S, Veil } from "./veil";
+import { SEEN_MS, type FingerPress } from "../holdTap";
 import { HOLD_MS, notShowing, nowShowing, takeOver, type Carried } from "./handover";
 import { placeLoading, placeReady, placesLoading } from "./preload";
 import { loadNote, loadShown } from "./loadLog";
@@ -410,7 +411,7 @@ const FAR_ZOOM = 40;
 const FAR_FINE = 2.6;
 /** Below 1 makes a pinch zoom less than the fingers move. */
 const PINCH_DAMPING = 0.55;
-/** With hold-to-confirm on (setHoldToTap), how long a finger stays still on a hex for that to count as a tap. */
+/** With hold-to-confirm on (setFingerPress "hold"), how long a finger stays still on a hex for that to count as a tap. */
 const TAP_HOLD_MS = 400;
 /** How far a finger may wander, in pixels, and still have tapped (a mouse: 6). As a drag of a thing allows (dragDrop.ts). */
 const TOUCH_SLOP = 10;
@@ -1318,13 +1319,16 @@ export class WorldRenderer {
   private panFrom: { x: number; y: number } | null = null;
   /** `button`: which mouse button the press began with (0 the main one, as a finger or pen always is). */
   private pointer = { x: 0, y: 0, downX: 0, downY: 0, down: false, dragged: false, dirty: false, inside: false, button: 0 };
-  /** Whether a finger's tap on the map must be held to count (setHoldToTap). */
-  private holdToTap = false;
+  /** How a finger's press on the map acts (setFingerPress). */
+  private fingerPress: FingerPress = "tap";
+  /** When the press now down began, by the browser's own stamp: a slow frame between down and up does not lengthen a tap. */
+  private pressedAt = 0;
   /**
    * What the press now down will do on letting go: "tap" acts as ever; "hold" (a finger, with hold-to-confirm on)
-   * only shows the hex unless it is held long enough, when it acts there and then and becomes "held".
+   * only shows the hex unless it is held long enough, when it acts there and then and becomes "held"; "release" (a
+   * finger, aiming in a fight) acts on letting go if it was down long enough to see what it would do.
    */
-  private press: "tap" | "hold" | "held" = "tap";
+  private press: FingerPress | "held" = "tap";
   private holdTimer = 0;
   /** The ring that fills round a held finger. */
   private holdRing: HTMLDivElement;
@@ -5865,8 +5869,10 @@ export class WorldRenderer {
       this.pointer.downY = this.pointer.y = e.clientY;
       // A finger has no hover before it: the hex it comes down on is worked out now, as a pointer's move would have it.
       if (e.pointerType === "touch") this.pointer.dirty = true;
-      this.press = this.holdToTap && e.pointerType === "touch" && !this.rotating ? "hold" : "tap";
+      this.press = e.pointerType === "touch" && !this.rotating ? this.fingerPress : "tap";
+      this.pressedAt = e.timeStamp;
       if (this.press === "hold") this.armHold(e.clientX, e.clientY);
+      else if (this.press === "release") this.showPressed();
     } else if (this.touches.size === 2) {
       // A second finger: this is a pinch, never a tap.
       this.cancelHold();
@@ -6116,7 +6122,13 @@ export class WorldRenderer {
     this.press = "tap";
     this.cancelHold();
     // Held long enough, it has already acted; let go too soon, it only showed the hex (see armHold).
-    if (!wasClick || press !== "tap") return;
+    if (!wasClick || press === "hold" || press === "held") return;
+    if (press === "release") {
+      if (e.timeStamp - this.pressedAt < SEEN_MS) return;
+      // On the hex it came down on, which is the one shown, however the fingertip rolled since.
+      this.pointer.x = this.pointer.downX;
+      this.pointer.y = this.pointer.downY;
+    }
     this.tap();
   };
 
@@ -6126,8 +6138,7 @@ export class WorldRenderer {
    */
   private armHold(x: number, y: number) {
     this.cancelHold();
-    this.setHovered(this.pick());
-    this.tellSpot(this.pickedGround);
+    this.showPressed();
     const rect = this.renderer.domElement.getBoundingClientRect();
     const ring = this.holdRing;
     ring.style.left = `${x - rect.left}px`;
@@ -6150,6 +6161,12 @@ export class WorldRenderer {
     }, TAP_HOLD_MS);
   }
 
+  /** The hex a finger has just come down on shows at once: its path, or what is aimed there. */
+  private showPressed() {
+    this.setHovered(this.pick());
+    this.tellSpot(this.pickedGround);
+  }
+
   private cancelHold() {
     if (this.holdTimer) clearTimeout(this.holdTimer);
     this.holdTimer = 0;
@@ -6157,14 +6174,17 @@ export class WorldRenderer {
   }
 
   /**
-   * In a fight on a touch screen, whether a tap on the map must be held a moment to act (the player's choice, see
-   * holdTap.ts): a quick tap only shows the hex, so a finger can drag the view about without walking anyone off.
+   * How a finger's press on the map acts (see holdTap.ts). In a fight, one that is held or let go of to act only shows
+   * the hex on a quick tap, so a finger can drag the view about without spending anything.
    */
-  setHoldToTap(on: boolean) {
-    if (on === this.holdToTap) return;
-    this.holdToTap = on;
-    if (!on && this.press === "hold") this.press = "tap";
-    if (!on) this.cancelHold();
+  setFingerPress(how: FingerPress) {
+    if (how === this.fingerPress) return;
+    this.fingerPress = how;
+    if (how !== "hold") {
+      // The press now down began as a hold: it goes on as one that shows, never as a tap that acts unseen.
+      if (this.press === "hold") this.press = "release";
+      this.cancelHold();
+    }
   }
 
   /** A tap (or click) on the map, where the pointer is: placing what is carried, a prop, or a hex. */

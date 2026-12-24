@@ -165,6 +165,8 @@
   .book .book-plus { width: 34px; height: 34px; font-size: 22px; }
   .book .ribbon { min-height: 42px; }
   .book-close { width: 34px; height: 34px; }
+  /* A tapped slot keeps no hover: the finger has gone. */
+  .book :is(.ability-slot, .book-pool-item):hover:not(:disabled) { color: inherit; background: rgba(255, 244, 214, 0.45); }
   .book-close::after, .book .book-link::after { content: ""; position: absolute; inset: -5px; }
   .book .book-link { position: relative; }
   .book .book-link::after { inset: -10px -7px; }

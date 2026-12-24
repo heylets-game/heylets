@@ -20,6 +20,7 @@
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { FISH, formatLength, formatWeight } from "@heylets/world";
+import { TOUCH_QUERY, useMedia } from "./useMedia";
 import type { FishStock } from "./api";
 import { catchIcon } from "./render/catchArt";
 import { units } from "./units";
@@ -110,6 +111,8 @@ const USE_ORDER: FurnishingUse[] = ["rest", "open", "dress", "warm", "read", "si
 type Where = "storage" | "craft" | "hut" | "box";
 
 export function HutView({ ownerId, me, refresh, onLeave }: { ownerId: string; me: Me; refresh(): Promise<unknown>; onLeave(): void }) {
+  const finger = useMedia(TOUCH_QUERY);
+  const tapWord = finger ? "Tap" : "Click";
   useAudioScene("hut");
   const mount = useRef<HTMLDivElement>(null);
   const renderer = useRef<WorldRenderer | null>(null);
@@ -687,7 +690,7 @@ export function HutView({ ownerId, me, refresh, onLeave }: { ownerId: string; me
       { key: "fine-left", icon: "fineLeft", title: "Turn left 5° (Alt + [ )", run: () => turnBy.current(-1, true) },
       { key: "fine-right", icon: "fineRight", title: "Turn right 5° (Alt + ] )", run: () => turnBy.current(1, true) },
       { key: "right", icon: "right", title: `Turn right ${notch} ( ] )`, run: () => turnBy.current(1, false) },
-      { key: "snap", icon: "snap", title: snap ? "Snapping on: [ ], ] and Shift + wheel turn to the notches. Click to turn freely." : "Snapping off: [ ], ] and Shift + wheel turn freely. Click to snap to the notches.", active: snap, run: toggleSnap },
+      { key: "snap", icon: "snap", title: snap ? `Snapping on: [ ], ] and Shift + wheel turn to the notches. ${tapWord} to turn freely.` : `Snapping off: [ ], ] and Shift + wheel turn freely. ${tapWord} to snap to the notches.`, active: snap, run: toggleSnap },
     ];
   };
 
@@ -753,7 +756,7 @@ export function HutView({ ownerId, me, refresh, onLeave }: { ownerId: string; me
   /** Storage: what is put away, to pick up and place (decorating only). */
   const storagePanel = (
     <div className="hut-storage">
-      <p className="muted" title="Furniture goes anywhere inside a hex, wall pieces hang on the back and side walls, and small things go anywhere, or on a table, shelf, dresser or chest.">Pick a piece up, then click in the room to set it down.</p>
+      <p className="muted" title="Furniture goes anywhere inside a hex, wall pieces hang on the back and side walls, and small things go anywhere, or on a table, shelf, dresser or chest.">Pick a piece up, then {tapWord.toLowerCase()} in the room to set it down.</p>
       {noteIn("storage")}
       {stored.length === 0 && <p className="muted">Nothing in storage. Make something under Craft.</p>}
       {boats.length > 0 && <p className="muted">Tied up at the pier: {boats.map((b) => b.label).join(", ")}. Walk off the end of a pier to take it out.</p>}
@@ -876,12 +879,12 @@ export function HutView({ ownerId, me, refresh, onLeave }: { ownerId: string; me
     </button>
   );
   const choosing = !!chosen && decorating;
-  const turnHint = `[ and ] or Shift + wheel turn it${snap ? " to the notches; hold Alt to turn freely" : " freely; hold Alt to snap"}.`;
+  const turnHint = finger ? "Turn it with the buttons here." : `[ and ] or Shift + wheel turn it${snap ? " to the notches; hold Alt to turn freely" : " freely; hold Alt to snap"}.`;
   /** The selected piece's name, and a line under it saying what to do with it now. */
   const carryText = !chosen ? null : (
     <span className="hc-name" title={held && !isMounted(held.defId) ? `${isSmall(held.defId) ? "It goes anywhere in a hex, or on a table, shelf or other top." : "It goes anywhere inside a hex, against a wall or another piece."} ${turnHint}` : isMounted(chosen.defId) ? undefined : turnHint}>
       <strong>{chosen.label}</strong>
-      <small>{held ? (isMounted(held.defId) ? "Click a back or side wall to hang it" : "Click where it should go") : isMounted(chosen.defId) ? "Move it, or put it away" : "Turn it here, or move it"}</small>
+      <small>{held ? (isMounted(held.defId) ? `${tapWord} a back or side wall to hang it` : `${tapWord} where it should go`) : isMounted(chosen.defId) ? "Move it, or put it away" : "Turn it here, or move it"}</small>
     </span>
   );
   const turnable = !isMounted(chosen?.defId ?? "") && !!(held || standing);
@@ -892,7 +895,7 @@ export function HutView({ ownerId, me, refresh, onLeave }: { ownerId: string; me
       {turnable && (
         <span className="hc-group">
           <span className="hc-seg" role="group" aria-label="Turn it">{turns.map((t) => barButton(t))}</span>
-          <button className="hc-chip" aria-pressed={snap} title={snap ? "Snapping on: turns go to the notches. Click to turn freely." : "Snapping off: turns are free. Click to snap to the notches."} onClick={toggleSnap}>Snap</button>
+          <button className="hc-chip" aria-pressed={snap} title={snap ? `Snapping on: turns go to the notches. ${tapWord} to turn freely.` : `Snapping off: turns are free. ${tapWord} to snap to the notches.`} onClick={toggleSnap}>Snap</button>
         </span>
       )}
       {(carryActions.length > 0 || held) && (
@@ -971,8 +974,8 @@ export function HutView({ ownerId, me, refresh, onLeave }: { ownerId: string; me
         place={
           choosing ? carryText : <span className={atDoor ? "" : "muted"}>
             {atDoor ? "The door back to the Harbor."
-              : decorating ? "Decorating: click a piece to select it, or take one out of Storage. Done when you are finished."
-              : canEdit ? "Click a hex to walk, or a piece to use it: sleep in the bed, open a chest, change at the wardrobe, sit on a stool."
+              : decorating ? `Decorating: ${tapWord.toLowerCase()} a piece to select it, or take one out of Storage. Done when you are finished.`
+              : canEdit ? `${tapWord} a hex to walk, or a piece to use it: sleep in the bed, open a chest, change at the wardrobe, sit on a stool.`
               : `Click a piece to look at it, or a stool to sit on it. Only ${owner?.name ?? "the owner"} can move the furniture.`}
           </span>
         }

@@ -42,6 +42,14 @@
   }
   /* The rules take what height the moves leave, and scroll in it. */
   .table-dock .td-rules { max-height: none; }
+  /* The card over the table is too small to read at this height: its words are in the dock as well. */
+  .table-dock .td-sr { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip: auto; white-space: normal; }
+}
+
+/* Room for a finger on every move, stake and choice. */
+@media (pointer: coarse) {
+  .table-dock :is(button, select, input) { min-height: 38px; }
+  .table-dock button { min-width: 38px; }
 }
 
 /* Cargo and Krakens: the ship and captain you need, lit as they come in. */
