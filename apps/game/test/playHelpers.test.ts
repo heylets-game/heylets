@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import "./playPage";
 import type { ZoneEvent } from "@heylets/world";
-import { heldBack, marches, nextShown } from "../src/client/zone/playHelpers";
+import { heldBack, marches, nextShown, walksAlong } from "../src/client/zone/playHelpers";
 
 const at = (q: number, r = 0) => ({ q, r });
 const changed: ZoneEvent = { t: "changed", units: { foe: { conditions: [] } } };
@@ -18,6 +18,19 @@ describe("being kept from acting by what is still being shown", () => {
   it("lets go on your own turn, out of any fight, and once the end has been shown", () => {
     expect(heldBack({ fighting: true, shownFighting: true, watching: false })).toBeNull();
     expect(heldBack({ fighting: false, shownFighting: false, watching: false })).toBeNull();
+  });
+});
+
+describe("walking along with the one being played", () => {
+  const fight = { order: ["bo", "foe"] };
+  it("is not for one still drawn in a fight that is over for the server", () => {
+    expect(walksAlong({ id: "bo" }, null, fight)).toBe(false);
+    expect(walksAlong({ id: "bo" }, null, null)).toBe(true);
+  });
+  it("is not for one in a fight, or down; somebody else's fight is no matter", () => {
+    expect(walksAlong({ id: "bo" }, fight, fight)).toBe(false);
+    expect(walksAlong({ id: "bo", down: true }, null, null)).toBe(false);
+    expect(walksAlong({ id: "cy" }, fight, fight)).toBe(true);
   });
 });
 

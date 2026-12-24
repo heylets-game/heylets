@@ -79,7 +79,7 @@ import { CombatLog, RollToast, type LogEntry } from "./zone/CombatLog";
 import { TimedTurnBar, type SongCall } from "./zone/TurnBar";
 import { TurnBanner, type TurnBannerShow } from "./zone/TurnBanner";
 import { InitiativeStrip } from "./zone/InitiativeStrip";
-import { ABOARD_BODY, ABOARD_RAIL, BACKLOG_MAX, HOLD_REACHED, heldBack, paceBehind, waitsItsTurn, type Queued } from "./zone/playHelpers";
+import { ABOARD_BODY, ABOARD_RAIL, BACKLOG_MAX, HOLD_REACHED, heldBack, paceBehind, waitsItsTurn, walksAlong, type Queued } from "./zone/playHelpers";
 import { playOut, type PlayCtx } from "./zone/playOut";
 import { looksOf, sceneOf } from "./zone/scene";
 import { aimHintFor, aimOverlays, aimedArc, laidAim, makeAimer, moveTipFor, reachLabel, cooldownText, shoveOutcome, type Pick } from "./zone/aiming";
@@ -460,8 +460,8 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   useEffect(() => {
     looks.current?.sync(looksOf(shownFighting ? picture : null));
   }, [picture, shownFighting]);
-  // The rest of the group who walk with the one being played: only out of a fight, and only those up and out of one.
-  const followers = !act || fighting ? [] : mine.filter((u) => u.id !== act.id && group.includes(u.id) && !u.down && !enc?.order.includes(u.id));
+  // The rest of the group who walk with the one being played: only out of a fight.
+  const followers = !act || fighting ? [] : mine.filter((u) => u.id !== act.id && group.includes(u.id) && walksAlong(u, enc, shownFight));
   /** A roster click: plain plays that one alone, shift adds them to the group, alt (Option on a Mac) takes them out of it. */
   const pickHero = (id: string, how: "only" | "add" | "drop" = "only") => {
     if (how === "only") {

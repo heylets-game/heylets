@@ -168,6 +168,9 @@ export const waitsItsTurn = ({ next, prev }: Pick<Queued, "next" | "prev">, show
 export const heldBack = (o: { fighting: boolean; shownFighting: boolean; watching: boolean }): "watching" | "ending" | null =>
   o.fighting ? (o.watching ? "watching" : null) : o.shownFighting ? "ending" : null;
 
+/** Whether one of a group may walk along with the one being played: up, and out of any fight, the server's and the one still drawn (see heldBack). */
+export const walksAlong = (u: { id: string; down?: boolean }, ...fights: ({ order: string[] } | null | undefined)[]): boolean => !u.down && !fights.some((f) => f?.order.includes(u.id));
+
 /** The most updates kept waiting behind the one being played out: past that, they are cut short to catch up. */
 export const BACKLOG_MAX = 3;
 
