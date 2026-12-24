@@ -12,6 +12,7 @@
 import * as THREE from "three";
 import type { HexPos } from "@heylets/core";
 import { HARBOR_BOATS, HARBOR_BRIDGE, HARBOR_CAVE, HARBOR_CAVE_STEPS, HARBOR_COURT, HARBOR_DECOR, HARBOR_FORECOURT, HARBOR_GATE, HARBOR_PIERS, HARBOR_SIDES, tileAt, type DecorKind, type HarborDecor, type WorldMap } from "@heylets/world";
+import { proud } from "./apart";
 import type { BuildingGlow } from "./ambience";
 import { moteField, type Mote, type MoteField } from "./motes";
 import { torchFlame } from "./torchFlame";
@@ -35,9 +36,13 @@ class Paint {
   private stack: THREE.Matrix4[] = [];
   private tone = new THREE.Color();
   private pieces = 0;
+  /** Which piece this is of the thing being built (what is gathered in one outermost frame): see `proud` in apart.ts. */
+  private nth = 0;
 
   /** Work in a frame moved to (x, y, z), turned `ry` about the upright and `s` times the size, until `pop`. */
   push(x = 0, y = 0, z = 0, ry = 0, s = 1) {
+    // (Each thing starts from its own number, so two side by side are not of a size either.)
+    if (this.stack.length === 0) this.nth = hash(this.pieces, 7, 61) * 30;
     this.stack.push(this.M.clone());
     this.M.multiply(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, 0)), new THREE.Vector3(s, s, s)));
   }
@@ -57,6 +62,12 @@ class Paint {
     const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, "YXZ")), new THREE.Vector3(sx, sy, sz)).premultiply(this.M);
     const p = flat.getAttribute("position");
     const v = new THREE.Vector3();
+    // A hair proud of the pieces before it, so faces laid flush do not flicker (apart.ts).
+    flat.computeBoundingBox();
+    const reach = flat.boundingBox!.getSize(new THREE.Vector3()).multiply(new THREE.Vector3(sx, sy, sz));
+    const by = proud(this.nth++);
+    const grow = (s: number) => (s > 1e-6 ? 1 + (2 * by) / s : 1);
+    m.scale(new THREE.Vector3(grow(reach.x), grow(reach.y), grow(reach.z)));
     const shade = 0.93 + hash(this.pieces++, 3, 5) * 0.14;
     this.tone.set(color).multiplyScalar(shade);
     for (let i = 0; i < p.count; i++) {

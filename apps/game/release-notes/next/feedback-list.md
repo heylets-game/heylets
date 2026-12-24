@@ -1,0 +1,35 @@
+Summary: All hands! The spiders have been to the tailor: the Webweaver, the Giant Tarantula and the Huntsman each look their part, and new recruits answer to hundreds more names. Every ability says plainly what it does, the sea bag hands things straight to a crewmate, and each hero aboard ship starts at a station of their own.
+
+- Fights: Every hero on the map ends a fight at full health, and no fire or poison is left under them
+- Fights: Scattershot fires the gun, with a blast of shot and smoke over the whole cone
+- Fights: Chain Lightning leaps from you to your target and on to the next, no longer down from the sky
+- Fights: A summoned sea snake coils and strikes at a pace you can follow, and its damage shows as the fangs land
+- Fights: A sea snake that is hurt recoils once instead of thrashing
+- Fights: Coral Burst throws up three crests of coral, one to a row, each taller and wider than the last
+- Fights: Coral Field pops up as one reef, out from the middle to the edge
+- Abilities: Every description is shorter and plainer
+- Abilities: More range now helps Star Cluster, summons, Momentum, Smuggler's Route and everything else you aim at a hex
+- Enemies: The Giant Spider is now the Webweaver; its bite, now Snarebite, no longer poisons but does 20% more to anyone standing in web
+- Enemies: The Webweaver is silk-white, with silk trailing behind it
+- Enemies: The Giant Tarantula has a new look, furred and heavy, and rears up in a threat before it bites
+- Enemies: The Huntsman has a new look, flat and long-legged, and skitters like a real one
+- Enemies: A Giant Tarantula backs away facing the hero it drags, and the two move together
+- Enemies: A spiderling's bite leaves a stack of Venom unless you save against it
+- Enemies: An Acolyte calls its Sea Imp as it should
+- Gear: A lamp is now an uncommon trait
+- Gear: A two-handed weapon leaves no hand for a torch, though you can still throw one
+- Gear: Staves and pikes are carried and swung in both hands
+- Gear: Comparisons show one, two or three arrows, and a stronger green or red, the bigger the change
+- Sea bag: Drag a thing onto one of your party's cards to give it to them
+- Loot: Closing the loot window closes your sea bag with it
+- Maps: Clearing a place shows a short message instead of a menu you have to answer
+- Heroes: Click another of your heroes to play them, whenever you are not in a fight
+- Ship: Each hero starts at a station: the helm first, then a harpoon gun, then a cannon
+- Atlas: "Running silent" shows only when your charter slips you past a sea passage
+- Harbor: Your party's portraits stay as they are when you switch your main hero
+- Shops: The market stall and every other shop have a clear minimize button
+- Settings: Turn off the large roll strip in fights; every roll is still in the combat log
+- New heroes: Hundreds more names to be given, so far fewer repeats
+- Graphics: Roads, floors and the sea no longer shimmer when the camera pulls back or turns
+- Graphics: Walls, furniture, ships and ruins no longer flicker where two pieces meet
+- Graphics: A wall torch lights the pillar it hangs on, and no light shows past the end of a wall

@@ -9,7 +9,7 @@ import { must, fails, unit } from "../test/zoneBoard";
 import { PIECES_N, TROUBLE_N, driftAt, driftField, hullStrikes, type Piece } from "./drift";
 import { SEA_THINGS, type SeaThingId } from "./seathings";
 import { SEA_TROUBLE, TRIP_TROUBLE, troublePlan } from "./trouble";
-import { DECK_MARGIN, LEAKS, blastAdrift, burst, looseHarpoon, offHull, QUARTERDECK, holdWood, onQuarterdeck, cannonDamage, hullOf, newVoyage, passSea, STATIONS, VOYAGE_TAIL_MS, deckGrid, holdShare, lanesOver, onDeck, seaOf, shipFrame, stationsOn, type VoyageOptions } from "./voyage";
+import { DECK_MARGIN, LEAKS, blastAdrift, burst, looseHarpoon, offHull, QUARTERDECK, holdWood, onQuarterdeck, cannonDamage, hullOf, newVoyage, passSea, STATIONS, VOYAGE_TAIL_MS, deckGrid, holdShare, lanesOver, onDeck, openBerth, seaOf, shipFrame, stationsOn, type VoyageOptions } from "./voyage";
 
 const SLOOP: VoyageOptions = { deck: { cols: 3, rows: 8 }, hull: 60, hold: 8, ms: 60_000 };
 const T0 = 1_000_000;
@@ -36,6 +36,16 @@ function seaWith(what: "board" | "surface"): ZoneState {
 }
 
 describe("a ship's deck", () => {
+  it("stands each hero who comes aboard at a station: the helm, a harpoon gun, a cannon, then the rest", () => {
+    const held: { q: number; r: number }[] = [];
+    const ids: string[] = [];
+    for (let pos = openBerth(SLOOP, held); pos && ids.length < 9; pos = openBerth(SLOOP, held)) {
+      ids.push(stationsOn(SLOOP).find((s) => s.pos.q === pos!.q && s.pos.r === pos!.r)!.id);
+      held.push(pos);
+    }
+    expect(ids).toEqual(["helm", "harpoon-port", "cannon-port", "harpoon-starboard", "cannon-starboard"]);
+  });
+
   it("is planks with the sea all round, the hero aboard at the stern, and nothing to fight", () => {
     const state = atSea();
     const grid = deckGrid(SLOOP);

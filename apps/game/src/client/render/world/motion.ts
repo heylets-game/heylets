@@ -50,6 +50,8 @@ export interface MovingFigure {
   pace?: number;
   /** A hurried walk (walkUnit `gait`): this many times its pace, leaving afterimages and dust as it goes, until its path is walked. */
   hurry?: number;
+  /** Backing away with someone hauled along (haul): whom it keeps its face to, its feet going the other way, until its path is walked. */
+  hauling?: string;
   /** Knocked across the ground (a shove): moved this many times faster than a walk, without steps, until it arrives. */
   rush?: number;
   /** Its rush is a dash of its own through the air (dashUnit), not a knock: it throws up no dust. */
@@ -248,7 +250,10 @@ export class Motion<U extends MovingFigure> {
         if (footfalls(unit.stride, unit.stride + step)) landing = "step";
         unit.stride += step;
         // They turn to face the way they are walking.
-        if (Math.hypot(next.x - p.x, next.z - p.z) > 1e-4) unit.turnGoal = Math.atan2(next.x - p.x, next.z - p.z);
+        // (Backing away, they keep their face to whoever they are hauling.)
+        const held = unit.hauling ? this.host.unit(unit.hauling)?.root.position : undefined;
+        const [dx, dz] = held ? [held.x - p.x, held.z - p.z] : [next.x - p.x, next.z - p.z];
+        if (Math.hypot(dx, dz) > 1e-4) unit.turnGoal = Math.atan2(dx, dz);
       }
       // Knocked across the ground, it is followed by the dust it throws up (see trailDust).
       const slid = (unit.rush && !leap && !unit.glide) || (unit.hurry && !leap) ? p.clone() : null;
@@ -257,7 +262,7 @@ export class Motion<U extends MovingFigure> {
       } else if (p.distanceTo(next) <= step) {
         p.copy(next);
         unit.path.shift();
-        if (unit.path.length === 0) unit.rush = unit.glide = unit.hurry = undefined;
+        if (unit.path.length === 0) unit.rush = unit.glide = unit.hurry = unit.hauling = undefined;
       } else {
         p.add(next.sub(p).setLength(step));
       }
@@ -518,7 +523,7 @@ export class Motion<U extends MovingFigure> {
    * A unit knocked from where it stands to another hex (a shove, a blow that throws it back): it is
    * flung there, not walked, and with `fall` lands on its back for a moment before getting up.
    */
-  knock(id: string, to: HexPos | readonly HexPos[], fall = true) {
+  knock(id: string, to: HexPos | readonly HexPos[], fall = true, rush = KNOCK_RUSH) {
     const unit = this.host.unit(id);
     if (!unit) return;
     // Driven over several hexes at once: one slide through them all, without a stop on any.
@@ -540,9 +545,24 @@ export class Motion<U extends MovingFigure> {
     const last = path[path.length - 1];
     const before = path.length > 1 ? path[path.length - 2] : unit.root.position;
     unit.path = path;
-    unit.rush = KNOCK_RUSH;
+    unit.rush = rush;
     unit.bob = 0.22;
     if (fall) this.knockDown(unit, last.clone().sub(before).setY(0), FLOORED_S + (dropped ? 0.35 : 0) + knockSeconds(hexes.length - 1));
+  }
+
+  /**
+   * A unit backs away along `path` with another hauled along behind it over `trail`, hex for hex (a Giant Tarantula's
+   * Drag): the two go at one pace, so neither runs into the other or is left behind, and the one hauling keeps its face to
+   * the one it has hold of. Neither springs over a step in the ground: they are holding on to each other.
+   */
+  haul(id: string, path: HexPos[], target: string, trail: HexPos[], gait?: { hurry: number }) {
+    const unit = this.host.unit(id);
+    if (unit && path.length > 0) {
+      this.walkUnit(id, path, gait);
+      unit.leaps?.clear();
+      unit.hauling = target;
+    }
+    this.knock(target, trail, false, (unit?.pace ?? 1) * (gait?.hurry ?? 1));
   }
 
   /**

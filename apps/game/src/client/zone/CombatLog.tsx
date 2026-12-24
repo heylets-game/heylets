@@ -405,6 +405,8 @@ export interface RollToastProps {
   dice?: Rolled | null;
   /** How long a card stays before it fades by itself, in milliseconds, when nothing is waiting behind it. */
   hold?: number;
+  /** Shows nothing (the setting, zone/rollStrip.ts): what comes meanwhile is let go of, not kept for when it is on again. */
+  off?: boolean;
 }
 
 /** How long the die tumbles before it lands, in milliseconds (fr-tumble in fight.css). */
@@ -440,16 +442,18 @@ interface Shown { roll: Roll; who?: string; dice?: Rolled | null }
  * The roll, large, one at a time. A roll that comes while another is up waits its turn rather than cutting it off:
  * the one up stays its least (minShown), then the next plays. With none waiting, each stays its full `hold`.
  */
-export function RollToast({ roll, who, dice, hold = 2200 }: RollToastProps) {
+export function RollToast({ roll, who, dice, hold = 2200, off = false }: RollToastProps) {
   const [s, setS] = useState<{ now: (Shown & { at: number }) | null; queue: Shown[]; n: number }>({ now: null, queue: [], n: 0 });
   const [came, setCame] = useState<Roll | null>(null);
   if (roll !== came) {
     setCame(roll);
-    if (roll) {
+    if (roll && !off) {
       const entry = { roll, who, dice };
       setS((p) => (p.now ? { ...p, queue: [...p.queue, entry].slice(-QUEUE_MAX) } : { now: { ...entry, at: performance.now() }, queue: [], n: p.n + 1 }));
     }
   }
+  // Turned off with a card up: it goes, and those waiting with it.
+  if (off && s.now) setS((p) => ({ ...p, now: null, queue: [] }));
   const next = useCallback(() => setS((p) => (p.queue.length > 0 ? { now: { ...p.queue[0], at: performance.now() }, queue: p.queue.slice(1), n: p.n + 1 } : { ...p, now: null })), []);
   // Something is waiting: the one up gives way once it has been up its least.
   const waiting = s.queue.length > 0;
@@ -458,7 +462,7 @@ export function RollToast({ roll, who, dice, hold = 2200 }: RollToastProps) {
     const t = setTimeout(next, Math.max(0, s.now.at + minShown(s.now.roll) - performance.now()));
     return () => clearTimeout(t);
   }, [s.now, waiting, next]);
-  if (!s.now) return null;
+  if (off || !s.now) return null;
   return <RollCard key={s.n} roll={s.now.roll} who={s.now.who} dice={s.now.dice} hold={hold} onGone={next} />;
 }
 

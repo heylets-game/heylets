@@ -277,7 +277,7 @@ const KINDS: Kind[] = ["scene", "ability", "condition", "figure", "gear", "catch
 const USAGE = `pnpm scene <name>...   a sheet of pictures of each
 pnpm look <name>       opens it in your browser, live and with sound (--url: only say where)
   <name>: a scene, ability, condition, enemy, class, townsperson, piece of gear, catch or sound, by id or name
-          ("ability:bite" where it is several things), "scenery", or a scratch file (./mine.ts)
+          ("ability:bite" where it is several things), "scenery", "models", or a scratch file (./mine.ts)
   --by <class or enemy>  who uses the ability     --miss, --crit    how it lands
   --rounds <n>           rounds that go by after  --far <n>         how far off the camera is (12)
   --on <who>             whom it looks at: ann, bob, foe...
@@ -344,6 +344,8 @@ async function main(args: string[]) {
       Promise.all(asks.map(async (a) => {
         if (a.file) return w.pageFor(a);
         if (a.name === "scenery") return "/look.html?what=scenery";
+        const model = /^models(?::(.+))?$/.exec(a.name);
+        if (model) return `/look.html?${new URLSearchParams({ what: "models", ...(model[1] ? { start: model[1] } : {}) })}`;
         const hit = await w.lookUp(a.name);
         if ("near" in hit) throw new Error(`Nothing is called "${a.name}".${hit.near.length > 0 ? ` Did you mean ${hit.near.map((f) => `${f.kind}:${f.id}`).join(", ")}?` : ""}`);
         console.log(`${hit.found.name}, ${hit.found.kind}${hit.also.length > 0 ? ` (there is also ${hit.also.map((f) => `${f.kind}:${f.id}`).join(", ")})` : ""}`);

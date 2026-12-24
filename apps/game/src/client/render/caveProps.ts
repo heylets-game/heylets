@@ -206,7 +206,7 @@ export function chestModel(poi: Poi, lid = restingLid(poi)): THREE.Group {
   }
   if (trim) {
     // Gilt along the top edge and down every corner.
-    put(chest, box(L.w + 0.024, 0.035, L.d + 0.024), trim, 0, top - 0.018, 0);
+    put(chest, box(L.w + 0.024, 0.035, L.d + 0.024), trim, 0, top - 0.0105, 0);
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) put(chest, box(0.05, L.h, 0.05), trim, sx * (L.w / 2), foot + L.h / 2, sz * (L.d / 2));
   }
   // The lock on the front, and its keyhole.
@@ -218,9 +218,10 @@ export function chestModel(poi: Poi, lid = restingLid(poi)): THREE.Group {
     put(chest, box(0.1, 0.09, 0.05), brass, 0, top - 0.17, L.d / 2 + 0.06);
     put(chest, box(0.07, 0.06, 0.016), lambert("#9aa0a8", 0.25), 0, top - 0.1, L.d / 2 + 0.06);
   }
-  // Inside: dark once it is open; the hoard's gold heaped up to the rim until it is taken.
-  if (open || kind === "hoard") put(chest, box(L.w - 0.06, 0.012, L.d - 0.06), shine("#140d08"), 0, top - 0.004, 0);
-  if (kind === "hoard" && !open) put(chest, box(L.w - 0.1, 0.06, L.d - 0.1), shine("#ffcf4a"), 0, top - 0.02, 0);
+  // Inside: dark once it is open; the hoard's gold heaped up to the rim until it is taken. (Each lies clear of the one
+  // under it, and all of them of the rim: seen past an open lid, faces a hair apart flicker.)
+  if (open || kind === "hoard") put(chest, box(L.w - 0.06, 0.012, L.d - 0.06), shine("#140d08"), 0, top + 0.006, 0);
+  if (kind === "hoard" && !open) put(chest, box(L.w - 0.1, 0.06, L.d - 0.1), shine("#ffcf4a"), 0, top - 0.01, 0);
 
   // The lid, hung from a hinge along the back of the top.
   const hinge = new THREE.Group();
@@ -230,16 +231,18 @@ export function chestModel(poi: Poi, lid = restingLid(poi)): THREE.Group {
   g.userData.lid = hinge;
   // Built from the hinge forward: its front edge is at z = L.d.
   const steps: [number, number][] = L.dome ? [[L.d, 0.06], [L.d * 0.76, 0.05], [L.d * 0.46, 0.04]] : [[L.d + 0.02, 0.09]];
+  // Its underside is one dark lining, a little below the wood, the bands and the edging that all end there.
+  put(hinge, box(L.w - 0.03, 0.02, L.d - 0.03), seam, 0, 0, L.d / 2);
   let y = 0;
   for (const [depth, high] of steps) {
     put(hinge, box(L.dome ? L.w : L.w + 0.02, high, depth), wood, 0, y + high / 2, L.d / 2);
     for (const x of bandX) put(hinge, box(0.055, high + 0.004, depth + 0.014), metal, x, y + high / 2, L.d / 2);
-    if (trim) put(hinge, box(L.w + 0.024, 0.02, depth + 0.02), trim, 0, y + 0.01, L.d / 2);
+    if (trim) put(hinge, box(L.w + 0.024, 0.02, depth + 0.02), trim, 0, y + 0.015, L.d / 2);
     y += high;
   }
   if (kind === "vault") {
     // An iron rim round the flat lid, and a band across it.
-    put(hinge, box(L.w + 0.04, 0.03, L.d + 0.04), metal, 0, 0.015, L.d / 2);
+    put(hinge, box(L.w + 0.04, 0.03, L.d + 0.04), metal, 0, 0.02, L.d / 2);
     put(hinge, box(L.w + 0.03, 0.095, 0.05), metal, 0, 0.045, L.d / 2);
   }
   // The hasp, hanging down over the lock.

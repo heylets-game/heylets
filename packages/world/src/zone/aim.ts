@@ -631,6 +631,7 @@ export function checkThrow(state: ZoneState, unit: Unit, item: Throwable, at: He
 /** Why `unit` cannot light a torch to hold, or null if it can. */
 export function checkLight(unit: Unit): string | null {
   if ((unit.torch ?? 0) > 0) return "You already hold a lit torch.";
+  if (unit.bothHands) return "Your weapon takes both hands: throw the torch to light the way.";
   return carried(unit, "torch") > 0 ? null : "You have no torch left.";
 }
 

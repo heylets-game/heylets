@@ -92,9 +92,8 @@ export const walking = {
     const { view } = p.beat;
     // Backs away along `path` with `target` hauled along behind it over `trail`, both at once and neither struck at.
     const go = () => {
-      // The one dragging walks (scrabbling, by its ability's gait); the one dragged is slid along on their feet, heels dug in.
-      view?.walkUnit(ev.id, ev.path, gaitOf(ev.via));
-      view?.knock(ev.target, ev.trail, false);
+      // The one dragging scrabbles backward (by its ability's gait); the one dragged is slid along on their feet, heels dug in.
+      view?.haul(ev.id, ev.path, ev.target, ev.trail, gaitOf(ev.via));
       sounds.zone("shove", view?.whereIs(ev.target));
     };
     unwalked.current.add(go);

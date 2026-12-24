@@ -180,7 +180,7 @@ export const TRAITS: Record<GearTrait, TraitDef> = {
   blink: { name: "Blink", min: 5, max: 5, from: "legendary", upTo: "legendary", blurb: (n) => `Jump can teleport you up to ${n} hexes for ${BLINK_AP} AP, past anything in the way` },
   swift: { name: "Swift", min: 1, max: 3, from: "rare", blurb: (n) => `Each AP of walking carries you ${n} ${n === 1 ? "hex" : "hexes"} farther` },
   light_step: { name: "Light step", min: 1, max: 1, from: "legendary", upTo: "legendary", blurb: () => "Walking away from an enemy draws no free attack" },
-  lamp: { name: "Lamp", min: 1, max: 1, from: "rare", upTo: "rare", blurb: () => "Lights the dark around you, like a lantern that never burns down" },
+  lamp: { name: "Lamp", min: 1, max: 1, from: "uncommon", upTo: "uncommon", blurb: () => "Lights the dark around you, like a lantern that never burns down" },
   clear_head: { name: "Clear head", min: 1, max: 1, from: "legendary", upTo: "legendary", advantageAgainst: ["stunned", "reeling"], blurb: () => "Advantage on saves against being Stunned or Reeling" },
   fireproof: { name: "Fireproof", min: 1, max: 1, from: "rare", upTo: "rare", blurb: () => "Can't be set Burning (fire on the ground still scorches as you cross)" },
   thorns: { name: "Thorns", min: 2, max: 4, from: "epic", growsWithTier: true, blurb: (n) => `Enemies that hit you in melee take about ${Math.round(n * 10) / 10} damage` },

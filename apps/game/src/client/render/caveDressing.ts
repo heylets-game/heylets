@@ -72,12 +72,14 @@ export function buildCaveDressing(tiles: readonly Tile[], at: (t: Tile) => Place
           const s = 0.16 + hash(t.q, t.r, 9 + k) * 0.22;
           const px = x + w.x * d - w.y * side;
           const pz = z + w.y * d + w.x * side;
+          // (No two lie at one height, not even the next hex's: where they overlap, the later is on top.)
+          const lie = (n: number) => y + 0.012 + (n + hash(t.q, t.r, 150 + k) * 0.8) * 0.0015;
           // A patch is a few blobs run together, a shade apart, so it has a ragged edge and not a round one.
           for (let b = 0; b < 3; b++) {
             const a = hash(t.q, t.r, 120 + k * 3 + b) * Math.PI * 2;
             const off = b === 0 ? 0 : s * (0.45 + hash(t.q, t.r, 130 + k * 3 + b) * 0.35);
             const bs = s * (b === 0 ? 1 : 0.5 + hash(t.q, t.r, 140 + k * 3 + b) * 0.3);
-            moss.push(m(px + Math.cos(a) * off, y + 0.012 + k * 0.002 + b * 0.001, pz + Math.sin(a) * off, bs, 1, bs * (0.7 + hash(t.q, t.r, 12 + k + b) * 0.5), hash(t.q, t.r, 15 + k + b) * 6));
+            moss.push(m(px + Math.cos(a) * off, lie(3 * k + b), pz + Math.sin(a) * off, bs, 1, bs * (0.7 + hash(t.q, t.r, 12 + k + b) * 0.5), hash(t.q, t.r, 15 + k + b) * 6));
             mossTint.push(new THREE.Color().setHSL(0.24 + hash(t.q, t.r, 18 + k + b) * 0.08, 0.42, 0.17 + hash(t.q, t.r, 21 + k + b) * 0.09));
           }
         }

@@ -379,7 +379,7 @@ export const api = {
    * Set out for a place, asking the crew first. Gives the map's `code` where nobody needs asking (a map already
    * begun there, or nobody else in town), and otherwise the `muster` that was called: the map is made when it starts.
    */
-  callMuster: (node: string, stone?: string, ferry?: boolean) => request<{ code?: string; muster?: Muster } & JoinNews>("/api/atlas/muster", { node, stone, ...(ferry ? { ferry } : {}) }),
+  callMuster: (node: string, stone?: string, ferry?: boolean) => request<{ code?: string; silent?: true; muster?: Muster } & JoinNews>("/api/atlas/muster", { node, stone, ...(ferry ? { ferry } : {}) }),
   /** Let go of a map the crew has begun, so setting out for its place makes a fresh one. Refused in a fight, or with a crewmate still out on it. */
   abandonMap: (code: string) => request<{ code: string; place: string }>("/api/atlas/abandon", { code }),
   /** The crew's muster, if one is on or ended a moment ago. */

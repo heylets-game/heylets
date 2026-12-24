@@ -6,6 +6,7 @@
 // Built about its keel at the origin, bow toward -x, 0.42 long at scale 1.
 
 import * as THREE from "three";
+import { standProud } from "./apart";
 
 const lambert = (color: string) => new THREE.MeshLambertMaterial({ color, flatShading: true });
 
@@ -16,7 +17,7 @@ export function makeModelShip(scale = 1): THREE.Group {
   const mast = lambert("#3a2414");
   const sail = lambert("#efe4c8");
   const add = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number) => {
-    const m = new THREE.Mesh(geo, mat);
+    const m = new THREE.Mesh(standProud(geo, g.children.length), mat);
     m.position.set(x, y, z);
     g.add(m);
     return m;

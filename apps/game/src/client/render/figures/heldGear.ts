@@ -18,6 +18,8 @@ export function outward(hand: Part, s: number): Part {
 }
 /** The long guns and the crossbow, by icon: too long for one hand, carried across the chest in two (see heldGear). */
 const LONG_GUNS = new Set(["blunderbuss", "harpoon-gun", "heavy-crossbow"]);
+/** The long hafts, by icon: carried slanting across the body in both hands, and struck with in both (see biped's `brace`). */
+const HAFTED = new Set(["wizard-staff", "driftwood-staff", "coral-staff", "undertow-staff", "boarding-pike"]);
 /**
  * The books carried open (see openBook), by icon: the covers' colour, and whether what is written on the pages
  * glows in the trim (a grimoire's sigils) or is plain ink (a logbook's lines).
@@ -134,6 +136,7 @@ export function heldGear(icon: string, b: Biped, trim: string, shield: boolean):
   if (!gear(b.heldR, icon, trim, hold, icon === "chainshot-flail")) return null;
   // Held as it is made (nothing with an edge is: see HOLD), a thing is flat to the front and its sides lead.
   if (!hold.turn) b.cutsAlong("x");
+  if (HAFTED.has(icon) && !shield) b.hafts();
   const motes = MOTES[icon];
   if (motes) b.emits(motes.color ?? trim, motes.at);
   if (GUNS[icon]) b.armed(false, b.heldR.joint, GUNS[icon].muzzle, GUNS[icon].smoke);

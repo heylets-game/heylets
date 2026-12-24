@@ -29,6 +29,10 @@ const LABS: Record<string, () => Promise<React.ReactNode>> = {
     const { default: SoundLab } = await import("../../src/client/SoundLab");
     return <SoundLab start={start} onClose={nowhere} />;
   },
+  models: async () => {
+    const { default: ModelLab } = await import("../../src/client/ModelLab");
+    return <ModelLab start={start} />;
+  },
   scenery: async () => {
     const { default: SceneryLab } = await import("../../src/client/SceneryLab");
     return <SceneryLab />;

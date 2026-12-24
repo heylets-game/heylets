@@ -149,7 +149,7 @@ export function ShopShelf({ id, title, keeper, says, said, purse, shelves, notes
 
   let order = 0;
   return (
-    <DragPanel id={id} title={title} className={`story panel pub-bar shop-shelf ${className}`}>
+    <DragPanel id={id} title={title} foldForNow className={`story panel pub-bar shop-shelf ${className}`}>
       <div className="shelf-root" ref={root} onPointerLeave={() => setHover(null)}>
         <header className="shelf-crown">
           {keeper.face && <span className="shelf-face"><img src={keeper.face} alt="" /></span>}

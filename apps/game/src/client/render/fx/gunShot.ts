@@ -6,13 +6,17 @@
 // - `muzzleOf`: where the shot leaves the gun, from the shooter's fist.
 // - `gunShot`: the flare at the muzzle, a tracer streaking to the target, and the burst where it lands.
 // - `aimLine`: a dotted line of light laid from the muzzle onto the mark, brightening as the aim steadies.
+// - `muzzleAhead`: the same for a move of a hero's (render/moves), which has no figure to ask, only where its hand is.
+// - `pelletSpray`: a load of shot fanning out of the muzzle, every pellet landing on its own mark in the same frame.
 // - `dizzySwirl`: a ring of motes spiralling round a head, for a target left reeling.
 //
-// Each only needs what a stage lends (`later` and `spawnFx`), so it plays in a fight and in the figure lab alike. Nothing
+// Each but `pelletSpray` (which is drawn through a hero's move) only needs what a stage lends (`later` and `spawnFx`),
+// so it plays in a fight and in the figure lab alike. Nothing
 // here is placed by hand on a body: the target's head comes from its anchors (fx/anchors.ts) and is handed in.
 
 import * as THREE from "three";
 import type { Figure } from "../figures";
+import type { MoveCaster, MoveCtx } from "../moves/types";
 import type { MoveStage } from "../signatureMoves";
 import { AMBER, PALE_GOLD, SAND, WARM_WHITE, WHITE, YELLOW } from "../fxPalette";
 
@@ -45,6 +49,81 @@ export function muzzleOf(figure: Figure, ahead: THREE.Vector3): THREE.Vector3 {
   const fist = figure.hands()?.[0];
   const at = (fist ?? figure.root).getWorldPosition(new THREE.Vector3());
   return at.addScaledVector(ahead, 0.45).setY(at.y + 0.05);
+}
+
+/**
+ * Where a shot leaves the gun of a hero whose move this is, aimed along `ahead` (a unit way along the ground). The cast
+ * gesture has just fired it (WorldRenderer.cast, Figure.fire): it is level at the height of the hand, and its barrel
+ * ends about half the shooter's height out in front.
+ */
+export function muzzleAhead(caster: Pick<MoveCaster, "hand" | "anchors">, ahead: THREE.Vector3): THREE.Vector3 {
+  return caster.hand.clone().addScaledVector(ahead, 0.5 * (caster.anchors()?.height ?? 1.7));
+}
+
+export interface PelletOpts {
+  from: THREE.Vector3;
+  /** Where each pellet lands: one pellet to a mark. */
+  marks: readonly THREE.Vector3[];
+  /** Seconds they are in the air: the same for all, near or far, so the whole load lands in one frame. */
+  over: number;
+  color?: string;
+  /** How thick a pellet is, in world units (it is drawn out along its flight). */
+  size?: number;
+  /** Runs once, as they land. */
+  onLand?: () => void;
+}
+
+/**
+ * A load of shot (a blunderbuss, grapeshot, a burst of shrapnel): every pellet a bright dash streaking from `from` to its
+ * own mark, all of them landing together. What is thrown up where they land is the caller's, who knows what they hit.
+ * Returns how to take them away, for a move cut short.
+ */
+export function pelletSpray(ctx: Pick<MoveCtx, "add" | "remove" | "every">, o: PelletOpts): () => void {
+  const size = o.size ?? 0.05;
+  const geometry = new THREE.BoxGeometry(size, size, 1);
+  const material = new THREE.MeshBasicMaterial({ color: o.color ?? GUN_SHOT.tracer, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+  const mesh = new THREE.InstancedMesh(geometry, material, o.marks.length);
+  mesh.frustumCulled = false;
+  const flights = o.marks.map((to) => {
+    const way = to.clone().sub(o.from);
+    const far = way.length();
+    return { to, far, turn: new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), way.normalize()) };
+  });
+  const at = new THREE.Vector3();
+  const scale = new THREE.Vector3();
+  const matrix = new THREE.Matrix4();
+  const place = (k: number) => {
+    flights.forEach((f, i) => {
+      // Its head is at `k` of the way, and it trails up to a third of the way behind (never back past the muzzle).
+      const tail = Math.max(0, k - 0.33);
+      at.lerpVectors(o.from, f.to, (k + tail) / 2);
+      mesh.setMatrixAt(i, matrix.compose(at, f.turn, scale.set(1, 1, Math.max(0.01, (k - tail) * f.far))));
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+  };
+  let gone = false;
+  const clear = () => {
+    if (gone) return;
+    gone = true;
+    ctx.remove(mesh);
+    mesh.dispose();
+    geometry.dispose();
+    material.dispose();
+  };
+  place(0);
+  ctx.add(mesh);
+  let t = 0;
+  ctx.every((dt) => {
+    t += dt;
+    if (t < o.over) {
+      place(t / o.over);
+      return true;
+    }
+    clear();
+    o.onLand?.();
+    return false;
+  });
+  return clear;
 }
 
 /** The flare as a gun goes off: a white flash with a wider glow behind it, and sparks thrown forward. `big` scales it. */

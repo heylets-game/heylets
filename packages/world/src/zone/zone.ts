@@ -22,6 +22,7 @@ import { STARTING_STATS, hexDistance, hexNeighbors, posKey, type HexPos } from "
 import { classAbilitiesOf, poolFor, unlockLevelOf, withClassAbilities } from "../classabilities";
 import { ABILITIES, ENEMIES, HERO_CLASSES, REELING_AP, WEAPONS, abilitiesFor } from "../content";
 import { weaponItem } from "../gear/make";
+import { isTwoHanded } from "../gear/weapons";
 import { auraReachOf, passiveDef, passiveDefs, withClassPassives } from "../classpassives";
 import { tileAt, type Biome } from "../map";
 import type { HeroSheet } from "../hero";
@@ -29,7 +30,7 @@ import { addStats, maxHpFor } from "../progression";
 import { makeRng, seedFromString } from "../rng";
 import { enemyTurn } from "./ai";
 import { pickBellGoer, placeBell } from "./bell";
-import { abilityArea, checkAbility, checkCommon, checkDrink, checkLight, checkThrow, isBlink } from "./aim";
+import { harms, abilityArea, checkAbility, checkCommon, checkDrink, checkLight, checkThrow, isBlink } from "./aim";
 import { courseFor, goldPrice, moveLeft } from "./movement";
 import { doCommon, drinkItem, enemyAct, fieldsCatch, heroSpec, resolveAbility, strikeUp, throwItem, walk } from "./combat";
 import { checkStrike } from "./strikes";
@@ -45,7 +46,7 @@ import { TROUBLE_N, driftField } from "../voyage/drift";
 import { SEA_THINGS } from "../voyage/seathings";
 import { troublePlan } from "../voyage/trouble";
 import { SEA_TROUBLE } from "../voyage/trouble";
-import { STATIONS, blastAdrift, cannonDamage, founder, layAdrift, type Burst, cannonProblem, deckPlan, holdShare, looseHarpoon, newVoyage, onDeck, passSea, patchLeak, putOver, springLeak, seaOf, troubleSeed, shipFrame, stationProblem, stationsOn, stretchRun, type SeaEvent } from "../voyage/voyage";
+import { STATIONS, blastAdrift, cannonDamage, founder, layAdrift, type Burst, cannonProblem, deckPlan, holdShare, looseHarpoon, newVoyage, onDeck, openBerth, passSea, patchLeak, putOver, springLeak, seaOf, troubleSeed, shipFrame, stationProblem, stationsOn, stretchRun, type SeaEvent } from "../voyage/voyage";
 import { generateDelve } from "./delve";
 import { noteClearing, noteWin } from "./clearing";
 import { checkLoot, checkOpen, clearEmptied, leaveBody, look, lootFor, lootGroup, openChest, payBounty, take } from "./loot";
@@ -345,6 +346,7 @@ function heroUnit(hero: ZoneHero, pos: HexPos, controller?: string): Unit {
     abilities: heroAbilities(hero),
     outfit: hero.outfit,
     ...(hero.lantern ? { lantern: true } : {}),
+    ...(isTwoHanded(hero.weapon) ? { bothHands: true } : {}),
     ...(hero.traits ? { traits: hero.traits } : {}),
     ...(hero.extras ? { extras: hero.extras } : {}),
     ...(hero.passives ? { passives: hero.passives } : {}),
@@ -1050,8 +1052,10 @@ function aftermath(ctx: Ctx, enc: Encounter, { fighters, heroes, foes, won, fled
   clearFightWeather(ctx);
   // Nothing it left on anyone outlasts it (bar luck): it goes from everyone who was in it, those who fled it too.
   for (const u of state.units) if (fighters.includes(u) || enc.fled?.includes(u.id)) leaveFight(u);
-  // However it ended, every hero who was in it is whole again: the fallen get up, and nobody carries a wound out.
-  for (const h of heroes) {
+  // However it ended, every hero on the map is whole again: the fallen get up, and nobody carries a wound out. Those who got
+  // away or never came to it too: its rounds ran down on them as well (advance), and what it left on them is over with it.
+  for (const h of state.units.filter((u) => u.side === "hero" && !u.summon)) {
+    if (!heroes.includes(h)) leaveFight(h);
     if (h.down) {
       getUp(h);
       ctx.events.push({ t: "up", id: h.id });
@@ -1059,13 +1063,11 @@ function aftermath(ctx: Ctx, enc: Encounter, { fighters, heroes, foes, won, fled
     h.hp = h.maxHp;
     h.cooldowns = {};
   }
-  // Those who got away took part too: what they were waiting on in it is over with it, and they are whole again too.
-  for (const id of enc.fled ?? []) {
-    const h = unitById(state, id);
-    if (!h || h.side !== "hero") continue;
-    h.cooldowns = {};
-    if (!h.down) h.hp = h.maxHp;
-  }
+  // Nor is anyone hurt by the fight's ground just after it: what would harm a hero where they stand is put out, bar what is part of the map.
+  clearSurfaces(ctx, state.units.filter((u) => u.side === "hero").flatMap((h) => span(h, h.pos)).filter((p) => {
+    const under = state.surfaces[posKey(p)];
+    return !!under && !under.lasting && harms({ side: "hero", kind: "" }, under.kind);
+  }));
   if (won) {
     // Every hero who fought takes the whole XP. A stand-in takes nothing. What the fallen had on them stays on
     // them: they lie where they fell, to be searched (loot.ts).
@@ -1415,6 +1417,8 @@ function dev(ctx: Ctx, by: string, op: DevOp): string | null {
     delete u.formerAbilities;
     // Fought in a dev kit, not in what they brought: the metrics are not to read their gear as what made the numbers.
     delete u.sheet;
+    u.bothHands = isTwoHanded(weapon.id) || undefined;
+    if (u.bothHands && !checkStow(u)) stowTorch(ctx, u);
     u.outfit = { ...u.outfit, main_hand: { icon: item.icon, ref: item.ref, rarity: item.rarity } };
     u.abilities = abilities;
   } else if (op.op === "ai") {
@@ -1626,14 +1630,18 @@ function join(ctx: Ctx, action: Extract<ZoneAction, { type: "join" }>): string |
       if (action.midFight) Object.assign(here, { passives: hero.passives, abilities: heroAbilities(hero) });
       return null;
     }
-    Object.assign(here, { name: hero.name, kind: hero.classId, level: hero.level, stats: hero.stats, outfit: hero.outfit, lantern: hero.lantern, traits: hero.traits, extras: hero.extras, passives: hero.passives, sheet: hero.sheet, maxHp: hero.maxHp, hpDrained: undefined });
+    Object.assign(here, { name: hero.name, kind: hero.classId, level: hero.level, stats: hero.stats, outfit: hero.outfit, lantern: hero.lantern, bothHands: isTwoHanded(hero.weapon) || undefined, traits: hero.traits, extras: hero.extras, passives: hero.passives, sheet: hero.sheet, maxHp: hero.maxHp, hpDrained: undefined });
     here.abilities = heroAbilities(hero);
     here.hp = Math.min(here.hp, here.maxHp);
+    // Come back with a weapon for both hands: the torch in one of them is put out and away.
+    if (here.bothHands && !checkStow(here)) stowTorch(ctx, here);
     return null;
   }
   // Teleported to a crewmate: beside them, unless they have since got into a fight.
   const friend = action.near ? unitById(state, action.near) : undefined;
-  const beside = friend && friend.side === "hero" && !inFight(state, friend.id) ? friend.pos : state.start;
+  // Aboard a ship, each to a station of their own while there is one free, wherever the rest of the party stands.
+  const berth = state.options.voyage ? openBerth(state.options.voyage, state.units.filter((u) => u.side === "hero" && !u.summon).map((u) => u.pos)) : null;
+  const beside = berth ?? (friend && friend.side === "hero" && !inFight(state, friend.id) ? friend.pos : state.start);
   const pos = freeHexNear(state.map, beside, (p) => !!unitAt(state, p) || blockerAt(state, p), (p) => tileAt(state.map, p));
   if (!pos) return "There is no room to arrive.";
   state.units.push(heroUnit(hero, pos));

@@ -138,7 +138,6 @@ export function standIn(o: { lands: boolean; view?: boolean }) {
     setRoll: nobody,
     setNote: nobody,
     setClearedAsk: nobody,
-    setChartAsk: nobody,
     setLooting: nobody,
   } satisfies Record<string, unknown> as unknown as PlayCtx;
 

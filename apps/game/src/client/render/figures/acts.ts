@@ -8,6 +8,8 @@ export interface Anim {
   t: number;
   /** The walk cycle: -1 to 1 as the legs pass each other, 0 standing still. */
   swing: number;
+  /** Walking backward: a many-legged gait runs the other way (crawlerKit walk). */
+  backing?: boolean;
   /** A slow -1 to 1, for breathing and hovering. */
   breath: number;
   /** 1 at the start of an attack, easing to 0. */
@@ -416,8 +418,8 @@ export const OOZE_ACTS = new Set<Act["kind"]>(["engulf", "spit"]);
 /**
  * A spider's fang strike (Rig.spins): it rears up (`rear`, nose up), its first pair of legs thrown up and wide (`legs`)
  * and its fangs spread open (`gape`), then plunges down and in at `hit` (`reach`, in its own units over 2.8), driving
- * its fangs into the target (`gape` below 0), holds there a moment and draws back by `over`. A Giant Spider's
- * Venomous Bite (signatureMoves.ts).
+ * its fangs into the target (`gape` below 0), holds there a moment and draws back by `over`. A Webweaver's
+ * Snarebite (signatureMoves.ts).
  */
 /**
  * A great tentacle's slap (a Kraken's arm's Lash): it draws itself up and back, high and slow, trembling at the top, and
@@ -454,7 +456,7 @@ export const FANG = {
 /**
  * A spider's silk throw (Rig.spins): it sinks low (`sink`) on legs set wide (`brace`), nose down (`pitch`), and arches
  * its abdomen up over its back (`arch`, radians), spinnerets aimed ahead; then snaps it on over at `hit`, throwing a
- * ball of silk, shuddering with it (`shake`), and settles by `over`. A Giant Spider's Web Spit (signatureMoves.ts).
+ * ball of silk, shuddering with it (`shake`), and settles by `over`. A Webweaver's Web Spit (signatureMoves.ts).
  */
 export const WEB = {
   hit: 0.4,

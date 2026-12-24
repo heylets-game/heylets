@@ -19,6 +19,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { HexPos } from "@heylets/core";
 import type { Poi, PoiKind, WorldMap } from "@heylets/world";
+import { standProud } from "../apart";
 import type { RenderState } from "../WorldRenderer";
 
 /** What a model is told of the scene it is built for: the renderer says these afresh for every model. */
@@ -57,7 +58,7 @@ export interface PlaceKit extends PlaceScene {
   g: THREE.Group;
   /** A flat-shaded material of one colour. */
   lambert(color: string): THREE.MeshLambertMaterial;
-  /** A mesh of `geometry` and `material` added to the model at (x, y, z), turned `rotY` about y. */
+  /** A mesh of `geometry` and `material` added to the model at (x, y, z), turned `rotY` about y. It stands a hair proud of the pieces before it, so faces laid flush do not flicker (apart.ts). */
   add(geometry: THREE.BufferGeometry, material: THREE.Material, x: number, y: number, z: number, rotY?: number): THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
   /** A box's shape. */
   box(w: number, h: number, d: number): THREE.BoxGeometry;
@@ -71,8 +72,9 @@ export type PlaceModels = ReadonlyMap<PoiKind, PlaceModel>;
 /** The kit for building a model into `g`. */
 export function placeKit(g: THREE.Group, scene: PlaceScene): PlaceKit {
   const lambert = (color: string) => new THREE.MeshLambertMaterial({ color, flatShading: true });
+  let pieces = 0;
   const add = (geometry: THREE.BufferGeometry, material: THREE.Material, x: number, y: number, z: number, rotY = 0) => {
-    const mesh = new THREE.Mesh(geometry, material);
+    const mesh = new THREE.Mesh(standProud(geometry, pieces++), material);
     mesh.position.set(x, y, z);
     mesh.rotation.y = rotY;
     g.add(mesh);

@@ -259,6 +259,30 @@ export function biped(top: THREE.Group, parts: Part[], drawnElbow = ELBOW) {
   const pair = () => {
     paired = true;
   };
+  /**
+   * A long haft carried in both hands (see heldGear HAFTED): slanting across the body from the right fist at the hip to
+   * the left before the shoulder, clear of the head, as it is held for a guard. Not with a shield or a torch in the left.
+   */
+  let hafted = false;
+  const hafts = () => {
+    hafted = true;
+  };
+  /** Bring what the right hand holds to where it is carried in two, `w` of the way, and the left hand onto it. */
+  const brace = (sway: number, w = 1) => {
+    sweep.grip.copy(HAFT.right);
+    sweep.grip.x += sway * 0.4;
+    sweep.dir.copy(HAFT.along).normalize();
+    reach(armR.joint, foreR.joint, -elbow, elbow - fist, sweep.grip, sweep.poleR, w);
+    sweep.want.setFromUnitVectors(scratch.up, sweep.dir).multiply(sweep.edge);
+    sweep.hold.copy(armR.joint.quaternion).multiply(foreR.joint.quaternion).invert().multiply(sweep.want);
+    heldR.joint.quaternion.slerp(sweep.hold, w);
+    offHaft(HAFT.apart, w);
+  };
+  /** The left hand onto the haft, `up` along it from the right, wherever the right hand and the haft have got to. */
+  const offHaft = (up: number, w = 1) => {
+    placeOf(heldR.joint, sweep.lead.set(0, up, 0), sweep.grip);
+    reach(armL.joint, foreL.joint, -elbow, elbow - fist, sweep.grip, sweep.poleL, w);
+  };
   /** An open book carried before the chest (see openBook): a cast is the other hand waved over it. */
   let reading: THREE.Object3D | null = null;
   const reads = (book: THREE.Object3D) => {
@@ -1078,7 +1102,12 @@ export function biped(top: THREE.Group, parts: Part[], drawnElbow = ELBOW) {
       }
       if (a.act?.kind !== "play" || a.lying || a.sitting !== 0) music.notes.hide();
     }
+    // Both hands on a long haft, unless they have something else to do (seated, down, at a gun's handles, getting up).
+    const braced = hafted && levels.length === 0 && !a.lying && !a.getUp && !a.grip && a.sitting === 0 && a.floor === 0 && a.oars < 0;
+    if (braced) brace(a.swing);
     if (a.act && !a.lying && a.sitting === 0 && a.floor === 0) blow(a.act, a.scale);
+    // A struck pose moves the right arm alone: the left hand keeps to the haft through it.
+    if (braced && a.act && HAFT.follows.has(a.act.kind)) offHaft(HAFT.close);
     if (a.floor > 0 && !a.lying && a.sitting === 0) floorSit(a.floor);
     if (strung) {
       // A shot asked for begins now, and plays out on its own clock.
@@ -1267,7 +1296,7 @@ export function biped(top: THREE.Group, parts: Part[], drawnElbow = ELBOW) {
     foreR.joint.rotation.x = rest.bendR * (1 - 0.55 * a.strike) - Math.max(0, -a.swing) * 0.15;
     head.joint.rotation.x = a.breath * 0.02 - a.strike * 0.15;
   };
-  return { torso, head, armR, armL, foreR, foreL, legR, legL, thighR, thighL, shinR, shinL, footR, footL, heldR, heldL, rest, carried: levelsR, shield, across, aloft, string, loose, instrument, plays: () => !!music, emits, before, reads, pair, focuses, sidearms, cutsAlong, twin: () => paired, armed, fires: () => !!gun, longGun: () => !!gun?.long, animate };
+  return { torso, head, armR, armL, foreR, foreL, legR, legL, thighR, thighL, shinR, shinL, footR, footL, heldR, heldL, rest, carried: levelsR, shield, across, aloft, string, loose, instrument, plays: () => !!music, emits, before, reads, pair, hafts, focuses, sidearms, cutsAlong, twin: () => paired, armed, fires: () => !!gun, longGun: () => !!gun?.long, animate };
 }
 export type Biped = ReturnType<typeof biped>;
 /** Where the elbow is, below the shoulder. */
@@ -1284,6 +1313,18 @@ const SHIELD_ARM = { arm: -0.2, bend: -1.2, twist: -0.85 };
 const BEFORE_TWIST = 0.8;
 /** And a bow, carried across the body: the fist before the belly. */
 export const ACROSS_ARM = { arm: -0.05, bend: -1.2, twist: -0.75 };
+/**
+ * A long haft carried in both hands, in the torso's frame: where the right fist is, the way the haft runs from it, and how
+ * far up it the left hand is (`apart`; `close` while a blow has it out at arm's length). `follows`: the acts in which the
+ * left hand stays on it; a cast, a cheer or a sweeping blow (which takes it in both hands itself) moves the arms its own way.
+ */
+const HAFT = {
+  right: new THREE.Vector3(-1.9, 2.9, 3.0),
+  along: new THREE.Vector3(0.76, 0.64, 0.1),
+  apart: 3.9,
+  close: 1.4,
+  follows: new Set<Act["kind"]>(["strike", "stab", "hit"]),
+};
 /** A torch held up: the upper arm forward, the forearm raised, the fist out before the shoulder. */
 const TORCH_ARM = { arm: -0.55, bend: -1.35, twist: -0.2 };
 /** How far a bow carried across the body leans, its upper limb toward the left shoulder, and how far before the fist it is carried. */

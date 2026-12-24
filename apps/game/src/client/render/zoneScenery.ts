@@ -21,6 +21,7 @@
 
 import * as THREE from "three";
 import type { Clime, Tile } from "@heylets/world";
+import { proud } from "./apart";
 import { flickerFlame, torchFlame } from "./torchFlame";
 import { HIDES } from "./silhouette";
 import { moteField, type Mote, type MoteField } from "./motes";
@@ -179,6 +180,9 @@ class Bucket {
   }
 }
 
+/** How many of `proud`'s steps (apart.ts) lie between one piece of a hex and the next: two, so the hexes beside it fit theirs in between. */
+const PIECE = 2;
+
 const unitCache = new Map<string, Float32Array>();
 /** A shape's triangles, made once: every piece of that shape is this one moved into place. */
 function unit(name: string, make: () => THREE.BufferGeometry): Float32Array {
@@ -287,6 +291,9 @@ class Kit {
   cutFoot: ((x: number, z: number) => number) | null = null;
   /** The middle of the hex being built on. */
   private at = { x: 0, z: 0 };
+  /** Which piece of the hex this is (counted in PIECEs), and by how much the one being added is grown to keep its faces off its neighbours' (apart.ts). */
+  private piece = 0;
+  private grown = 0;
   flames: { at: THREE.Vector3; size: number; small: boolean; sunk: [foot: number, x: number, z: number] | null }[] = [];
   emitters: Emitter[] = [];
   pools: Pool[] = [];
@@ -315,6 +322,26 @@ class Kit {
     this.cut = CUT_NONE;
     this.cutFoot = null;
     this.at = { x, z };
+    // Two hexes side by side never start from the same number, so a wall's pieces are not level with the next hex's
+    // either: hexes come in three kinds, no two of a kind touching, and each kind counts from a third further on.
+    const r = Math.round(z / 1.5);
+    const q = Math.round(x / Math.sqrt(3) - r / 2);
+    this.piece = ((((q - r) % 3) + 3) % 3) * (PIECE / 3);
+  }
+
+  /** `m`, a piece standing on the middle of its foot, grown its own hair on every side (apart.ts). */
+  private stand(m: THREE.Matrix4): THREE.Matrix4 {
+    const by = (this.grown = proud((this.piece += PIECE)));
+    const e = m.elements;
+    for (let c = 0; c < 12; c += 4) {
+      const long = Math.hypot(e[c], e[c + 1], e[c + 2]);
+      if (long < 1e-6) continue;
+      const k = 1 + (2 * by) / long;
+      // From its foot up: half of what it grows by goes under it.
+      if (c === 4) for (let i = 0; i < 3; i++) e[12 + i] -= (e[c + i] / long) * by;
+      for (let i = 0; i < 3; i++) e[c + i] *= k;
+    }
+    return m;
   }
 
   push(x = 0, y = 0, z = 0, ry = 0, rx = 0, rz = 0, s = 1) {
@@ -345,6 +372,9 @@ class Kit {
     const b = this.cur[layer];
     const { pos, nor, col: out } = b;
     const flat = plain || RAW.has(tone);
+    // (Its shade is picked by where a face is, as it was before it was grown.)
+    const swell = this.grown;
+    this.grown = 0;
     b.mark();
     const [how, foot, footAt, ox, oz] = [this.cut, this.baseY, this.cut === CUT_NONE ? null : this.cutFoot, this.at.x, this.at.z];
     for (let i = 0; i < src.length; i += 9) {
@@ -369,7 +399,7 @@ class Kit {
       if (footAt) b.cut.push(footAt(ax, az), how, ax, az, footAt(bx, bz), how, bx, bz, footAt(cx, cz), how, cx, cz);
       else b.cut.push(foot, how, ox, oz, foot, how, ox, oz, foot, how, ox, oz);
       // One shade to a flat face, however many triangles it is made of: the two halves of a slab's top are not two tones.
-      const j = this.jitter(Math.round(nx * 40) + Math.round(ny * 40) * 3.7 + Math.round(nz * 40) * 9.1 + Math.round((nx * ax + ny * ay + nz * az) * 60) * 0.37);
+      const j = this.jitter(Math.round(nx * 40) + Math.round(ny * 40) * 3.7 + Math.round(nz * 40) * 9.1 + Math.round((nx * ax + ny * ay + nz * az - swell) * 60) * 0.37);
       let [r, g, bl] = [tone.r, tone.g, tone.b];
       if (layer === GLOW) {
         if (!flat) {
@@ -447,16 +477,16 @@ class Kit {
   // ---- solids: each stands on the point given, the middle of its foot ----
 
   box(tone: THREE.Color, w: number, h: number, d: number, x = 0, y = 0, z = 0, ry = 0, rx = 0, rz = 0, layer = SOLID, plain = false) {
-    this.put(layer, U.box(), placed(x, y, z, w, h, d, ry, rx, rz), tone, plain);
+    this.put(layer, U.box(), this.stand(placed(x, y, z, w, h, d, ry, rx, rz)), tone, plain);
   }
 
   /** A prism or a tapered post: `r0` across at the foot, `r1` at the top. `flat` squashes it front to back. */
   cyl(tone: THREE.Color, r0: number, r1: number, h: number, x = 0, y = 0, z = 0, sides = 8, ry = 0, rx = 0, rz = 0, flat = 1, layer = SOLID, plain = false) {
-    this.put(layer, U.cyl(sides, r1 / r0), placed(x, y, z, r0, h, r0 * flat, ry, rx, rz), tone, plain);
+    this.put(layer, U.cyl(sides, r1 / r0), this.stand(placed(x, y, z, r0, h, r0 * flat, ry, rx, rz)), tone, plain);
   }
 
   cone(tone: THREE.Color, r: number, h: number, x = 0, y = 0, z = 0, sides = 6, ry = 0, rx = 0, rz = 0, layer = SOLID, plain = false) {
-    this.put(layer, U.cone(sides), placed(x, y, z, r, h, r, ry, rx, rz), tone, plain);
+    this.put(layer, U.cone(sides), this.stand(placed(x, y, z, r, h, r, ry, rx, rz)), tone, plain);
   }
 
   /** A lump of rock (or of anything), its middle at the point given. */
@@ -471,7 +501,9 @@ class Kit {
 
   /** A flat round, facing up (or down, turned over). */
   disc(tone: THREE.Color, r: number, x = 0, y = 0, z = 0, sides = 10, down = false, layer = SOLID, plain = false) {
-    this.put(layer, U.disc(sides), placed(x, y, z, r, 1, r, 0, down ? Math.PI : 0, 0), tone, plain);
+    // (Flat, so it is lifted off what it lies on rather than grown.)
+    this.grown = proud((this.piece += PIECE));
+    this.put(layer, U.disc(sides), placed(x, y + (down ? -this.grown : this.grown), z, r, 1, r, 0, down ? Math.PI : 0, 0), tone, plain);
   }
 
   /** A flat face through these points, seen from the side `out` points to (and from behind too, if `both`). */
@@ -482,10 +514,14 @@ class Kit {
     const ny = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]);
     const nz = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
     const flip = nx * out[0] + ny * out[1] + nz * out[2] < 0;
+    // (Flat, so it is moved its hair the way it faces, to stay in front of whatever it is painted on.)
+    this.grown = proud((this.piece += PIECE));
+    const by = ((flip ? -1 : 1) * this.grown) / (Math.hypot(nx, ny, nz) || 1);
+    const push = (v: number[]) => tris.push(v[0] + nx * by, v[1] + ny * by, v[2] + nz * by);
     for (let i = 1; i < pts.length - 1; i++) {
       const tri = flip ? [pts[0], pts[i + 1], pts[i]] : [pts[0], pts[i], pts[i + 1]];
-      for (const v of tri) tris.push(v[0], v[1], v[2]);
-      if (both) for (const v of [tri[0], tri[2], tri[1]]) tris.push(v[0], v[1], v[2]);
+      tri.forEach(push);
+      if (both) [tri[0], tri[2], tri[1]].forEach(push);
     }
     this.put(layer, tris, null, tone, plain);
   }
@@ -582,26 +618,37 @@ class Kit {
   /**
    * Light thrown on an upright face: a round of glow lying in the frame's x-y plane about a point, facing along z,
    * `rx` across and `ry` high, brightest in the middle. A torch's light on its own wall, which no real light
-   * placed so close to the stone would give.
+   * placed so close to the stone would give. `on`: the faces it falls on, where the wall is not one flat face as wide
+   * as the light (a pier standing out of it, the end of it): each is lit where it stands, and past them nothing is.
    */
-  wash(x: number, y: number, z: number, rx: number, ry: number, color: THREE.Color, strength: number, warm = true) {
+  wash(x: number, y: number, z: number, rx: number, ry: number, color: THREE.Color, strength: number, warm = true, on?: readonly LitFace[]) {
     const b = this.cur[warm ? WARM : COOL];
     b.mark();
     const sides = 12;
     const mid = this.world(x, y, z);
-    const ring = (a: number, k: number) => this.world(x + Math.cos(a) * rx * k, y + Math.sin(a) * ry * k, z);
+    const patches = on ?? [{ x0: -Infinity, x1: Infinity, y0: -Infinity, y1: Infinity, z }];
+    // (A corner is [x, y, how bright].)
+    const ring = (a: number, k: number, bright: number) => [x + Math.cos(a) * rx * k, y + Math.sin(a) * ry * k, bright];
+    const tri = (corners: number[][]) => {
+      for (const f of patches) {
+        let pts = corners;
+        for (const [axis, sign, lim] of [[0, -1, -f.x0], [0, 1, f.x1], [1, -1, -f.y0], [1, 1, f.y1]]) if (Number.isFinite(lim)) pts = within(pts, axis, sign, lim);
+        for (let i = 1; i < pts.length - 1; i++) {
+          for (const [px, py, bright] of [pts[0], pts[i], pts[i + 1]]) {
+            const p = this.world(px, py, f.z);
+            b.pos.push(p.x, p.y, p.z);
+            b.nor.push(0, 1, 0);
+            b.col.push(color.r * bright * strength, color.g * bright * strength, color.b * bright * strength);
+          }
+        }
+      }
+    };
     for (let s = 0; s < sides; s++) {
       const [a0, a1] = [(s / sides) * Math.PI * 2, ((s + 1) / sides) * Math.PI * 2];
-      const [i0, i1, o0, o1] = [ring(a0, 0.45), ring(a1, 0.45), ring(a0, 1), ring(a1, 1)];
-      const tri = (pts: THREE.Vector3[], ks: number[]) =>
-        pts.forEach((p, i) => {
-          b.pos.push(p.x, p.y, p.z);
-          b.nor.push(0, 1, 0);
-          b.col.push(color.r * ks[i] * strength, color.g * ks[i] * strength, color.b * ks[i] * strength);
-        });
-      tri([mid, i0, i1], [1, 0.42, 0.42]);
-      tri([i0, o0, o1], [0.42, 0, 0]);
-      tri([i0, o1, i1], [0.42, 0, 0.42]);
+      const [i0, i1, o0, o1] = [ring(a0, 0.45, 0.42), ring(a1, 0.45, 0.42), ring(a0, 1, 0), ring(a1, 1, 0)];
+      tri([[x, y, 1], i0, i1]);
+      tri([i0, o0, o1]);
+      tri([i0, o1, i1]);
     }
     // The light lies on the face: it gives way as the face does.
     if (this.cutFoot) b.mark(this.cutFoot(mid.x, mid.z), this.cut, mid.x, mid.z);
@@ -640,6 +687,27 @@ class Kit {
   }
 }
 
+/** An upright face a light falls on (Kit.wash), in the frame it is drawn in: how far across and up it goes, and how far out it stands. */
+interface LitFace {
+  x0: number;
+  x1: number;
+  y0: number;
+  y1: number;
+  z: number;
+}
+
+/** What is left of a flat shape on the side of a line across one axis where sign·p is no more than `lim`; whatever else its corners carry is blended. */
+function within(pts: number[][], axis: number, sign: number, lim: number): number[][] {
+  const out: number[][] = [];
+  pts.forEach((p, i) => {
+    const q = pts[(i + 1) % pts.length];
+    const [dp, dq] = [sign * p[axis] - lim, sign * q[axis] - lim];
+    if (dp <= 0) out.push(p);
+    if (dp <= 0 !== dq <= 0) out.push(p.map((v, k) => v + ((q[k] - v) * dp) / (dp - dq)));
+  });
+  return out;
+}
+
 // ---------------------------------------------------------------- a hex ---
 
 /** One hex's piece, and what its builder is told of the hexes round it. */
@@ -670,6 +738,52 @@ interface Ctx {
 
 /** Kinds that join up into runs: a wall goes on into the tower, the arch or the palisade beside it. */
 const RUNS = new Set(["wall", "wall_torch", "wall_broken", "tower", "arch", "palisade"]);
+/** The same telling (Ctx) for a hex this far off, as far as what stands where goes: its `t`, `tile` and `kindAt`. */
+function beside(c: Ctx, dq: number, dr: number): Ctx | null {
+  const t = c.tile(dq, dr);
+  if (!t) return null;
+  const tile = (q: number, r: number) => c.tile(dq + q, dr + r);
+  return { ...c, t, tile, kindAt: (i) => tile(DIRS[((i % 6) + 6) % 6].q, DIRS[((i % 6) + 6) % 6].r)?.prop };
+}
+
+/**
+ * A stretch of a wall's front along its run, for a torch's light to fall on: the wall itself, or a pier or buttress
+ * standing out of it. `out` is how far its face is from the middle of the wall, `top` how high it goes if not all the way.
+ */
+interface Front {
+  from: number;
+  to: number;
+  out: number;
+  top?: number;
+}
+const front = (at: number, half: number, out: number, top?: number): Front => ({ from: at - half, to: at + half, out, ...(top === undefined ? {} : { top }) });
+
+/**
+ * A torch hung `at` along a run (its x) on one side of it (`s`: +1 toward the run's z), on whatever stands foremost
+ * there, its light lying on each of `fronts` where that one is.
+ */
+function hangSconce(k: Kit, c: Ctx, light: boolean, at: number, s: number, fronts: readonly Front[]) {
+  const face = Math.max(...fronts.filter((f) => f.from <= at && f.to >= at).map((f) => f.out));
+  const cuts = [...new Set(fronts.flatMap((f) => [f.from, f.to]))].sort((a, b) => a - b);
+  const lit: LitFace[] = [];
+  for (let i = 0; i < cuts.length - 1; i++) {
+    const mid = Math.max(-1e3, cuts[i]) / 2 + Math.min(1e3, cuts[i + 1]) / 2;
+    let y0 = -Infinity;
+    // The foremost up to its top, and what is behind it above that.
+    for (const f of fronts.filter((g) => g.from < mid && g.to > mid).sort((a, b) => b.out - a.out)) {
+      const y1 = f.top ?? Infinity;
+      if (y1 <= y0) continue;
+      // (Seen from its own side a run goes the other way.)
+      const [a, b] = [(cuts[i] - at) * s, (cuts[i + 1] - at) * s];
+      lit.push({ x0: Math.min(a, b), x1: Math.max(a, b), y0, y1, z: f.out - face + 0.06 });
+      y0 = y1;
+    }
+  }
+  k.push(at, 0, s * face, s < 0 ? Math.PI : 0);
+  sconce(k, c, light, lit);
+  k.pop();
+}
+
 /** Kinds that leave their hex open to walk on. */
 const WALKABLE = new Set(["arch", "banner", "stairs", "rug", "bones"]);
 const WALL_H = 2.2;
@@ -804,6 +918,32 @@ function wallPier(k: Kit, c: Ctx, a: number, h: number, wide = 0.74) {
   k.pop();
 }
 
+/** What stands out of a wall in the middle of its hex: a pier where it ends or turns, a buttress every third hex of a straight run. */
+function wallStands(c: Ctx): "pier" | "buttress" | null {
+  const to = joined(c).flatMap((on, i) => (on ? [i] : []));
+  if (to.length !== 2 || (to[1] - to[0] + 6) % 6 !== 3) return "pier";
+  return (((c.t.q - c.t.r) % 3) + 3) % 3 === 0 ? "buttress" : null;
+}
+
+/** The fronts of a wall along the line through side `i`, as far as a torch on it throws its light. */
+function wallFronts(c: Ctx, i: number): Front[] {
+  const plain = (kind: string | undefined) => kind === "wall" || kind === "wall_torch";
+  const runs = joined(c);
+  const back = (i + 3) % 6;
+  const reach = (side: number) => (!runs[side] ? 0 : plain(c.kindAt(side)) ? APO * 2 : APO);
+  const fronts: Front[] = [{ from: -reach(back), to: reach(i), out: WALL_T / 2 }];
+  for (const [side, way] of [[i, 1], [back, -1]]) {
+    const next = runs[side] && plain(c.kindAt(side)) ? beside(c, DIRS[side].q, DIRS[side].r) : null;
+    if (next) fronts.push(...wallFixture(next, way * APO * 2));
+  }
+  return [...fronts, ...wallFixture(c, 0)];
+}
+function wallFixture(c: Ctx, at: number): Front[] {
+  const stands = wallStands(c);
+  if (stands === "pier") return [front(at, 0.37, 0.38)];
+  return stands === "buttress" ? [front(at, 0.2, WALL_T / 2 + 0.18, WALL_H * 0.78), front(at, 0.17, WALL_T / 2 + 0.14, WALL_H * 0.78 + 0.16)] : [];
+}
+
 function wall(k: Kit, c: Ctx) {
   if (c.roofed && hallWall(k, c, c.t.prop === "wall_torch")) return;
   const runs = joined(c);
@@ -821,17 +961,15 @@ function wall(k: Kit, c: Ctx) {
     if (c.t.prop === "wall_torch") {
       const s = Math.sign(Math.sin(SIDE[c.open].a - a)) || 1;
       k.push(0, 0, 0, alongX(a));
-      k.push(0, 0, s * (WALL_T / 2), s < 0 ? Math.PI : 0);
-      sconce(k, c, true);
-      k.pop();
+      hangSconce(k, c, true, 0, s, [front(0, 0.62, WALL_T / 2), front(-0.62, 0.35, 0.36), front(0.62, 0.35, 0.36)]);
       k.pop();
     }
     return;
   }
   to.forEach((i, j) => wallRun(k, c, SIDE[i].a, APO + 0.004, WALL_H, 10 + j * 40));
-  const straight = to.length === 2 && (to[1] - to[0] + 6) % 6 === 3;
-  if (!straight) wallPier(k, c, SIDE[to[0]].a, WALL_H);
-  else if ((((c.t.q - c.t.r) % 3) + 3) % 3 === 0) {
+  const stands = wallStands(c);
+  if (stands === "pier") wallPier(k, c, SIDE[to[0]].a, WALL_H);
+  else if (stands === "buttress") {
     // Along a straight run, a buttress every third hex.
     k.push(0, 0, 0, alongX(SIDE[to[0]].a));
     k.box(c.pal.stoneDark, 0.4, WALL_H * 0.78, WALL_T + 0.36);
@@ -846,9 +984,8 @@ function wall(k: Kit, c: Ctx) {
   k.push(0, 0, 0, alongX(along.a));
   if (c.t.prop === "wall_torch") {
     // A wall that is there to carry a torch: a proper one, with the light a brazier would give.
-    k.push(0.42, 0, s * (WALL_T / 2), s < 0 ? Math.PI : 0);
-    sconce(k, c, true);
-    k.pop();
+    // It hangs on the wall itself, clear of a pier or a buttress.
+    hangSconce(k, c, true, 0.62, s, wallFronts(c, to[0]));
   } else if (dress < 0.16) {
     const z = s * (WALL_T / 2);
     k.box(c.pal.iron, 0.05, 0.05, 0.22, 0.42, 1.42, z + s * 0.1);
@@ -2103,8 +2240,9 @@ function hallPilaster(k: Kit, c: Ctx, x: number, z: number, turn: boolean) {
 /**
  * A torch in an iron bracket: in a frame whose origin is the foot of the wall's face and whose z points out from it.
  * `light`: it carries the hex's own light; without, only its flame and its glow (the torch through the wall has the light).
+ * `on`: the faces its glow lies on (hangSconce works them out).
  */
-function sconce(k: Kit, c: Ctx, light: boolean) {
+function sconce(k: Kit, c: Ctx, light: boolean, on: readonly LitFace[]) {
   const P = c.pal;
   k.box(P.iron, 0.15, 0.36, 0.03, 0, 1.2, 0.035);
   k.box(P.iron, 0.05, 0.05, 0.2, 0, 1.3, 0.13);
@@ -2115,7 +2253,7 @@ function sconce(k: Kit, c: Ctx, light: boolean) {
   k.cone(EMBER, 0.05, 0.16, 0, 1.64, 0.33, 5, 0, 0, 0, GLOW, true);
   k.fire(0, 1.68, 0.33, 0.15, { power: 0.95, range: 7.5, pool: 3.1, small: true, sparks: 3, unlit: !light });
   k.poly(SOOT, [[-0.09, 1.72, 0.03], [0.09, 1.72, 0.03], [0.05, 2.12, 0.03], [-0.05, 2.12, 0.03]], [0, 0, 1]);
-  k.wash(0, 1.5, 0.06, 1.2, 0.62, FIRE, 0.46);
+  k.wash(0, 1.5, 0.06, 1.2, 0.62, FIRE, 0.46, true, on);
 }
 
 /** What hangs on (or is let into) a hall's wall here and there: in the same frame as a sconce. */
@@ -2173,6 +2311,88 @@ function wallDressing(k: Kit, c: Ctx, salt: number) {
   }
 }
 
+/** Where walls come into a row's from above or below (the sides they come in by). */
+const hallJoins = (c: Ctx) => [0, 2, 3, 5].filter((i) => hallRuns(c, DIRS[i].q, DIRS[i].r));
+
+/** Where along a row the wall that comes in by side `i` meets it, and its pier stands. */
+function hallJoinAt(c: Ctx, i: number): number {
+  const column = beside(c, DIRS[i].q, DIRS[i].r);
+  const line = column ? hallPlan(column) : null;
+  return SIDE[i].x * APO * 2 + (line?.lie === "column" ? line.shift * (APO / 2) : 0);
+}
+
+/** Where along a row a thing hangs on the side a wall comes in by (`i`): to the far side of the hex from it, if there is wall there. */
+function hallHook(c: Ctx, plan: HallPlan, i: number): number {
+  const way = SIDE[i].x > 0 ? -1 : 1;
+  if (way < 0 ? plan.west : plan.east) return way * 0.44;
+  // The wall ends at the middle of the hex: between there and the pier if there is room, or else just past the pier.
+  const pier = -way * hallJoinAt(c, i);
+  const room = pier - HALL_PIER.half;
+  return -way * (room > 0.4 ? room / 2 : pier + HALL_PIER.half + 0.3);
+}
+
+/** What stands out of a hall's wall in the middle of its hex: a pier where it ends, a pilaster every third hex of a run. */
+function hallStands(c: Ctx, plan: HallPlan): "pier" | "pilaster" | null {
+  const torch = c.t.prop === "wall_torch";
+  if (plan.lie === "row") {
+    if (hallJoins(c).length > 0) return null;
+    if (!(plan.east && plan.west)) return "pier";
+    return !torch && (((c.t.q + Math.floor(c.t.r / 2)) % 3) + 3) % 3 === 0 ? "pilaster" : null;
+  }
+  if (plan.north === "end" || plan.south === "end") return "pier";
+  return plan.north === "on" && plan.south === "on" && !torch && ((c.t.r % 3) + 3) % 3 === 0 ? "pilaster" : null;
+}
+
+const HALL_PIER = { half: 0.46, out: 0.41 };
+const hallPierFront = (at: number) => front(at, HALL_PIER.half, HALL_PIER.out);
+
+/** The fronts of a hall's wall along its run on one side of it (`s`), as far as a torch hung `hung` along it throws its light. */
+function hallFronts(c: Ctx, plan: HallPlan, s: number, hung: number): Front[] {
+  const out = HALL.t / 2;
+  const plain = (n: Ctx | null) => n?.t.prop === "wall" || n?.t.prop === "wall_torch";
+  const fronts: Front[] = [];
+  const fixture = (n: Ctx, p: HallPlan, at: number) => {
+    const stands = hallStands(n, p);
+    if (stands === "pier") fronts.push(hallPierFront(at));
+    if (stands === "pilaster") fronts.push(front(at, 0.16, out + 0.12));
+  };
+  let [from, to] = [0, 0];
+  if (plan.lie === "row") {
+    for (const [on, dq] of [[plan.west, -1], [plan.east, 1]] as const) {
+      const next = beside(c, dq, 0);
+      // (A doorway's wall goes on as far as its jamb.)
+      const reach = !on ? 0.07 : plain(next) ? APO * 2 : next?.t.prop === "arch" ? 1.1 : APO;
+      if (dq < 0) from = -reach;
+      else to = reach;
+      if (on && next && plain(next)) fixture(next, hallPlan(next), dq * APO * 2);
+    }
+    // A wall coming in from above or below ends in a pier through this one; on its own side it shuts the light off there.
+    for (const i of hallJoins(c)) {
+      const at = hallJoinAt(c, i);
+      fronts.push(hallPierFront(at));
+      if (Math.sign(SIDE[i].z) !== s) continue;
+      if (at > hung) to = Math.min(to, at - HALL_PIER.half);
+      else from = Math.max(from, at + HALL_PIER.half);
+    }
+  } else {
+    for (const [end, way, sides] of [[plan.north, -1, [0, 5]], [plan.south, 1, [2, 3]]] as const) {
+      // (Where it runs into a row's wall, that wall's pier shuts the light off.)
+      const reach = end === "end" ? 0.07 : end === "row" ? 1.5 - HALL_PIER.half : 1.5;
+      if (way < 0) from = -reach;
+      else to = reach;
+      if (end !== "on") continue;
+      const i = sides.find((j) => hallRuns(c, DIRS[j].q, DIRS[j].r));
+      const next = i === undefined ? null : beside(c, DIRS[i].q, DIRS[i].r);
+      if (next && plain(next)) fixture(next, hallPlan(next), way * 1.5);
+    }
+  }
+  fixture(c, plan, 0);
+  // (Nothing past where a wall coming in on this side shuts the light off.)
+  const shut = plan.lie === "row" ? hallJoins(c).filter((i) => Math.sign(SIDE[i].z) === s).map((i) => hallJoinAt(c, i)) : [];
+  const seen = fronts.filter((f) => shut.every((at) => (at > hung ? f.to <= at - HALL_PIER.half : f.from >= at + HALL_PIER.half)));
+  return [{ from, to, out }, ...seen];
+}
+
 /** A wall of a hall, with or without its torch. False if the walls round it are not a hall's (it is drawn as any other wall then). */
 function hallWall(k: Kit, c: Ctx, torch: boolean): boolean {
   const plan = hallPlan(c);
@@ -2184,28 +2404,34 @@ function hallWall(k: Kit, c: Ctx, torch: boolean): boolean {
   hallRim(k, c, plan, X);
   let lit = false;
   const dress = (along: number, s: number, salt: number, plain: boolean) => {
+    if (torch) {
+      // (A column's run goes north to south, which turns its sides about.)
+      k.push(X, 0, 0, column ? -Math.PI / 2 : 0);
+      hangSconce(k, c, !lit, along, column ? -s : s, hallFronts(c, plan, s, along));
+      k.pop();
+      lit = true;
+      return;
+    }
     // (In a column's frame "along" is north and south, and the faces look east and west.)
     if (column) k.push(X + s * (T / 2), 0, along, (s * Math.PI) / 2);
     else k.push(along, 0, s * (T / 2), s < 0 ? Math.PI : 0);
-    if (torch) {
-      sconce(k, c, !lit);
-      lit = true;
-    } else if (!plain) wallDressing(k, c, salt);
+    if (!plain) wallDressing(k, c, salt);
     k.pop();
   };
   if (!column) {
     hallPiece(k, c, plan.west ? -APO : -0.07, 0, plan.east ? APO : 0.07, 0, 10);
     // Where a column's wall comes in from above or below: it brings its own pier, and nothing hangs there.
-    const joins = [0, 2, 3, 5].filter((i) => hallRuns(c, DIRS[i].q, DIRS[i].r));
-    if (!(plan.east && plan.west) && joins.length === 0) hallPier(k, c, 0, 0);
-    const pilaster = plan.east && plan.west && joins.length === 0 && !torch && (((c.t.q + Math.floor(c.t.r / 2)) % 3) + 3) % 3 === 0;
+    const joins = hallJoins(c);
+    const stands = hallStands(c, plan);
+    if (stands === "pier") hallPier(k, c, 0, 0);
+    const pilaster = stands === "pilaster";
     if (pilaster) hallPilaster(k, c, 0, 0, false);
     // The side the view opens from first: it has the light, if only one side can.
     for (const s of [1, -1]) {
       const mine = joins.filter((i) => (s < 0 ? i === 0 || i === 5 : i === 2 || i === 3));
       const looks = s < 0 ? c.floor(0) || c.floor(5) : c.floor(2) || c.floor(3);
       if (!looks || mine.length === 2) continue;
-      dress(mine.length ? (SIDE[mine[0]].x > 0 ? -0.44 : 0.44) : 0, s, 300 + s, pilaster);
+      dress(mine.length ? hallHook(c, plan, mine[0]) : 0, s, 300 + s, pilaster);
     }
     return true;
   }
@@ -2225,8 +2451,7 @@ function hallWall(k: Kit, c: Ctx, torch: boolean): boolean {
       else if (X > hi + 0.3) hallPiece(k, c, hi, way * 1.5, X, way * 1.5, 80 + i);
     }
   }
-  const through = plan.north === "on" && plan.south === "on";
-  const pilaster = through && !torch && ((c.t.r % 3) + 3) % 3 === 0;
+  const pilaster = hallStands(c, plan) === "pilaster";
   if (pilaster) hallPilaster(k, c, X, 0, true);
   for (const s of SIDE[c.open].x >= 0 ? [1, -1] : [-1, 1]) if (c.floor(s > 0 ? 1 : 4)) dress(0, s, 300 + s, pilaster);
   return true;

@@ -8,6 +8,7 @@ import { sounds } from "../audio/gameSounds";
 import { involved, AFTER_MANY, BEGIN_PAN_MS, CAUSES, MARCH_MS, TURN_BEAT, TURN_END_BEAT, WALK_MS, cardsFor, dwell, lungeBlow, marches, nextShown, outcomesFor, paceBehind, runs, shoveReaches, sweepsOn, type Queued } from "./playHelpers";
 import { ownMove } from "./ownMoves";
 import { playback } from "./playback";
+import { rollStrip } from "./rollStrip";
 import { HANDLERS } from "./play/table";
 import { withWays, type Beat, type PlayCtx, type Playing } from "./play/playing";
 import { ownHero } from "./viewShared";
@@ -211,7 +212,7 @@ export function playOut({ next, events, prev, told }: Queued, c: PlayCtx) {
       // (Run after everything this event held the clock for: the blow has landed, the spell has come down.)
       beat.framed?.();
     });
-    let wait = dwell(ev, many[i], follows, ev.t === "roll" && p.carried.has(ev.roll));
+    let wait = dwell(ev, many[i], follows, ev.t === "roll" && (p.carried.has(ev.roll) || !rollStrip.get()));
     // A slide with things happening along it is not waited for here: each of them is placed on it, and the last carries the clock to its end.
     if (ev.t === "shoved" && ev.to && alongside?.along?.target === ev.target) wait = 0;
     if (onTheWay && p.slide && alongside?.along?.target !== ev.along!.target) wait = Math.max(wait, p.slide.end - p.at);

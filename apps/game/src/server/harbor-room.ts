@@ -303,7 +303,7 @@ export class HarborRoom extends DurableObject<Env> {
         console.error("harbor-room:bench", err);
       }
     }
-    const ended = await this.endMuster({ ...kept, muster: "error" in went ? { ...muster, failed: went.error } : { ...muster, code: went.code } });
+    const ended = await this.endMuster({ ...kept, muster: "error" in went ? { ...muster, failed: went.error } : { ...muster, code: went.code, ...(went.silent ? { silent: true as const } : {}) } });
     // The chart has changed: the board says so.
     if (!("error" in went) && this.ctx.getWebSockets().length > 0) this.here.broadcast({ type: "board", ...(await harborBoard(this.env.DB, kept.crewId)) });
     return ended;

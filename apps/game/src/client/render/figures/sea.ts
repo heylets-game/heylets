@@ -160,8 +160,8 @@ export function seaTurtle(top: THREE.Group): Rig {
  * A Druid's sea snake, head toward +z: a banded sea krait, teal with dark rings, its body a chain of tapered segments
  * lying in S-coils along the ground from a paddle-flat tail, the front third reared with a wedge head held over the
  * ground, bright eyes, a flicking forked tongue. A wave runs down it always, quicker as it slithers (quickest over
- * water); to bite it coils back, lunges with its jaws wide and a green glint of venom on its fangs, and recoils; struck,
- * it jerks back and writhes; down, it goes limp. Its spine is laid out and followed by serpent.ts.
+ * water); to bite it coils slowly back, lunges out to its mark with its jaws wide and a green glint of venom on its
+ * fangs, holds, and draws home; struck, it rears back once and settles, writhing a little; down, it goes limp. Its spine is laid out and followed by serpent.ts.
  */
 export function seaSnake(top: THREE.Group): Rig {
   const teal = "#2fb3a6";
@@ -222,10 +222,16 @@ export function seaSnake(top: THREE.Group): Rig {
   strut(tongue, "#ff4d4d", [0, 0, 0], [0, 0, 1.3], 0.07, 0.05);
   for (const side of [-1, 1]) strut(tongue, "#ff4d4d", [0, 0, 1.3], [side * 0.28, 0, 1.9], 0.05, 0.02);
 
-  // The bite: back and coiled, out to the full reach, then home; as a fraction of the lunge.
-  const BITE: Keys = [[0, 0], [0.22, -0.7], [0.3, -0.75], [0.42, 1], [0.55, 0.9], [0.95, 0], [1.05, 0]];
-  const BITE_OVER = 1.05;
-  const HIT_OVER = 0.7;
+  // The bite: drawn slowly back and coiled, a moment held there, out to the full reach (the fangs land), held on, then
+  // home; as a fraction of the lunge.
+  const BITE_LANDS = 0.76;
+  const BITE: Keys = [[0, 0], [0.42, -0.95], [0.58, -1], [BITE_LANDS, 1], [1, 0.92], [1.7, 0]];
+  const BITE_OVER = 1.7;
+  // Struck: knocked back, a little past rest as it comes home, and still.
+  const HURT: Keys = [[0, 0], [0.14, 1], [0.34, 0.85], [0.9, -0.12], [1.2, 0]];
+  const HIT_OVER = 1.2;
+  /** How far ahead its head is at rest, how high, and how far short of the middle of its mark the bite stops (its own units). */
+  const HEAD = { ahead: LEN + Z0 + 2.3, high: 3.9, short: 3.5 };
 
   let wc = 0;
   let moving = 0;
@@ -247,14 +253,18 @@ export function seaSnake(top: THREE.Group): Rig {
     const dead = a.lying;
     const walk = Math.abs(a.swing) > 0.03 ? 1 : 0;
     moving += (walk - moving) * Math.min(1, dt * 5);
-    // Quicker as it goes, quickest over water.
-    wc += dt * (1.4 + moving * (3.4 + (a.afloat ? 2 : 0)));
     const biteS = a.t - biteAt;
     const hitS = a.t - hitAt;
     const lunge = dead ? 0 : biteS >= 0 && biteS < BITE_OVER ? along(BITE, biteS) : 0;
-    const flinch = dead ? 0 : hitS >= 0 && hitS < HIT_OVER ? rebound(hitS, 5, 18) : 0;
+    const flinch = dead ? 0 : hitS >= 0 && hitS < HIT_OVER ? along(HURT, hitS) : 0;
     const reach = Math.max(0, lunge);
     const coil = Math.max(0, -lunge);
+    // Quicker as it goes, quickest over water, and a little as it is hurt. The clock is only ever added to: the wave's
+    // speed is never what changes, which would throw the whole body along it at once, further the longer it has lived.
+    wc += dt * (1.4 + moving * (3.4 + (a.afloat ? 2 : 0)) + Math.abs(flinch) * 0.7);
+    // Out to whoever it bites, and up to them; with nobody told (the figure lab), a plain lunge along the ground.
+    const out = a.aim ? Math.min(13, Math.max(4.2, a.aim.across * a.scale - HEAD.ahead - HEAD.short)) : 4.2;
+    const rise = a.aim ? Math.min(7, Math.max(2.5, a.aim.up * a.scale * 0.6)) - HEAD.high : -1.4;
 
     for (let i = 0; i <= N; i++) {
       const u = i / N;
@@ -270,13 +280,14 @@ export function seaSnake(top: THREE.Group): Rig {
       } else {
         // Coils lying wide along the ground, narrowing and straightening as it rears and when it strikes.
         const amp = (1.7 + moving * 0.9 + Math.abs(flinch) * 1.1) * (1 - 0.8 * front) * (1 - 0.7 * reach * ease(u, 0.3, 1)) + front * 0.35;
-        x = travelling(u, wc, 3.2 + Math.abs(flinch) * 3, 1.35) * amp * (0.35 + 0.65 * ease(u, 0, 0.25));
+        x = travelling(u, wc, 3.2, 1.35) * amp * (0.35 + 0.65 * ease(u, 0, 0.25));
         // Head sways over the coils.
         x += front * Math.sin(a.t * 1.3) * 0.7;
         y = girth(u) * 0.85 + 3.3 * front + Math.sin(a.t * 1.1 + u * 3) * 0.06 * front;
         // The coil draws it back and up; the lunge throws it forward and down; a hit jerks it back.
-        z += front * (reach * 4.2 - coil * 2.1 - flinch * 1.8);
-        y += front * (coil * 1.5 - reach * 1.4 + Math.abs(flinch) * 0.6) + Math.abs(Math.sin(wc * 2 + u * 6)) * moving * 0.1 * (1 - front);
+        // (The lunge is paid out all along its body, its tail dragged after it, so no one stretch of it is drawn thin.)
+        z += (0.2 + 0.8 * ease(u, 0, 0.95)) * reach * out - front * (coil * 2.1 + flinch * 1.8);
+        y += front * (coil * 1.5 + reach * rise + Math.abs(flinch) * 0.6) + Math.abs(Math.sin(wc * 2 + u * 6)) * moving * 0.1 * (1 - front);
         // Over water it rides low.
         if (a.afloat) y -= 0.25;
       }
@@ -308,7 +319,7 @@ export function seaSnake(top: THREE.Group): Rig {
     const glint = Math.min(1, reach * 1.2 + Math.abs(flinch) * 0.2) ** 1;
     venom.forEach((v) => v.joint.scale.setScalar(Math.max(0.001, glint * (1 + 0.15 * Math.sin(a.t * 30)))));
   };
-  return { parts: [...segs.map((s) => s.seg), paddle, head, jaw, ...venom, tongue], animate, ownFall: 0 };
+  return { parts: [...segs.map((s) => s.seg), paddle, head, jaw, ...venom, tongue], animate, ownFall: 0, strikeLands: BITE_LANDS };
 }
 /**
  * A Warlock's sea monster (Summon Sea Monster), facing +z, heaving up out of a patch of dark water that spreads over

@@ -95,7 +95,7 @@ export function atlasRoutes(app: GameApp): void {
     const ferry = body.ferry === true;
     const seen = await scoutNode(c.env.DB, crew.id, body.node, body.stone, ferry ? { by: player.id } : undefined);
     if ("error" in seen) return c.json({ error: seen.error }, seen.status);
-    if ("live" in seen) return c.json({ code: seen.live, fresh: false, ...(await othersOn(c.env.DB, crew.id, player.id, seen.live)) });
+    if ("live" in seen) return c.json({ code: seen.live, fresh: false, ...(seen.silent ? { silent: true } : {}), ...(await othersOn(c.env.DB, crew.id, player.id, seen.live)) });
     // Whoever calls it brings their party, and the muster counts them all.
     const called = await musterRoom(c.env, crew.id, "/call", { by: { id: player.id, name: character.name, party: await partyNamed(c.env.DB, player.id) }, to: seen, stone: body.stone, ferry });
     if (called.json.alone) {

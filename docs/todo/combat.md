@@ -33,3 +33,5 @@ See [TODO.md](../../TODO.md) for how these lists are kept.
 - Words over a head start at the same spot (`WorldRenderer.float`), so "Burning" covers Lighthouse Beam's damage and "Slowed" Chorus's.
 - A field that ends within 2.5 s of being drawn keeps its ring until then (`SpellFx.ts` `GRACE`).
 - Roll cards fall 2 to 3 s behind in a run of enemy blows, and still roll after "Your turn" (`zone/CombatLog.tsx`).
+- A summoned sea turtle's, seagull's and sea monster's blow lands (number, flinch) as it begins, up to 0.3 s before the figure gets there. The
+  sea snake's waits for its fangs (`Rig.strikeLands`, `render/figures/`): give the others theirs, reaching out to `Anim.aim`.

@@ -128,6 +128,8 @@ export async function setUp(scene: Scene, mount: HTMLElement): Promise<Stage> {
   setInterval(lasting, 700);
   // The camera keeps to the scene's own hex: a picture of what it is about, not of whoever acts.
   view.setStill(true);
+  // And whoever is played looks where the scene has them look, not at the mouse.
+  view.setGazeHeld(true);
   const stand = () => {
     view.lookAt(scene.look);
     inside.camDist = inside.userDist = scene.far ?? 12;

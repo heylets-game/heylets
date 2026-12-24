@@ -4,6 +4,7 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { cloudflare } from "@cloudflare/vite-plugin";
 import { audioDev } from "./scripts/audio/dev-plugin.ts";
+import { freshGlobs } from "./scripts/fresh-globs.ts";
 import { releaseNotes } from "./scripts/release-notes.ts";
 import { buildCommit } from "./scripts/build-commit.ts";
 
@@ -50,7 +51,8 @@ export default defineConfig(({ mode, command }) => ({
   // and every placeholder (the battle music among them) would be silent.
   // releaseNotes reads the notice board's release notes out of git (see src/releases.ts). buildCommit says which commit
   // is running, kept true while the dev server runs (the combat metrics are tagged with it: src/server/metrics.ts).
-  plugins: [react(), cloudflare({ remoteBindings: mode !== "offline" }), audioDev(fileURLToPath(new URL("./audio", import.meta.url))), releaseNotes(), buildCommit()],
+  // freshGlobs: a new move or look is found without restarting the dev server.
+  plugins: [freshGlobs(), react(), cloudflare({ remoteBindings: mode !== "offline" }), audioDev(fileURLToPath(new URL("./audio", import.meta.url))), releaseNotes(), buildCommit()],
   // The two big libraries go in files of their own, apart from the game's code: their names carry a hash of what
   // is in them, so a release that only changes the game leaves them as they were and a returning player's browser
   // does not fetch them again. Only the browser's half of the build is split; the Worker stays one file.

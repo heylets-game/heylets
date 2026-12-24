@@ -151,3 +151,31 @@ button.cm-main:hover:not(:disabled) { border-color: var(--line); background: rgb
 .cm-card .cm-class, .cm-card .cm-tag { display: inline; }
 .cm-card .cm-face { width: 40px; height: 48px; }
 .cm-card .cm-face img { width: 36px; height: 44px; }
+
+/* ---------- Giving something out of the sea bag to one of the party (partyDrop.ts) ----------
+   With a thing in hand, each of the rest of the party is ringed: solid green with "Give" where they can take it, dashed
+   red with why not where they cannot. The list comes up over the bag's layer, moved clear of the bag by CrewRoster. */
+.run .party-roster:has(.roster-giving) { z-index: 51; }
+.roster .gives, .roster .gives-not { position: relative; }
+.crew-cards .roster li.cm.yours.gives, .crew-cards .roster li.cm.yours.gives:last-child { border-color: #86d86c; box-shadow: 0 0 0 1px #86d86c, 0 0 12px rgba(134, 216, 108, 0.45); }
+.crew-cards .roster li.cm.yours.gives-not, .crew-cards .roster li.cm.yours.gives-not:last-child { border: 2px dashed #d8604e; box-shadow: none; }
+.gives-not .cm-main, .gives-not .cm-av { opacity: 0.55; }
+.roster-avatars .gives button.cm-av { box-shadow: 0 0 0 3px #86d86c, 0 0 12px rgba(134, 216, 108, 0.7); }
+.roster-avatars .gives-not button.cm-av { box-shadow: none; outline: 2px dashed #d8604e; outline-offset: 1px; }
+.cm-give {
+  position: absolute; right: 4px; top: 3px; z-index: 1; padding: 1px 6px; pointer-events: none;
+  font: bold 11px/14px ui-monospace, Consolas, monospace; color: #13300e; background: #a6ea8e; border: 1px solid #13300e; white-space: nowrap; text-shadow: none;
+}
+.gives-not .cm-give { color: #ffe2da; background: #6b1f18; border-color: #1c0d0e; }
+/* Under the pointer: filled in. */
+.crew-cards .roster li.cm.yours.gives:hover { background: #24401d; }
+.roster-avatars .gives:hover button.cm-av { background: #24401d; }
+/* On a phone's portrait the words hang under it, over the health bar. */
+.roster-avatars .cm-give { right: auto; left: 50%; top: auto; bottom: -5px; translate: -50% 0; padding: 0 4px; font-size: 9.5px; line-height: 12px; }
+/* In a row along the bag's top edge, where there is no room beside it (a phone): the party only, sharing the width. */
+.roster-giving.in-a-row { z-index: 1; padding: 6px; box-sizing: border-box; background: rgba(20, 10, 8, 0.94); border: 2px solid #1c0d0e; box-shadow: 0 0 0 1px #6b3524, 0 6px 14px rgba(0, 0, 0, 0.6); }
+.crew-cards .panel.crew-roster.in-a-row { padding: 6px; background: rgba(20, 10, 8, 0.94); border: 2px solid #1c0d0e; }
+.in-a-row .roster-top, .in-a-row .roster-add, .in-a-row .roster li:not(.yours) { display: none; }
+.run .party-roster .roster-giving.in-a-row .roster { flex-direction: row; justify-content: center; align-items: stretch; gap: 8px; width: 100%; max-height: none; padding: 2px; box-sizing: border-box; overflow: visible; }
+.run .party-roster .in-a-row.roster-avatars .roster { justify-content: space-evenly; padding: 4px 2px 8px; }
+.in-a-row .roster li.cm { flex: 1 1 0; min-width: 0; }

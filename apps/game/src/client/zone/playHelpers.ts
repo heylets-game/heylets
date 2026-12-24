@@ -217,6 +217,7 @@ export const BELL_PAN_MS = 500;
 /**
  * How long the picture dwells on each thing that happened, in ms. `many`: it is one of several that
  * land together. `next`: what follows, so that going down or catching fire comes on the heels of the blow.
+ * `carried`: a roll with no time of its own, for it is shown with a blow, or not at all (rollStrip.ts).
  */
 export function dwell(ev: ZoneEvent, many: boolean, next: ZoneEvent | undefined, carried = false): number {
   const follows = (id: string) => !!next && ((next.t === "down" && next.id === id) || (next.t === "condition" && !next.spent && next.target === id));

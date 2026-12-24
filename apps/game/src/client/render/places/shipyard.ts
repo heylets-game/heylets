@@ -58,7 +58,7 @@ export const ship: PlaceModel = (poi, kit) => {
   put(beam(v(0, 0.02, 0.62), aboard, 0.34, 0.035, pale));
   for (let k = 1; k < 5; k++) {
     const p = v(0, 0.02, 0.62).lerp(aboard, k / 5);
-    put(beam(v(-0.17, p.y + 0.025, p.z), v(0.17, p.y + 0.025, p.z), 0.03, 0.02, timber));
+    put(beam(v(-0.174, p.y + 0.025, p.z), v(0.174, p.y + 0.025, p.z), 0.03, 0.02, timber));
   }
   put(beam(v(0.2, 0.36, 0.62), v(0.2, aboard.y + 0.3, aboard.z), 0.014, 0.014, rope));
   put(beam(v(0.2, 0, 0.62), v(0.2, 0.38, 0.62), 0.04, 0.04, timber));

@@ -2230,22 +2230,22 @@ function fangsOf(figure: Figure, hitAt: THREE.Vector3): THREE.Vector3 {
 }
 
 /**
- * A Giant Spider's Venomous Bite: it rears up, front legs thrown wide and fangs spread (figures.ts FANG), venom beading
- * and dripping off them, then plunges and drives them in: two pale fang streaks stabbing down into the target, a green
- * flash, venom splashing out either side, then green bubbles rising off them and drops running down to a green ring at
- * their feet, for the venom it leaves on the ground. The blow is told as the fangs go in.
+ * A Webweaver's Snarebite: it rears up, front legs thrown wide and fangs spread (figures.ts FANG), strands of silk hanging
+ * off them, then plunges and drives them in: two pale fang streaks stabbing down into the target, a white flash, torn silk
+ * flung out either side, then wisps of it drifting up off them and scraps falling to a pale ring at their feet. The blow
+ * is told as the fangs go in.
  */
-function venomousBite(stage: MoveStage, { figure, hitAt, dir, crit, onImpact }: MoveCtx) {
+function snarebite(stage: MoveStage, { figure, hitAt, dir, crit, onImpact }: MoveCtx) {
   const wait = figure.strike("fang");
   // Anything that is not a spider springs at the target, and the fangs go in as it does.
   if (wait <= 0) stage.lunge();
   const lands = Math.max(0.12, wait);
-  const green = crit ? CRIT_GLINT : VENOM;
-  // Rearing up: venom beading on the fangs and dripping off them.
+  const silk = crit ? CRIT_GLINT : SILK;
+  // Rearing up: strands of silk hanging off the fangs.
   for (let s = 0.04; s < lands - 0.06; s += 0.05) {
     stage.later(() => {
       const from = offset(fangsOf(figure, hitAt), (Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.15, 0.05);
-      stage.spawnFx("fleck", Math.random() < 0.6 ? VENOM : VENOM_DEEP, Math.random() < 0.5, { from, to: offset(from, 0, -0.55, 0), life: 0.28, size: [0.28, 0.16], spin: 0, fade: true });
+      stage.spawnFx("fleck", Math.random() < 0.6 ? SILK : SILK_DIM, Math.random() < 0.5, { from, to: offset(from, 0, -0.55, 0), life: 0.28, size: [0.28, 0.16], spin: 0, fade: true });
     }, s);
   }
   // The fangs: two pale streaks stabbing down into the target, a little apart, just before they meet it.
@@ -2259,28 +2259,28 @@ function venomousBite(stage: MoveStage, { figure, hitAt, dir, crit, onImpact }: 
   stage.later(() => {
     const feet = figure.root.getWorldPosition(new THREE.Vector3());
     const floor = hitAt.clone().setY(feet.y + 0.06);
-    stage.spawnFx("burst", crit ? CRIT_GLINT : VENOM_PALE, false, { from: hitAt, to: hitAt, life: 0.18, size: [0.6, 1.7], spin: 0.5, fade: true });
-    stage.spawnFx("burst", VENOM_DEEP, true, { from: hitAt, to: hitAt, life: 0.32, size: [0.7, 1.9], spin: -0.4, fade: true });
-    // Venom splashed out either side of the fangs.
-    for (const side of [-1, 1]) for (const up of [0.05, 0.3]) stage.spawnFx("splash", green, side < 0, { from: hitAt, to: offset(hitAt, side * 0.6, up, 0), life: 0.28, size: [0.5, 1], spin: 0, fade: true });
+    stage.spawnFx("burst", crit ? CRIT_GLINT : SILK, false, { from: hitAt, to: hitAt, life: 0.18, size: [0.6, 1.7], spin: 0.5, fade: true });
+    stage.spawnFx("burst", SILK_DIM, true, { from: hitAt, to: hitAt, life: 0.32, size: [0.7, 1.9], spin: -0.4, fade: true });
+    // Silk flung out either side of the fangs.
+    for (const side of [-1, 1]) for (const up of [0.05, 0.3]) stage.spawnFx("splash", silk, side < 0, { from: hitAt, to: offset(hitAt, side * 0.6, up, 0), life: 0.28, size: [0.5, 1], spin: 0, fade: true });
     stage.jolt();
     onImpact();
-    // The venom working in: green bubbles rising off them, and drops running down to the ground.
+    // Torn silk: wisps drifting up off them, and scraps falling to the ground.
     for (let s = 0.05; s < 0.6; s += 0.05) {
       stage.later(() => {
         const from = offset(hitAt, (Math.random() - 0.5) * 0.55, (Math.random() - 0.5) * 0.4, 0.06);
-        stage.spawnFx("mote", Math.random() < 0.5 ? VENOM : VENOM_PALE, Math.random() < 0.5, { from, to: offset(from, (Math.random() - 0.5) * 0.15, 0.5 + Math.random() * 0.3, 0), life: 0.4, size: [0.18, 0.32], spin: 0, fade: true });
+        stage.spawnFx("mote", Math.random() < 0.5 ? SILK : SILK_DIM, Math.random() < 0.5, { from, to: offset(from, (Math.random() - 0.5) * 0.15, 0.5 + Math.random() * 0.3, 0), life: 0.4, size: [0.18, 0.32], spin: 0, fade: true });
       }, s);
     }
     for (let i = 0; i < 4; i++) {
       stage.later(() => {
         const from = offset(hitAt, (Math.random() - 0.5) * 0.4, -0.1 - Math.random() * 0.15, 0.05);
-        stage.spawnFx("fleck", VENOM, Math.random() < 0.5, { from, to: from.clone().setY(floor.y), life: 0.3, size: [0.26, 0.15], spin: 0, fade: true });
+        stage.spawnFx("fleck", SILK, Math.random() < 0.5, { from, to: from.clone().setY(floor.y), life: 0.3, size: [0.26, 0.15], spin: 0, fade: true });
       }, 0.08 + i * 0.07);
     }
     stage.later(() => {
-      stage.wave({ at: floor, radius: 1.1, life: 0.55, color: green, width: 0.22 });
-      stage.later(() => stage.wave({ at: floor, radius: 0.8, life: 0.7, color: VENOM_DEEP, width: 0.45 }), 0.08);
+      stage.wave({ at: floor, radius: 1.1, life: 0.55, color: silk, width: 0.22 });
+      stage.later(() => stage.wave({ at: floor, radius: 0.8, life: 0.7, color: SILK_DIM, width: 0.45 }), 0.08);
     }, 0.3);
   }, lands);
 }
@@ -2290,7 +2290,7 @@ const HUNTSMAN_VIOLET = "#7a4fb8";
 const HUNTSMAN_DUST = "#a89a82";
 
 /**
- * A Huntsman Spider's Bite: as a Giant Spider's (it rears, front legs thrown wide, fangs beaded with venom, then plunges),
+ * A Huntsman Spider's Bite: as a Webweaver's (it rears, front legs thrown wide, fangs beaded with venom, then plunges),
  * but the venom is a sickly violet-green: a violet-and-green flash as the two pale fang streaks go in, venom splashed
  * out either side, and thin veins of it creeping out over the target. It slows what it catches: a shimmer ring rolls
  * out at the target's feet with slow violet motes drifting up off it. The blow is told as the fangs go in.
@@ -2596,12 +2596,12 @@ interface WebThrow {
   spread: number;
 }
 
-/** A Giant Spider's Web Spit, over a clump of three hexes. */
+/** A Webweaver's Web Spit, over a clump of three hexes. */
 export const WEB_SPIT: WebThrow = { flight: 0.42, arc: 1.5, spread: 1.6 };
 
 
 /**
- * A spider throwing silk (a Giant Spider's Web Spit): it sinks on braced legs and arches its
+ * A spider throwing silk (a Webweaver's Web Spit): it sinks on braced legs and arches its
  * abdomen up over its back (figures.ts WEB), silk drawn in to its spinnerets, then throws a spinning ball of silk in a
  * high arc, a thread trailing behind it; it bursts where it lands into a web thrown out flat over the hexes it covers
  * (`spread` out), a pale ring rolling out under it, threads flung out round the edge, and wisps of silk drifting down
@@ -4750,12 +4750,12 @@ function heavyBite(stage: MoveStage, { figure, hitAt, dir, crit, onImpact }: Mov
     stage.later(() => stage.jolt(), 0.09);
     onImpact();
     if (hauls) {
-      // Hauled back: the way it goes is directly away from where the spider stands (ahead is toward the target).
+      // Hauled in after the spider as it backs away (ahead is from it toward the target).
       for (let i = 0; i < 9; i++) {
         stage.later(() => {
           const spread = (Math.random() - 0.5) * 0.9;
           const from = offset(floor, spread * -ahead.z, 0.08, spread * ahead.x);
-          const to = offset(from, ahead.x * (1.1 + Math.random() * 0.8), 0.05, ahead.z * (1.1 + Math.random() * 0.8));
+          const to = offset(from, -ahead.x * (1.1 + Math.random() * 0.8), 0.05, -ahead.z * (1.1 + Math.random() * 0.8));
           stage.spawnFx("streak", i % 2 ? DUST : hard, to.x < from.x, { from, to, life: 0.3, size: [0.6, 1.2], turn: 0, spin: 0, fade: true });
           stage.spawnFx("dust", DUST, to.x < from.x, { from, to: offset(to, 0, 0.3, 0), life: 0.5, size: [0.6, 1.3], spin: 0, fade: true });
         }, 0.1 + i * 0.05);
@@ -5856,7 +5856,7 @@ export const SIGNATURE_MOVES: Record<string, SignatureMove> = {
   festering_bite: { who: "scarred_wolf", blurb: "A snap forward heavier than a plain bite, dark red jaws closing on the target and then worrying it, a second tighter shut after the first: a dark red flash with a sickly green swell behind it, streaks either side and a ring rolling out over the ground. The bite is left as a festering wound, two dark arches that linger and fade slowly, green motes lifting off them and dark drops sinking; the target is jolted twice.", play: festeringBite },
   rime_bite: { who: "frost_wolf", blurb: "A snap forward, cold breath trailing from its jaws, jaws of ice closing on the target as two pale blue arches: a cold flash and a deeper blue one, frost streaks either side, shards of ice flung off, frost drifting down and a ring of frost at their feet.", play: rimeBite },
   ghastly_fetter: { who: "haunt", blurb: "Rises with its arms raised overhead as violet motes gather to its hands, then flings a chain of grave-iron at the target, link after link: a stake comes down into the ground at their feet with a violet flash and a ring, a loop of chain pulls tight round them, and the thrown chain fades from the Haunt's end.", play: ghastlyFetter },
-  venomous_bite: { who: "spider", blurb: "Rears up, front legs thrown up wide and fangs spread, venom dripping off them, then plunges and drives its fangs in: two pale fang streaks stab down, a green flash, venom splashes out either side, green bubbles rise off the target and drops run down to a green ring at their feet.", play: venomousBite },
+  venomous_bite: { who: "spider", blurb: "Rears up, front legs thrown up wide and fangs spread, strands of silk hanging off them, then plunges and drives its fangs in: two pale fang streaks stab down, a white flash, torn silk is flung out either side, wisps of it drift up off the target and scraps fall to a pale ring at their feet.", play: snarebite },
   huntsman_bite: { who: "huntsman_spider", blurb: "Rears up, front legs thrown up wide and fangs spread, sickly violet-green venom dripping off them, then plunges and drives its fangs in: two pale fang streaks stab down, a violet-and-green flash, venom splashes out either side and thin veins of it creep out over the target. A shimmer of green and violet rolls out at the target's feet, slow violet motes drifting up off it, the slow it leaves.", play: huntsmanBite },
   skitter: { who: "huntsman_spider", blurb: "Flattens to the ground and kicks up a ring of dust with low streaks flung out along the ground, then runs its whole path at once: a quick, low, jittery scuttle that leaves faint afterimage streaks and little puffs of dust behind it, past or between anyone in the way.", play: skitter, gait: { hurry: 3.4 } },
   venom_spit: { who: "spitting_spider", blurb: "Rears its swollen head-and-chest, venom beading at its fangs, then spits a glistening glob of venom-gum at the target that flies a zig-zag strand through the air, trailing drops: a violet-and-green splash where it lands, venom flung out either side and rings of green and violet rolling out over the ground.", play: gumSpit },

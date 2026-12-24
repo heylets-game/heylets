@@ -180,6 +180,14 @@ function wayProblem(seed: string, rows: readonly { node: string; status: string 
 }
 
 /**
+ * Whether the ship slips to a node past water the crew has not beaten, on the soundings of the charter it is (or was)
+ * set out for with: told with the map's code, for the client to show her running silent. An open way, or one she must
+ * fight through first, is not.
+ */
+const runsSilent = (seed: string, rows: readonly { node: string; status: string }[], node: AtlasNode, charter: readonly ZoneMod[] | null): { silent?: true } =>
+  atlasWay(seed, new Set(rows.filter((r) => r.status === "cleared").map((r) => r.node)), node.id, charter ?? [])?.silent ? { silent: true } : {};
+
+/**
  * The sea passage the crew must sail first to reach `node`: when every way to it crosses water they have not beaten
  * (and the charter has no soundings to slip past it). Setting out for the node then sets out on that passage, bound
  * for the node (openNode): coming through, they make landfall there (makeLandfall). Null when the way is open.
@@ -199,7 +207,7 @@ function passageFirst(seed: string, rows: readonly { node: string; status: strin
  * It comes out of the pack of whoever sets out, and is spent; what it carries is added to the node's own.
  * Anywhere but beside the Harbor there must be one. Joining a map already made needs none.
  */
-export async function openNode(db: D1Database, crewId: string, playerId: string, nodeId: unknown, party: number, stone?: unknown, paid = false, ferry = false): Promise<{ code: string; fresh: boolean } | { error: string; status: 400 | 409 }> {
+export async function openNode(db: D1Database, crewId: string, playerId: string, nodeId: unknown, party: number, stone?: unknown, paid = false, ferry = false): Promise<{ code: string; fresh: boolean; silent?: true } | { error: string; status: 400 | 409 }> {
   const seed = atlasSeed(crewId);
   const passage = atlasPassageById(seed, nodeId);
   if (passage) return ferry ? { error: FERRY_NO_PASSAGE, status: 409 } : openPassage(db, crewId, playerId, passage, party);
@@ -209,7 +217,7 @@ export async function openNode(db: D1Database, crewId: string, playerId: string,
   const mine = rows.find((r) => r.node === node.id);
   if (mine?.status === "cleared") return { error: `${node.name} is cleared already.`, status: 409 };
   const live = await liveZone(db, mine?.zone_code ?? null);
-  if (live) return { code: live, fresh: false };
+  if (live) return { code: live, fresh: false, ...runsSilent(seed, rows, node, cleanCharter(mine?.charter)) };
   const set = stone === undefined || stone === null ? null : cleanCharter(stone);
   if (stone !== undefined && stone !== null && !set) return { error: "That is no charter.", status: 400 };
   // Past water not yet beaten: set out on it, bound for here, and make landfall once through it.
@@ -254,7 +262,7 @@ export async function openNode(db: D1Database, crewId: string, playerId: string,
     )
     .bind(crewId, node.id, code, attempt, playerId, Date.now(), set ? charterKey(set) : null)
     .run();
-  return { code, fresh: true };
+  return { code, fresh: true, ...(ferry ? {} : runsSilent(seed, rows, node, set)) };
 }
 
 /**
@@ -263,7 +271,7 @@ export async function openNode(db: D1Database, crewId: string, playerId: string,
  * can set out for it. The same refusals as `openNode`, short of the stone being in the pack: that is found out when
  * the muster starts and the stone is spent. `most` is how many heroes the crew's ship carries: the muster's size.
  */
-export async function scoutNode(db: D1Database, crewId: string, nodeId: unknown, stone?: unknown, ferry?: { by: string }): Promise<{ live: string } | { node: string; place: string; site: string; tier: number; most: number; ferry?: true } | { error: string; status: 400 | 409 }> {
+export async function scoutNode(db: D1Database, crewId: string, nodeId: unknown, stone?: unknown, ferry?: { by: string }): Promise<{ live: string; silent?: true } | { node: string; place: string; site: string; tier: number; most: number; ferry?: true } | { error: string; status: 400 | 409 }> {
   const seed = atlasSeed(crewId);
   const passage = atlasPassageById(seed, nodeId);
   if (passage) {
@@ -278,7 +286,7 @@ export async function scoutNode(db: D1Database, crewId: string, nodeId: unknown,
   const mine = rows.find((r) => r.node === node.id);
   if (mine?.status === "cleared") return { error: `${node.name} is cleared already.`, status: 409 };
   const live = await liveZone(db, mine?.zone_code ?? null);
-  if (live) return { live };
+  if (live) return { live, ...runsSilent(seed, rows, node, cleanCharter(mine?.charter)) };
   const set = stone === undefined || stone === null ? null : cleanCharter(stone);
   if (stone !== undefined && stone !== null && !set) return { error: "That is no charter.", status: 400 };
   const first = passageFirst(seed, rows, node, set);

@@ -26,7 +26,9 @@
 // A hero with a party has a Party button by their name: it opens a window in the
 // chest's place with every other hero of the party's pack, each in a box of its
 // own (PartyBags.tsx). Anything in the pack let go over a box goes to that hero;
-// a thing dragged out of a box onto the bag comes into this one's pack.
+// a thing dragged out of a box onto the bag comes into this one's pack. Their
+// cards on the view (CrewRoster.tsx) take things out of the pack the same way,
+// with no window open (partyDrop.ts).
 //
 // It is handled like a chest of real things:
 //   click          pick a thing up; it follows the pointer
@@ -63,6 +65,7 @@
 // can still be looked through.
 
 import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { CatchPanel } from "./CatchPanel";
 import { DetailedStats } from "./DetailedStats";
 import { LogbookButton, openedLevel } from "./Logbook";
@@ -134,6 +137,7 @@ import { uiZoom } from "./uiScale";
 import { useMovable } from "./DragPanel";
 import { BrassCorners } from "./ui/BrassCorners";
 import { useDropTarget } from "./dragDrop";
+import { giveProblem, partyCarry } from "./partyDrop";
 import { PartyBags, moveInParty, readPartyPacks, thingOf, type PartyPack, type PartyThing } from "./PartyBags";
 import { ownLook } from "./ownLook";
 import { withLook } from "./render/sprites";
@@ -487,13 +491,19 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
     // What was pointed at may be gone from where it was.
     setPartyHover(null);
     const error = await moveInParty(from, to, thing);
+    // Said in the party window; or, with that shut (let go over a hero's card on the view), in the bag.
     setPartyNote(error);
+    setRefused(partyOpen ? null : error);
     await Promise.all([refresh(), readPartyPacks().then(setPartyPacks).catch(() => {})]);
     setPartyBusy(false);
   };
-  /** A thing of this hero's pack given to a party member, from the handlers that outlive a render. */
-  const partyGive = useRef<(to: string, s: Stack) => void>(() => {});
-  partyGive.current = (to, s) => void partyMove(me.player.id, to, thingOf(s));
+  /** A thing of this hero's given to a party member (let go over their box, or their card on the view), from the handlers that outlive a render. */
+  const partyGive = useRef<(to: string, s: Stack, from: Held["from"]) => void>(() => {});
+  partyGive.current = (to, s, from) => {
+    // Nothing goes out of a chest or off a trade's table this way; what is worn is taken off first.
+    if (from === "worn") return setRefused("Take it off first: what is worn cannot be handed over.");
+    if (from === "pack" && !trade) void partyMove(me.player.id, to, thingOf(s));
+  };
   /** The atlas's slot as it is now, for the handlers that outlive a render. */
   const charterSlot = useRef(stones);
   charterSlot.current = stones;
@@ -867,9 +877,9 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
       if (slot) drop.current.onSlot(slot);
       else if (under?.closest(".pack-grid-2")) drop.current.onGrid(at);
       else if (under?.closest("[data-town-drop]")) drop.current.onTown();
-      else if (p.from === "pack" && under?.closest("[data-party-drop]")) {
-        // Out of the pack onto a party member's box: theirs now.
-        partyGive.current(under.closest<HTMLElement>("[data-party-drop]")!.dataset.partyDrop!, p.stack);
+      else if (under?.closest("[data-party-drop]")) {
+        // Out of the pack onto a party member's box, or their card on the view: theirs now.
+        partyGive.current(under.closest<HTMLElement>("[data-party-drop]")!.dataset.partyDrop!, p.stack, p.from);
         setHeld(null);
       } else {
         // A charter let go over the slot of a place on the atlas goes into it.
@@ -896,12 +906,12 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
     };
     // A charter picked up (not dragged) and then clicked onto the atlas's slot goes into it, too.
     const click = (e: MouseEvent) => {
-      // Something picked up out of the pack and clicked onto a party member's box goes to them.
-      const box = held?.from === "pack" && e.target instanceof Element ? e.target.closest<HTMLElement>("[data-party-drop]") : null;
+      // Something picked up out of the pack and clicked onto a party member's box or card goes to them.
+      const box = held && e.target instanceof Element ? e.target.closest<HTMLElement>("[data-party-drop]") : null;
       if (box && held) {
         e.stopPropagation();
         e.preventDefault();
-        partyGive.current(box.dataset.partyDrop!, held.stack);
+        partyGive.current(box.dataset.partyDrop!, held.stack, held.from);
         setHeld(null);
         return;
       }
@@ -924,6 +934,17 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
       removeEventListener("click", click, { capture: true });
     };
   }, [held, onClose, catchOpen, statsOpen, chest, bu, sheet]);
+  // The rest of the party's cards on the view light up while something they could be given is in hand (partyDrop.ts),
+  // and come out from under the bag, unless their packs are open beside it or a chest is what the thing is bound for.
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!held || held.from === "chest" || trade || !partyPacks?.length) return partyCarry.set(null);
+    partyCarry.set({
+      to: new Map(partyPacks.map((p) => [p.id, giveProblem(held.stack, p, { worn: held.from === "worn", fighting: !!gearLocked })])),
+      clearOf: partyOpen || sideOpen || held.from === "worn" ? null : (root.current?.querySelector<HTMLElement>(".bag") ?? null),
+    });
+  }, [held, trade, partyPacks, partyOpen, sideOpen, gearLocked]);
+  useEffect(() => () => partyCarry.set(null), []);
   // A thing in hand that is no longer where it was lifted from (sold, stowed, traded away, its chest shut) is let go of.
   useEffect(() => {
     if (!held) return;
@@ -1207,7 +1228,7 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
   ) : null;
 
   return (
-    <div className={`overlay inv-overlay bag-overlay ${sideOpen ? "with-chest" : ""}`}>
+    <div ref={root} className={`overlay inv-overlay bag-overlay ${sideOpen ? "with-chest" : ""}`}>
       {partyOpen && !sideOpen && !trade && (
         <PartyBags packs={partyPacks} busy={partyBusy} note={partyNote} onMove={(from, to, thing) => void partyMove(from, to, thing)} onHover={setPartyHover} card={partyCard} cardFrozen={frozenParty.frozen} onClose={() => (setPartyOpen(false), setPartyHover(null))} />
       )}
@@ -1603,12 +1624,14 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
         )}
       </div>
 
-      {held && (
+      {/* Drawn into the view itself, not the bag's layer: it rides over the party's cards too, wherever it is carried. */}
+      {held && createPortal(
         <div ref={float} className="held-float" aria-hidden>
           {held.stack.t === "gear"
             ? <Icon name={held.stack.item.icon} color={RARITY_COLOR[held.stack.item.rarity]} size={iconPx(heldShape!.w, heldShape!.h, bu)} />
             : <StackIcon stack={held.stack} size={iconPx(1, 1, bu)} />}
-        </div>
+        </div>,
+        root.current?.closest(".run") ?? document.body,
       )}
       {split && (
         <SplitPrompt

@@ -302,6 +302,14 @@ function movesHeld(unit: Partial<Pick<Unit, "passives">>, tactic: Tactic): Tacti
 const AIMED_OFF: ReadonlySet<Tactic["shape"]> = new Set(["single", "chain", "blast", "ally", "unit"]);
 
 /**
+ * Whether an ability is aimed at a target or a hex some way off, so what adds range to those adds to it: the shapes above,
+ * hexes or foes picked one at a time (`placed`: Star Cluster), and one on its user that is still aimed at a hex: a call
+ * (`callAlly`) or a way of getting there (`blink`: Momentum, Smuggler's Route).
+ */
+const aimedOff = (tactic: Tactic): boolean =>
+  AIMED_OFF.has(tactic.shape) || tactic.shape === "placed" || (tactic.shape === "self" && !!(effectOf(tactic, "callAlly") || effectOf(tactic, "blink")));
+
+/**
  * What changes how far an ability reaches for what the user holds and wears, past arm's length, and what is on them, a
  * part each: what a passive held adds to range (PassiveDef `range`: Long Shot only for one aimed at a target or a hex,
  * Far Sight for every one), and a trait that adds range (Far range) for one aimed at a target or a hex. The area it
@@ -315,7 +323,7 @@ function reachParts(unit: Partial<Pick<Unit, "passives" | "traits" | "conditions
   const passives = unit.passives ?? [];
   if (tactic.rangeIs === "throw") out.push({ name: "How far you throw", n: throwReach(unit) - tactic.range });
   else if (tactic.reach !== "melee" && tactic.range > 0) {
-    const aimed = AIMED_OFF.has(tactic.shape);
+    const aimed = aimedOff(tactic);
     // Every trait of the user's gear that adds to range (gear/traits.ts TraitDef `adds`: Far range), and what they hold.
     if (aimed) for (const t of GEAR_TRAITS) if (TRAITS[t].adds === "range" && unit.traits?.[t]) out.push({ name: TRAITS[t].name, n: unit.traits[t]! });
     for (const d of passiveDefs(passives)) if (d.range?.add && (aimed || !d.range.aimed)) out.push({ name: d.name, n: d.range.add });
@@ -333,7 +341,11 @@ function reachParts(unit: Partial<Pick<Unit, "passives" | "traits" | "conditions
 /** How far an ability reaches for what the user holds and wears, and what is on them (reachParts). */
 function reachHeld(unit: Partial<Pick<Unit, "passives" | "traits" | "conditions" | "extras">>, tactic: Tactic): Tactic {
   const more = sumOf(reachParts(unit, tactic));
-  return more === 0 ? tactic : { ...tactic, range: tactic.range + more };
+  if (more === 0) return tactic;
+  // One that is nothing but a blink goes as far as its effect says: that grows with its reach.
+  const blinks = tactic.shape === "self" && effectOf(tactic, "blink");
+  const effects = blinks ? tactic.effects!.map((e) => (e.kind === "blink" ? { ...e, range: e.range + more } : e)) : undefined;
+  return { ...tactic, range: tactic.range + more, ...(effects ? { effects } : {}) };
 }
 
 /**

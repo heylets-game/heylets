@@ -13,6 +13,7 @@ import { flamesIn, flickerFlame, torchFlame } from "./torchFlame";
 import { buildCaveDressing } from "./caveDressing";
 import { reportEnv } from "../ui/env";
 import { makeRenderer } from "./graphics";
+import { nearFor } from "./apart";
 import { apothecaryWallTexture, galleyWallTexture, chartmakerWallTexture, panelTexture, smithyWallTexture, wallpaperTexture } from "./groundArt";
 import { Ambience, type RoomLight, TILE_FILLET, TILE_RADIUS, TORCH_LIFT, dryPatch, hexTop, meadowAt, tallGrass, type BuildingGlow } from "./ambience";
 import "./camera.css";
@@ -2016,6 +2017,9 @@ export class WorldRenderer {
 
   knock(id: string, to: HexPos | readonly HexPos[], fall = true) {
     this.motion.knock(id, to, fall);
+  }
+  haul(id: string, path: HexPos[], target: string, trail: HexPos[], gait?: { hurry: number }) {
+    this.motion.haul(id, path, target, trail, gait);
   }
   fling(id: string, to: HexPos) {
     this.motion.fling(id, to);
@@ -5142,6 +5146,7 @@ export class WorldRenderer {
     if (!a || a.lying) return onImpact();
     sounds.attack(name, attackStyle(name), this.fighter(actorId), this.spot(actorId));
     this.face(a, at.x, at.z);
+    a.figure.aimAt({ across: Math.hypot(at.x - a.goal.x, at.z - a.goal.z), up: at.y - a.goal.y });
     const dir = at.clone().project(this.camera).x >= a.goal.clone().project(this.camera).x ? 1 : -1;
     const heavy = SMASHES.has(name);
     const land = () => {
@@ -6464,6 +6469,13 @@ export class WorldRenderer {
       const own = this.minigame.game.ownHero?.();
       if (mine && own) for (const obj of own === "figure" ? [mine.root] : [mine.root, mine.label, mine.ring]) if (obj) obj.visible = true;
     }
+    // How finely depth is told apart goes by how far out the near plane is: as far as this view allows (apart.ts).
+    // A game in the world has things close up to the eye, and keeps it right by the camera.
+    const near = this.minigame ? nearFor(0) : nearFor(this.camera.position.distanceTo(this.target));
+    if (near !== this.camera.near) {
+      this.camera.near = near;
+      this.camera.updateProjectionMatrix();
+    }
     // The combat view: now the camera is where it will draw from, the scenery's shaders are told how far on the
     // view is and what to keep clear (cutaway.ts), until this frame is drawn. Wisps and rain thin out with it.
     if (this.combat.enabled) this.combat.frame(dt, this.camera.position, this.combat.on || this.combat.shown > 0 ? this.combatSpots() : []);
@@ -6655,7 +6667,7 @@ export class WorldRenderer {
       this.motion.stepFall(id, unit);
       const rowing = this.rowingPose(unit, p, dt);
       if (rowing === undefined) unit.oarPull = undefined;
-      unit.figure.update({ time: this.clock, stride: unit.stride, walking: unit.path.length > 0 && !unit.rush && !unit.leap, lean: unit.lean, lying: flat, rowing, sitting: unit.boatKind === "rowboat" && unit.boat?.visible ? 1 : unit.sit || undefined, floor: unit.floor || undefined, talking: this.talking.has(id), afloat: this.afloat(unit.root.position), grip: !!unit.manning && unit.path.length === 0 });
+      unit.figure.update({ time: this.clock, stride: unit.stride, walking: unit.path.length > 0 && !unit.rush && !unit.leap, backing: !!unit.hauling, lean: unit.lean, lying: flat, rowing, sitting: unit.boatKind === "rowboat" && unit.boat?.visible ? 1 : unit.sit || undefined, floor: unit.floor || undefined, talking: this.talking.has(id), afloat: this.afloat(unit.root.position), grip: !!unit.manning && unit.path.length === 0 });
       const bodyless = this.motion.bodyless(unit, !!unit.orb);
       if (bodyless !== !!unit.bodyless) {
         unit.bodyless = bodyless;

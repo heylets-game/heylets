@@ -146,31 +146,60 @@ async function show(scene: Scene, stopAt: number | null) {
   let over = false;
   /** Time is being gone through at once, and not to be stepped by the page's frames as well. */
   let busy = false;
-  const from = async (t: number, then: number) => {
-    if (busy) return;
-    busy = true;
-    if (started) await s.again();
-    started = true;
-    over = false;
-    began = clock.now();
-    s.play();
-    while (seconds() < t) await s.step(false);
-    await s.step(true);
-    speed = then;
-    busy = false;
+  /** What was asked for while it was busy: done next, the last of it only. */
+  let wanted: (() => void) | null = null;
+  let ended = 0;
+  /** Whatever goes wrong is said, rather than leaving buttons that do nothing. */
+  const wrong = (e: unknown) => {
+    speed = 0;
+    time.textContent = `It broke: ${e instanceof Error ? e.message : String(e)}`;
+    console.error(e);
   };
+  const from = async (t: number, then: number) => {
+    if (busy) return void (wanted = () => void from(t, then));
+    busy = true;
+    document.getElementById("begin")?.remove();
+    try {
+      if (started) await s.again();
+      started = true;
+      over = false;
+      began = clock.now();
+      s.play();
+      while (seconds() < t) await s.step(false);
+      await s.step(true);
+      go(then);
+    } catch (e) {
+      wrong(e);
+    } finally {
+      busy = false;
+    }
+    const next = wanted;
+    wanted = null;
+    next?.();
+  };
+  /** Nothing of it is playing: not begun, or played right through. */
+  const idle = () => !started || (over && seconds() > ended + TAIL_MS / 1000);
   bar.textContent = "";
   const button = (label: string, run: () => void) => Object.assign(bar.appendChild(document.createElement("button")), { textContent: label, onclick: run });
   const time = document.createElement("span");
-  button("Start over", () => void from(0, 1));
+  /** Go on at this speed, the button for it marked. */
+  const go = (at: number) => {
+    speed = at;
+    for (const [b, its] of [[stop, 0], [quarter, 0.25], [play, 1]] as const) b.classList.toggle("on", its === at);
+  };
+  /** Go on at this speed from where it is; from the start, if there is nothing of it left to play. */
+  const goOn = (at: number) => (idle() || busy ? void from(0, at) : go(at));
+  button("Start over", () => void from(0, speed || 1));
   button("−0.2s", () => void from(Math.max(0, seconds() - 0.2), 0));
-  button("Stop", () => (speed = 0));
+  const stop = button("Stop", () => go(0));
   button("One frame", () => {
-    speed = 0;
-    if (!busy) void s.step(true);
+    if (idle()) return void from(0, 0);
+    go(0);
+    if (!busy) s.step(true).catch(wrong);
   });
-  button("Quarter speed", () => (speed = 0.25));
-  button("Play", () => (started ? (speed = 1) : void from(0, 1)));
+  const quarter = button("Quarter speed", () => goOn(0.25));
+  const play = button("Play", () => goOn(1));
+  s.view.canvas.addEventListener("webglcontextlost", () => wrong(new Error("the browser dropped its picture (too many scenes open at once?). Close some and reload this one.")));
   const loop = Object.assign(document.createElement("input"), { type: "checkbox" });
   const label = bar.appendChild(document.createElement("label"));
   label.appendChild(loop);
@@ -179,21 +208,20 @@ async function show(scene: Scene, stopAt: number | null) {
   bar.appendChild(document.createTextNode(scene.about));
   let owed = 0;
   let last = clock.real.now();
-  let ended = 0;
   const tick = async () => {
     const now = clock.real.now();
     owed = Math.min(200, owed + (now - last) * speed);
     last = now;
     while (owed >= FRAME_MS && !busy) {
       owed -= FRAME_MS;
-      await s.step(owed < FRAME_MS);
+      await s.step(owed < FRAME_MS).catch(wrong);
     }
-    if (started && !busy) time.textContent = `${seconds().toFixed(2)}s`;
+    if (started && !busy && speed > 0) time.textContent = `${seconds().toFixed(2)}s`;
     if (started && s.over() && !over) {
       over = true;
       ended = seconds();
     }
-    if (loop.checked && over && !busy && seconds() > ended + TAIL_MS / 1000) void from(0, speed);
+    if (loop.checked && over && !busy && seconds() > ended + TAIL_MS / 1000) void from(0, speed || 1);
     clock.real.frame(() => void tick());
   };
   await s.step(true);
@@ -204,8 +232,8 @@ async function show(scene: Scene, stopAt: number | null) {
       begin.textContent = "Loading its sounds…";
       // (Not for ever: with no sound to be had, it is still to be seen.)
       await Promise.race([audio.ready(heard), new Promise((go) => clock.real.timeout(go as () => void, 5000))]);
-      begin.remove();
-      void from(0, 1);
+      // (Unless a button below has begun it meanwhile.)
+      if (!started) void from(0, 1);
     };
   }
   void tick();

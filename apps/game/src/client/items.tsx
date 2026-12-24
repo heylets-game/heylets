@@ -34,6 +34,7 @@ import { voxelIconUrl } from "./ui/voxel";
 import { blurb, itemName, label } from "./labels";
 import { useHeroGear, type HeroGear } from "./heroGear";
 import { AltMore, FigureChangeList } from "./ui/AltMore";
+import { ChangeMark } from "./ui/ChangeMark";
 
 /** An inventory row as the game rules see it, keeping its id and equipped flag. */
 export type OwnedItem = ItemDef & { id: number; equipped: boolean };
@@ -269,9 +270,7 @@ export function ItemDetail({ item, current, equipped, classId, level, hero: give
             <div key={r.label} className="diff-row">
               <span>{r.label}</span>
               <span className="muted">{r.from} → {r.to}</span>
-              <span className={r.to > r.from ? "good" : r.to < r.from ? "bad" : "muted"}>
-                {r.to > r.from ? `▲ ${r.to - r.from}` : r.to < r.from ? `▼ ${r.from - r.to}` : "·"}
-              </span>
+              <ChangeMark from={r.from} to={r.to}>{r.to === r.from ? "·" : Math.abs(r.to - r.from)}</ChangeMark>
             </div>
           ))}
         </div>

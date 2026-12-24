@@ -75,6 +75,8 @@ export interface Muster {
   left?: string[];
   /** Once it has started: the map's code, and when. */
   code?: string;
+  /** Once it has started: the ship slips there past water nobody has beaten, on the charter's soundings. */
+  silent?: true;
   /** If it fell through (called off, or the map could not be made): why. */
   failed?: string;
   endedAt?: number;

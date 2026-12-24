@@ -389,14 +389,14 @@ export function checkPickup(state: Ctx["state"], unit: Unit, at: HexPos): string
 
 /**
  * Pick up a torch burning on the ground: into the hand still lit, with what it has left to burn, or, with a
- * torch already in hand, put out and stowed in the pack (as good as new: it is only rag and a stick).
+ * torch already in hand or no hand free for one, put out and stowed in the pack (as good as new: it is only rag and a stick).
  */
 export function pickUpTorch(ctx: Ctx, unit: Unit, at: HexPos): void {
   const key = posKey(at);
   const light = ctx.state.lights![key];
   delete ctx.state.lights![key];
   ctx.events.push({ t: "light", at, on: false });
-  const stowed = (unit.torch ?? 0) > 0;
+  const stowed = (unit.torch ?? 0) > 0 || !!unit.bothHands;
   if (stowed) unit.items.torch = (unit.items.torch ?? 0) + 1;
   else unit.torch = light.rounds;
   ctx.events.push({ t: "took_torch", id: unit.id, at, stowed });
