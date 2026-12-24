@@ -384,6 +384,8 @@ export function HutView({ ownerId, me, refresh, onLeave }: { ownerId: string; me
 
   const heroSheet = useHeroSheet(me.player.id);
 
+  /** The camera's rail, once the renderer is made: a phone's emote button goes in it (ChatInput). */
+  const [rail, setRail] = useState<HTMLElement | null>(null);
   useEffect(() => {
     const r = new WorldRenderer(mount.current!, {
       onHexClick: (pos) => click.current(pos),
@@ -395,6 +397,7 @@ export function HutView({ ownerId, me, refresh, onLeave }: { ownerId: string; me
       onTurnHeld: (dir, amount, alt) => wheelTurn.current(dir, amount, alt),
     });
     renderer.current = r;
+    setRail(r.rail);
     if (latest.current) r.setState(latest.current);
     return () => {
       r.dispose();
@@ -960,7 +963,7 @@ export function HutView({ ownerId, me, refresh, onLeave }: { ownerId: string; me
           {hut.chat.map((l, i) => <div key={i} className="line hero"><strong>{l.name}: </strong>{l.text}</div>)}
           <div ref={chatEnd} />
         </div>
-        <ChatInput placeholder="Say something…" onSay={(text) => hut.send({ type: "say", text })} onEmote={(emote) => hut.send({ type: "emote", emote })} />
+        <ChatInput placeholder="Say something…" onSay={(text) => hut.send({ type: "say", text })} onEmote={(emote) => hut.send({ type: "emote", emote })} rail={rail} />
       </DragPanel>
 
       <HudBar

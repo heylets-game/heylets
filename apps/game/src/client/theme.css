@@ -135,6 +135,10 @@ input[type="range"]::-webkit-slider-thumb {
   background: linear-gradient(135deg, var(--brass-hi), var(--brass) 55%, var(--brass-lo)); border: 2px solid var(--out);
 }
 input[type="range"]::-moz-range-thumb { width: 10px; height: 10px; rotate: 45deg; border-radius: 0; background: var(--brass); border: 2px solid var(--out); }
+@media (pointer: coarse) {
+  input[type="range"]::-webkit-slider-thumb { width: 18px; height: 18px; }
+  input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; }
+}
 input[type="range"]:disabled { opacity: 0.45; cursor: default; }
 
 /* A tick box: a small brass-rimmed well with a gold tick. */
@@ -506,3 +510,13 @@ input::placeholder { color: #a5765a; }
 .chat.panel.timber.folded { background: none; backdrop-filter: none; }
 .chat.panel.timber.folded > .panel-title { border-bottom: none; padding-right: 36px; white-space: nowrap; }
 .chat.panel.timber.folded > .panel-tools { top: 3px; }
+/* A touch screen: everything on it as tall as a finger. Its strip is what moves it, so the small grip goes. */
+@media (pointer: coarse) {
+  .chat.panel.timber > .panel-title, .chat.panel.timber.movable > .panel-title, .chat.panel.timber.folded > .panel-title { min-height: 40px; padding-right: 48px; }
+  .chat.panel.timber > .panel-tools, .chat.panel.timber.folded > .panel-tools { top: 0; right: 0; }
+  .chat.panel.timber .min-btn { width: 44px; height: 40px; font-size: 20px; }
+  .chat.panel.timber .grip { display: none; }
+  .chat.panel.timber .row input, .chat.panel.timber .row button { min-height: 40px; }
+  .chat.panel.timber .row button { min-width: 44px; }
+  .chat.panel.timber .tall-handle { top: -14px; height: 20px; }
+}
