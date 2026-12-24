@@ -139,7 +139,7 @@ body.fishing .draggable:not(.gather), body.fishing .tip { display: none !importa
 .catch-foot { margin-top: 8px; }
 
 /* ---------- the Catch Book and the Record Board (CatchBook.tsx) ---------- */
-.catch-book { width: min(620px, calc(100vw - 24px)); }
+.catch-book { width: min(620px, 100%); max-height: 100%; }
 .book-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 6px; }
 .book-tabs button.done { border-color: #8a6a2a; }
 .book-reward { margin: 0 0 6px; font-size: 12px; }
