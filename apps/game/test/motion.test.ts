@@ -26,6 +26,7 @@ function stand(unit: MovingFigure, others: Record<string, MovingFigure> = {}) {
     standAt: spot,
     bodyAt: (_kind: string, at: HexPos) => spot(at),
     setOff: () => {},
+    spawnFx: () => {},
   } as unknown as MotionHost<MovingFigure>;
   const motion = new Motion(host);
   return { motion, leave: () => { gone = true; motion.dispose(); } };

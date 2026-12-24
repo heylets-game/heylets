@@ -12,7 +12,7 @@ import { blast, sameHex } from "./geometry";
 import type { Ctx } from "./engine";
 import type { ZoneEvent, ZoneState } from "./types";
 
-// A Broodmother: an Impaling Fang that dents armour, Spin Web thrown over a wide patch of ground (web slows anyone but
+// A Broodmother: an Impaling Fang that dents armour and leaves Venom, Spin Web thrown over a wide patch of ground (web slows anyone but
 // a spider, and quickens a spider), and Brood Swarm, calling two Spiderlings to its side.
 
 const strike = (name: string) => enemyStrikes("broodmother", 1).find((s) => s.name === name)!;
@@ -34,7 +34,7 @@ const has = (state: ZoneState, id: string, kind: string) => unit(state, id).cond
 describe("a Broodmother", () => {
   it("carries Impaling Fang, Spin Web and Brood Swarm", () => {
     expect(ENEMIES.broodmother.abilities).toEqual(["impaling_fang", "spin_web", "brood_swarm"]);
-    expect(ENEMY_ABILITIES.impaling_fang.saveOr).toEqual({ effect: "sundered", turns: 2 });
+    expect(ENEMY_ABILITIES.impaling_fang.bySave).toEqual({ full: [{ effect: "sundered", turns: 2 }, { effect: "venom", turns: 3 }] });
     expect(strike("Spin Web")).toMatchObject({ range: 3, cooldown: 4, harmless: true, spec: { reach: { spread: { shape: "blast", radius: 2 } }, effects: [{ kind: "ground", surface: "web" }] } });
     expect(behaviourOf(strike("Brood Swarm"))).toBe(BEHAVIOURS.summon);
     expect(strike("Brood Swarm")).toMatchObject({ cost: 1, cooldown: 2, spec: { effects: [{ kind: "summon", call: { kind: "spiderling", count: 2, most: 14, share: 1 } }] } });
@@ -109,7 +109,7 @@ describe("a Broodmother", () => {
 });
 
 describe("a Broodmother's turn", () => {
-  /** Its first turns, from Ann's end of turn: what it used, by name, and the Spiderlings about after. */
+  /** Its first turns, from Ann's end of turn: what it used, by name, and how many Spiderlings came (they go again if she falls to them). */
   function turns(seed: number) {
     let { state, mother } = board(false);
     state.aiOff = false;
@@ -118,7 +118,7 @@ describe("a Broodmother's turn", () => {
     state = must(state, { type: "end_turn", by: "ann", unit: "ann" }, events);
     for (let i = 0; i < 3; i++) state = must(state, { type: "timeout" }, events);
     const used = events.filter((e): e is Extract<ZoneEvent, { t: "used" }> => e.t === "used" && e.id === mother).map((e) => e.name);
-    return { used, brood: state.units.filter((u) => u.kind === "spiderling").length };
+    return { used, brood: events.filter((e) => e.t === "summoned" && e.by === mother).length };
   }
 
   it("calls its brood and spins web when it can", () => {

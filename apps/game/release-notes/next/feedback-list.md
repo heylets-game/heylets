@@ -14,7 +14,7 @@ Summary: All hands! The spiders have been to the tailor: the Webweaver, the Gian
 - Enemies: The Giant Tarantula has a new look, furred and heavy, and rears up in a threat before it bites
 - Enemies: The Huntsman has a new look, flat and long-legged, and skitters like a real one
 - Enemies: A Giant Tarantula backs away facing the hero it drags, and the two move together
-- Enemies: A spiderling's bite leaves a stack of Venom unless you save against it
+- Enemies: The Broodmother's Impaling Fang leaves a stack of Venom, as well as Sundered, unless you save against it
 - Enemies: An Acolyte calls its Sea Imp as it should
 - Gear: A lamp is now an uncommon trait
 - Gear: A two-handed weapon leaves no hand for a torch, though you can still throw one

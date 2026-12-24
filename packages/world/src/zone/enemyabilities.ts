@@ -376,7 +376,8 @@ export const ENEMY_ABILITIES: Record<string, EnemyAbilityDef> = {
   // A great projectile of magic loosed down a line 6 hexes long, through everyone in it: each saves against high damage, and whoever
   // fails is Slowed for 2 turns. Two AP, ready again in 3 turns.
   star_lance: { id: "star_lance", name: "Star Lance", reach: onto({ shape: "line", length: 6 }), lands: SAVE, damage: 13, potency: 4, saveOr: { effect: "slowed", turns: 2 }, cost: 2, cooldown: 3, weight: 2.3 },
-  impaling_fang: { id: "impaling_fang", name: "Impaling Fang", reach: BY_HAND, lands: HIT, damage: 14, potency: 5, saveOr: { effect: "sundered", turns: 2 }, weight: 3.5 },
+  // Both fangs driven in: whoever it hits saves, and on a failure is Sundered for 2 turns and left a stack of Venom.
+  impaling_fang: { id: "impaling_fang", name: "Impaling Fang", reach: BY_HAND, lands: HIT, damage: 14, potency: 5, bySave: { full: [{ effect: "sundered", turns: 2 }, { effect: "venom", turns: VENOM_TURNS }] }, weight: 3.5 },
   // Silk thrown over a wide patch of ground, hurting nobody: the web it leaves slows whoever is not a spider and speeds
   // whoever is (surfaces.ts).
   spin_web: { id: "spin_web", name: "Spin Web", reach: onto({ shape: "blast", radius: 2 }, 3), lands: SAVE, effects: [{ kind: "ground", surface: "web", rounds: 4 }], damage: 0, potency: 4, cooldown: 4, weight: 2 },
@@ -396,7 +397,7 @@ export const ENEMY_ABILITIES: Record<string, EnemyAbilityDef> = {
   call_sea_imp: { id: "call_sea_imp", name: "Call Sea Imp", reach: ALONE, lands: SURE, effects: [{ kind: "summon", call: { kind: "sea_imp", count: 1, most: 1, onto: { reach: 3 }, worth: 60 } }], damage: 0, potency: 0, cost: 4, cooldown: 6, weight: 2 },
   // A Sea Imp's claw: a scratch, weaker than a Spiderling's bite is quick.
   imp_claw: { id: "imp_claw", name: "Claw", reach: BY_HAND, lands: HIT, damage: 5, potency: 3, weight: 0.8 },
-  spiderling_bite: { id: "spiderling_bite", name: "Bite", reach: BY_HAND, lands: HIT, damage: 6, potency: 2, saveOr: { effect: "venom", turns: VENOM_TURNS }, weight: 0.8 },
+  spiderling_bite: { id: "spiderling_bite", name: "Bite", reach: BY_HAND, lands: HIT, damage: 6, potency: 2, weight: 0.8 },
   rime_bite: { id: "rime_bite", element: "ice", name: "Rime Bite", reach: BY_HAND, lands: HIT, effects: [{ kind: "chill" }], damage: 6, potency: 5, saveOr: { effect: "slowed", turns: 2 }, weight: 0.8 },
   // A Frost Wolf's breath: a cold blast over the three rows of a cone in front of it. Nobody is singled out, so there is
   // no roll to hit: everyone in it makes a save, taking a weak hit and no Slowing on a success. It needs a few turns

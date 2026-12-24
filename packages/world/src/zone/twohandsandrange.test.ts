@@ -71,8 +71,9 @@ describe("the spiders", () => {
     }
     expect(seen).toBeGreaterThan(0);
   });
-  it("a spiderling's bite asks a save against Venom", () => {
-    expect(ENEMY_ABILITIES.spiderling_bite.saveOr).toMatchObject({ effect: "venom" });
+  it("a Broodmother's bite asks a save against Venom, and a spiderling's none", () => {
+    expect(ENEMY_ABILITIES.impaling_fang.bySave?.full).toContainEqual(expect.objectContaining({ effect: "venom" }));
+    expect(ENEMY_ABILITIES.spiderling_bite.saveOr).toBeUndefined();
   });
   it("the Giant Spider goes by Webweaver", () => {
     expect(ENEMIES.spider.name).toBe("Webweaver");
