@@ -146,6 +146,8 @@ export interface Unit {
   outfit?: Outfit;
   /** A hero's lantern helm, shown or hidden (HeroSheet.lantern): it lights the dark round them. */
   lantern?: boolean;
+  /** A hero's weapon takes both hands (gear/weapons.ts isTwoHanded), so there is none free to hold a lit torch. */
+  bothHands?: boolean;
   /** Traits from a hero's gear, each with its strength (HeroSheet.traits): read with traitOf. */
   traits?: Traits;
   /** What a hero's gear adds to besides their stats (HeroSheet.extras): read with extraOf. */
@@ -590,6 +592,8 @@ export interface ZoneHero {
   outfit?: Outfit;
   /** A lantern helm on the head, shown or hidden (HeroSheet.lantern). */
   lantern?: boolean;
+  /** A hero's weapon takes both hands (gear/weapons.ts isTwoHanded), so there is none free to hold a lit torch. */
+  bothHands?: boolean;
   /** Traits from their gear (HeroSheet.traits). */
   traits?: Traits;
   /** What their gear adds to besides their stats (HeroSheet.extras). */

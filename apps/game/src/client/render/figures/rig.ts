@@ -67,8 +67,14 @@ export interface Rig {
   holdReached?: () => number;
   /** A great sea beast with a beak: it plays its bite (see KRAKEN_SNAP) as an animation of its own, out to Anim.aim. */
   snaps?: boolean;
-  /** Its ordinary strike, where what it carries does not cut (see LIGHT): a leaping stab, or a straight thrust. */
-  light?: "pounce" | "stab";
+  /**
+   * A creature with no acts of its own whose `animate` winds up before its blow lands: how many seconds in it does
+   * (Figure.strike returns it, so what the blow does waits for it). It reaches out to its mark itself (Anim.aim): it is
+   * not sprung at it. Without, its blow lands at once, as it is sprung at the target.
+   */
+  strikeLands?: number;
+  /** Its ordinary strike, where what it carries does not cut (see LIGHT): a leaping stab, a straight thrust, or a sweep in both hands. */
+  light?: "pounce" | "stab" | "heavy";
   /** It carries an instrument, and plays it (see Figure.play). */
   plays?: boolean;
   /** It carries a gun or a crossbow, and fires it (see Figure.fire); `long` is one that takes both hands. */

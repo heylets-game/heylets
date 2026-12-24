@@ -8,7 +8,7 @@ import type { Ctx } from "./engine";
 import type { SurfaceKind, ZoneEvent, ZoneState } from "./types";
 
 // Some creatures are at home in their own ground: whatever it does to anyone else, it does nothing to them (EnemyDef
-// groundImmune). An Ember Hound walks through fire, a Giant Spider through poison and slime, and the frost's own
+// groundImmune). An Ember Hound walks through fire, a Webweaver through poison and slime, and the frost's own
 // (a Rime Wraith, a Snow Bear, a Frost Wolf) cross ice without a slip.
 
 const hero = { classId: "paladin", level: 1, abilities: ["bash"], items: {} };

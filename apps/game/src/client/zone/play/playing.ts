@@ -28,7 +28,7 @@ import type { VoyageHooks } from "../Voyage";
 export type PlayView = Pick<
   WorldRenderer,
   | "canvas" | "shotsDone" | "frameShot" | "whenThere" | "watch" | "lookAt" | "floatOver" | "floatAt" | "pickups" | "whereIs" | "unitHead" | "unitFeet" | "unitAnchors"
-  | "stopWalkAt" | "walkUnit" | "lungeFrom" | "dashUnit" | "leapUnit" | "diveUnit" | "blinkUnit" | "hideUnit" | "afterimages" | "knock" | "fling" | "floor" | "sink" | "fell" | "hop"
+  | "stopWalkAt" | "walkUnit" | "lungeFrom" | "dashUnit" | "leapUnit" | "diveUnit" | "blinkUnit" | "hideUnit" | "afterimages" | "knock" | "haul" | "fling" | "floor" | "sink" | "fell" | "hop"
   | "cast" | "burst" | "blow" | "landed" | "strikeAt" | "ownsMove" | "moveAt" | "bless" | "brace" | "roar" | "bodyGlow" | "glint" | "openChest" | "poiSpot" | "shakePoi"
 >;
 export type PlaySpells = Pick<
@@ -86,7 +86,6 @@ export interface PlayCtx {
   setRoll: Dispatch<SetStateAction<Roll | null>>;
   setNote: Dispatch<SetStateAction<string | null>>;
   setClearedAsk: Dispatch<SetStateAction<boolean>>;
-  setChartAsk: Dispatch<SetStateAction<boolean>>;
   setLooting: Dispatch<SetStateAction<string | null>>;
 }
 

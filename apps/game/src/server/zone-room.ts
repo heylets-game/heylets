@@ -173,10 +173,11 @@ function actionFrom(raw: unknown, by: string, dev: boolean): ZoneAction | null {
   return { type: "end_turn", by, unit: a.unit };
 }
 
-/** How many of each kind a hero has fewer of after a step than before it (`sign` 1), or more of (`sign` -1). */
-function usedBy(prev: ZoneState, next: ZoneState, id: string, sign: 1 | -1 = 1): Consumables {
-  const had = prev.units.find((u) => u.id === id)?.items ?? {};
-  const has = next.units.find((u) => u.id === id)?.items ?? {};
+/** What a hero on the map carries to drink or throw. */
+const itemsOn = (state: ZoneState, id: string): Consumables => state.units.find((u) => u.id === id)?.items ?? {};
+
+/** How many of each kind there are fewer of in `has` than in `had` (`sign` 1), or more of (`sign` -1). */
+function usedBy(had: Consumables, has: Consumables, sign: 1 | -1 = 1): Consumables {
   const used: Consumables = {};
   for (const kind of THROWABLE_KINDS) {
     const n = sign * ((had[kind] ?? 0) - (has[kind] ?? 0));
@@ -476,7 +477,13 @@ export class ZoneRoom extends DurableObject<Env> {
     this.zone = next;
     // The pack first: a potion drunk is gone from it even if the room goes away before the zone is saved.
     const writes: D1PreparedStatement[] = [];
-    if (pack) writes.push(...spendConsumables(db, pack, usedBy(prev, next, pack)), ...gainConsumables(db, pack, usedBy(prev, next, pack, -1)));
+    if (pack) {
+      const [had, has] = [itemsOn(prev, pack), itemsOn(next, pack)];
+      writes.push(...spendConsumables(db, pack, usedBy(had, has)), ...gainConsumables(db, pack, usedBy(had, has, -1)));
+    }
+    // Come onto the map with a weapon for both hands, a hero puts away the torch they held (zone.ts, join): it goes back in
+    // the pack too. Counted from what the pack held as they came, not from what the map last had them carrying.
+    if (action.type === "join" && action.hero.items) writes.push(...gainConsumables(db, action.hero.id, usedBy(action.hero.items, itemsOn(next, action.hero.id), -1)));
     // The dev toolbox's restock is real too, for every player's hero here.
     if (action.type === "dev" && action.dev.op === "heal") for (const u of next.units) if (u.side === "hero" && !u.controller) writes.push(...kitStatements(db, u.id));
     const grants = res.effects.filter((effect) => effect.type === "grant");

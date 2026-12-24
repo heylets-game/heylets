@@ -61,7 +61,7 @@ describe("Fumbling and Inspired", () => {
     });
   }
 
-  it("a fight's end takes every condition off those in it but Lucky, and leaves those not in it alone", () => {
+  it("a fight's end takes every condition but Lucky off every hero on the map, in it or not, and leaves them whole", () => {
     let state = flatBoard({ rng: 12345, start: at(1, 6), options: { party: 2 } });
     state.aiOff = true;
     standHero(state, "ann", at(5, 6), hero);
@@ -76,10 +76,12 @@ describe("Fumbling and Inspired", () => {
       { kind: "burning", rounds: 2, amount: 1 },
     );
     unit(state, "bob").conditions.push({ kind: "wet", rounds: 2 });
+    unit(state, "bob").hp = 1;
     state = must(state, { type: "dev", by: "ann", dev: { op: "end_fight" } });
     expect(state.encounter).toBeNull();
     expect(unit(state, "ann").conditions).toEqual([{ kind: "lucky", rounds: 1, amount: 2 }]);
-    expect(unit(state, "bob").conditions.map((c) => c.kind)).toEqual(["wet"]);
+    expect(unit(state, "bob").conditions).toEqual([]);
+    expect(unit(state, "bob").hp).toBe(unit(state, "bob").maxHp);
   });
 
   it("a fight saved with the old name for Fumbling loads with it as Fumbling", () => {

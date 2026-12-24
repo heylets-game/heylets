@@ -25,6 +25,8 @@ export interface KinCall {
    * (a Kraken tossing a squid up onto her deck, anywhere on it). `most` still holds: no more than that out at once.
    */
   onto?: { reach: number };
+  /** What each one that would come is worth to its caller's mind (behaviours.ts `summon`): KIN_WORTH when not said. More for a call that is dear or rare, so it is made whenever it can be. */
+  worth?: number;
 }
 
 /**
@@ -335,11 +337,12 @@ export const ENEMY_ABILITIES: Record<string, EnemyAbilityDef> = {
   ghastly_fetter: { id: "ghastly_fetter", name: "Ghastly Fetter", reach: shot(5), lands: SAVE, effects: [{ kind: "tether", reach: 1, turns: 3 }], damage: 6, potency: 4, saveOr: { effect: "reeling", turns: 3, amount: 1 }, cost: 1, cooldown: 3, weight: 1.65 },
   // The dread round a Haunt: every hero within 2 hexes of it makes every save with disadvantage. Always on, never used.
   terror_aura: { id: "terror_aura", name: "Terror Aura", reach: ALONE, lands: SURE, damage: 0, potency: 0, aura: { radius: 2, saves: "disadvantage" }, weight: 0 },
-  venomous_bite: { id: "venomous_bite", name: "Venomous Bite", reach: BY_HAND, lands: HIT, effects: [{ kind: "ground", surface: "poison", rounds: 2 }], damage: 9, potency: 4, weight: 2.25 },
+  // A Webweaver's bite: harder on whoever stands in web, so its Web Spit sets it up.
+  venomous_bite: { id: "venomous_bite", name: "Snarebite", reach: BY_HAND, lands: HIT, effects: [{ kind: "against", surface: "web", pct: 20 }], damage: 9, potency: 4, weight: 2.25 },
   // Silk thrown over a clump of three hexes: what it leaves on the ground is web (slowing whoever is not a spider, speeding whoever is), for 2 rounds.
   spider_web_spit: { id: "spider_web_spit", name: "Web Spit", reach: onto({ shape: "cluster", size: 3 }, 4), lands: SAVE, effects: [{ kind: "ground", surface: "web", rounds: 2 }], damage: 8, potency: 3, saveOr: { effect: "slowed", turns: 2 }, cooldown: 3, weight: 2.4 },
   // ---- the huntsman spider ----
-  // Its bite: as hard as a Giant Spider's Venomous Bite, with no poison left on the ground. Whoever it hits saves, and on a
+  // Its bite: as hard as a Webweaver's Snarebite. Whoever it hits saves, and on a
   // failure is left a stack of Venom (5% of their most HP at the start of each of their turns, 3 turns) and Slowed for 2 turns.
   huntsman_bite: { id: "huntsman_bite", name: "Huntsman's Bite", reach: BY_HAND, lands: HIT, damage: 9, potency: 4, bySave: { full: [{ effect: "venom", turns: VENOM_TURNS }, { effect: "slowed", turns: 2 }] }, weight: 2.25 },
   // It runs up to 4 hexes over the ground, through whoever stands in the way (never ending on a hex with no room for it), and
@@ -367,13 +370,14 @@ export const ENEMY_ABILITIES: Record<string, EnemyAbilityDef> = {
   // moderate damage (as Web Spit's), and that is all it does.
   arcane_bolt: { id: "arcane_bolt", name: "Arcane Bolt", reach: onto({ shape: "cluster", size: 3 }, 6), lands: SAVE, damage: 8, potency: 4, weight: 2.15 },
   // A bomb of venom lobbed up to 6 hexes: it bursts over the hex aimed at and the ring round it (a blast of radius 1), leaving poison on
-  // all seven for 2 rounds, as a Venomous Bite leaves it. Each hero in it saves against moderate damage, and whoever fails is left a
+  // all seven for 2 rounds. Each hero in it saves against moderate damage, and whoever fails is left a
   // stack of Venom. Three AP, ready again in 4 turns.
   venom_orb: { id: "venom_orb", name: "Venom Orb", reach: onto({ shape: "blast", radius: 1 }, 6), lands: SAVE, effects: [{ kind: "ground", surface: "poison", rounds: 2 }], damage: 8, potency: 4, saveOr: { effect: "venom", turns: VENOM_TURNS }, cost: 3, cooldown: 4, weight: 2.4 },
   // A great projectile of magic loosed down a line 6 hexes long, through everyone in it: each saves against high damage, and whoever
   // fails is Slowed for 2 turns. Two AP, ready again in 3 turns.
   star_lance: { id: "star_lance", name: "Star Lance", reach: onto({ shape: "line", length: 6 }), lands: SAVE, damage: 13, potency: 4, saveOr: { effect: "slowed", turns: 2 }, cost: 2, cooldown: 3, weight: 2.3 },
-  impaling_fang: { id: "impaling_fang", name: "Impaling Fang", reach: BY_HAND, lands: HIT, damage: 14, potency: 5, saveOr: { effect: "sundered", turns: 2 }, weight: 3.5 },
+  // Both fangs driven in: whoever it hits saves, and on a failure is Sundered for 2 turns and left a stack of Venom.
+  impaling_fang: { id: "impaling_fang", name: "Impaling Fang", reach: BY_HAND, lands: HIT, damage: 14, potency: 5, bySave: { full: [{ effect: "sundered", turns: 2 }, { effect: "venom", turns: VENOM_TURNS }] }, weight: 3.5 },
   // Silk thrown over a wide patch of ground, hurting nobody: the web it leaves slows whoever is not a spider and speeds
   // whoever is (surfaces.ts).
   spin_web: { id: "spin_web", name: "Spin Web", reach: onto({ shape: "blast", radius: 2 }, 3), lands: SAVE, effects: [{ kind: "ground", surface: "web", rounds: 4 }], damage: 0, potency: 4, cooldown: 4, weight: 2 },
@@ -389,7 +393,8 @@ export const ENEMY_ABILITIES: Record<string, EnemyAbilityDef> = {
   sundering_curse: { id: "sundering_curse", name: "Sundering Curse", reach: shot(5), lands: SAVE, damage: 8, potency: 4, saveOr: { effect: "sundered", turns: 2 }, weight: 2.15 },
   // Its rite: a Sea Imp is called up out of the brine onto an open hex of dry ground within 3 hexes of it. Only one at a
   // time for each Acolyte (`most` counts what that caller has called), and it takes 4 AP and a long while to ready again.
-  call_sea_imp: { id: "call_sea_imp", name: "Call Sea Imp", reach: ALONE, lands: SURE, effects: [{ kind: "summon", call: { kind: "sea_imp", count: 1, most: 1, onto: { reach: 3 } } }], damage: 0, potency: 0, cost: 4, cooldown: 6, weight: 2 },
+  // Worth far more to it than a curse, for all it costs: it calls one whenever it can.
+  call_sea_imp: { id: "call_sea_imp", name: "Call Sea Imp", reach: ALONE, lands: SURE, effects: [{ kind: "summon", call: { kind: "sea_imp", count: 1, most: 1, onto: { reach: 3 }, worth: 60 } }], damage: 0, potency: 0, cost: 4, cooldown: 6, weight: 2 },
   // A Sea Imp's claw: a scratch, weaker than a Spiderling's bite is quick.
   imp_claw: { id: "imp_claw", name: "Claw", reach: BY_HAND, lands: HIT, damage: 5, potency: 3, weight: 0.8 },
   spiderling_bite: { id: "spiderling_bite", name: "Bite", reach: BY_HAND, lands: HIT, damage: 6, potency: 2, weight: 0.8 },

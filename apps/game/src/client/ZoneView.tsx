@@ -29,7 +29,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { createPortal } from "react-dom";
 import { holdTap } from "./holdTap";
 import { hexDistance, posKey, type HexPos } from "@heylets/core";
-import { ABILITIES, onlyWalked, COMMON_ACTIONS, CONDITION_INFO, conditionText, CRATE_HP, ENEMIES, enemyTraits, stationsOn, mastSteps, boardingHexes, ENEMY_ABILITIES, effectOf, SUMMON_CALLS, summonSpots, weatherRule, clusterHexes, retortDamage, unitTier, modsOf, strikeAim, unitStrike, FLEE_RANGE, FREE_WALK, pathIn, HARBOR_CAVE, HARBOR_SHIP, siteInside, zoneCleared, SURFACE_INFO, groundBonusText, WEATHER_INFO, THROWABLES, itemsHeld, abilityArea, damageRoll, healShown, abilityBreakdown, summonBreakdown, extraSources, joinable, courseFor, courseMarks, CHART, checkAbility, goldPrice, FIGHTS_ONLY, onlyInFights, checkCommon, checkThrow, commonCost, commonCostFor, isBlink, AP_MAX, AP_TURN, SUMMON_AP_TURN, ITEM_AP, moveLeft, crateBlow, crateHp, defenceOf, shieldOf, rangeText, previewAttack, WEAK_SHARE, sameHex, lineThrough, HEX_DIRS, tacticFor, tacticOf, tileAt, FORCE_DC, BELL_AP, covers, nearOf, span, big, unopened, unlooted, lootIn, lootGroup, sharedLoot, checkLoot, shoveStep, heldAgainst, edgeDc, strikes, pitAt, propOf, unitsAt, SPOILS_ID, type LootSpot, zoneBlast, zoneReach, watchedHexes, shownOf, type Shown, type CommonAction, type Roll, type Throwable, type Budget, type Unit, type ZoneEvent, type ShantyKind, type ZoneState, type ZoneView as ZoneViewState, type Lean, GUARDED_CUT_PCT } from "@heylets/world";
+import { ABILITIES, onlyWalked, COMMON_ACTIONS, CONDITION_INFO, conditionText, CRATE_HP, ENEMIES, enemyTraits, stationsOn, mastSteps, boardingHexes, ENEMY_ABILITIES, effectOf, SUMMON_CALLS, summonSpots, weatherRule, clusterHexes, retortDamage, unitTier, modsOf, strikeAim, unitStrike, FLEE_RANGE, FREE_WALK, pathIn, HARBOR_CAVE, HARBOR_SHIP, siteInside, zoneCleared, SURFACE_INFO, groundBonusText, WEATHER_INFO, THROWABLES, itemsHeld, abilityArea, damageRoll, healShown, abilityBreakdown, summonBreakdown, extraSources, joinable, courseFor, courseMarks, CHART, checkAbility, goldPrice, FIGHTS_ONLY, onlyInFights, checkCommon, checkThrow, commonCost, commonCostFor, isBlink, AP_MAX, AP_TURN, SUMMON_AP_TURN, ITEM_AP, moveLeft, crateBlow, crateHp, defenceOf, shieldOf, rangeText, previewAttack, WEAK_SHARE, sameHex, lineThrough, HEX_DIRS, tacticFor, tacticOf, tileAt, FORCE_DC, BELL_AP, covers, nearOf, span, big, unopened, lootIn, lootGroup, sharedLoot, checkLoot, shoveStep, heldAgainst, edgeDc, strikes, pitAt, propOf, unitsAt, type LootSpot, zoneBlast, zoneReach, watchedHexes, shownOf, type Shown, type CommonAction, type Roll, type Throwable, type Budget, type Unit, type ZoneEvent, type ShantyKind, type ZoneState, type ZoneView as ZoneViewState, type Lean, GUARDED_CUT_PCT } from "@heylets/world";
 import "./zone/zone.css";
 import "./zone/fight.css";
 import { api, type Me } from "./api";
@@ -41,7 +41,7 @@ import { Trading } from "./TradePanel";
 import { useAudioScene } from "./audio/useAudioScene";
 import { sounds } from "./audio/gameSounds";
 import { OptionsMenu } from "./OptionsMenu";
-import { LEAVE } from "./ui/menuIcons";
+import { COMPASS, LEAVE } from "./ui/menuIcons";
 import * as THREE from "three";
 import { SpellFx } from "./render/SpellFx";
 import { COIL } from "./render/signatureMoves";
@@ -85,6 +85,7 @@ import { looksOf, sceneOf } from "./zone/scene";
 import { aimHintFor, aimOverlays, aimedArc, laidAim, makeAimer, moveTipFor, reachLabel, cooldownText, shoveOutcome, type Pick } from "./zone/aiming";
 import { asState, badgesOf, condLabel, ownHero, shownConditions } from "./zone/viewShared";
 import { LootPanel } from "./zone/LootPanel";
+import { rollStrip } from "./zone/rollStrip";
 import type { BackdropKind } from "./render/backdrop";
 import { confirmAbandon } from "./abandonMap";
 import { AbandonVote } from "./zone/AbandonVote";
@@ -179,14 +180,14 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   /** The landing (the longboat) clicked from further off than beside it: the hero is walking up to it, and leaves once there. Its hex. */
   const gateNext = useRef<HexPos | null>(null);
   const [roll, setRoll] = useState<Roll | null>(null);
+  /** Whether rolls are shown large at all (Settings). */
+  const rolls = useSyncExternalStore(rollStrip.subscribe, rollStrip.get);
   /** What is being announced across the screen (zone/TurnBanner.tsx): a fight breaking out, whose turn it is, how it ended. */
   const [bannerShow, setBannerShow] = useState<TurnBannerShow | null>(null);
   const bannerSeq = useRef(0);
   const announce = (kind: TurnBannerShow["kind"], title: string, sub?: string) => setBannerShow({ id: ++bannerSeq.current, kind, title, ...(sub ? { sub } : {}) });
-  /** The last enemy in a cave has fallen: ask whether to climb out now. */
+  /** The last enemy in the Harbor's cave has fallen: ask whether to climb out now. */
   const [clearedAsk, setClearedAsk] = useState(false);
-  /** A place on the crew's atlas has been cleared and its bounty paid: ask whether to go back to the atlas. */
-  const [chartAsk, setChartAsk] = useState(false);
   const [pick, setPick] = useState<Pick | null>(null);
   const [hover, setHover] = useState<HexPos | null>(null);
   const voyageNow = useRef<VoyageHooks | null>(null);
@@ -322,7 +323,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   const play: PlayCtx = {
     renderer, layer, spells, movers, looks, voyageNow, shownNow, names, asides: beside, playing, handOvers, settled, replaying, backlog, owed, unwalked, lootingNow,
     point, logAdd, announce, ringOut: (poiId) => ringOut(poiId), refresh,
-    setPicture, setSpot, setWatching, setRoll, setNote, setClearedAsk, setChartAsk, setLooting,
+    setPicture, setSpot, setWatching, setRoll, setNote, setClearedAsk, setLooting,
   };
   const zone = useZone(code, { onRefused: (n) => {
     // Refused: whatever was shown for it is taken back, and the bar has its Action again.
@@ -1132,6 +1133,9 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
     if (dev.tool?.tool === "paint") return dev.open?.send({ op: "paint", kind: dev.tool.surface, hexes: dev.tool.wide ? zoneBlast(state.map, pos, 1) : [pos] });
     if (dev.tool?.tool === "place") return dev.open?.send({ op: "place", unit: foe?.id ?? act.id, at: pos });
     if (!pick) {
+      // A click on another hero of yours, out of a fight, plays them from there on.
+      const own = mine.find((u) => u.id !== act.id && !u.down && (clicked ? u.id === clicked : sameHex(u.pos, pos)));
+      if (own && !fighting && !state.encounter?.order.includes(own.id)) return pickHero(own.id);
       // A click on a torch burning on the ground right beside you takes it up; from further off, it is walked to.
       if (state.lights?.[posKey(pos)] && hexDistance(pos, act.pos) <= 1) return reachFor({ type: "pickup", unit: act.id, at: pos }, ITEM_AP.pickup, pos);
       // A click on a locked door works it from beside it (a key if there is one, else a shoulder), or walks up to it first.
@@ -1318,9 +1322,23 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
     if (!spot || !ownAt || ownFighting || !group.some((s) => hexDistance(ownAt, s.pos) <= 1) || group.every((s) => lootIn(s, selfId)?.length === 0)) setLooting(null);
   }, [looting, state, ownAt, ownFighting]);
   // With something open to search, the sea bag is open beside it: what is taken goes there.
+  // Opened for that, it goes away again with the loot window, however that shuts (closed, emptied, walked away from);
+  // one that was open already goes only when the loot window is closed by hand (closeLoot).
+  const bagForLoot = useRef(false);
   useEffect(() => {
-    if (looting) setBag(true);
+    if (looting) {
+      if (!bag) bagForLoot.current = true;
+      setBag(true);
+    } else if (bagForLoot.current) {
+      bagForLoot.current = false;
+      setBag(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [looting]);
+  const closeLoot = () => {
+    setLooting(null);
+    setBag(false);
+  };
   useEffect(() => {
     if (!zone.error) return;
     const t = setTimeout(zone.clearError, 3500);
@@ -1639,7 +1657,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
     const most = Math.max(0, ...drops);
     return most >= 2 ? most : 0;
   };
-  // What is open to be searched, why nothing can be taken from it just now (if so), and how much is left on the map for you.
+  // What is open to be searched, and why nothing can be taken from it just now (if so).
   const lootSpot = looting ? state.loot?.find((s) => s.id === looting) : undefined;
   const lootBlocked = lootSpot && self ? checkLoot(asState(state), self, lootSpot) : null;
   // What is open: the body clicked and every other beside it (lootGroup), in the one window.
@@ -1656,16 +1674,14 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   const takeAll = () => {
     for (const spot of lootSpots) if ((lootIn(spot, selfId)?.length ?? 0) > 0) zone.send({ type: "take", unit: selfId, spot: spot.id });
   };
-  // Several searched at once: each name, with how many of it ("Giant Spider x2 · Dire Wolf").
+  // Several searched at once: each name, with how many of it ("Webweaver x2 · Dire Wolf").
   const lootTitle = (() => {
     const count = new Map<string, number>();
     for (const s of lootSpots) count.set(s.name, (count.get(s.name) ?? 0) + 1);
     return [...count].map(([name, n]) => (n > 1 ? `${name} ×${n}` : name)).join(" · ");
   })();
-  const leftToSearch = unlooted(state, selfId);
   // The crew who are online (on a map, this one or another, or in the Harbor) and not among your own here. Nobody offline.
   const crewOnline = crew.filter((m) => !mine.some((u) => u.id === m.id) && (m.zone || m.town));
-  const spoilsSpot = state.loot?.find((s) => s.id === SPOILS_ID);
   const hoverTorch = hover ? shown.lights[posKey(hover)] : undefined;
   const hoverDoor = hover ? shown.pois.find((p) => p.kind === "gate" && p.pos.q === hover.q && p.pos.r === hover.r) : undefined;
   const hoverChest = hover ? shown.pois.find((p) => p.kind === "cache" && p.pos.q === hover.q && p.pos.r === hover.r) : undefined;
@@ -1869,7 +1885,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
           blocked={lootBlocked ?? undefined}
           onTake={(index) => takeOne(index)}
           onTakeAll={takeAll}
-          onClose={() => setLooting(null)}
+          onClose={closeLoot}
           viewer={{ classId: me.character.class_id, level: me.character.level }}
         />
       )}
@@ -1888,29 +1904,8 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
         </div>
       )}
 
-      {chartAsk && !fighting && (
-        // Cleared: back to the atlas, where the routes beyond it are now open. A sea cave is left by its mouth.
-        <div className="zone-ask">
-          <div className="panel">
-            <h3>{state.options.name ?? "This place"} is cleared</h3>
-            <p>
-              The routes beyond it are open on the atlas, and its spoils are heaped up for the taking.{" "}
-              {leftToSearch > 0 ? `There ${leftToSearch === 1 ? "is one thing" : `are ${leftToSearch} things`} here you have not searched yet (each is ringed in gold): leave when you have what you came for.` : "You have searched everything here."}
-              {caves && !atMouth ? " The way out is back at the cave mouth." : ""}
-            </p>
-            <p className="zone-ask-buttons">
-              {spoilsSpot && (lootIn(spoilsSpot, selfId)?.length ?? 1) > 0 && <button className="primary" onClick={() => { renderer.current?.lookAt(spoilsSpot.pos); setChartAsk(false); }}>Show me the spoils</button>}
-              {caves && !atMouth
-                ? <button onClick={() => { renderer.current?.lookAt(mouthAt); setChartAsk(false); }}>Show the way out</button>
-                : <button className={leftToSearch > 0 ? "" : "primary"} onClick={leave}>Back to the atlas</button>}
-              <button onClick={() => setChartAsk(false)}>Stay a while</button>
-            </p>
-          </div>
-        </div>
-      )}
-
       {/* The roll that has just decided something, large, as it lands: the die, the sum and how it came out. */}
-      <RollToast roll={roll} who={roll ? names.current.get(roll.id) : undefined} />
+      <RollToast roll={roll} who={roll ? names.current.get(roll.id) : undefined} off={!rolls} />
 
       {hover && ground && (!phone || looking) && (
         <div className="zone-tip panel">
@@ -2160,7 +2155,12 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
         onBook={() => !tradeWith && setBook((open) => !open)}
         // In a fight the emote wheel hangs off the side of the hotbar (out of one it is with the quick buttons).
         emote={shownFighting && !act.down && !phone ? <EmoteWheel onEmote={zone.emote} tab /> : undefined}
-        menu={<OptionsMenu mainMenuBlocked={fighting ? "You're in a fight: win it or flee first." : caves && !atMouth ? "Walk back to the cave mouth first." : undefined} title={state.options.name ?? `Map ${code}`} subtitle={<>{state.options.biome} · {state.options.size}{state.options.tier ? ` · ${state.options.tier} ${state.options.tier === 1 ? "ring" : "rings"} out` : ""}</>} actions={[caves
+        menu={<OptionsMenu mainMenuBlocked={fighting ? "You're in a fight: win it or flee first." : caves && !atMouth ? "Walk back to the cave mouth first." : undefined} title={state.options.name ?? `Map ${code}`} subtitle={<>{state.options.biome} · {state.options.size}{state.options.tier ? ` · ${state.options.tier} ${state.options.tier === 1 ? "ring" : "rings"} out` : ""}</>} actions={[...(caves && !atMouth ? [{
+              label: "Show the way out",
+              icon: COMPASS,
+              hint: "Look over to the cave mouth.",
+              run: () => renderer.current?.lookAt(mouthAt),
+            }] : []), caves
           ? {
               label: "Climb out",
               icon: LEAVE,

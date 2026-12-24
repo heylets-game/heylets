@@ -30,6 +30,14 @@ describe("heroName (stock generator)", () => {
     }
   });
 
+  it("seldom gives the same first name twice, and never one just offered", async () => {
+    const firsts: string[] = [];
+    for (let i = 0; i < 100; i++) firsts.push((await heroName(env, { ...input, avoid: [], isTaken: async () => false })).split(" ")[0]);
+    expect(new Set(firsts).size).toBeGreaterThan(50);
+    const avoid = ["Ewan Driftwood", "Nell Gullwing"];
+    for (let i = 0; i < 50; i++) expect(["Ewan", "Nell"]).not.toContain((await heroName(env, { ...input, avoid, isTaken: async () => false })).split(" ")[0]);
+  });
+
   it("never suggests a name another player has, or one already offered", async () => {
     const taken = new Set<string>();
     const offered: string[] = [];

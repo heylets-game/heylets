@@ -138,7 +138,6 @@ export function standIn(o: { lands: boolean; view?: boolean }) {
     setRoll: nobody,
     setNote: nobody,
     setClearedAsk: nobody,
-    setChartAsk: nobody,
     setLooting: nobody,
   } satisfies Record<string, unknown> as unknown as PlayCtx;
 
@@ -210,9 +209,9 @@ export function oddUpdates(base: ZoneView): Queued[] {
   view.pois ??= [];
   view.pois.push({ id: "chest", type: "chest", pos: next(hero.pos) }, { id: "bell", type: "bell", pos: next(hero.pos, 0, 1) }, { id: "box", type: "crate", pos: next(foe.pos), hp: 20, maxHp: 20 });
   view.loot = [
-    { id: "s1", kind: "chest", chest: "vault", name: "Strongbox", pos: hero.pos, shared: [] },
-    { id: "s2", kind: "spoils", name: "Spoils", pos: next(foe.pos), shared: [] },
-    { id: "s3", kind: "body", name: "Brute", pos: foe.pos, shared: [] },
+    { id: "s1", kind: "chest", chest: "vault", name: "Strongbox", pos: hero.pos, shared: [], loot: {} },
+    { id: "s2", kind: "spoils", name: "Spoils", pos: next(foe.pos), loot: {} },
+    { id: "s3", kind: "body", name: "Brute", pos: foe.pos, shared: [], loot: {} },
   ];
   const lists: unknown[][] = [];
   for (const what of [...Object.keys(ABILITIES), ...Object.keys(ENEMY_ABILITIES), "join", "flee", "drink:healing", "throw:fire", "throw:acid"]) {

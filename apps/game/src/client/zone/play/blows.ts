@@ -269,12 +269,19 @@ function blow(ev: Extract<ZoneEvent, { t: "hit" | "miss" }>, p: Playing) {
       });
       return;
     }
-    if (fxs && chained && to && target && kind === "spark") {
+    if (fxs && chained && to && target && (kind === "spark" || kind === "arc")) {
       const bolt = () => {
-        // Lightning comes down out of the sky onto each one struck (wide of it on a miss), and arcs on from the last.
         const ground = point(target.pos, 0.05);
-        fxs.strike(hit ? ground : ground.clone().add(new THREE.Vector3(0.6, 0, 0.5)), color);
-        if (chained !== from) fxs.spark([chained, to], color);
+        const wide = new THREE.Vector3(0.6, 0, 0.5);
+        if (kind === "arc") {
+          // Lightning from whoever cast it to the first struck, and from each to the next (past them on a miss): none of it from the sky.
+          fxs.spark([chained, hit ? to : to.clone().add(wide)], color);
+          if (hit) fxs.ring(ground, 1.2, color, 0.3);
+        } else {
+          // Lightning comes down out of the sky onto each one struck (wide of it on a miss), and arcs on from the last.
+          fxs.strike(hit ? ground : ground.add(wide), color);
+          if (chained !== from) fxs.spark([chained, to], color);
+        }
         if (mine) mine.hopAt = p.now();
         view?.landed(ev.target, what, hit, hit && ev.crit, ev.actor, how);
         mark();
@@ -421,6 +428,7 @@ export const blows = {
       if (look === "melee") return view ? view.strikeAt(ev.actor!, at, what, impact) : impact();
       if (fxs && (look === "arrow" || look === "bolt")) return cast(ev.actor!, what, at.x, at.z, () => fxs.launch(look, from, at, mine?.look.color ?? "#dfe9ff", impact));
       if (fxs && look === "spark") return cast(ev.actor!, what, at.x, at.z, () => { fxs.strike(at, mine?.look.color ?? "#dfe9ff"); impact(); });
+      if (fxs && look === "arc") return cast(ev.actor!, what, at.x, at.z, () => { fxs.spark([from, at], mine?.look.color ?? "#dfe9ff"); impact(); });
       if (fxs && look === "thunder") return cast(ev.actor!, what, at.x, at.z, () => fxs.thunder(from, at, mine?.look.color ?? "#facc15", impact));
       if (fxs && look === "blade") return cast(ev.actor!, what, at.x, at.z, () => fxs.blade(from, at, mine?.look.color ?? "#dff4ff", impact));
       if (fxs && look === "sound") return cast(ev.actor!, what, at.x, at.z, () => fxs.sound(from, at, mine?.look.color ?? "#ffd23f", SOUND_KIND[mine?.what ?? ""] ?? "plain", impact));

@@ -16,6 +16,7 @@ No login, server or database, and nothing to write first. The name can be:
 | A catch | `goby` | the catch gallery | |
 | A sound | `impact.slash` | the sound lab, searched for it | |
 | `scenery` | | the scenery lab | |
+| `models`, `models:<name>` | `models:bookcase` | the model lab: any model in the game held still and looked at closely (buildings, furniture, ships, scenery, figures, gear), as wires or by night, marked, or beside itself without something the renderer does (`COMPARISONS` in `ModelLab.tsx`) | |
 | A kept scene | `hero-into-lava` | it | it |
 | A scratch file | `./mine.ts` | it | it |
 

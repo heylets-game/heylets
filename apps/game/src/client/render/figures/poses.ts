@@ -179,9 +179,10 @@ export const swingLands = (how: "light" | "stab" | "heavy" | "slices" | "slam") 
 /**
  * The weapons whose ordinary blow is not a cut, by weapon or by the icon in the hand: a dagger's is a leap and a
  * stab downward (see POUNCE), a rapier's a straight thrust at arm's length (see THRUST). An archer strikes with
- * the knife kept for it (see heldGear), as with a dagger; and bare hands jab straight out, a punch.
+ * the knife kept for it (see heldGear), as with a dagger; and bare hands jab straight out, a punch. A long staff is
+ * swept round in both hands (see SWEEP), and a pike thrust.
  */
-export const LIGHT: Record<string, "pounce" | "stab"> = { gutting_knives: "pounce", dirk: "pounce", ritual_dagger: "stab", rapier: "stab", shortbow: "pounce", crossbow: "pounce", pistol: "pounce", blunderbuss: "pounce", harpoon_gun: "pounce", bow: "pounce", none: "stab" };
+export const LIGHT: Record<string, "pounce" | "stab" | "heavy"> = { staff: "heavy", driftwood_staff: "heavy", coral_staff: "heavy", undertow_staff: "heavy", boarding_pike: "stab", gutting_knives: "pounce", dirk: "pounce", ritual_dagger: "stab", rapier: "stab", shortbow: "pounce", crossbow: "pounce", pistol: "pounce", blunderbuss: "pounce", harpoon_gun: "pounce", bow: "pounce", none: "stab" };
 /** The blows a knife kept out of sight is drawn for (see biped's sidearm). */
 export const DRAWN = new Set<Act["kind"]>(["strike", "stab", "pounce", "heavy", "twin", "slices", "slam"]);
 /** Things cast with by being held up, not swung: lifted high beside the head, then presented to the mark in both hands, upright all the while. */

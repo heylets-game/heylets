@@ -12,20 +12,21 @@ function figureAt(at: HexPos): MovingFigure {
   return { figure: {} as MovingFigure["figure"], root, size: 1.5, turn: 0, turnGoal: 0, lying: false, goal: root.position.clone(), path: [], kick: new THREE.Vector3(), stride: 0, bob: 0, kind: "fighter", head: 1.8, feet: root.position.clone() };
 }
 
-function stand(unit: MovingFigure) {
+function stand(unit: MovingFigure, others: Record<string, MovingFigure> = {}) {
   let gone = false;
   const spot = (at: HexPos) => {
     const { x, z } = hexToWorld(at);
     return new THREE.Vector3(x, 0, z);
   };
   const host = {
-    unit: (id: string) => (id === "ann" ? unit : undefined),
+    unit: (id: string) => others[id] ?? (id === "ann" || (id === "foe" && others.ann) ? unit : undefined),
     now: () => 0,
     gone: () => gone,
     map: () => undefined,
     standAt: spot,
     bodyAt: (_kind: string, at: HexPos) => spot(at),
     setOff: () => {},
+    spawnFx: () => {},
   } as unknown as MotionHost<MovingFigure>;
   const motion = new Motion(host);
   return { motion, leave: () => { gone = true; motion.dispose(); } };
@@ -59,6 +60,31 @@ describe("figures' motion", () => {
     expect(then).not.toHaveBeenCalled();
     walkOut(motion, unit, () => expect(then).not.toHaveBeenCalled());
     expect(then).toHaveBeenCalledTimes(1);
+  });
+
+  it("hauls one figure after another at one pace, the hauler's face kept to them", () => {
+    const [foe, ann] = [figureAt(b), figureAt(a)];
+    const { motion } = stand(foe, { ann });
+    motion.haul("foe", [c, { q: 3, r: 0 }], "ann", [b, c], { hurry: 2.2 });
+    const apart = () => foe.root.position.x - ann.root.position.x;
+    const start = apart();
+    walkOut(motion, foe, () => {
+      motion.stepFigure(ann, 1 / 60);
+      expect(Math.abs(apart() - start)).toBeLessThan(0.35);
+      expect(Math.sin(foe.turnGoal)).toBeLessThan(0);
+    });
+    expect(foe.hauling).toBeUndefined();
+    expect(ann.path).toHaveLength(0);
+  });
+
+  it("forgets how it was going when its walk is dropped: a hauler that blinks or dives walks on facing its way", () => {
+    for (const drop of ["blinkUnit", "diveUnit"] as const) {
+      const [foe, ann] = [figureAt(b), figureAt(a)];
+      const { motion } = stand(foe, { ann });
+      motion.haul("foe", [c], "ann", [b], { hurry: 2.2 });
+      motion[drop]("foe", b);
+      expect([foe.hauling, foe.hurry, foe.rush, foe.glide], drop).toEqual([undefined, undefined, undefined, undefined]);
+    }
   });
 
   it("runs it at once for a figure already there, or not drawn", () => {

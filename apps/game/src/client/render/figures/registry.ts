@@ -9,6 +9,7 @@ import { dummy } from "./dummy";
 import { bat, seagull } from "./flyers";
 import { ghost } from "./ghost";
 import { golem, ogre, seaImp, troll } from "./giants";
+import { huntsman } from "./huntsman";
 import { kraken, krakenArm } from "./kraken";
 import { person } from "./person";
 import { Rig } from "./rig";
@@ -16,6 +17,7 @@ import { seaMonster, seaSnake, seaTurtle, squid } from "./sea";
 import { shambler } from "./shambler";
 import { slime } from "./slime";
 import { spider } from "./spider";
+import { tarantula } from "./tarantula";
 import { skeleton } from "./undead";
 import { graveHulk } from "./graveHulk";
 import { specter } from "./specter";
@@ -83,20 +85,19 @@ function rigBody(kind: string, top: THREE.Group, look: Look, outfit: Outfit | un
     case "water_elemental":
       return waterElemental(top, look);
     case "spider":
-      return spider(top);
+      // Silk-white, dusky at the joints, a web in grey thread over its back; its eyes the green of its venom.
+      return spider(top, "#dad5c9", "#8b8591", "#f3f0e7", "#a29dac", "#86e85a", "weaver");
     case "broodmother":
       return spider(top, "#2b1d3a", "#140d1f", "#3d2857", "#e23a30", "#ff3b3b", "brood");
     case "sea_imp":
       return seaImp(top);
     case "huntsman_spider":
-      // Mottled brown-grey, flat to the ground on long, banded legs, a row of pale eyes glinting across its brow.
-      return spider(top, "#6b5d4d", "#2e261e", "#8b7d69", "#cfc4ac", "#ffe9a0", "huntsman");
+      return huntsman(top);
     case "spitting_spider":
       // Pale tan and spotted dark, a swollen domed head-and-chest over short banded legs, its eyes a venomous yellow-green.
       return spider(top, "#c2ac80", "#3b2d1c", "#d8c79c", "#4a3724", "#d8ff5a", "spitting");
     case "giant_tarantula":
-      // Dark brown-black and furred all over on thick legs, orange-red at each knee and in a patch on its back.
-      return spider(top, "#2a1f19", "#120d0a", "#3b2a20", "#b5381c", "#ff7a3a", "tarantula");
+      return tarantula(top);
     case "orbweaver":
       // Deep violet-blue with a glossy lighter orb of an abdomen, runes of pale violet light on it, glowing violet eyes and knees.
       return spider(top, "#241a52", "#0e0a26", "#4a3a9a", "#d8c8ff", "#b48aff", "orbweaver");

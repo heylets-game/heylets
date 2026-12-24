@@ -19,6 +19,7 @@ import { abilityChecks, damageRoll, healRoll } from "./zone/combat";
 import { bonusMods } from "./zone/unitstate";
 import { AP_MAX, AURA_GIVES, AURAS, CHAIN_HOP, RAIN_HEXES, RESTLESS, SHANTY, STONE_WALL, SUMMON_AP_TURN, SUMMONS, SUMMON_CALLS, tacticOf, weatherRule, type Tactic } from "./zone/kit";
 import { CONDITION_INFO } from "./zone/conditiontext";
+import { SURFACE_INFO } from "./zone/surfaces";
 import { effectOf, type Effect } from "./zone/spec";
 import { calledAs, calledExtras } from "./zone/summon";
 import { damageShares, withShares, type Share } from "./zone/numbers";
@@ -416,7 +417,7 @@ export const EFFECT_TABLES: { [K in Effect["kind"]]?: (effect: Extract<Effect, {
     if (rule.claim) lines.push({ label: "Destined for", value: unitText(rule.claim.rounds, "turns") }, { label: "More damage for every hex from it", value: unitText(rule.claim.perHex, "%") });
     return lines;
   },
-  against: (e) => [{ label: `More damage against the ${CONDITION_INFO[e.condition]?.name ?? e.condition}`, value: unitText(e.pct, "%") }],
+  against: (e) => [{ label: e.condition ? `More damage against the ${CONDITION_INFO[e.condition]?.name ?? e.condition}` : `More damage to those on ${SURFACE_INFO[e.surface].name.toLowerCase()}`, value: unitText(e.pct, "%") }],
   chorus: () => [{ label: "Each ally singing along adds", value: `${unitText(CHORUS_PCT, "%")} of its base damage` }],
   vigor: () => [{ label: "AP a turn, at most", value: unitText(AP_MAX, "AP") }],
   curse: (e) => (e.condition === "restless" ? [{ label: "Walks a random way each turn", value: unitText(RESTLESS.ap, "AP") }] : []),

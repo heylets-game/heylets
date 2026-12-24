@@ -9,15 +9,21 @@
 // outlined in blue. In town a "+" under the list changes the party. The list
 // folds away to its heading.
 //
+// While something out of the sea bag is carried that the rest of the party could be
+// given (partyDrop.ts), each of theirs is somewhere to let go of it: green with
+// "Give to them", or red with why not. If the bag lies over the list, the list
+// stands clear of it until the thing is let go.
+//
 // With `avatarsOnPhone` (the party's corner of the Harbor and a map), a phone
 // shows each person as a round portrait with their level on a badge, and a
 // tap opens a card with the rest: their name, class and health, and what can
 // be done with them (play them, their sheet, and the right-click's offers).
 
-import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { PartyPicker } from "./PartyPicker";
 import type { Outfit } from "@heylets/world";
 import { label } from "./labels";
+import { clearPlace, partyCarry } from "./partyDrop";
 import { spriteDataUrl, spriteKey } from "./render/sprites";
 import { uiZoom } from "./uiScale";
 import { PHONE_QUERY, useMedia } from "./useMedia";
@@ -121,6 +127,30 @@ export function CrewRoster({ members, you, heading, onOpen, openId, menu, party,
       return !f;
     });
   const [picking, setPicking] = useState(false);
+  // Something out of the bag in hand: only a list with a party has anyone to give it to.
+  const carry = useSyncExternalStore(partyCarry.subscribe, partyCarry.get);
+  const giving = party && carry && own.some((m) => carry.to.has(m.id)) ? carry : null;
+  const list = useRef<HTMLDivElement>(null);
+  const [place, setPlace] = useState<ReturnType<typeof clearPlace>>(null);
+  const clearOf = giving?.clearOf ?? null;
+  // Measured as the thing is picked up, with the list where it always is.
+  useLayoutEffect(() => {
+    const el = list.current;
+    setPlace(clearOf && el ? clearPlace(el.getBoundingClientRect(), clearOf.getBoundingClientRect()) : null);
+  }, [clearOf]);
+  const z = uiZoom() || 1;
+  const givingClass = giving ? ` roster-giving${place?.row ? " in-a-row" : ""}` : "";
+  const givingStyle: CSSProperties | undefined = giving && place ? { position: "fixed", left: place.left / z, top: place.top / z, width: place.width / z } : undefined;
+  /** What makes someone's place in the list somewhere to give them what is in hand: its class, its mark and its words. */
+  const giveTo = (m: RosterMember) => {
+    const why = giving?.to.get(m.id);
+    if (why === undefined) return null;
+    return {
+      cls: why === null ? " gives" : " gives-not",
+      mark: { "data-party-drop": m.id },
+      words: <span className="cm-give">{why ?? "Give"}</span>,
+    };
+  };
   /**
    * The menu that is open: whose, and where on screen it was asked for. A card (`card`) is a phone's tap on a
    * portrait: it stands beside the portrait (`right` from the screen's edge) and has their details and what a click
@@ -164,8 +194,9 @@ export function CrewRoster({ members, you, heading, onOpen, openId, menu, party,
     const grouped = !mine && !!party?.selected?.includes(m.id);
     const hp = m.hp ? Math.max(0, Math.min(100, (100 * m.hp.now) / Math.max(1, m.hp.max))) : null;
     const opened = asked?.card && asked.id === m.id;
+    const give = giveTo(m);
     return (
-      <li key={m.id} className={`cm-av-li ${m.here || ofYours ? "here" : "away"}${mine ? " mine" : ""}${grouped ? " grouped" : ""}${party ? (ofYours ? " yours" : " theirs") : ""}${opened ? " open" : ""}`}>
+      <li key={m.id} {...give?.mark} className={`cm-av-li${give?.cls ?? ""} ${m.here || ofYours ? "here" : "away"}${mine ? " mine" : ""}${grouped ? " grouped" : ""}${party ? (ofYours ? " yours" : " theirs") : ""}${opened ? " open" : ""}`}>
         <button
           type="button"
           className="cm-av"
@@ -185,6 +216,7 @@ export function CrewRoster({ members, you, heading, onOpen, openId, menu, party,
         </button>
         {/* Health under the ring, in the stack: the next portrait starts below it. */}
         {hp !== null && <span className="cm-av-hp" aria-hidden><i style={{ width: `${hp}%` }} /></span>}
+        {give?.words}
       </li>
     );
   };
@@ -221,6 +253,7 @@ export function CrewRoster({ members, you, heading, onOpen, openId, menu, party,
       </>
     );
     const grouped = !mine && !!party?.selected?.includes(m.id);
+    const give = giveTo(m);
     // A click that changes the group: shift adds to it, alt (Option on a Mac) takes out of it.
     const how = (e: MouseEvent): "only" | "add" | "drop" => (!party?.selected ? "only" : e.shiftKey ? "add" : e.altKey ? "drop" : "only");
     // One of yours you are not playing: a click plays them (the one you are playing opens their sheet, where there is one).
@@ -230,7 +263,8 @@ export function CrewRoster({ members, you, heading, onOpen, openId, menu, party,
     return (
       <li
         key={m.id}
-        className={`cm ${m.here || ofYours ? "here" : "away"}${mine ? " mine" : ""}${grouped ? " grouped" : ""}${party ? (ofYours ? " yours" : " theirs") : ""}${m.id === openId ? " open" : ""}`}
+        {...give?.mark}
+        className={`cm${give?.cls ?? ""} ${m.here || ofYours ? "here" : "away"}${mine ? " mine" : ""}${grouped ? " grouped" : ""}${party ? (ofYours ? " yours" : " theirs") : ""}${m.id === openId ? " open" : ""}`}
         onContextMenu={(e) => {
           if (!menu || menu(m).length === 0) return;
           e.preventDefault();
@@ -248,6 +282,7 @@ export function CrewRoster({ members, you, heading, onOpen, openId, menu, party,
         ) : (
           <span className="cm-main" title={`${m.name}, level ${m.level} ${cls}`}>{body}</span>
         )}
+        {give?.words}
       </li>
     );
   };
@@ -285,7 +320,7 @@ export function CrewRoster({ members, you, heading, onOpen, openId, menu, party,
 
   if (avatars) {
     return (
-      <div className="crew-roster roster-avatars">
+      <div ref={list} className={`crew-roster roster-avatars${givingClass}`} style={givingStyle}>
         <ul className="roster">
           {own.map(avatar)}
           {here.map(avatar)}
@@ -299,12 +334,12 @@ export function CrewRoster({ members, you, heading, onOpen, openId, menu, party,
   }
 
   return (
-    <div className={`panel crew-roster${folded ? " roster-folded" : ""}`}>
+    <div ref={list} className={`panel crew-roster${folded && !giving ? " roster-folded" : ""}${givingClass}`} style={givingStyle}>
       <div className="roster-top">
         <h3 className="roster-head">{heading}</h3>
         {foldId && <button type="button" className="roster-fold" aria-expanded={!folded} title={folded ? "Show the list" : "Fold the list away"} onClick={fold}>{folded ? "+" : "\u2013"}</button>}
       </div>
-      {!folded && (
+      {(!folded || giving) && (
         <>
           <ul className="roster">
             {own.map(row)}

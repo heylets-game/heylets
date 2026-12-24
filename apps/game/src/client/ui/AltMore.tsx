@@ -8,6 +8,7 @@
 import { Fragment, type ReactNode } from "react";
 import type { BreakdownLine, FigureChange, SummonedBreakdown } from "@heylets/world";
 import { altName, useHeldKey } from "../heldKey";
+import { ChangeMark } from "./ChangeMark";
 import "./altMore.css";
 
 /**
@@ -49,14 +50,13 @@ export function BreakdownList({ lines }: { lines: BreakdownLine[] }) {
 const side = (c: FigureChange, n: number, range?: string): string =>
   range ?? (c.unit === "×" ? `×${num(n)}` : c.unit === "%" ? `${signed(n)}%` : `${num(n)}${c.unit}`);
 
-/** What changes for the hero between two sets of gear: a row each, from → to, in green when it is better for them. */
+/** What changes for the hero between two sets of gear: a row each, from → to, marked by how much better or worse it is for them (ChangeMark). */
 export function FigureChangeList({ title, changes }: { title: string; changes: FigureChange[] }) {
   return (
     <div className="alt-lines">
       <div className="alt-line-head"><span>{title}</span></div>
       {changes.length === 0 && <p className="alt-none">Changes none of your figures.</p>}
       {changes.map((c, i) => {
-        const better = c.to > c.from === c.higherIsBetter;
         // A creature they call: under a heading of the ability that calls it, the first time it comes.
         const head = c.group && c.group !== changes[i - 1]?.group ? <div className="alt-summon-sub">{c.group}</div> : null;
         return (
@@ -65,7 +65,7 @@ export function FigureChangeList({ title, changes }: { title: string; changes: F
           <div className="alt-part alt-change">
             <span>{c.label}</span>
             <span className="alt-from">{side(c, c.from, c.range?.from)} →</span>
-            <span className={better ? "good" : "bad"}>{side(c, c.to, c.range?.to)}</span>
+            <ChangeMark from={c.from} to={c.to} unit={c.unit} higherIsBetter={c.higherIsBetter}>{side(c, c.to, c.range?.to)}</ChangeMark>
           </div>
           </Fragment>
         );

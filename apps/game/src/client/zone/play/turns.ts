@@ -1,7 +1,7 @@
 // The fight and its turns: who is in it, whose go it is, what is on them, and how it ends.
 
 import { hexDistance } from "@heylets/core";
-import { SPURS, CONDITION_INFO, type Unit } from "@heylets/world";
+import { SPURS, CONDITION_INFO, unlooted, type Unit } from "@heylets/world";
 import { HERO_JOIN_WORDS, JOIN_WORDS, bandName, heroJoinUnit, joinCauseUnit } from "../joinCause";
 import { BELL_PAN_MS } from "../playHelpers";
 import { stacksOf } from "../viewShared";
@@ -222,22 +222,28 @@ export const turns = {
     const { announce, setClearedAsk } = p.ctx;
     later(() => {
       announce("cleared", "Cleared", "Nothing else stirs here");
-      // A cave: offer the way out (or a while longer to open what is left).
-      if (next.options.biome === "caves") setClearedAsk(true);
+      // The Harbor's own cave: offer the way out (or a while longer to open what is left). A place on the atlas, a sea
+      // cave among them, only says it is cleared (bounty, below).
+      if (next.options.biome === "caves" && !next.options.tier) setClearedAsk(true);
     });
     say("Nothing else stirs here.");
   },
   bounty(ev, p) {
     const { next, say, later } = p;
-    const { announce, setClearedAsk, setChartAsk } = p.ctx;
+    const { announce } = p.ctx;
     const { view } = p.beat;
-    // A place on the atlas, cleared: its bounty has just been shared out (the spoils before this).
-    later(() => {
-      announce("cleared", `${next.options.name ?? "It"} is cleared`, "Its spoils are yours to take");
-      setClearedAsk(false);
-      setChartAsk(true);
-    });
-    say(`${next.options.name ?? "This place"} is cleared, and the routes beyond it are open. Its spoils are heaped up for the taking.`, "good");
+    // A place on the atlas, cleared: its bounty has just been shared out (the spoils before this). The banner says so
+    // and goes by itself, with nothing to press; the rest of what there is to know is in the log.
+    later(() => announce("cleared", `${next.options.name ?? "It"} is cleared`, "Its spoils are yours to take"));
+    const left = unlooted(next, next.you);
+    say(
+      [
+        `${next.options.name ?? "This place"} is cleared, and the routes beyond it are open on the atlas. Its spoils are heaped up for the taking.`,
+        left > 0 ? `${left === 1 ? "One thing here is" : `${left} things here are`} still to be searched, ringed in gold.` : "",
+        next.options.biome === "caves" ? "The way out is back at the cave mouth." : "",
+      ].filter(Boolean).join(" "),
+      "good",
+    );
     const heap = next.loot?.find((s) => s.id === ev.spot);
     if (heap) later(() => view?.lookAt(heap.pos, true));
   },

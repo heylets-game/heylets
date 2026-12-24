@@ -277,7 +277,7 @@ input:focus, button:focus-visible, select:focus { outline: 2px solid var(--accen
 .diff.upgrade { border-color: var(--good); }
 .diff.downgrade { border-color: var(--bad); }
 .diff-head { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 4px; font-size: 12px; }
-.diff-row { display: grid; grid-template-columns: 1fr auto 48px; gap: 8px; font-size: 13px; }
+.diff-row { display: grid; grid-template-columns: 1fr auto minmax(62px, auto); gap: 8px; font-size: 13px; }
 .diff-row span:last-child { text-align: right; }
 .verdict { font-size: 10px; letter-spacing: 0.08em; padding: 1px 6px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
 .verdict.upgrade { color: var(--good); border-color: var(--good); }

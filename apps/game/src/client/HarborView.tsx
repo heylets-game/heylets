@@ -16,6 +16,7 @@ import { CatchPanel } from "./CatchPanel";
 import { ChatInput } from "./ChatInput";
 import { AccountPanel } from "./Account";
 import { CrewRoster, type RosterMember } from "./CrewRoster";
+import { useLooks } from "./useLooks";
 import { useTownParty } from "./PartyPicker";
 import { NoticeBoard } from "./board/NoticeBoard";
 import { AttentionMark } from "./AttentionMark";
@@ -269,13 +270,19 @@ export function HarborView({ me, refresh, resting = false, inside = null }: { me
   const party = useTownParty(you, me.crew?.id ?? null, !resting || !!inside);
   const partyKey = party?.ids.join(",") ?? "";
   // Whoever is online: in town, or out on a map. Nobody offline is listed, but the heroes of your party always are.
+  // A player acting as another of their party is drawn as that hero, so a face is taken from whoever is drawn as them; and
+  // the looks of those nobody is drawn as (the lead, while another is played; the rest of the party) are asked for.
+  const drawnAs = (id: string) => [...players, ...indoors].find((x) => (x.as ?? x.id) === id);
+  const listed = (m: { id: string; zone?: unknown }) => !!m.zone || !!party?.ids.includes(m.id) || [...players, ...indoors].some((x) => x.id === m.id);
+  const looks = useLooks(board.members.filter((m) => listed(m) && !drawnAs(m.id)).map((m) => m.id));
   const roster: RosterMember[] = useMemo(() => board.members.flatMap((m) => {
     const p = players.find((x) => x.id === m.id) ?? indoors.find((x) => x.id === m.id);
+    const drawn = drawnAs(m.id);
     const ours = !!party?.ids.includes(m.id);
     if (!p && !m.zone && !ours) return [];
     const tags = m.zone ? [m.zone.fighting ? "in a fight" : "on a map"] : p?.inside ? [insideWords(p, board.members)] : undefined;
-    return [{ id: m.id, name: m.name, classId: m.classId, level: p?.level ?? m.level, here: (!!p || ours) && !m.zone, outfit: p?.outfit, tags }];
-  }), [board.members, players, indoors, partyKey]);
+    return [{ id: m.id, name: m.name, classId: m.classId, level: drawn?.level ?? m.level, here: (!!p || ours) && !m.zone, outfit: drawn?.outfit ?? looks[m.id], tags }];
+  }), [board.members, players, indoors, partyKey, looks]);
   const hereCount = roster.filter((m) => m.here).length;
   const built = builtProjects(board.works);
   const lit = built.includes("lighthouse");

@@ -13,6 +13,7 @@ import { OUTLINE } from "./figures";
 import { buildSiren, type SirenFigure } from "./fx/sirenFigure";
 import { spiralCloudGeometry, spiralCloudMaterial } from "./fx/spiralCloud";
 import { inkLine } from "./fancy";
+import { CoralGrowth, REEF, REEF_POP, middle, reefOpen } from "./fx/coralGrowth";
 import { WALL_WITHER, growWall, standWall, vineWall } from "./fx/vineWall";
 import { setSqualls } from "./wind";
 import { CRACK_DARK, CRACK_EDGE, crackGeometry, crackPaths } from "./cracks";
@@ -248,6 +249,9 @@ export class TacticsLayer {
   private withering: { group: THREE.Group; since: number }[] = [];
   private fading = new THREE.Group();
   private anemones: Anemone[] = [];
+  /** Each reef (a Coral Field) with its ground, coming up out of its middle; and, by its hexes, when it was first seen, so it does so only once. */
+  private reefs: { key: string; coral: CoralGrowth; ground: THREE.Object3D[]; middle: THREE.Vector3; up: boolean }[] = [];
+  private reefBorn = new Map<string, number>();
   /**
    * Each rain cloud over the ground, its drops, and when it was first drawn (it grows in from nothing). `spin`: a storm
    * cloud (one spiral of bands, see spiralCloud), held about its middle and turned slowly round it (see rain).
@@ -682,7 +686,7 @@ export class TacticsLayer {
 
   /**
    * Draw the weather: a pale wash and an outline over its hexes, and rain falling on them or wind
-   * streaming across them (snow blown along it, for a Snowstorm), or (a Hurricane) a storm cloud of spiral bands turning round a calm eye, pouring rain, or (a Coral Field) branches of coral standing up out of them, or (a Sea Anemone) an anemone on its hex, or (Stone Wall) a wall of stone on them, or (a Depth Charge) a mine on its hex, or (a Smoke Bomb) smoke rolling up off it.
+   * streaming across them (snow blown along it, for a Snowstorm), or (a Hurricane) a storm cloud of spiral bands turning round a calm eye, pouring rain, or (a Coral Field) one reef of coral grown over them, or (a Sea Anemone) an anemone on its hex, or (Stone Wall) a wall of stone on them, or (a Depth Charge) a mine on its hex, or (a Smoke Bomb) smoke rolling up off it.
    */
   setWeather(list: { kind: WeatherKind; hexes: HexPos[]; toward?: HexPos }[]) {
     const sig = list.map((w) => `${w.kind}:${w.hexes.map(posKey).join(",")}${w.toward ? `>${w.toward.q},${w.toward.r}` : ""}`).join("|");
@@ -717,6 +721,9 @@ export class TacticsLayer {
     this.sirens = [];
     this.smokes = [];
     this.anemones = [];
+    const reefs = new Set(list.filter((w) => w.kind === "coral").map((w) => w.hexes.map(posKey).join(",")));
+    for (const key of this.reefBorn.keys()) if (!reefs.has(key)) this.reefBorn.delete(key);
+    this.reefs = [];
     this.fates = [];
     for (const w of list) this.drawWeather(w);
   }
@@ -732,7 +739,13 @@ export class TacticsLayer {
       rim.renderOrder = 2;
       this.sky.add(rim);
       if (w.kind === "coral") {
-        this.sky.add(this.coral(w.hexes, color));
+        // One reef out of its middle, popping up with its ground when it first shows (tickSky): that is what its cast
+        // (moves/coral_field.ts) is seen to do.
+        const spots = w.hexes.map((p) => new THREE.Vector3(hexToWorld(p).x, this.top(p), hexToWorld(p).z));
+        const reef = { key: w.hexes.map(posKey).join(","), coral: new CoralGrowth(spots, middle(spots), REEF), ground: [wash, rim], middle: middle(spots), up: false };
+        this.sky.add(reef.coral.group);
+        this.reefs.push(reef);
+        this.riseReef(reef, this.reefBorn.has(reef.key) ? Infinity : 0);
         return;
       }
       if (w.kind === "wall") {
@@ -978,34 +991,15 @@ export class TacticsLayer {
     return mesh;
   }
 
-  /** Branches of coral standing up off each hex, leaning every which way, in a few shades of the colour. */
-  private coral(hexes: HexPos[], color: string): THREE.InstancedMesh {
-    const per = 7;
-    const geometry = new THREE.ConeGeometry(0.06, 1, 5);
-    geometry.translate(0, 0.5, 0);
-    const mesh = new THREE.InstancedMesh(geometry, new THREE.MeshLambertMaterial({ flatShading: true }), hexes.length * per);
-    const m = new THREE.Matrix4();
-    const q = new THREE.Quaternion();
-    const e = new THREE.Euler();
-    const tint = new THREE.Color();
-    const base = new THREE.Color(color);
-    let i = 0;
-    for (const p of hexes) {
-      const { x, z } = hexToWorld(p);
-      const y = this.top(p);
-      for (let k = 0; k < per; k++) {
-        const a = Math.random() * Math.PI * 2;
-        const d = Math.sqrt(Math.random()) * 0.7;
-        const tall = 0.18 + Math.random() * 0.28;
-        q.setFromEuler(e.set((Math.random() - 0.5) * 0.9, Math.random() * Math.PI, (Math.random() - 0.5) * 0.9));
-        m.compose(new THREE.Vector3(x + Math.cos(a) * d, y, z + Math.sin(a) * d), q, new THREE.Vector3(1 + Math.random(), tall, 1 + Math.random()));
-        mesh.setMatrixAt(i, m);
-        mesh.setColorAt(i, tint.copy(base).offsetHSL((Math.random() - 0.5) * 0.06, 0, (Math.random() - 0.5) * 0.2));
-        i++;
-      }
+  /** A reef `age` seconds into coming up: its coral, and its tint and outline opening out under it. */
+  private riseReef(reef: (typeof this.reefs)[number], age: number) {
+    reef.up = age > REEF_POP + 0.3;
+    reef.coral.grow(reef.up ? Infinity : age, reef.coral.reach / REEF_POP);
+    const open = reef.up ? 1 : Math.max(1e-3, reefOpen(age));
+    for (const o of reef.ground) {
+      o.scale.set(open, 1, open);
+      o.position.set(reef.middle.x * (1 - open), 0, reef.middle.z * (1 - open));
     }
-    mesh.renderOrder = 2;
-    return mesh;
   }
 
   /** A Sea Anemone round the rim of each of its hexes, its middle open (anemone.ts); it writhes in tickSky. */
@@ -1307,6 +1301,11 @@ export class TacticsLayer {
       this.fading.remove(gone.group);
       this.clear(gone.group);
       this.withering.splice(this.withering.indexOf(gone), 1);
+    }
+    for (const reef of this.reefs) {
+      if (reef.up) continue;
+      if (!this.reefBorn.has(reef.key)) this.reefBorn.set(reef.key, clock);
+      this.riseReef(reef, clock - (this.reefBorn.get(reef.key) ?? clock));
     }
     // A sea anemone's tentacles writhe.
     for (const a of this.anemones) a.update(clock);

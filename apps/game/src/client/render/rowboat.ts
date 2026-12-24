@@ -142,7 +142,7 @@ function oarModel(): THREE.Group {
   const blade = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.075, 0.016), wood);
   blade.position.x = OAR - 0.12;
   // The blade's tip, painted like the topsides.
-  const tip = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.077, 0.018), new THREE.MeshLambertMaterial({ color: TOPSIDE, flatShading: true }));
+  const tip = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.077, 0.018), new THREE.MeshLambertMaterial({ color: TOPSIDE, flatShading: true }));
   tip.position.x = OAR - 0.025;
   for (const part of [grip, shaft, blade, tip]) {
     part.castShadow = true;
@@ -182,7 +182,8 @@ export function rowboatModel(): Rowboat {
   const thwart = (z: number, half: number, y: number) => group.add(beam(new THREE.Vector3(-half, y, z), new THREE.Vector3(half, y, z), 0.13, 0.025, timber));
   thwart(ROWER_SEAT.z, 0.36, ROWER_SEAT.y - 0.012);
   thwart(0.42, 0.28, 0.13);
-  group.add(beam(new THREE.Vector3(-0.24, 0.14, -0.56), new THREE.Vector3(0.24, 0.14, -0.56), 0.12, 0.025, timber));
+  // (Its back stops a little short of the transom: in the same plane as it, it would show through.)
+  group.add(beam(new THREE.Vector3(-0.24, 0.14, -0.555), new THREE.Vector3(0.24, 0.14, -0.555), 0.11, 0.025, timber));
   // The oarlocks: a block on the gunwale, raised, and a pair of iron pins the oar lies between.
   for (const lock of OARLOCKS) {
     const s = Math.sign(lock.x);

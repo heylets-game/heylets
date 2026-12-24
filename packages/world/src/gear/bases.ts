@@ -116,7 +116,7 @@ const BASE_DEFS: Record<Exclude<Slot, "main_hand">, Base[]> = {
     { ref: "bandana", material: "cloth", name: "Bandana", icon: "bandana", shape: "dex_agi", ...HAT },
     // A hat, and Initiative on top: +1 at uncommon, a point more each rarity up.
     { ref: "lookout_cap", material: "cloth", name: "Lookout's Cap", icon: "lookout-cap", min: "uncommon", shape: "agi_dex", ...HAT, typeBonus: { ...HAT.typeBonus, initiative: [0, 1, 2, 3, 4] } },
-    { ref: "miners_lamp", material: "glass", name: "Miner's Lamp", icon: "miners-lamp", min: "rare", shape: "str_vit", ...HELMET, trait: "lamp" },
+    { ref: "miners_lamp", material: "glass", name: "Miner's Lamp", icon: "miners-lamp", min: "uncommon", shape: "str_vit", ...HELMET, trait: "lamp" },
     { ref: "storm_crown", material: "precious_metal", name: "Storm Crown", icon: "storm-crown", min: "legendary", stats: { str: "medium", int: "medium", vit: "medium", agi: "medium", dex: "medium", wis: "medium" }, ...CROWN, trait: "clear_head" },
   ],
   legs: [

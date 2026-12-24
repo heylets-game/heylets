@@ -249,11 +249,26 @@ export const CREATURE_ANCHORS: Readonly<Record<string, AnchorSpec>> = {
   snow_bear: anchorsOf("quadruped", { scale: [1.3, 1.25, 1.1] }),
   great_bear: anchorsOf("quadruped", { scale: [1.3, 1.25, 1.1] }),
   // Many legs, low.
-  spider: anchorsOf("crawler"),
-  // Flatter and wider than a Giant Spider: its legs are spread far out.
-  huntsman_spider: anchorsOf("crawler", { scale: [1.2, 0.75, 1.15] }),
+  spider: anchorsOf("crawler", { scale: [1.08, 1.05, 1.08] }),
+  // Flat to the ground, its legs laid far out to either side (figures/huntsman.ts).
+  huntsman_spider: anchorsOf("crawler", {
+    height: 4.6,
+    head: [0, 4, 3],
+    core: [0, 2.8, -0.4],
+    bodyRadius: 3.4,
+    ground: { rx: 10.5, rz: 8.5, at: [0, 0.5] },
+    spots: [[0, 4, -4], [0, 3.9, 1], [-2.4, 3, -1.5], [2.4, 3, -1.5], [-6.5, 2.4, 4], [6.5, 2.4, 4], [-6.5, 2.4, -1.5], [6.5, 2.4, -1.5]],
+  }),
   spitting_spider: anchorsOf("crawler", { scale: [0.95, 1.15, 0.95] }),
-  giant_tarantula: anchorsOf("crawler", { scale: [1.35, 1.2, 1.35] }),
+  // A great body, its abdomen standing well above its head (figures/tarantula.ts).
+  giant_tarantula: anchorsOf("crawler", {
+    height: 9.4,
+    head: [0, 6.8, 4.6],
+    core: [0, 5, -1],
+    bodyRadius: 5,
+    ground: { rx: 9.5, rz: 9.5, at: [0, 0.5] },
+    spots: [[0, 9.2, -5], [0, 7.6, -2], [0, 6.2, 2.6], [0, 4.2, 6.4], [-3.8, 5.6, -4.5], [3.8, 5.6, -4.5], [-6, 4.6, 5], [6, 4.6, 5], [-6.5, 4.4, -1], [6.5, 4.4, -1]],
+  }),
   orbweaver: anchorsOf("crawler", { scale: [1.35, 1.2, 1.35] }),
   broodmother: anchorsOf("crawler", { scale: 1.2 }),
   spiderling: anchorsOf("crawler"),

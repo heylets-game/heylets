@@ -1,0 +1,5 @@
+/* A number's change (ChangeMark.tsx): from a pale tint for a small one to full green or red for a huge one (--strength). */
+.change-mark { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.change-mark.good { color: #b9cfa9; color: color-mix(in srgb, #3df05a var(--strength, 50%), #c3cdb4); }
+.change-mark.bad { color: #dba396; color: color-mix(in srgb, #ff3b2e var(--strength, 50%), #dcbdb2); }
+.change-arrows { font-size: 0.82em; letter-spacing: -0.08em; margin-right: 0.12em; }

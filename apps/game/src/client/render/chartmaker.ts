@@ -18,6 +18,7 @@
 
 import * as THREE from "three";
 import { pixelTexture, stamp, type BuildingGlow } from "./ambience";
+import { standProud } from "./apart";
 
 /** Window glass that warms with the dusk (`warmPane` in places/kit.ts). */
 type WarmPane = (unlit: string, lit: string) => THREE.MeshBasicMaterial;
@@ -55,7 +56,8 @@ function chartSign(): THREE.CanvasTexture {
 export function buildChartmaker(g: THREE.Group, warmPane: WarmPane): void {
   const lambert = (color: string) => new THREE.MeshLambertMaterial({ color, flatShading: true });
   const add = (geometry: THREE.BufferGeometry, material: THREE.Material, x: number, y: number, z: number, rotY = 0) => {
-    const mesh = new THREE.Mesh(geometry, material);
+    // (A hair proud of the pieces before it, so faces laid flush do not flicker: apart.ts.)
+    const mesh = new THREE.Mesh(standProud(geometry, g.children.length), material);
     mesh.position.set(x, y, z);
     mesh.rotation.y = rotY;
     g.add(mesh);

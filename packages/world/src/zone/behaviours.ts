@@ -410,7 +410,7 @@ const field: Behaviour = {
 export const KIN_WORTH = 5;
 
 /**
- * A call for more of its side (behaviour `summon`): worth KIN_WORTH for each that has room to stand beside it where it
+ * A call for more of its side (behaviour `summon`): worth KIN_WORTH (or what the call says: KinCall `worth`) for each that has room to stand beside it where it
  * would call them (summon.ts kinSpots: none once it has its most out), and only while one of the other side is in the
  * fight. It reaches none of the other side, so it is nothing to walk toward by itself; but with no room where it stands,
  * it will step to where there is, if it can do that without drawing a blow (`riskFree`).
@@ -422,7 +422,7 @@ const summon: Behaviour = {
     const call = effectOf(attack.spec, "summon")?.call;
     if (!call || targets.length === 0) return null;
     const room = kinSpots(look.state, look.enemy, call, from).length;
-    return room > 0 ? bestOf(look, attack, [{ target: null, worth: room * KIN_WORTH }]) : null;
+    return room > 0 ? bestOf(look, attack, [{ target: null, worth: room * (call.worth ?? KIN_WORTH) }]) : null;
   },
 };
 

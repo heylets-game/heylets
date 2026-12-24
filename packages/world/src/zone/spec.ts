@@ -147,8 +147,9 @@ export type Effect =
   | { kind: "edge"; n?: number; pct?: number }
   /** `n` more damage while its user stands in water. */
   | { kind: "wading"; n: number }
-  /** `pct` percent more of what it came to, on one who has `condition`. */
-  | { kind: "against"; condition: Condition; pct: number }
+  /** `pct` percent more of what it came to, on one who has `condition`, or who stands on a `surface` (a Webweaver's bite, on web). */
+  | { kind: "against"; condition: Condition; surface?: undefined; pct: number }
+  | { kind: "against"; surface: SurfaceKind; condition?: undefined; pct: number }
   /** More for the shield its user carries, `perShield` a point, but no more than `upTo` of the most the blow could roll without it (Bulwark Strike). */
   | { kind: "bulwark"; perShield: number; upTo: number }
   /** Its user grows back a share of what its blow tore off (unless.ts Drain). */

@@ -478,7 +478,8 @@ export function buildShip(spec: HullSpec, opts: BuildOpts = {}): ShipBuild {
       if (rise <= 0) return;
       const w = inner(lines.at(z)) * 2;
       const top = deck.y + rise;
-      put(hull, new THREE.BoxGeometry(w, rise, 0.06 * u), timber, 0, deck.y + rise / 2, z - facing * 0.03 * u);
+      // (Its top a hair under the raised deck's planks: level with them, the two would flicker.)
+      put(hull, new THREE.BoxGeometry(w, rise - 0.01 * u, 0.06 * u), timber, 0, deck.y + (rise - 0.01 * u) / 2, z - facing * 0.03 * u);
       for (let x = -w / 2 + 0.12 * u; x <= w / 2 - 0.1 * u; x += 0.36 * u) {
         if (Math.abs(x) < 0.4 * u) continue;
         put(hull, new THREE.CylinderGeometry(0.035 * u, 0.04 * u, 0.36 * u, 6), pale, x, top + 0.18 * u, z - facing * 0.04 * u);

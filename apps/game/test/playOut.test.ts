@@ -65,6 +65,57 @@ describe("playing out updates with no screen", { timeout: 60_000 }, () => {
     await nothingLeft(s);
   });
 
+  it("plays a move however it fares: a miss, a save, a weak hit, a blocked one, or nothing told, with an enemy's turn after it", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const q = odd.find((q) => q.events[0].t === "used" && q.events[0].what === "focus_light")!;
+    const [used] = q.events;
+    if (used.t !== "used") throw new Error("not a use");
+    const foe = q.next.units.find((u) => u.id === used.target)!;
+    const of = { actor: VIEWER, target: foe.id, what: "focus_light" };
+    const fares: Queued["events"][] = [
+      [{ t: "miss", ...of }],
+      [{ t: "miss", ...of, saved: true }],
+      [{ t: "hit", ...of, amount: 1, crit: false, dice: { weak: "hit" } } as unknown as Queued["events"][number]],
+      [{ t: "hit", ...of, amount: 0, crit: false, blocked: 3 }],
+      [],
+    ];
+    // The last of the hero's AP spent on it, the enemy's turn is told in the same update; and one nobody can see strikes too.
+    const after: Queued["events"] = [
+      { t: "used", id: foe.id, what: "pistol_shot", name: "Pistol Shot", target: VIEWER },
+      { t: "miss", actor: foe.id, target: VIEWER, what: "pistol_shot" },
+      { t: "used", id: "unseen", what: "pistol_shot", name: "Pistol Shot", target: VIEWER },
+      { t: "miss", actor: "unseen", target: VIEWER, what: "pistol_shot" },
+    ];
+    for (const fared of fares) {
+      const s = standIn({ lands: true });
+      const said = vi.spyOn(s.ctx, "logAdd");
+      s.play({ ...q, events: [used, ...fared, ...after] });
+      expect(await s.finish()).toBe(true);
+      expect(s.moves).toEqual([`${VIEWER} focus_light`]);
+      // Each blow is told once: none is left waiting on a move that never strikes.
+      const blows = said.mock.calls.filter(([line]) => line.k === "hit" || line.k === "miss");
+      expect(blows).toHaveLength(fared.length + 2);
+      await nothingLeft(s);
+    }
+  });
+
+  it("runs a chain of lightning from its caster to each it strikes in turn, and never out of the sky", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const q = odd.find((q) => q.events[0].t === "used" && q.events[0].what === "chain_lightning")!;
+    const foes = q.next.units.filter((u) => u.id !== VIEWER).slice(0, 2);
+    const s = standIn({ lands: true });
+    const spells = s.ctx.spells.current! as unknown as Record<string, unknown>;
+    const [spark, strike] = [vi.fn(), vi.fn()];
+    s.ctx.spells.current = new Proxy(spells, { get: (of, prop) => (prop === "spark" ? spark : prop === "strike" ? strike : of[prop as string]) }) as unknown as typeof s.ctx.spells.current;
+    s.play({ ...q, events: [q.events[0], ...foes.map((u) => ({ t: "hit" as const, actor: VIEWER, target: u.id, amount: 3, what: "chain_lightning", crit: false }))] });
+    expect(await s.finish()).toBe(true);
+    expect(strike).not.toHaveBeenCalled();
+    expect(spark).toHaveBeenCalledTimes(2);
+    // The second leap sets off from where the first came down.
+    expect(spark.mock.calls[1][0][0]).toEqual(spark.mock.calls[0][0][1]);
+    await nothingLeft(s);
+  });
+
   it("has a wave sweep away all it reaches as it passes, not one after another", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     const q = odd.find((q) => q.events[0].t === "used" && q.events[0].what === "tidal_wave")!;

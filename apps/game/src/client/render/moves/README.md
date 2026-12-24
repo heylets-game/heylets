@@ -75,7 +75,7 @@ export const sounds = defineSounds({
 | field | meaning |
 | --- | --- |
 | `play(ctx)` | the animation. May return a function that cuts it short. |
-| `gesture` | `"cast"` (default): the caster's cast or throw, and the move begins as it ends. `"burst"`: arms flung wide (a wave or blast round the user; `magic: true` to draw on magic). `"blow"`: the usual swing at the target is played, and the move plays over it as it lands (its strike is the blow's own; for a melee ability's trail, sparks or ground wave). `"none"`: begins at once. |
+| `gesture` | `"cast"` (default): the caster's cast or throw, and the move begins as it ends (a bow or a gun carried is loosed or fired instead, and the move begins as it goes off: see `scattershot.ts`). `"burst"`: arms flung wide (a wave or blast round the user; `magic: true` to draw on magic). `"blow"`: the usual swing at the target is played, and the move plays over it as it lands (its strike is the blow's own; for a melee ability's trail, sparks or ground wave). `"none"`: begins at once. |
 | `strikes` | `"auto"` (default): everyone not struck by the move is struck together `lands` seconds (0.45) after it begins. `"manual"`: only what the move strikes; the rest are struck when `lasts` (3) runs out, so nothing waits for ever. |
 | `also` | other ability ids this file serves. |
 

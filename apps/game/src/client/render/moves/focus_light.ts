@@ -39,18 +39,20 @@ export const move = defineMove({
       ctx.fx.flash(lens, WHITE, 0.9);
       ctx.fx.beam(lens, end, GOLD, BEAM);
       ctx.sound("beam", lens);
-      if (target) ctx.strike(target);
+      // (All of it, not the target alone: aimed at a crate there is none, and the crate's damage waits on this.)
+      ctx.strikeAll();
       if (missed) {
         ctx.particles.emit({ shape: { kind: "point", at: end }, texture: "sparkle", burst: 6, speed: [0.4, 1.2], spread: Math.PI, rise: 0.4, lifetime: [0.3, 0.6], size: [0.12, 0.02], color: [WHITE, GOLD] });
         ctx.particles.emit({ shape: { kind: "point", at: end }, texture: "smoke", burst: 2, rise: 0.6, lifetime: [0.6, 0.9], size: [0.2, 0.5], color: "#d8d2c0", opacity: [0.4, 0.2, 0] });
         return;
       }
+      const ride = target ? { follow: target.follow } : {};
       // A hit: the point it touches flares white-hot and throws embers.
       ctx.fx.flash(at, WHITE, 1.1);
-      ctx.particles.emit({ shape: { kind: "point", at }, texture: "sparkle", burst: 1, lifetime: [0.35, 0.45], speed: 0, size: [0.2, 1.1, 0], color: WHITE, opacity: [1, 1, 0], follow: target!.follow });
+      ctx.particles.emit({ shape: { kind: "point", at }, texture: "sparkle", burst: 1, lifetime: [0.35, 0.45], speed: 0, size: [0.2, 1.1, 0], color: WHITE, opacity: [1, 1, 0], ...ride });
       ctx.particles.emit({ shape: { kind: "point", at }, texture: "streak", burst: 10, speed: [1.5, 3.5], spread: Math.PI, lifetime: [0.15, 0.3], size: [0.3, 0.03], color: [WHITE, GOLD] });
-      ctx.particles.emit({ shape: { kind: "sphere", at, radius: 0.15 }, texture: "ember", burst: 10, rate: 14, duration: 0.4, speed: [0.3, 1], rise: 1.2, turbulence: 0.5, lifetime: [0.5, 0.9], size: [0.12, 0.03], color: [GOLD, HOT], follow: target!.follow });
-      ctx.particles.emit({ shape: { kind: "point", at }, texture: "smoke", burst: 2, rate: 4, duration: 0.4, rise: 0.8, lifetime: [0.6, 1], size: [0.15, 0.45], color: "#cfc8b8", opacity: [0.35, 0.2, 0], follow: target!.follow });
+      ctx.particles.emit({ shape: { kind: "sphere", at, radius: 0.15 }, texture: "ember", burst: 10, rate: 14, duration: 0.4, speed: [0.3, 1], rise: 1.2, turbulence: 0.5, lifetime: [0.5, 0.9], size: [0.12, 0.03], color: [GOLD, HOT], ...ride });
+      ctx.particles.emit({ shape: { kind: "point", at }, texture: "smoke", burst: 2, rate: 4, duration: 0.4, rise: 0.8, lifetime: [0.6, 1], size: [0.15, 0.45], color: "#cfc8b8", opacity: [0.35, 0.2, 0], ...ride });
       ctx.after(0.15, () => ctx.sound("sizzle", at));
     });
   },

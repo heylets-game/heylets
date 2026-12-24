@@ -471,14 +471,14 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
   };
   // The crew's muster: asked for often here, since the atlas has no socket to be told by. When one this player is
   // ready for starts, the stone it took is gone from the pack.
-  const muster = useMuster(me.player.id, { poll: MUSTER_POLL_MS, onStart: () => void refresh(), go: (m) => void sailFor(m.node, !!m.ferry).then(() => (location.hash = `zone/${m.code}`)) });
+  const muster = useMuster(me.player.id, { poll: MUSTER_POLL_MS, onStart: () => void refresh(), go: (m) => void sailFor(m.node, !!m.ferry, !!m.silent).then(() => (location.hash = `zone/${m.code}`)) });
   const mustering = !!muster.muster && musterOpen(muster.muster);
   /**
    * The crew's ship sails the way to a place or a passage on the chart, and resolves once she is in: along the routes
    * from the Harbor, and for a passage out along its route to the buoy. To somewhere past waters nobody has cleared
    * (a silent run, on a pilot's soundings) she sails with her lantern out and the chart dark round her.
    */
-  const sailFor = async (id: string, ferry = false) => {
+  const sailFor = async (id: string, ferry = false, silent = false) => {
     const sea = seaLayer.current;
     const lay = layer.current;
     const rise = riseAt.current;
@@ -513,7 +513,8 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
       const last = hexToWorld(end);
       points.push({ ...last, y: rise(last.x, last.z).y });
     }
-    const dark = !passage && goal?.state === "beyond";
+    // Only where the server says a pilot's soundings slip her past: without them she meets what is on the way.
+    const dark = silent && !passage && !ferry;
     setSailing({ to: passage ? PASSAGES[passage.kind as Exclude<typeof passage.kind, "calm">]?.name ?? "the passage" : known(goal) ? goal.name : "the place", dark, ...(ferry ? { ferry } : {}) });
     // The view follows her out.
     let follow = 0;
@@ -543,7 +544,7 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
         if (!(await joinOk(went))) return;
         // The stone is gone from the pack.
         void refresh();
-        await sailFor(n.id, ferry);
+        await sailFor(n.id, ferry, !!went.silent);
         location.hash = `zone/${went.code}`;
       } else muster.take(went.muster ?? null);
     } catch (e) {

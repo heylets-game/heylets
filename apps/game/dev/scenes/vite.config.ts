@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
+import { freshGlobs } from "../../scripts/fresh-globs.ts";
 import { releaseNotes } from "../../scripts/release-notes.ts";
 import { buildCommit } from "../../scripts/build-commit.ts";
 import { audioDev } from "../../scripts/audio/dev-plugin.ts";
@@ -29,7 +30,7 @@ export default defineConfig({
   define: { __GQ_BUILD__: JSON.stringify("dev") },
   // (What a scratch file imports its building blocks from.)
   resolve: { alias: { scenes: here("./board.ts") } },
-  plugins: [scratch(), react(), releaseNotes(), buildCommit(), audioDev(here("../../audio"))],
+  plugins: [freshGlobs(), scratch(), react(), releaseNotes(), buildCommit(), audioDev(here("../../audio"))],
   // (The page's timers are run by hand, the reloader's too: a scene is loaded afresh each time instead.)
   server: { hmr: false, fs: { allow: [here("../../../..")] } },
 });

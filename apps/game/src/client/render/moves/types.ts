@@ -257,7 +257,11 @@ export interface MoveCtx {
 
 /** How the caster is shown to make the move. */
 export type MoveGesture =
-  /** The caster's cast or throw, then the move begins as it ends (what most abilities use). The default. */
+  /**
+   * The caster's cast or throw, then the move begins as it ends (what most abilities use). The default. One who carries
+   * a bow or a gun looses or fires it instead (its kick, flash and smoke are the figure's own), and the move begins as
+   * the shot goes off: a shot's muzzle is then `muzzleAhead` (render/fx/gunShot.ts).
+   */
   | "cast"
   /** The caster's arms flung wide as they burst: for a wave or blast round the user. */
   | "burst"

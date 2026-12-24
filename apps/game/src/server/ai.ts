@@ -103,8 +103,8 @@ export function cleanSay(out: unknown): string {
 
 const NAME_SCHEMA = {
   type: "object",
-  properties: { name: { type: "string" } },
-  required: ["name"],
+  properties: { surname: { type: "string" } },
+  required: ["surname"],
 };
 
 /** A usable hero name: 2 to 20 characters of letters, spaces, apostrophes and hyphens. */
@@ -115,7 +115,8 @@ export function cleanHeroName(raw: unknown): string | null {
 }
 
 /**
- * A name for a new hero of the given class, in the harbor's seafaring style.
+ * A name for a new hero of the given class, in the harbor's seafaring style. The first name is drawn here, from FIRST:
+ * a model asked for one gives the same few back every time. The model is asked only for a surname to go with it.
  * `avoid` holds names already offered, so a second press gives a new one;
  * `isTaken` says whether another player's hero already has a name, so we
  * never suggest a duplicate. A failed, empty, unusable or taken model reply
@@ -130,60 +131,100 @@ export async function heroName(
   if (!isMock(env)) {
     const system = [
       "You name heroes for a cosy pixel-art fantasy game about a seafaring crew who live in a small harbor town and sail to nearby islands.",
-      "Invent one name for a new hero: a first name and a salty surname. The surname is usually a compound of two old sea words, like a dockside nickname or a fishing family's name: Brinecask, Gullwing, Keelhaul, Tarrow, Netmender, Saltmarsh, Barnacle, Fathomly, Driftwood, Squallsby.",
-      "The first name should sound like an old harbor-town name: Marlow, Nell, Corwin, Isla, Tobin, Maren, Brannoc, Wren, Haldor, Pike, Tamsin, Ewan.",
-      "Good examples: Marlow Brinecask, Nell Gullwing, Corwin Tarrow, Maren Netmender, Haldor Keelhaul, Wren Squallsby.",
-      "Let the class colour it: a sturdy name for a fighter, a lilting one for a bard, a dark one for a warlock. Do not copy the examples. Avoid generic fantasy names like Kai, Finn or Morrigan.",
-      "At most 20 characters in total. Letters, spaces, hyphens and apostrophes only. No titles like Captain, no real or famous people, nothing rude.",
-      'Reply as JSON: {"name": "..."}',
+      "You are given a new hero's first name. Invent a salty surname to go with it. It is usually a compound of two old sea words, like a dockside nickname or a fishing family's name.",
+      "Let the class colour it: a sturdy name for a fighter, a lilting one for a bard, a dark one for a warlock. Do not copy the examples you are given.",
+      "One word of at most 11 letters. No titles like Captain, no real or famous people, nothing rude.",
+      'Reply as JSON: {"surname": "..."}',
     ].join("\n");
     for (let attempt = 0; attempt < 3; attempt++) {
-      const avoidLine = avoid.length ? `\nDo not use any of these: ${avoid.slice(-12).join(", ")}.` : "";
-      const user = `Class: ${input.className}. ${input.blurb}${avoidLine}`;
-      const out = (await runJson(env, [{ role: "system", content: system }, { role: "user", content: user }], NAME_SCHEMA, 40)) as { name?: unknown } | string | null;
+      const first = freshFirst(avoid);
+      const avoidLine = avoid.length ? `\nDo not use any of these surnames: ${avoid.slice(-12).map((a) => a.split(" ").slice(1).join(" ") || a).join(", ")}.` : "";
+      // A different handful of examples each time, so that what it makes of them differs too.
+      const user = `First name: ${first}. Class: ${input.className}. ${input.blurb}\nExamples of surnames: ${Array.from({ length: 5 }, stockSurname).join(", ")}.${avoidLine}`;
+      const out = (await runJson(env, [{ role: "system", content: system }, { role: "user", content: user }], NAME_SCHEMA, 40)) as { surname?: unknown } | string | null;
       let raw: unknown = null;
       if (typeof out === "string") {
         try {
-          raw = (JSON.parse(out) as { name?: unknown }).name;
+          raw = (JSON.parse(out) as { surname?: unknown }).surname;
         } catch {
           raw = out;
         }
-      } else raw = out?.name;
-      const name = cleanHeroName(raw);
+      } else raw = out?.surname;
+      const name = typeof raw === "string" ? cleanHeroName(`${first} ${raw}`) : null;
       if (await fresh(name)) return name!;
       if (name) avoid.push(name);
     }
   }
   for (let i = 0; i < 12; i++) {
-    const name = stockHeroName();
+    const name = stockHeroName(avoid);
     if (await fresh(name)) return name;
     avoid.push(name);
-  }
-  // Every stock pick was taken: add a second surname part to make one nobody has.
-  for (let i = 0; i < 12; i++) {
-    const [a, b, c] = crypto.getRandomValues(new Uint32Array(3));
-    const name = `${FIRST[a % FIRST.length]} ${SEA_A[b % SEA_A.length]}${SEA_B[c % SEA_B.length].toLowerCase()}`;
-    if (name.length <= 20 && (await fresh(name))) return name;
   }
   return stockHeroName();
 }
 
+/** Old harbor-town first names. Every new hero's is drawn from these, so add freely: a short pool soon repeats itself. */
 const FIRST = [
   "Marlow", "Isla", "Brannoc", "Wren", "Tobin", "Maren", "Corwin", "Nell", "Haldor", "Sable", "Fen", "Oriel", "Dunstan", "Briony", "Quill",
   "Rosk", "Tamsin", "Ewan", "Leda", "Pike", "Morwen", "Jory", "Ottilie", "Cade", "Hesper", "Barnaby", "Elowen", "Silas", "Mabyn", "Ansel",
+  "Abel", "Ada", "Agnes", "Alba", "Alden", "Alfie", "Alma", "Alric", "Amos", "Anwen", "Archer", "Arlo", "Asa", "Astrid", "Audra", "Avery",
+  "Barley", "Bartram", "Basil", "Beatrix", "Bertil", "Bess", "Birdie", "Bjorn", "Blythe", "Bram", "Bridget", "Bronwen", "Brynn", "Caius",
+  "Calder", "Callum", "Caspian", "Cassia", "Cecily", "Cedric", "Clem", "Clover", "Colm", "Cora", "Cormac", "Cosmo", "Crispin", "Cuthbert",
+  "Dagny", "Daisy", "Dara", "Delia", "Demelza", "Denzil", "Dilys", "Dorrit", "Dougal", "Drustan", "Dulcie", "Edda", "Edith", "Edmund",
+  "Effie", "Eilidh", "Einar", "Elias", "Elspeth", "Emrys", "Enid", "Enoch", "Esme", "Ezra", "Faye", "Felix", "Fergus", "Fern", "Fia",
+  "Finlay", "Flora", "Floyd", "Freya", "Frieda", "Garrick", "Gideon", "Gilda", "Ginny", "Godric", "Greta", "Griffin", "Gudrun", "Gulliver",
+  "Gwen", "Hamish", "Harriet", "Hattie", "Hazel", "Hector", "Hedda", "Henrik", "Hettie", "Hilda", "Hobart", "Holger", "Hollis", "Honor",
+  "Horace", "Hugo", "Ida", "Idris", "Ike", "Ines", "Inga", "Ingrid", "Ione", "Iris", "Ivo", "Ivy", "Jago", "Jasper", "Jem", "Jenna",
+  "Jethro", "Joan", "Jocasta", "Jonah", "Josiah", "Juniper", "Karsten", "Keir", "Kendra", "Kerensa", "Kit", "Knut", "Lachlan", "Lark",
+  "Lars", "Laurel", "Leif", "Lena", "Leopold", "Lettie", "Linus", "Livia", "Lorcan", "Lorna", "Lottie", "Lowen", "Ludo", "Mabel", "Mackay",
+  "Maeve", "Magnus", "Maisie", "Malachi", "Malin", "Margery", "Marina", "Marnie", "Martha", "Matilda", "Merryn", "Milo", "Minnie", "Mirren",
+  "Moira", "Mordecai", "Moss", "Muriel", "Myrtle", "Nadia", "Nessa", "Nettie", "Niall", "Nils", "Noah", "Nora", "Odette", "Olaf", "Olive",
+  "Olwen", "Orla", "Orrin", "Osric", "Oswin", "Otto", "Owen", "Pascoe", "Pearl", "Peg", "Penrose", "Percy", "Perran", "Petra", "Phineas",
+  "Piers", "Pip", "Piran", "Polly", "Poppy", "Posy", "Primrose", "Quentin", "Quincy", "Ragna", "Ralph", "Ramona", "Reed", "Reuben", "Rhoda",
+  "Rhys", "Roderick", "Rollo", "Ronan", "Rosalind", "Rowan", "Ruan", "Rufus", "Runa", "Rupert", "Ruth", "Sadie", "Saga", "Sabine", "Saul",
+  "Selkie", "Senara", "Seth", "Sigrid", "Simeon", "Solveig", "Sorrel", "Stellan", "Sten", "Sula", "Sunniva", "Sven", "Sylvie", "Tabitha",
+  "Talan", "Tansy", "Tegan", "Thaddeus", "Thea", "Thora", "Thorne", "Tilda", "Titus", "Torsten", "Tova", "Tristan", "Tryg", "Tully", "Ulf",
+  "Una", "Ursula", "Verity", "Viola", "Violet", "Vera", "Wallace", "Walter", "Wilf", "Wilhelmina", "Willa", "Winifred", "Winslow", "Yara",
+  "Yestin", "Ysolde", "Zadie", "Zebedee", "Zelda", "Zennor",
 ];
 /** Surnames are two sea words run together: Brine + cask, Gull + wing. */
-const SEA_A = ["Brine", "Gull", "Keel", "Salt", "Tar", "Net", "Drift", "Fathom", "Squall", "Barnacle", "Kelp", "Tide", "Rope", "Gale", "Mast", "Shoal", "Wrack", "Spray"];
-const SEA_B = ["Cask", "Wing", "Haul", "Marsh", "Row", "Mender", "Wood", "Ly", "Sby", "Wick", "Wright", "Hook", "Well", "Moor", "Whistle", "Penny", "Wake", "Fist"];
+const SEA_A = [
+  "Brine", "Gull", "Keel", "Salt", "Tar", "Net", "Drift", "Fathom", "Squall", "Barnacle", "Kelp", "Tide", "Rope", "Gale", "Mast", "Shoal",
+  "Wrack", "Spray", "Anchor", "Beacon", "Bilge", "Bow", "Breaker", "Buoy", "Cod", "Coral", "Cove", "Crab", "Current", "Deck", "Dory", "Ebb",
+  "Eel", "Fog", "Foam", "Harbor", "Heron", "Herring", "Hull", "Jetty", "Lantern", "Mackerel", "Mist", "Oar", "Osprey", "Otter", "Oyster",
+  "Pearl", "Pebble", "Petrel", "Pitch", "Quay", "Reef", "Rudder", "Sail", "Sand", "Schooner", "Sea", "Seal", "Shell", "Shingle", "Skerry",
+  "Skiff", "Sloop", "Storm", "Strand", "Surf", "Tern", "Whale", "Wharf", "Wind", "Winch",
+];
+const SEA_B = [
+  "Cask", "Wing", "Haul", "Marsh", "Row", "Mender", "Wood", "Ly", "Sby", "Wick", "Wright", "Hook", "Well", "Moor", "Whistle", "Penny",
+  "Wake", "Fist", "Ard", "Beck", "Bell", "Borne", "Brook", "Combe", "Croft", "Dale", "Fell", "Finch", "Ford", "Gate", "Grave", "Ham",
+  "Hand", "Hart", "Heart", "Holm", "Jack", "Knot", "Ley", "Lock", "Low", "Man", "Monger", "More", "Ness", "Pike", "Pool", "Reeve", "Ridge",
+  "Runner", "Shaw", "Song", "Spar", "Stead", "Stone", "Thorn", "Thwaite", "Ton", "Walker", "Ward", "Watch", "Water", "Weaver", "Whit",
+  "Worth", "Yard",
+];
+
+const any = <T>(from: readonly T[]): T => from[crypto.getRandomValues(new Uint32Array(1))[0] % from.length];
+
+/** A first name that is in none of the names already offered, if one can be found. */
+function freshFirst(avoid: readonly string[]): string {
+  const had = new Set(avoid.map((a) => a.split(" ")[0].toLowerCase()));
+  const left = FIRST.filter((f) => !had.has(f.toLowerCase()));
+  return any(left.length ? left : FIRST);
+}
+
+/** A two-part sea surname, never one letter run into the same one. */
+function stockSurname(): string {
+  for (;;) {
+    const first = any(SEA_A);
+    const second = any(SEA_B).toLowerCase();
+    if (!first.toLowerCase().endsWith(second[0]) && !second.startsWith(first.toLowerCase())) return `${first}${second}`;
+  }
+}
 
 /** One stock name: an old harbor first name and a two-part sea surname. The stand-in for the model, and its fallback. */
-function stockHeroName(): string {
+function stockHeroName(avoid: readonly string[] = []): string {
   for (;;) {
-    const [a, b, c] = crypto.getRandomValues(new Uint32Array(3));
-    const first = SEA_A[b % SEA_A.length];
-    const second = SEA_B[c % SEA_B.length].toLowerCase();
-    if (first.toLowerCase().endsWith(second[0])) continue;
-    const name = `${FIRST[a % FIRST.length]} ${first}${second}`;
+    const name = `${freshFirst(avoid)} ${stockSurname()}`;
     if (name.length <= 20) return name;
   }
 }

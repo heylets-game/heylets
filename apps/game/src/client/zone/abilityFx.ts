@@ -83,6 +83,8 @@ export type FxKind =
   | "blade"
   /** Lightning out of the sky onto each target, arcing from one to the next. */
   | "spark"
+  /** Lightning from the caster to the first target, and on from each to the next: never from the sky (Chain Lightning). */
+  | "arc"
   /** A rock falls on the hex aimed at. */
   | "meteor"
   /** A bolt of lightning out of the sky onto the hex aimed at. */
@@ -198,7 +200,7 @@ const ABILITY_FX: Record<string, Fx> = {
   stoke_the_fire: fx("nova", "#ff7a2a"),
   bolster: fx("bolster", "#9ec9ff"),
   soothing_rain: fx("rain", "#8fd3ff"),
-  chain_lightning: fx("spark", "#c4b5fd"),
+  chain_lightning: fx("arc", "#c4b5fd"),
   roar_of_thunder: fx("thunder", "#facc15"),
   trade_winds: fx("gust", "#d9f2e6"),
   tidal_wave: fx("wave", "#38bdf8"),

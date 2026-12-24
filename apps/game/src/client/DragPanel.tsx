@@ -273,6 +273,8 @@ interface Props extends HTMLAttributes<HTMLDivElement> {
   expandable?: boolean;
   /** Start folded everywhere, until the player unfolds it once. */
   startFolded?: boolean;
+  /** Folding it is for now only: it always opens whole, and is not remembered folded (a shop, put away and come back to). */
+  foldForNow?: boolean;
   /** Change this number to unfold the panel from outside (it does not change the remembered choice). */
   unfold?: number;
   children: ReactNode;
@@ -291,15 +293,15 @@ function loadFolded(id: string, foldOnPhone: boolean, startFolded = false): bool
   return startFolded || (foldOnPhone && isPhone());
 }
 
-export function DragPanel({ id, title, compact = false, resizable = false, movable = false, expandable = false, foldOnPhone = false, startFolded = false, unfold = 0, className = "", children, style, ...rest }: Props) {
+export function DragPanel({ id, title, compact = false, resizable = false, movable = false, expandable = false, foldOnPhone = false, startFolded = false, foldForNow = false, unfold = 0, className = "", children, style, ...rest }: Props) {
   const [size, setSize] = useState<Size | null>(() => (resizable ? loadSize(id) : null));
   /** While a corner is being dragged: where the opposite corner must stay. */
   const pin = useRef<{ sx: number; sy: number; x: number; y: number } | null>(null);
-  const [folded, setFolded] = useState(() => loadFolded(id, foldOnPhone, startFolded));
+  const [folded, setFolded] = useState(() => !foldForNow && loadFolded(id, foldOnPhone, startFolded));
   const toggle = () => {
     setFolded((f) => {
       try {
-        localStorage.setItem(`${storageKey(id)}.folded`, f ? "0" : "1");
+        if (!foldForNow) localStorage.setItem(`${storageKey(id)}.folded`, f ? "0" : "1");
       } catch {
         // Not remembered, but still toggles.
       }

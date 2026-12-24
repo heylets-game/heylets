@@ -8,6 +8,7 @@
 // "on the walls").
 
 import * as THREE from "three";
+import { standProud } from "./apart";
 import { fieldstoneTexture } from "./groundArt";
 import { CHARTMAKER_MODELS } from "./chartmakerProps";
 
@@ -60,7 +61,8 @@ export class Builder {
   readonly group = new THREE.Group();
 
   private mesh(geometry: THREE.BufferGeometry, material: THREE.Material, x: number, y: number, z: number): THREE.Mesh {
-    const mesh = new THREE.Mesh(geometry, material);
+    // (A hair proud of the pieces before it, so faces laid flush do not flicker: apart.ts.)
+    const mesh = new THREE.Mesh(standProud(geometry, this.group.children.length), material);
     mesh.position.set(x, y, z);
     this.group.add(mesh);
     return mesh;
@@ -1635,6 +1637,9 @@ const MODELS: Record<string, (b: Builder) => void> = {
   // ---- the Chartmaker (packages/world/src/keepers.ts): fittings, never sold. Their models are in chartmakerProps.ts. ----
   ...CHARTMAKER_MODELS,
 };
+
+/** Every model there is, by id. */
+export const PROP_MODELS: readonly string[] = Object.keys(MODELS);
 
 /** Anything without a model of its own is drawn as a crate, so it is still visible and movable. */
 function crate(b: Builder) {

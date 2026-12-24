@@ -16,7 +16,8 @@ import { holdTap, touchScreen } from "./holdTap";
 import { FOLLOW_ICON, cameraStill } from "./render/cameraFollow";
 import { fancy, fancyGrass, outlines } from "./render/fancy";
 import { units } from "./units";
-import { GRASS, HEADPHONES, HOLD, KEYBOARD, OUTLINED, RULER, SCALE, SPARKLE, SPEAKER_OFF, SPEAKER_ON, WINDOWS } from "./ui/menuIcons";
+import { rollStrip } from "./zone/rollStrip";
+import { D20, GRASS, HEADPHONES, HOLD, KEYBOARD, OUTLINED, RULER, SCALE, SPARKLE, SPEAKER_OFF, SPEAKER_ON, WINDOWS } from "./ui/menuIcons";
 import { UI_SCALE_MAX, UI_SCALE_MIN, UI_SCALE_STEP, getUiScale, onUiScaleChange, setUiScale, uiZoom } from "./uiScale";
 
 /** A slider whose rail fills as far as its knob. */
@@ -159,6 +160,7 @@ function InterfacePage() {
   const measures = useSyncExternalStore(units.subscribe, units.get);
   const holdOn = useSyncExternalStore(holdTap.subscribe, holdTap.get);
   const still = useSyncExternalStore(cameraStill.subscribe, cameraStill.get);
+  const rolls = useSyncExternalStore(rollStrip.subscribe, rollStrip.get);
   const [scale, setScale] = useState(getUiScale);
   const [zoom, setZoom] = useState(uiZoom);
   useEffect(
@@ -198,6 +200,14 @@ function InterfacePage() {
         title="On a map the camera keeps up with the fight: whoever's turn it is, and the shots they take. Off, nobody is followed and nothing is framed for you; the camera stays where you pan it."
         on={!still}
         onChange={(on) => cameraStill.set(!on)}
+      />
+      <Toggle
+        icon={D20}
+        label="Show rolls large in fights"
+        note="Off, rolls are only in the combat log"
+        title="The strip that comes up over the turn bar with the die tumbling. Off, it never shows and the fight does not wait for it; every roll is still written in the combat log."
+        on={rolls}
+        onChange={(on) => rollStrip.set(on)}
       />
       {touchScreen() && (
         <Toggle

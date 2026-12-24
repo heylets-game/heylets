@@ -7,6 +7,7 @@
 // hex and faces +z.
 
 import * as THREE from "three";
+import { standProud } from "./apart";
 import type { Builder } from "./props";
 import { seaChartTexture } from "./seaChart";
 
@@ -60,7 +61,7 @@ function chart(b: Builder, i: number, w: number, d: number, x: number, y: number
   const paper = b.box(PARCHMENT[i % PARCHMENT.length], w + 0.03, 0.006, d + 0.03, 0, 0, 0);
   b.group.remove(paper);
   g.add(paper);
-  const sheet = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshLambertMaterial({ map: seaChartTexture(`charter-${i}`) }));
+  const sheet = new THREE.Mesh(standProud(new THREE.PlaneGeometry(w, d), b.group.children.length + 1), new THREE.MeshLambertMaterial({ map: seaChartTexture(`charter-${i}`) }));
   sheet.rotation.x = -Math.PI / 2;
   sheet.position.y = 0.007;
   g.add(sheet);

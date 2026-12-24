@@ -219,6 +219,19 @@ export function stationsOn(v: VoyageOptions): Station[] {
   ];
 }
 
+/** The order her stations are manned in as heroes come aboard: the helm, a harpoon gun, a cannon, and then the other of each. */
+const BERTHS = ["helm", "harpoon-port", "cannon-port", "harpoon-starboard", "cannon-starboard"];
+
+/** Where the next hero aboard takes their place, with heroes standing at `held` already: the first station in BERTHS that nobody is at (stationProblem's reach). Null once all are manned. */
+export function openBerth(v: VoyageOptions, held: readonly HexPos[]): HexPos | null {
+  const stations = stationsOn(v);
+  for (const id of BERTHS) {
+    const station = stations.find((s) => s.id === id);
+    if (station && !held.some((p) => hexDistance(p, station.pos) <= 1)) return station.pos;
+  }
+  return null;
+}
+
 const SQRT3 = Math.sqrt(3);
 /** Where a hex is on the page, a hex's step being 1: across, and down. */
 const flat = (p: HexPos) => ({ x: p.q + p.r / 2, y: (p.r * SQRT3) / 2 });

@@ -5,6 +5,7 @@ import * as THREE from "three";
 import type { BuildingGlow } from "../ambience";
 import { pennantTexture } from "../flag";
 import { makeFountain } from "../fountain";
+import { standProud } from "../apart";
 import { foldByLook, type PlaceModel } from "./kit";
 import { PLACE, UP, yawOf } from "./placing";
 
@@ -164,7 +165,7 @@ export const townchest: PlaceModel = (_poi, kit) => {
   // edge along its front with the hasp hanging from it, and a grip on its crown. movePois swings it.
   const lid = new THREE.Group();
   const part = (geometry: THREE.BufferGeometry, material: THREE.Material, x: number, y: number, z: number) => {
-    const m = new THREE.Mesh(geometry, material);
+    const m = new THREE.Mesh(standProud(geometry, lid.children.length), material);
     m.position.set(x, y, z);
     lid.add(m);
     return m;

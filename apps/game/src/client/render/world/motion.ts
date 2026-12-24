@@ -50,6 +50,8 @@ export interface MovingFigure {
   pace?: number;
   /** A hurried walk (walkUnit `gait`): this many times its pace, leaving afterimages and dust as it goes, until its path is walked. */
   hurry?: number;
+  /** Backing away with someone hauled along (haul): whom it keeps its face to, its feet going the other way, until its path is walked. */
+  hauling?: string;
   /** Knocked across the ground (a shove): moved this many times faster than a walk, without steps, until it arrives. */
   rush?: number;
   /** Its rush is a dash of its own through the air (dashUnit), not a knock: it throws up no dust. */
@@ -134,6 +136,12 @@ export interface MovingFigure {
   head: number;
   /** Where its feet are this frame, the hop left out. */
   feet: THREE.Vector3;
+}
+
+/** What a figure was walking is over or dropped, and with it how it was going there (hurried, knocked, hauling someone). */
+function dropPath(unit: MovingFigure): void {
+  unit.path = [];
+  unit.rush = unit.glide = unit.hurry = unit.hauling = undefined;
 }
 
 /** What the motion needs of the renderer that holds the figures. */
@@ -248,7 +256,10 @@ export class Motion<U extends MovingFigure> {
         if (footfalls(unit.stride, unit.stride + step)) landing = "step";
         unit.stride += step;
         // They turn to face the way they are walking.
-        if (Math.hypot(next.x - p.x, next.z - p.z) > 1e-4) unit.turnGoal = Math.atan2(next.x - p.x, next.z - p.z);
+        // (Backing away, they keep their face to whoever they are hauling.)
+        const held = unit.hauling ? this.host.unit(unit.hauling)?.root.position : undefined;
+        const [dx, dz] = held ? [held.x - p.x, held.z - p.z] : [next.x - p.x, next.z - p.z];
+        if (Math.hypot(dx, dz) > 1e-4) unit.turnGoal = Math.atan2(dx, dz);
       }
       // Knocked across the ground, it is followed by the dust it throws up (see trailDust).
       const slid = (unit.rush && !leap && !unit.glide) || (unit.hurry && !leap) ? p.clone() : null;
@@ -257,7 +268,7 @@ export class Motion<U extends MovingFigure> {
       } else if (p.distanceTo(next) <= step) {
         p.copy(next);
         unit.path.shift();
-        if (unit.path.length === 0) unit.rush = unit.glide = unit.hurry = undefined;
+        if (unit.path.length === 0) dropPath(unit);
       } else {
         p.add(next.sub(p).setLength(step));
       }
@@ -443,6 +454,7 @@ export class Motion<U extends MovingFigure> {
     const over = dashTime(far);
     unit.leaps?.clear();
     unit.leap = unit.pounce = unit.launch = undefined;
+    dropPath(unit);
     unit.path = [end];
     unit.rush = far / (4.2 * over);
     unit.glide = true;
@@ -518,7 +530,7 @@ export class Motion<U extends MovingFigure> {
    * A unit knocked from where it stands to another hex (a shove, a blow that throws it back): it is
    * flung there, not walked, and with `fall` lands on its back for a moment before getting up.
    */
-  knock(id: string, to: HexPos | readonly HexPos[], fall = true) {
+  knock(id: string, to: HexPos | readonly HexPos[], fall = true, rush = KNOCK_RUSH) {
     const unit = this.host.unit(id);
     if (!unit) return;
     // Driven over several hexes at once: one slide through them all, without a stop on any.
@@ -539,10 +551,26 @@ export class Motion<U extends MovingFigure> {
     }
     const last = path[path.length - 1];
     const before = path.length > 1 ? path[path.length - 2] : unit.root.position;
+    dropPath(unit);
     unit.path = path;
-    unit.rush = KNOCK_RUSH;
+    unit.rush = rush;
     unit.bob = 0.22;
     if (fall) this.knockDown(unit, last.clone().sub(before).setY(0), FLOORED_S + (dropped ? 0.35 : 0) + knockSeconds(hexes.length - 1));
+  }
+
+  /**
+   * A unit backs away along `path` with another hauled along behind it over `trail`, hex for hex (a Giant Tarantula's
+   * Drag): the two go at one pace, so neither runs into the other or is left behind, and the one hauling keeps its face to
+   * the one it has hold of. Neither springs over a step in the ground: they are holding on to each other.
+   */
+  haul(id: string, path: HexPos[], target: string, trail: HexPos[], gait?: { hurry: number }) {
+    const unit = this.host.unit(id);
+    if (unit && path.length > 0) {
+      this.walkUnit(id, path, gait);
+      unit.leaps?.clear();
+      unit.hauling = target;
+    }
+    this.knock(target, trail, false, (unit?.pace ?? 1) * (gait?.hurry ?? 1));
   }
 
   /**
@@ -555,6 +583,7 @@ export class Motion<U extends MovingFigure> {
     const from = unit.root.position.clone();
     const dest = this.host.standAt(to);
     const top = Math.max(from.y, dest.y) + FLING_RISE;
+    dropPath(unit);
     unit.path = [new THREE.Vector3(from.x, top, from.z), new THREE.Vector3(dest.x, top, dest.z), dest];
     unit.rush = FLING_RUSH;
     unit.bob = 0.22;
@@ -582,6 +611,7 @@ export class Motion<U extends MovingFigure> {
     unit.dying = undefined;
     unit.felled = undefined;
     unit.leaps?.clear();
+    dropPath(unit);
     unit.path = [edge, met];
     unit.holdAt = met;
     unit.rush = (edge.distanceTo(from) + edge.distanceTo(met)) / FIGURE_SPEED / fall;
@@ -600,9 +630,8 @@ export class Motion<U extends MovingFigure> {
     }
     unit.underAt = t + fall + sink;
     this.host.at(unit.underAt, () => {
-      unit.path = [];
+      dropPath(unit);
       unit.holdAt = undefined;
-      unit.rush = unit.glide = undefined;
       unit.gone = gone;
       if (gone) unit.root.visible = false;
       else unit.root.position.copy(brink);
@@ -626,7 +655,7 @@ export class Motion<U extends MovingFigure> {
     const unit = this.host.unit(id);
     if (!unit) return;
     this.host.setOff(id);
-    unit.path = [];
+    dropPath(unit);
     const at = this.host.standAt(to).add(new THREE.Vector3(0, 0, 0.25));
     // Where it goes down: where it is drawn now (its hex in the picture may already be the one it comes up on).
     unit.dive = { at: this.host.now(), from: unit.root.position.clone(), to: at, moved: false };
@@ -639,10 +668,9 @@ export class Motion<U extends MovingFigure> {
     // One put out of sight for its blink (hideUnit) is seen again where it comes out.
     if (this.hidden.delete(id)) unit.root.visible = true;
     this.host.setOff(id);
-    unit.path = [];
+    dropPath(unit);
     unit.leaps?.clear();
     unit.leap = undefined;
-    unit.rush = undefined;
     // Where it stands on the hex: a quarter hex toward the camera from the middle (see syncUnits). The goal moves with it, so it does not slide back.
     const at = this.host.standAt(to).add(new THREE.Vector3(0, 0, 0.25));
     unit.root.position.copy(at);
@@ -730,7 +758,7 @@ export class Motion<U extends MovingFigure> {
     unit.dying = undefined;
     unit.lying = true;
     unit.head = unit.size * LYING + 0.3;
-    unit.path = [];
+    dropPath(unit);
     unit.figure.setDim(true);
     // Its arrows go, and a dead enemy's name goes as it falls (see nameless).
     this.host.wentDown(unit);
