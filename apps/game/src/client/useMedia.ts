@@ -7,6 +7,8 @@ import { useEffect, useState } from "react";
 
 /** A phone, held either way: the stylesheets' own `(max-width: 760px), (max-height: 520px)`. */
 export const PHONE_QUERY = "(max-width: 760px), (max-height: 520px)";
+/** What points here is a finger: no hover, no right click, no keys to hold with it. For words that say how a thing is done. */
+export const TOUCH_QUERY = "(hover: none) and (pointer: coarse)";
 
 const matches = (query: string) => typeof matchMedia === "function" && matchMedia(query).matches;
 

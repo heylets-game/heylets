@@ -7,10 +7,10 @@
 .tile.taken { opacity: 0.4; }
 .badge.qty { color: var(--text); font-size: 12px; font-weight: bold; background: none; text-shadow: 1px 1px 0 #000, -1px 1px 0 #000, 1px -1px 0 #000, -1px -1px 0 #000; right: 2px; bottom: 1px; }
 
-.split-prompt { position: fixed; z-index: 90; width: 228px; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; }
+.split-prompt { position: fixed; z-index: 90; width: 290px; display: flex; flex-direction: column; gap: 10px; padding: 12px; }
 .split-prompt input { width: 100%; }
 /* Asked from the bag or a chest, it stands in their overlay, which lets presses through and sizes its windows. */
-.overlay.bag-overlay > .split-prompt { pointer-events: auto; width: 270px; max-width: none; }
+.overlay.bag-overlay > .split-prompt { pointer-events: auto; }
 /* A window opened from the bag over it (the catch) is clicked as any other, though the bag's layer lets clicks through. */
 .overlay.bag-overlay > .overlay { pointer-events: auto; }
 
@@ -163,17 +163,26 @@
 @media (max-height: 520px) {
   .run:has(> .hud) .overlay.bag-overlay, .overlay.bag-overlay { padding-top: 34px; padding-bottom: 10px; }
   .overlay .bag.panel { padding: 18px 10px 10px; }
+  /* Lying open (InventoryScreen's `wide`): what is worn on the left; the hero's line, the pack and the foot beside it. */
+  .overlay .bag.panel.wide { width: auto; }
+  .bag.wide .bag-body { display: grid; grid-template-columns: auto auto; grid-template-rows: repeat(3, max-content) 1fr; gap: 6px 12px; }
+  .bag.wide .bag-doll { grid-area: 1 / 1 / -1 / 2; }
+  .bag.wide .bag-body > :not(.bag-doll) { grid-column: 2; }
+  .bag.wide .bag-foot { align-self: end; }
 }
 @media (max-width: 760px) {
   /* As wide as the screen allows (InventoryScreen's NARROW_SIDES counts these): its squares (--u, set by InventoryScreen)
      shrink until the pack fits across it. */
   .overlay.bag-overlay { padding: 34px 6px 14px; }
+  /* No height for the whole bag above the bottom bar: it goes over the bar, as on a screen held sideways. */
+  @media (max-height: 760px) { .run:has(> .hud) .overlay.bag-overlay:not(.paired) { padding-bottom: 12px; } }
   .overlay .bag.panel { padding: 18px 6px 10px; }
   .bag-card { position: fixed; right: 14px; left: 14px; top: auto; bottom: 14px; width: auto; max-height: 45%; z-index: 6; }
   /* Small squares: the eye is smaller and sits on the slot's corner, half outside it, so it never covers what is worn
      (a ring's or an amulet's slot is a single square); and a count is smaller, in its square's corner. */
   .bag .gear-eye { width: 15px; height: 15px; translate: calc(3px - 50%) calc(8px - 50%); opacity: 0.9; }
   .bag .gear-eye svg { width: 11px; height: 11px; }
+  .bag .gear-eye::after { content: ""; position: absolute; inset: -8px; }
   .bag .pack-item .badge.qty { font-size: 10px; right: 1px; bottom: 0; }
 }
 
@@ -190,13 +199,15 @@
 .chest-keys { font-size: 12px; flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bag-foot .carry { white-space: nowrap; }
 .chest-decor { display: flex; flex-direction: column; gap: 4px; }
+.chest-decor > .row { flex-wrap: nowrap; }
+.chest-decor > .row select { flex: 1 1 auto; min-width: 0; }
+.chest-decor > .row button { flex: none; }
 .chest-decor .hut-box-row { display: flex; align-items: center; gap: 8px; }
 .chest-decor .hut-box-row .with-icon { margin-right: auto; }
 .pack-item.decor.picked { box-shadow: inset 0 0 0 2px var(--gold); }
 /* With a chest open the card for a thing in either grid lies over the gear, clear of both. */
 .bag-card.over-doll { right: auto; left: 14px; top: 24px; }
 @media (max-width: 760px) {
-  .overlay .bag.chest-window, .overlay .bag.trade-window { margin-left: 0; }
   .bag-card.over-doll { left: 14px; right: 14px; top: auto; }
 }
 
@@ -216,6 +227,57 @@
 .trade-note { margin: 0; font-size: 13px; }
 .trade-foot { gap: 10px; }
 .trade-state { font-size: 12px; min-width: 0; }
+
+.trade-boxes { display: contents; }
+
+/* ---------- Two windows with no room for both: a pair ----------
+   On a phone (and any view too narrow for the bag and what is open beside it) the two are laid out together and fill
+   the screen, over the bottom bar: one over the other, or side by side, by whichever InventoryScreen's `pairLayout`
+   finds draws the squares bigger. It works out --u from the same pixels as are set here. The bag is only its pack, its
+   strip (what can be done with a thing in hand) at its foot where a thumb reaches it and a finger carrying something to
+   the last row has room below. Whatever still does not fit scrolls. */
+.overlay.bag-overlay.paired, .run:has(> .hud) .overlay.bag-overlay.paired {
+  padding: 32px 6px 10px; gap: 10px; pointer-events: auto; background: rgba(12, 8, 8, 0.72); overflow: hidden auto; overscroll-behavior: contain;
+}
+.overlay.bag-overlay.stacked { flex-direction: column; justify-content: safe center; }
+.overlay.bag-overlay.abreast { justify-content: center; align-items: safe center; }
+.paired > .bag.panel.window { --corner-at: -8px; --corner-size: 26px; flex: none; width: calc(var(--u) * 12 + 26px); margin: 0; padding: 10px 6px 8px; gap: 8px; }
+.paired > .bag.panel.window:not(.chest-window):not(.trade-window) { cursor: auto; }
+.paired > .bag:not(.chest-window):not(.trade-window) > .win-plate { display: none; }
+.paired > .bag .bag-strip { order: 1; gap: 8px; min-height: 36px; padding: 0 2px; cursor: auto; }
+.paired .bag-strip .bag-who { font-size: 15px; }
+.paired :is(.bag-strip, .bag-foot) button { min-height: 36px; padding-inline: 10px; }
+.paired > .bag .bag-body { gap: 8px; overflow: visible; }
+/* Its close button stands over its corner, above what is in it. */
+.paired > :is(.bag, .party-window) > .bag-close { position: absolute; top: -16px; right: -2px; width: 38px; height: 38px; }
+.overlay.paired.stacked > :is(.chest-window, .trade-window, .party-window).window.timber { flex: 0 1 auto; min-height: min(100%, 230px); }
+.paired.abreast > .bag.panel.window, .paired.abreast > .party-window { flex: 0 0 calc(50% - 5px); width: auto; max-height: 100%; }
+.paired .town-ledger { min-height: 90px; padding: 8px; }
+.paired .town-places, .paired .town-ledger.materials .town-places { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.paired .chest-keys { white-space: normal; line-height: 1.2; }
+/* A trade is closed by its Cancel button. Each side's gold is on the line of its name, and the two sides scroll together if they must, over the buttons. */
+.paired .trade-tabs, .paired > .trade-window > .bag-close { display: none; }
+.paired .trade-boxes { display: flex; flex-direction: column; gap: 8px; flex: 0 1 auto; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; }
+.paired .trade-box { display: grid; grid-template: "name gold" auto "grid grid" auto / minmax(0, 1fr) auto; gap: 4px 8px; flex: none; }
+.paired .trade-box h3 { grid-area: name; align-self: center; justify-content: flex-start; white-space: nowrap; overflow: hidden; }
+.paired .trade-box .pack-wrap { grid-area: grid; justify-self: center; }
+.paired .trade-box h3::before, .paired .trade-box h3::after { content: none; }
+.paired .trade-gold { grid-area: gold; gap: 6px; min-height: 26px; }
+.paired .trade-gold input { width: 84px; }
+.paired .trade-foot { flex: none; }
+.paired .trade-foot button { min-height: 40px; }
+.paired .trade-state { flex: 1; line-height: 1.2; }
+.paired .trade-foot .spacer { display: none; }
+@media (max-height: 520px) {
+  .overlay.bag-overlay.paired, .run:has(> .hud) .overlay.bag-overlay.paired { padding: 8px 6px; }
+  .paired > .bag.panel.window { padding: 6px; gap: 6px; }
+  /* No height for ribbons: a window's name is a line in it, its close button at the end of the line. A trade is named by its
+     two sides. */
+  .paired > :is(.bag, .party-window) > .win-plate { position: static; transform: none; align-self: flex-start; flex: none; padding: 0 4px; font-size: 18px; line-height: 32px; background: none; clip-path: none; filter: none; }
+  .paired > :is(.bag, .party-window) > .win-plate::before, .paired > :is(.bag, .party-window) > .win-plate::after { content: none; }
+  .paired > :is(.bag, .party-window) > .bag-close { top: 3px; right: 5px; width: 36px; height: 34px; }
+  .paired > .trade-window > .win-plate { display: none; }
+}
 
 /* Opened on a map while a fight is on: the word that the gear is held as it is. */
 .bag-locked { flex: none; margin: 0 4px 6px; padding: 4px 8px; font-size: 12px; color: #ffb3a8; background: rgba(74, 26, 24, 0.6); border: 2px solid var(--bad); }
@@ -259,7 +321,20 @@
 }
 .town-window .bag-foot button { flex: none; white-space: nowrap; }
 
-/* A thing's card opened by a finger's press and hold (InventoryScreen): over the whole screen, closed by its X. */
-.bag-card.bag-sheet { position: fixed; inset: 12px; width: auto; max-height: none; z-index: 40; padding: 44px 16px 16px; pointer-events: auto; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
-.bag-sheet-close { position: absolute; top: 8px; right: 8px; width: 34px; height: 34px; font-size: 22px; line-height: 1; }
-.bag-sheet-foot { display: flex; justify-content: flex-end; margin-top: auto; }
+/* A thing's card opened by a finger (InventoryScreen's CardSheet): over the whole screen, closed by its X. What it says
+   scrolls; the buttons for what can be done with it stay at its foot. */
+.overlay .bag-card.bag-sheet { position: fixed; inset: 12px; width: auto; max-width: 560px; max-height: none; margin: auto; height: fit-content; max-height: calc(100% - 24px); z-index: 40; padding: 0; pointer-events: auto; overflow: hidden; display: flex; flex-direction: column; }
+.bag-sheet-body { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 16px 56px 16px 16px; }
+.timber.bag-sheet .bag-sheet-close { position: absolute; top: 8px; right: 8px; z-index: 1; width: 40px; height: 40px; font-size: 22px; line-height: 1; }
+.bag-sheet-foot { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px 10px; padding: 10px 16px 12px; border-top: 1px solid var(--t-rim); }
+.bag-sheet-foot p { flex: 1 0 100%; margin: 0; font-size: 13px; }
+.bag-sheet-foot button { min-height: 42px; min-width: 84px; padding-inline: 16px; }
+/* Fingers: the bag's own controls big enough for one, and fields that do not make a phone zoom in on them (16px). */
+@media (pointer: coarse) {
+  .bag :is(input:not([type="range"]), select) { font-size: 16px; min-height: 34px; }
+  .bag :is(.bag-strip, .bag-foot, .bag-top, .chest-decor) button.small { min-height: 36px; }
+  .bag-top .bag-close { width: 38px; height: 38px; }
+  .split-prompt button { min-height: 40px; min-width: 46px; }
+  .split-prompt .row { gap: 6px; }
+  .split-prompt input { height: 32px; }
+}
