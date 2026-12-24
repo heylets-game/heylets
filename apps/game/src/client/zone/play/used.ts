@@ -7,7 +7,7 @@ import { GUARDS, SONG_MOOD, SUMMONS, THROW_COLOR, fxFor } from "../abilityFx";
 import { enemyAbilityNamed, ownRoute } from "../ownMoves";
 import { moveFor } from "../../render/moves";
 import { leapOf, moveInputFor, resultsOf, shovesFrom, summonsFrom } from "../moveInput";
-import { BUOY_COLOR, CAUSES, dwell } from "../playHelpers";
+import { BUOY_COLOR, CAUSES, dwell, nextShown } from "../playHelpers";
 import { asState } from "../viewShared";
 import type { Handlers } from "./playing";
 
@@ -83,7 +83,7 @@ export const used = {
      * When what comes of it would be shown had nothing been waited for: once it has landed, that pause is spent.
      * Not for a wave, whose reach along the ground is timed from when it set off (see shoved).
      */
-    const due = wave ? undefined : p.at + dwell(ev, many[i], events[i + 1]);
+    const due = wave ? undefined : p.at + dwell(ev, many[i], nextShown(events, i));
     // Shot or cast at someone or somewhere out of a hand's reach: the view takes in both ends from the wind-up on.
     const shot = shotFrom(ev.id, ev.target ? find(ev.target)?.pos : ev.at, ev.target);
     later(() => {

@@ -1565,6 +1565,13 @@ function cutShort(state: ZoneState, unit: Unit, from: HexPos | undefined, now: n
   return { q: from.q, r: from.r };
 }
 
+/** What of a walk by `id` was told, if nothing came of it but the walk (see keepStroll); null if anything did, or it told of none. */
+export function onlyWalked(events: readonly ZoneEvent[], id: string): Extract<ZoneEvent, { t: "moved" }>[] | null {
+  // (A `changed` is what the walk did to what is drawn, an aura's reach say: nothing that came of it.)
+  const told = events.filter((ev) => ev.t !== "changed");
+  return told.length > 0 && told.every((ev) => ev.t === "moved" && ev.id === id) ? (told as Extract<ZoneEvent, { t: "moved" }>[]) : null;
+}
+
 /**
  * Keep a hero's walk, for the next to call off part of the way (cutShort), if nothing came of it but the walk: no
  * notice taken, no fight, nothing underfoot. Anything else they do forgets it.
@@ -1572,16 +1579,13 @@ function cutShort(state: ZoneState, unit: Unit, from: HexPos | undefined, now: n
 function keepStroll(state: ZoneState, action: ZoneAction, events: readonly ZoneEvent[], was: HexPos | undefined): void {
   if (!("unit" in action)) return;
   const id = action.unit;
-  // (A `changed` is what the walk did to what is drawn, an aura's reach say: nothing that came of it.)
-  const told = events.filter((ev) => ev.t !== "changed");
-  const plain = action.type === "move" && told.length > 0 && told.every((ev) => ev.t === "moved" && ev.id === id);
+  const moved = action.type === "move" ? onlyWalked(events, id) : null;
   const unit = unitById(state, id);
   if (state.strolls) delete state.strolls[id];
-  if (!plain || !unit || !was || inFight(state, id)) {
+  if (!moved || !unit || !was || inFight(state, id)) {
     if (state.strolls && Object.keys(state.strolls).length === 0) delete state.strolls;
     return;
   }
-  const moved = told as Extract<ZoneEvent, { t: "moved" }>[];
   const from = moved[0].cut ?? was;
   const path = moved.flatMap((ev) => ev.path).filter((p) => !sameHex(p, from));
   if (path.length === 0) return;

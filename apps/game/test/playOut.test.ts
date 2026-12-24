@@ -88,6 +88,23 @@ describe("playing out updates with no screen", { timeout: 60_000 }, () => {
     await s.finish();
   });
 
+  it("says a hero who goes in is down only if they are", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const q = odd[0];
+    const pos = q.next.units.find((u) => u.id === VIEWER)!.pos;
+    const sunk = { t: "sunk", id: VIEWER, by: null, from: pos, into: { q: pos.q + 1, r: pos.r }, pit: "water", hauled: true } as const;
+    for (const falls of [true, false]) {
+      const s = standIn({ lands: true });
+      const said = vi.spyOn(s.ctx, "logAdd");
+      s.play({ ...q, events: [sunk, ...(falls ? [{ t: "down", id: VIEWER } as const] : [])] });
+      await s.finish();
+      const lines = JSON.stringify(said.mock.calls);
+      expect(lines).toContain("into the deep water");
+      expect(lines.includes("An ally can still reach them")).toBe(falls);
+      expect(lines.includes("is down")).toBe(falls);
+    }
+  });
+
   it("lets the last effects of an update come, with the next one already playing", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     const used = { ...odd[0], events: odd[0].events.slice(0, 1) };

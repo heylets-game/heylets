@@ -5,7 +5,7 @@
 import { applyEvent, isCrateId, shownDiff, shownOf, type Shown, type ZoneEvent } from "@heylets/world";
 import { flushSync } from "react-dom";
 import { sounds } from "../audio/gameSounds";
-import { involved, AFTER_MANY, BEGIN_PAN_MS, CAUSES, MARCH_MS, TURN_BEAT, TURN_END_BEAT, WALK_MS, cardsFor, dwell, lungeBlow, marches, outcomesFor, paceBehind, runs, shoveReaches, sweepsOn, type Queued } from "./playHelpers";
+import { involved, AFTER_MANY, BEGIN_PAN_MS, CAUSES, MARCH_MS, TURN_BEAT, TURN_END_BEAT, WALK_MS, cardsFor, dwell, lungeBlow, marches, nextShown, outcomesFor, paceBehind, runs, shoveReaches, sweepsOn, type Queued } from "./playHelpers";
 import { ownMove } from "./ownMoves";
 import { playback } from "./playback";
 import { HANDLERS } from "./play/table";
@@ -170,6 +170,9 @@ export function playOut({ next, events, prev, told }: Queued, c: PlayCtx) {
       cast: (id, name, x, z, go, thrown = false) => (view ? view.cast(id, name, x, z, go, thrown) : go()),
     };
     p.beat = beat;
+    const follows = nextShown(events, i);
+    /** The next one with a place of its own on a slide, if that is what comes next. */
+    const alongside = nextShown(events, i, true);
     const reacts = ev.t === "used" && ev.id === p.reacting;
     const doing = ev.t === "began" || ev.t === "stood" || ev.t === "reeled" || ev.t === "vigor" || ev.t === "moved" || ev.t === "used" || ev.t === "jumped" || ev.t === "blinked";
     if (doing) p.reacting = null;
@@ -182,7 +185,7 @@ export function playOut({ next, events, prev, told }: Queued, c: PlayCtx) {
       nowActing(p, ev.id, marching[i]);
       if (fresh) p.at += TURN_BEAT;
       // A hero's turn beginning with something of its own (a Healing Aura, the ground): the view goes to them first.
-      else if (ev.t === "began" && !marching[i] && p.find(ev.id)?.side === "hero" && events[i + 1] && !CAUSES.has(events[i + 1].t)) p.at += BEGIN_PAN_MS;
+      else if (ev.t === "began" && !marching[i] && p.find(ev.id)?.side === "hero" && follows && !CAUSES.has(follows.t)) p.at += BEGIN_PAN_MS;
     }
     // The picture moves on by this event, here and nowhere else (docs/shown-state.md). What was so before it, where
     // that is still needed, is taken first.
@@ -208,10 +211,10 @@ export function playOut({ next, events, prev, told }: Queued, c: PlayCtx) {
       // (Run after everything this event held the clock for: the blow has landed, the spell has come down.)
       beat.framed?.();
     });
-    let wait = dwell(ev, many[i], events[i + 1], ev.t === "roll" && p.carried.has(ev.roll));
+    let wait = dwell(ev, many[i], follows, ev.t === "roll" && p.carried.has(ev.roll));
     // A slide with things happening along it is not waited for here: each of them is placed on it, and the last carries the clock to its end.
-    if (ev.t === "shoved" && ev.to && events[i + 1]?.along?.target === ev.target) wait = 0;
-    if (onTheWay && p.slide && events[i + 1]?.along?.target !== ev.along!.target) wait = Math.max(wait, p.slide.end - p.at);
+    if (ev.t === "shoved" && ev.to && alongside?.along?.target === ev.target) wait = 0;
+    if (onTheWay && p.slide && alongside?.along?.target !== ev.along!.target) wait = Math.max(wait, p.slide.end - p.at);
     // What a move does to everyone it reaches is shown at once, not a beat apart: each waits on its own strike (hit, heal).
     if (p.inMove && many[i] && ev.t !== "used") wait = 0;
     if (sweeping) wait = 0;
@@ -236,7 +239,7 @@ export function playOut({ next, events, prev, told }: Queued, c: PlayCtx) {
     if (marching[i]) {
       // (nothing more for a marcher)
     } else if (ev.t === "turn") wait += TURN_BEAT;
-    else if (events[i + 1]?.t === "turn" && ev.t !== "round" && ev.t !== "fight_start" && ev.t !== "fight_join") wait += TURN_END_BEAT;
+    else if (follows?.t === "turn" && ev.t !== "changed" && ev.t !== "round" && ev.t !== "fight_start" && ev.t !== "fight_join") wait += TURN_END_BEAT;
     if (ev.t === "moved" && already > 0) {
       // The part of this walk shown ahead has been playing since the click: only what is left of it is waited for.
       const spent = Math.min(p.played, (wait * already) / ev.path.length);

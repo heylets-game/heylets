@@ -21,6 +21,12 @@ export const PHASE_COLOR = "#b98cff";
 export const CAUSES = new Set<ZoneEvent["t"]>(["began", "stood", "reeled", "vigor", "used", "moved", "jumped", "blinked", "shoved", "dragged", "reaction", "turn", "round", "fight_start", "fight_end"]);
 
 /**
+ * The next event after `i` that is seen for itself: a `changed` tells what is seen with what is around it, and may stand
+ * between any two. `along`: but for one told on the way of a slide, which is shown as the slide passes it.
+ */
+export const nextShown = (events: ZoneEvent[], i: number, along = false): ZoneEvent | undefined => events.slice(i + 1).find((ev) => ev.t !== "changed" || (along && ev.along !== undefined));
+
+/**
  * Which events land on several at once, and which is the last of its run. What comes of one thing done
  * (a blast, a flask, a round of fire underfoot) is every event up to the next thing done; when that
  * reaches more than one fighter they are all shown together, a beat apart, and not one after another.
@@ -153,6 +159,14 @@ export type Queued = { next: ZoneViewState; events: ZoneEvent[]; prev: ZoneViewS
  */
 export const waitsItsTurn = ({ next, prev }: Pick<Queued, "next" | "prev">, shown: Pick<Shown, "encounter"> | null): boolean =>
   !!next.encounter || !!prev?.encounter || !!shown?.encounter;
+
+/**
+ * Whether the one being played is kept from walking and acting by what is still being shown: `watching` the enemy's turns,
+ * or the fight's `ending`, over for the server and not yet on screen. The server would take it, but where they really stand
+ * is not where they are drawn, and what is shown of it would jump there and back.
+ */
+export const heldBack = (o: { fighting: boolean; shownFighting: boolean; watching: boolean }): "watching" | "ending" | null =>
+  o.fighting ? (o.watching ? "watching" : null) : o.shownFighting ? "ending" : null;
 
 /** The most updates kept waiting behind the one being played out: past that, they are cut short to catch up. */
 export const BACKLOG_MAX = 3;
@@ -319,7 +333,7 @@ export function marches(events: ZoneEvent[], where: { id: string; side: string; 
     }
     let end = i + 1;
     while (end < events.length && events[end].t === "moved" && doer(events[end]) === ev.id) end++;
-    const after = events.slice(end).find((e) => e.t !== "changed");
+    const after = nextShown(events, end - 1);
     const alone = last !== ev.id && (!after || after.t === "turn" || after.t === "began" || after.t === "round" || after.t === "fight_end" || (doer(after) !== null && doer(after) !== ev.id));
     if (alone && far(ev.id)) for (let k = i; k < end; k++) out[k] = true;
     last = ev.id;
@@ -327,7 +341,13 @@ export function marches(events: ZoneEvent[], where: { id: string; side: string; 
   }
   // The start of a marcher's turn, with nothing coming of it before it sets off, is part of its march.
   events.forEach((ev, i) => {
-    if (ev.t === "began" && out[i + 1] && doer(events[i + 1]) === ev.id) out[i] = true;
+    if (ev.t !== "began") return;
+    const next = nextShown(events, i);
+    if (next && doer(next) === ev.id && out[events.indexOf(next)]) out[i] = true;
+  });
+  // And what changes with no event of its own, beside a march, is not what the march is waited for.
+  events.forEach((ev, i) => {
+    if (ev.t === "changed" && out[i - 1]) out[i] = true;
   });
   return out;
 }

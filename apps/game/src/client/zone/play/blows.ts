@@ -6,7 +6,7 @@ import { ABILITIES, CONDITION_INFO, effectOf, SURFACE_INFO, tacticOf, type Field
 import { FIELD_WHIPS } from "../../render/signatureMoves";
 import { BARBS, FLOURISH, RICOCHETS, SOUND_KIND } from "../abilityFx";
 import { RETORTS, enemyAbilityNamed, ownMove, ownRoute } from "../ownMoves";
-import { CHAIN_HOP_MS, blowName, dwell, raisedBy } from "../playHelpers";
+import { CHAIN_HOP_MS, blowName, dwell, nextShown, raisedBy } from "../playHelpers";
 import type { Handlers, Playing } from "./playing";
 
 function blow(ev: Extract<ZoneEvent, { t: "hit" | "miss" }>, p: Playing) {
@@ -308,7 +308,7 @@ function downOrUp(ev: Extract<ZoneEvent, { t: "down" | "up" }>, p: Playing) {
     // Once the picture has them down: they fall then, limp and away from the blow, and nothing more is shown
     // till they are down on the ground (the last of several struck down at once, for them all). The pause
     // after a fall is spent falling.
-    const due = p.at + dwell(ev, many[i], events[i + 1]);
+    const due = p.at + dwell(ev, many[i], nextShown(events, i));
     const wait = lastFall.has(i);
     b.afterShown = () => {
       sounds.down({ side: u.side, kind: u.kind }, view?.whereIs(ev.id));

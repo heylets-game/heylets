@@ -29,7 +29,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { createPortal } from "react-dom";
 import { holdTap } from "./holdTap";
 import { hexDistance, posKey, type HexPos } from "@heylets/core";
-import { ABILITIES, COMMON_ACTIONS, CONDITION_INFO, conditionText, CRATE_HP, ENEMIES, enemyTraits, stationsOn, mastSteps, boardingHexes, ENEMY_ABILITIES, effectOf, SUMMON_CALLS, summonSpots, weatherRule, clusterHexes, retortDamage, unitTier, modsOf, strikeAim, unitStrike, FLEE_RANGE, FREE_WALK, pathIn, HARBOR_CAVE, HARBOR_SHIP, siteInside, zoneCleared, SURFACE_INFO, groundBonusText, WEATHER_INFO, THROWABLES, itemsHeld, abilityArea, damageRoll, healShown, abilityBreakdown, summonBreakdown, extraSources, joinable, courseFor, courseMarks, CHART, checkAbility, goldPrice, FIGHTS_ONLY, onlyInFights, checkCommon, checkThrow, commonCost, commonCostFor, isBlink, AP_MAX, AP_TURN, SUMMON_AP_TURN, ITEM_AP, moveLeft, crateBlow, crateHp, defenceOf, shieldOf, rangeText, previewAttack, WEAK_SHARE, sameHex, lineThrough, HEX_DIRS, tacticFor, tacticOf, tileAt, FORCE_DC, BELL_AP, covers, nearOf, span, big, unopened, unlooted, lootIn, lootGroup, sharedLoot, checkLoot, shoveStep, heldAgainst, edgeDc, strikes, pitAt, propOf, unitsAt, SPOILS_ID, type LootSpot, zoneBlast, zoneReach, watchedHexes, shownOf, type Shown, type CommonAction, type Roll, type Throwable, type Budget, type Unit, type ZoneEvent, type ShantyKind, type ZoneState, type ZoneView as ZoneViewState, type Lean, GUARDED_CUT_PCT } from "@heylets/world";
+import { ABILITIES, onlyWalked, COMMON_ACTIONS, CONDITION_INFO, conditionText, CRATE_HP, ENEMIES, enemyTraits, stationsOn, mastSteps, boardingHexes, ENEMY_ABILITIES, effectOf, SUMMON_CALLS, summonSpots, weatherRule, clusterHexes, retortDamage, unitTier, modsOf, strikeAim, unitStrike, FLEE_RANGE, FREE_WALK, pathIn, HARBOR_CAVE, HARBOR_SHIP, siteInside, zoneCleared, SURFACE_INFO, groundBonusText, WEATHER_INFO, THROWABLES, itemsHeld, abilityArea, damageRoll, healShown, abilityBreakdown, summonBreakdown, extraSources, joinable, courseFor, courseMarks, CHART, checkAbility, goldPrice, FIGHTS_ONLY, onlyInFights, checkCommon, checkThrow, commonCost, commonCostFor, isBlink, AP_MAX, AP_TURN, SUMMON_AP_TURN, ITEM_AP, moveLeft, crateBlow, crateHp, defenceOf, shieldOf, rangeText, previewAttack, WEAK_SHARE, sameHex, lineThrough, HEX_DIRS, tacticFor, tacticOf, tileAt, FORCE_DC, BELL_AP, covers, nearOf, span, big, unopened, unlooted, lootIn, lootGroup, sharedLoot, checkLoot, shoveStep, heldAgainst, edgeDc, strikes, pitAt, propOf, unitsAt, SPOILS_ID, type LootSpot, zoneBlast, zoneReach, watchedHexes, shownOf, type Shown, type CommonAction, type Roll, type Throwable, type Budget, type Unit, type ZoneEvent, type ShantyKind, type ZoneState, type ZoneView as ZoneViewState, type Lean, GUARDED_CUT_PCT } from "@heylets/world";
 import "./zone/zone.css";
 import "./zone/fight.css";
 import { api, type Me } from "./api";
@@ -79,7 +79,7 @@ import { CombatLog, RollToast, type LogEntry } from "./zone/CombatLog";
 import { TimedTurnBar, type SongCall } from "./zone/TurnBar";
 import { TurnBanner, type TurnBannerShow } from "./zone/TurnBanner";
 import { InitiativeStrip } from "./zone/InitiativeStrip";
-import { ABOARD_BODY, ABOARD_RAIL, BACKLOG_MAX, HOLD_REACHED, paceBehind, waitsItsTurn, type Queued } from "./zone/playHelpers";
+import { ABOARD_BODY, ABOARD_RAIL, BACKLOG_MAX, HOLD_REACHED, heldBack, paceBehind, waitsItsTurn, type Queued } from "./zone/playHelpers";
 import { playOut, type PlayCtx } from "./zone/playOut";
 import { looksOf, sceneOf } from "./zone/scene";
 import { aimHintFor, aimOverlays, aimedArc, laidAim, makeAimer, moveTipFor, reachLabel, cooldownText, shoveOutcome, type Pick } from "./zone/aiming";
@@ -353,7 +353,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       setAhead(told.ahead);
       // Something came of a walk (a band took notice, the ground acted): it is not to be called off part of the way.
       const entry = told.entry;
-      if (entry?.kind === "walk" && !events.every((ev) => ev.t === "moved" && ev.id === entry.unit)) strolling.current.delete(entry.unit);
+      if (entry?.kind === "walk" && !onlyWalked(events, entry.unit)) strolling.current.delete(entry.unit);
     }
     // An update with nothing to show (a pack sent again, someone away or back) does not wait its turn: it is where
     // the picture ends up once the one being shown has played out (its last step takes settled.current).
@@ -453,6 +453,9 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   const fighting = !!act && !!enc?.order.includes(act.id);
   /** Whether the one being played is in the fight as drawn. */
   const shownFighting = !!act && !!shownFight?.order.includes(act.id);
+  /** What is still being shown keeps the one being played from walking and acting (zone/playHelpers.ts). */
+  const onHold = heldBack({ fighting, shownFighting, watching });
+  const ending = onHold === "ending";
   // Each condition's look (render/conditions) on whoever carries it in the picture on screen, for as long as the fight lasts.
   useEffect(() => {
     looks.current?.sync(looksOf(shownFighting ? picture : null));
@@ -721,9 +724,9 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
 
   const picking = !!pick || !!dev.tool;
   const reach = useMemo(() => {
-    if (!state || !mover || mover.down || picking || (fighting && !moverTurn)) return new Map();
+    if (!state || !mover || mover.down || picking || ending || (fighting && !moverTurn)) return new Map();
     return zoneReach(asState(state), mover, moverBudget ? moveLeft(moverBudget) : FREE_WALK, undefined, courseFor(asState(state), mover, moverBudget));
-  }, [state, mover, picking, fighting, moverTurn, moverBudget]);
+  }, [state, mover, picking, ending, fighting, moverTurn, moverBudget]);
   // The course charted for this turn's walk (Chart a Course), and the hexes only it brings within reach: shown apart, in the mark's red.
   const course = state && act && budget ? courseFor(asState(state), act, budget) : undefined;
   const courseOnly = useMemo(() => {
@@ -929,7 +932,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   // ---------- acting ----------
 
   /** Whether the turn has this left to spend. Out of a fight everything is free. */
-  const canPay = (cost: number) => !fighting || (myTurn && (budget?.ap ?? 0) >= cost);
+  const canPay = (cost: number) => !ending && (!fighting || (myTurn && (budget?.ap ?? 0) >= cost));
 
   /**
    * Send a walk, and show at once as much of it as can be foreseen (zone/ahead.ts): the hero sets off at the
@@ -943,7 +946,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
     if (!act || !state) return;
     // What the enemy did is still being shown: nothing is sent into the middle of it. (The server already waits on
     // you and would take it, and its answer would cut short everything not yet shown.)
-    if (fighting && watching) return;
+    if (onHold) return;
     const shown: Ahead[] = [];
     walkOne(act, to, shown);
     // The rest of the group, out of a fight: never where a band that has noticed nobody would see them (only the lead
@@ -1003,7 +1006,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
    */
   const declare = (action: ZoneSend, sure: boolean, shown: { cost: number; gain?: "disengage"; slot?: string; name?: string; toward?: HexPos | null }) => {
     // (Nor into the middle of an enemy's turn still being shown: see walkTo.)
-    if (!act || (fighting && watching)) return;
+    if (!act || onHold) return;
     // Done something besides walking: the walk before it is no longer to be called off.
     strolling.current.delete(act.id);
     const n = zone.send(action);
@@ -1063,7 +1066,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
 
   /** Look into something lootable from where your own hero stands (the server says no from too far off, or in a fight). */
   const search = (spot: LootSpot) => {
-    if (!state) return;
+    if (!state || ending) return;
     lootNext.current = null;
     // What is known to be in it already: a body's or a chest's once anyone has looked, the spoils' once you have.
     const known = lootIn(spot, selfId);
@@ -1081,7 +1084,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
     gateNext.current = null;
     lootNext.current = null;
     setWhichOne(null);
-    if (!state || !act) return;
+    if (!state || !act || (ending && !dev.tool)) return;
     // The combat sandbox: any enemy in the fight is the dev's to play too (zone/SandboxEnemy.tsx). A click on one picks
     // it; with one picked, a click aims the ability armed for it, or walks it to open ground, or (on a hero) goes back to them.
     if (state.sandbox && !pick && z && (!dev.tool || dev.tool.tool === "strike")) {
@@ -1285,6 +1288,10 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   }, [pick, whichOne]);
   // A pick does not outlive the turn it was made on, or the unit it was made for.
   useEffect(() => setPick(null), [act?.id, myTurn]);
+  // Nor is anything aimed while the fight's end is being shown.
+  useEffect(() => {
+    if (ending && pick) setPick(null);
+  }, [ending, pick]);
   // Nor does the which-one menu outlive the pick it was asked for.
   useEffect(() => setWhichOne(null), [pick, act?.id, myTurn]);
   // A figure lit from the menu goes dark with it.
@@ -1516,7 +1523,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   // Whoever is being shown acting, while the enemy's turn plays out; otherwise whoever the server waits on.
   // (Those sharing the turn who have ended theirs are not waited on; with nobody left, the turn is passing on.)
   const still = shownFight ? shownFight.acting.filter((id) => !shownFight.done.includes(id)) : [];
-  const waitingFor = shownFight && !myTurn ? (watching && spot ? (names.current.get(spot) ?? "someone") : still.length > 0 ? still.map((id) => names.current.get(id) ?? "someone").join(" and ") : "the next turn") : undefined;
+  const waitingFor = shownFight && !myTurn ? (ending ? "the end of the fight" : watching && spot ? (names.current.get(spot) ?? "someone") : still.length > 0 ? still.map((id) => names.current.get(id) ?? "someone").join(" and ") : "the next turn") : undefined;
   // A torch is lit into a hand, or put away from one, freely out of a fight; in one, for AP on your turn.
   const handFree = canPay(ITEM_AP.light);
   const handWhy = fighting && !myTurn ? "Wait for your turn." : !handFree ? short(ITEM_AP.light) : undefined;

@@ -4,7 +4,7 @@ import type { HexPos } from "@heylets/core";
 import { gaitOf } from "../../render/signatureMoves";
 import { blinkLookFor } from "../../render/fx/blinkLooks";
 import { DIVE } from "../../render/WorldRenderer";
-import { SEA_FOAM, dwell, lungeBlow, shoveLands } from "../playHelpers";
+import { SEA_FOAM, dwell, lungeBlow, nextShown, shoveLands } from "../playHelpers";
 import type { Handlers } from "./playing";
 
 export const walking = {
@@ -115,7 +115,7 @@ export const walking = {
     owe(ev.target);
     // The slide runs once, start to finish, with whatever the hexes on its way do shown as it passes them (events after it
     // marked `along`, played above): the clock stays at its start while they are, and is carried to its end after the last.
-    if (to) p.slide = { ev, start: p.at, end: p.at + dwell(ev, many[i], events[i + 1]) };
+    if (to) p.slide = { ev, start: p.at, end: p.at + dwell(ev, many[i], nextShown(events, i)) };
     later(() => {
       // Flung back and off their feet; with nowhere to go, flattened where they stand. Hauled in on a line, they stay on their feet.
       sounds.zone("shove", view?.whereIs(ev.target));
@@ -158,8 +158,10 @@ export const walking = {
         spells.current?.ring(at, 2.2, ev.pit === "lava" ? "#ff8a3a" : "#7dd3fc");
       });
     });
+    // (That they are down is its own event's to say: something may have kept them up.)
+    const falls = p.events.slice(p.beat.i + 1).some((e) => e.t === "down" && e.id === ev.id);
     const where = ev.pit === "lava" ? "into the lava" : ev.pit === "water" ? "into the deep water" : "over the edge";
-    say(gone ? `${name(ev.id)} goes ${where}, and is gone.` : `${name(ev.id)} goes ${where}, and is down. An ally can still reach them from the edge.`, gone ? "good" : "bad");
+    say(gone ? `${name(ev.id)} goes ${where}, and is gone.` : `${name(ev.id)} goes ${where}.${falls ? " An ally can still reach them from the edge." : ""}`, gone ? "good" : "bad");
   },
   heavy(ev, p) {
     const { name, say, later } = p;
