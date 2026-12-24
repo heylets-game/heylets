@@ -13,6 +13,7 @@ import { GRAPHICS_HELP } from "./render/graphics";
 import { isBlankPortrait } from "./render/portraits";
 import { spriteDataUrl } from "./render/sprites";
 import { WoodWindow } from "./ui/WoodWindow";
+import { PHONE_QUERY, useMedia } from "./useMedia";
 
 const STEPS = ["Class", "Look", "Name & stats"] as const;
 
@@ -36,19 +37,6 @@ const mainStat = (classId: string): StatKey => {
   const base = STARTING_STATS[classId];
   return STAT_KEYS.reduce((best, k) => (base[k] > base[best] ? k : best), STAT_KEYS[0]);
 };
-
-/** True on a phone-sized screen, where the hero is drawn smaller above the panel. */
-function useNarrow() {
-  const query = "(max-width: 760px)";
-  const [narrow, setNarrow] = useState(() => matchMedia(query).matches);
-  useEffect(() => {
-    const mq = matchMedia(query);
-    const on = () => setNarrow(mq.matches);
-    mq.addEventListener("change", on);
-    return () => mq.removeEventListener("change", on);
-  }, []);
-  return narrow;
-}
 
 /**
  * A stat as a row of pixel cells, with the class baseline marked, and the free points placed on it (`value` over
@@ -97,7 +85,8 @@ export function CharacterCreation({ draft, onBack, onDone, note }: Props) {
   const [classId, setClassId] = useState(draft?.class_id ?? HERO_CLASSES[0].id);
   const [look, setLook] = useState<Appearance>(DEFAULT_APPEARANCE);
   const view = useLookView();
-  const narrow = useNarrow();
+  // A phone, either way up: the hero is drawn smaller, over the panel or beside it (mainmenu.css).
+  const phone = useMedia(PHONE_QUERY);
   const [beginning, setBeginning] = useState(false);
   const [beginError, setBeginError] = useState<string | null>(null);
   const busy = beginning;
@@ -163,7 +152,7 @@ export function CharacterCreation({ draft, onBack, onDone, note }: Props) {
   const error = beginError;
   const main = mainStat(classId);
   return (
-    <div className="mm-layout creation-layout">
+    <div className={`mm-layout creation-layout step-${step}`}>
       <WoodWindow className="mm-panel cr-panel" role="region" labelledBy="cr-title">
         <header className="mm-sub-head">
           <button className="link mm-back" onClick={step === 0 ? onBack : () => setStep(step - 1)}>‹ Back</button>
@@ -262,7 +251,7 @@ export function CharacterCreation({ draft, onBack, onDone, note }: Props) {
       </WoodWindow>
 
       <aside className="cr-stage" aria-label="Your hero">
-        <LookStage classId={classId} look={look} onChange={setLook} view={view} size={narrow ? 170 : 340} />
+        <LookStage classId={classId} look={look} onChange={setLook} view={view} size={phone ? 170 : 340} />
         <WoodWindow className="cr-plate" role="group" label="Your hero">
           <strong className="cr-plate-name">{name.trim() || "Your hero"}</strong>
           <span className="cr-plate-class">

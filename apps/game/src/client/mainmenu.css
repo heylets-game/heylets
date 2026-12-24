@@ -100,13 +100,11 @@
   .mm-layout { padding: 0; gap: 0; }
   .mm-panel { width: 100%; }
   .main-menu .harbor-backdrop-shade { background: rgba(14, 11, 28, 0.45); }
-  /* Creation scrolls as one page: the hero (smaller) on top, the steps under them. */
-  .creation-layout { flex-direction: column; overflow-y: auto; }
-  .creation-layout .cr-panel { height: auto; min-height: 70%; overflow: visible; }
-  .creation-layout .cr-body { overflow: visible; }
-  .cr-stage { order: -1; flex: none; padding: 46px 12px 0; }
+  /* Creation: the hero (smaller) stays on top, and the steps scroll in the panel under them. */
+  .creation-layout { flex-direction: column; }
+  .creation-layout .cr-panel { flex: 1; height: auto; min-height: 0; }
+  .cr-stage { order: -1; flex: none; flex-direction: row; align-items: stretch; }
   .cr-steps button { font-size: 12px; padding: 6px 2px; }
-  .cr-plate .cc-blurb, .cr-plate .cc-passive { font-size: 12px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -158,8 +156,76 @@
 .cr-plate .cr-plate-name { color: var(--t-brass-hi); }
 @media (max-width: 760px) {
   /* Room round the window for its brass corners, and over it for the Sound button in the top right. */
-  .mm-layout { padding: 46px 12px 12px; }
+  .mm-layout { padding: 46px 12px 12px; gap: 14px; }
   .wood-window.mm-panel { padding: 16px 14px 10px; }
+}
+/* A phone, held either way. The game's name is on the first page only: a choice's own page needs the height. In creation the
+   hero's box and what goes with it are small enough to stay up the whole way: their class's plate beside them, or, while
+   their look is being made, the buttons for how they are shown. */
+@media (max-width: 760px), (max-height: 520px) {
+  .mm-panel.sub .mm-title { display: none; }
+  .creation-layout .look-stage { width: auto; flex: none; box-sizing: border-box; display: grid; grid-template-columns: 124px; align-content: center; gap: 6px 8px; padding: 6px; }
+  .creation-layout .look-explain, .creation-layout:not(.step-0) .cr-panel > .banner:not(.error) { display: none; }
+  .cr-steps li { flex: 1 1 auto; }
+  .creation-layout .look-plinth, .creation-layout .look-plinth .figure-preview { width: 124px !important; height: 124px !important; }
+  .creation-layout:not(.step-1) :is(.look-stage-row, .look-stage .look-dice, .look-walk, .look-zoom) { display: none; }
+  .creation-layout.step-1 .cr-plate { display: none; }
+  .wood-window.cr-plate { flex: 1; min-width: 0; min-height: 0; max-width: none; justify-content: center; gap: 4px; padding: 8px 14px; overflow-y: auto; --corner-at: -6px; --corner-size: 22px; }
+  .cr-plate .cr-plate-name { font-size: 20px; line-height: 1.1; }
+  .cr-plate-class { gap: 4px 6px; }
+  .cr-plate .cc-blurb, .cr-plate .cc-passive { font-size: 12px; line-height: 1.3; }
+  .cr-plate .cc-weapon { margin-top: 0; }
+}
+@media (max-width: 760px) and (min-height: 521px) {
+  /* Held upright, choosing a look: the buttons beside the hero, across the rest of the width. */
+  .creation-layout.step-1 .look-stage { flex: 1; grid-template-columns: 124px minmax(0, 1fr); }
+}
+/* On its side: the name beside the choices, and the hero beside the steps, clear of the Sound button in the corner. */
+@media (max-height: 520px) and (min-width: 561px) {
+  .mm-layout, .mm-layout.creation-layout { flex-direction: row; padding: 14px 92px 14px 14px; gap: 16px; }
+  .mm-layout .mm-panel, .creation-layout .cr-panel { width: auto; flex: 1; height: 100%; max-width: 620px; }
+  .mm-panel.home { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); grid-template-rows: minmax(0, 1fr) auto; gap: 4px 16px; }
+  .mm-panel.home .mm-title { justify-content: center; }
+  .mm-panel.home .mm-body { grid-column: 2; grid-row: 1; }
+  .mm-panel.home .mm-foot { grid-column: 1 / -1; }
+  .mm-panel.home .mm-choices { gap: 7px; padding: 6px; }
+  .mm-panel.home .mm-hero { margin-top: 0; }
+  .timber .mm-panel.home button.mm-choice, .timber.mm-panel.home button.mm-choice { min-height: 40px; padding: 5px 12px; font-size: 16px; margin: 0; }
+  .cr-stage { order: -1; flex: none; width: 200px; flex-direction: column; align-items: stretch; justify-content: center; gap: 10px; }
+  .creation-layout .look-stage { justify-content: center; }
+  .creation-layout.step-1 .look-stage { grid-template-columns: minmax(0, 1fr); justify-items: center; }
+  .creation-layout.step-1 .look-stage > * { grid-column: 1; grid-row: auto; justify-self: stretch; }
+  .creation-layout.step-1 .look-stage > .look-plinth { justify-self: center; }
+  .creation-layout.step-1 .look-stage-row { flex-direction: column; }
+  .wood-window.cr-plate { flex: 0 1 auto; justify-content: flex-start; }
+  .cr-steps .cr-step-num { display: none; }
+  /* The way back and the steps share the panel's first line, and what the hero is for goes: the choices have the height. */
+  .creation-layout .cr-panel { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto; gap: 8px 12px; padding: 14px 16px 10px; }
+  .cr-panel .mm-sub-head { margin: 0; align-items: center; }
+  .cr-panel .mm-sub-head h2, .cr-panel > .banner:not(.error) { display: none; }
+  .cr-panel > .banner.error { grid-column: 1 / -1; grid-row: 2; }
+  .cr-panel > .cr-body { grid-column: 1 / -1; grid-row: 3; }
+  .cr-panel > .cr-foot { grid-column: 1 / -1; grid-row: 4; padding-top: 8px; }
+  .cr-panel .cr-foot .hint { flex-basis: auto; }
+}
+/* The keyboard up on a phone held upright: the field and its button have what is left of the screen. */
+@media (max-width: 560px) and (max-height: 520px) {
+  .cr-stage, .cr-panel > .banner:not(.error), .mm-panel .mm-foot { display: none; }
+}
+@media (pointer: coarse) {
+  /* The way back, and the other plain links, with room for a finger round the words. */
+  .mm-panel .mm-back { padding: 11px 12px 11px 0; margin: -11px 0; }
+  .mm-hero > .link, .mm-world-actions .link, .mm-foot .link, .signin .link { position: relative; }
+  :is(.mm-hero > .link, .mm-foot .link, .signin .link)::after { content: ""; position: absolute; inset: -11px -8px; }
+  .mm-world-actions .link { padding: 6px 0; }
+  .mm-panel button.small, .cr-stage button.small { min-height: 36px; }
+  .cr-steps button { min-height: 38px; }
+  .look-chip { min-height: 36px; padding: 8px 10px; }
+  .look-swatch, .ink-colors .look-swatch { width: 34px; height: 34px; }
+  .ink-stamp { width: 40px; height: 40px; }
+  .look-slider-reset, .look-stage .look-walk, .look-stage .look-zoom { min-height: 34px; min-width: 34px; }
+  .cr-panel .statbar { grid-template-columns: 34px minmax(0, 1fr) 20px auto; }
+  .statbar-step { width: 36px; height: 36px; font-size: 20px; }
 }
 
 /* -------------------------------------------------------------- heroes --- */
