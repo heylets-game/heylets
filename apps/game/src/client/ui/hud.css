@@ -371,6 +371,8 @@
   .hud-row-switch > i.on { background: var(--h-gold); box-shadow: 0 0 0 1px var(--h-brass-hi), 0 0 6px rgba(244, 198, 78, 0.6); }
   .hud-row-arrows { width: 12px; height: 18px; background: currentColor; clip-path: polygon(50% 0, 100% 35%, 64% 35%, 64% 65%, 100% 65%, 50% 100%, 0 65%, 36% 65%, 36% 35%, 0 35%); }
 
+  /* A slot's card: over the turn bar, and the aim's buttons on it or on the bar, which are wanted with the card still up. */
+  .hud.full .hud-tip { bottom: calc(100% + 12px + max(0px, var(--turn-all-h, 0px) - var(--hud-h, 0px), var(--hud-all-h, 0px) - var(--hud-h, 0px)) / var(--ui-z, 1)); }
   /* No keys to press on a phone: none are shown. */
   .hud-key, .hud-tip-text kbd, .loot-all kbd { display: none; }
   /* The strip over the bar with nothing left in it (its place hidden above, the emotes moved to the camera's rail): gone. */

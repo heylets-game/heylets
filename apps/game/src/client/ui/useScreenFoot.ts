@@ -7,6 +7,23 @@
 
 import { useEffect, type RefObject } from "react";
 
+/**
+ * Calls `fn` with how much of the screen's foot is taken, in screen pixels, now and whenever it changes: the most of the
+ * variables `names` (as useScreenFoot and the bar, Hud.tsx, keep them), a missing one counting as none.
+ */
+export function onScreenFoot(names: readonly string[], fn: (px: number) => void): () => void {
+  const root = document.documentElement;
+  let was = -1;
+  const read = () => {
+    const now = Math.max(0, ...names.map((n) => parseFloat(root.style.getPropertyValue(`--${n}`)) || 0));
+    if (now !== was) fn((was = now));
+  };
+  read();
+  const watch = new MutationObserver(read);
+  watch.observe(root, { attributes: true, attributeFilter: ["style"] });
+  return () => watch.disconnect();
+}
+
 export function useScreenFoot(ref: RefObject<HTMLElement | null>, name: string) {
   useEffect(() => {
     const el = ref.current;

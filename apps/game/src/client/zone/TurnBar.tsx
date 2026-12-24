@@ -148,6 +148,10 @@ export function TurnBar({ myTurn, actor, waitingFor, round, ap, apMax, apTurn, a
   // on a phone (the camera's buttons, the combat log, the roll) keeps above it.
   const root = useRef<HTMLDivElement>(null);
   useScreenFoot(root, "turn-all-h");
+  // And the same for the bar alone, without the calls and buttons that come and go over it (--turn-h): what the picture
+  // is centred over, which must not move under a finger because something is being aimed.
+  const bar = useRef<HTMLDivElement>(null);
+  useScreenFoot(bar, "turn-h");
   const key = `${myTurn}|${actor}|${waitingFor ?? ""}|${round}`;
   if (seconds !== null && (clock.current.key !== key || seconds > clock.current.full)) clock.current = { key, full: seconds };
   const left = seconds === null || clock.current.full <= 0 ? 1 : Math.max(0, Math.min(1, seconds / clock.current.full));
@@ -172,7 +176,7 @@ export function TurnBar({ myTurn, actor, waitingFor, round, ap, apMax, apTurn, a
         </div>
       )}
       {extra && <div className="fight-turn-extra">{extra}</div>}
-      <div className="fight-turn-bar">
+      <div ref={bar} className="fight-turn-bar">
         {/* Keyed by whose turn it is, so the pennant is run up afresh each time the turn comes round. */}
         <div className="ft-plate" key={key} aria-live="polite">
           {myTurn ? (

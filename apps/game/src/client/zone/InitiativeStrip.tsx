@@ -17,7 +17,8 @@
 //
 // The faces shrink as the fight grows. Past the point where they would be
 // too small to read, the row runs off the board's ends instead: it keeps
-// whoever's turn it is in the middle, and the wheel moves it along.
+// whoever's turn it is in the middle, and the wheel, or a drag along it, moves
+// it along.
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import "./fight.css";
@@ -50,9 +51,14 @@ export interface InitiativeStripProps {
   units: InitiativeUnit[];
   /** A face was clicked: look at them on the map. */
   onPick?: (id: string) => void;
+  /** No card for the face pointed at: something else is saying it already. */
+  quiet?: boolean;
 }
 
-export function InitiativeStrip({ round, units, onPick }: InitiativeStripProps) {
+/** How far a press on the row goes, in pixels, before it is a drag along it. */
+const DRAG_SLOP = 8;
+
+export function InitiativeStrip({ round, units, onPick, quiet }: InitiativeStripProps) {
   const root = useRef<HTMLDivElement>(null);
   const view = useRef<HTMLDivElement>(null);
   const track = useRef<HTMLDivElement>(null);
@@ -92,6 +98,21 @@ export function InitiativeStrip({ round, units, onPick }: InitiativeStripProps) 
     return () => watch.disconnect();
   }, [settle]);
 
+  /** Run the row along to `to`, as far as it goes; the name under whoever's turn it is goes with it. */
+  const slideTo = (to: number) => {
+    const was = slideNow.current;
+    const at = Math.max(0, Math.min(was.max, to));
+    if (at === was.at) return;
+    // Kept up at once: a finger moves more than once between two drawings.
+    slideNow.current = { ...was, at };
+    setSlide(slideNow.current);
+    setNowX((x) => (x === null ? null : x + was.at - at));
+    setTip(null);
+  };
+  /** A press on the row that may become a drag along it: where it began, and how far along the row was then. */
+  const drag = useRef<{ id: number; x: number; at: number; moved: boolean } | null>(null);
+  const [dragging, setDragging] = useState(false);
+
   const point = (id: string, el: HTMLElement) => {
     const board = root.current;
     const base = board?.getBoundingClientRect();
@@ -100,6 +121,14 @@ export function InitiativeStrip({ round, units, onPick }: InitiativeStripProps) 
     // The view is zoomed by the UI scale: screen pixels are turned back into the board's own.
     setTip({ id, x: (r.left + r.width / 2 - base.left) * (board.offsetWidth / base.width) });
   };
+  // A card a finger brought up goes at the next press anywhere (a press on a face brings up its own).
+  const tipUp = tip !== null;
+  useEffect(() => {
+    if (!tipUp) return;
+    const close = (e: PointerEvent) => e.pointerType === "touch" && setTip(null);
+    addEventListener("pointerdown", close, { capture: true });
+    return () => removeEventListener("pointerdown", close, { capture: true });
+  }, [tipUp]);
   const shown = tip ? units.find((u) => u.id === tip.id) : undefined;
 
   return (
@@ -108,14 +137,30 @@ export function InitiativeStrip({ round, units, onPick }: InitiativeStripProps) 
         <div className="fo-round"><span>Round</span><strong key={round}>{round}</strong></div>
         <div
           ref={view}
-          className={`fo-view ${slide.at > 0 ? "more-left" : ""} ${slide.at < slide.max ? "more-right" : ""}`}
-          onWheel={(e) => {
-            if (slide.max <= 0) return;
-            const by = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
-            const at = Math.max(0, Math.min(slide.max, slide.at + by));
-            setSlide({ ...slide, at });
-            setNowX((x) => (x === null ? null : x + slide.at - at));
-            setTip(null);
+          className={`fo-view ${slide.at > 0 ? "more-left" : ""} ${slide.at < slide.max ? "more-right" : ""} ${dragging ? "dragging" : ""}`}
+          onWheel={(e) => slideTo(slideNow.current.at + (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY))}
+          onPointerDown={(e) => {
+            drag.current = slide.max > 0 && e.button === 0 ? { id: e.pointerId, x: e.clientX, at: slideNow.current.at, moved: false } : null;
+          }}
+          onPointerMove={(e) => {
+            const d = drag.current;
+            const v = view.current;
+            if (!d || d.id !== e.pointerId || !v) return;
+            if (!d.moved) {
+              if (Math.abs(e.clientX - d.x) < DRAG_SLOP) return;
+              d.moved = true;
+              setDragging(true);
+              v.setPointerCapture(e.pointerId);
+            }
+            // The view is zoomed by the UI scale: the finger's way is turned into the row's own pixels.
+            slideTo(d.at - (e.clientX - d.x) * (v.offsetWidth / Math.max(1, v.getBoundingClientRect().width)));
+          }}
+          onPointerUp={() => setDragging(false)}
+          onPointerCancel={() => setDragging(false)}
+          onClickCapture={(e) => {
+            // Letting go of a drag is not a press on the face it ended over.
+            if (drag.current?.moved) e.stopPropagation();
+            drag.current = null;
           }}
         >
           <div ref={track} className="fo-track" style={{ translate: `${-slide.at}px 0` }}>
@@ -131,7 +176,8 @@ export function InitiativeStrip({ round, units, onPick }: InitiativeStripProps) 
                   aria-current={u.turn ? "true" : undefined}
                   onClick={() => onPick?.(u.id)}
                   onPointerEnter={(e) => point(u.id, e.currentTarget)}
-                  onPointerLeave={() => setTip(null)}
+                  // (A finger lifting leaves it too: its card stays, until the next press elsewhere.)
+                  onPointerLeave={(e) => e.pointerType !== "touch" && setTip(null)}
                   onFocus={(e) => point(u.id, e.currentTarget)}
                   onBlur={() => setTip(null)}
                 >
@@ -152,7 +198,7 @@ export function InitiativeStrip({ round, units, onPick }: InitiativeStripProps) 
       </div>
       {/* The name of whoever's turn it is, under their pointer: outside the row, so the board's ends do not cut it off. */}
       {now && nowX !== null && <div key={now.id} className={`fo-now ${now.side} ${now.mine ? "mine" : ""}`} style={{ left: `clamp(48px, ${nowX}px, calc(100% - 48px))` }} aria-hidden>{now.name}</div>}
-      {shown && tip && (
+      {shown && tip && !quiet && (
         <div className={`fo-tip ${shown.side} ${shown.mine ? "mine" : ""} ${shown.turn ? "low" : ""}`} style={{ left: tip.x }} role="tooltip">
           <b>{shown.name}</b>
           {shown.hidden

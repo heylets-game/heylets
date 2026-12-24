@@ -110,8 +110,7 @@
 body:has(.voyage-bar) .zone-tip { top: 140px; }
 body:has(.voyage-bar.compact) .zone-tip { top: 150px; }
 @media (max-width: 760px), (max-height: 520px) {
-  body:has(.voyage-bar) .zone-tip { top: 150px; }
-  body:has(.voyage-bar.compact) .zone-tip { top: 150px; }
+  body:has(.voyage-bar) .zone-tip { --tip-top: 150px; top: var(--tip-top); }
 }
 
 /* The info icon at the end of the bar, and what to do here on its tooltip (on hover, or a tap on a phone). */
@@ -152,7 +151,7 @@ body:has(.voyage-bar.compact) .zone-tip { top: 150px; }
   .voyage-bar.compact { top: 136px; left: 6px; right: auto; align-items: flex-start; }
   .voyage-bar.compact .vb-row { flex-wrap: nowrap; justify-content: flex-start; }
   .voyage-bar.compact .vb-name { flex-basis: auto; }
-  body:has(.voyage-bar.compact) .zone-tip { top: 250px; }
+  body:has(.voyage-bar.compact) .zone-tip { --tip-top: 250px; top: var(--tip-top); }
 }
 
 /* A harpoon being drawn back (zone/Voyage.tsx): a small bar by the pointer, filling as it is held, bright when full. */

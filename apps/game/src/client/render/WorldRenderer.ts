@@ -412,6 +412,8 @@ const FAR_FINE = 2.6;
 const PINCH_DAMPING = 0.55;
 /** With hold-to-confirm on (setHoldToTap), how long a finger stays still on a hex for that to count as a tap. */
 const TAP_HOLD_MS = 400;
+/** How far a finger may wander, in pixels, and still have tapped (a mouse: 6). As a drag of a thing allows (dragDrop.ts). */
+const TOUCH_SLOP = 10;
 /** The angle equal to `to` (mod a full turn) that is closest to `from`, so easing takes the short way round. */
 function nearestTurn(from: number, to: number): number {
   const full = Math.PI * 2;
@@ -1023,6 +1025,12 @@ export class WorldRenderer {
   private coverObserver: ResizeObserver | null = null;
   /** The view offset last set on the camera for the cover, to skip setting it again unchanged. */
   private coverShift = "";
+  /**
+   * How far up the picture is moved, as a share of its height, so that the middle of it is the middle of what the
+   * bars leave clear (setClear); it eases toward `riseGoal`.
+   */
+  private riseNow = 0;
+  private riseGoal = 0;
   private lentFlash = 0;
   /** A room's windows: the backdrop seen through them, its picture as a texture, and the panes on the wall. */
   private outlook: WorldRenderer | null = null;
@@ -3954,9 +3962,31 @@ export class WorldRenderer {
     this.fight.landAll();
   }
 
+  /** Open the lens to `fov`, and move the picture left and up by these shares of its width and height. */
+  private aimLens(fov: number, left: number, up: number) {
+    const shift = left > 0.0005 || up > 0.0005 ? `${left.toFixed(4)},${up.toFixed(4)}` : "";
+    if (Math.abs(fov - this.camera.fov) <= 0.01 && shift === this.coverShift) return;
+    this.camera.fov = fov;
+    // In the view's own pixels: setViewOffset also sets the camera's aspect from them (fullWidth / fullHeight).
+    const w = Math.max(1, this.container.clientWidth);
+    const h = Math.max(1, this.container.clientHeight);
+    if (shift) this.camera.setViewOffset(w, h, left * w, up * h, w, h);
+    else this.camera.clearViewOffset();
+    this.coverShift = shift;
+    this.camera.updateProjectionMatrix();
+  }
+
+  /**
+   * What lies over the top and the foot of the view, in screen pixels: whatever is looked at is kept in the middle of
+   * the rest. For a phone, where the bars take half the screen and the middle of the whole is hard by their edge.
+   */
+  setClear(top: number, foot: number) {
+    this.riseGoal = Math.max(0, Math.min(0.3, (foot - top) / 2 / Math.max(1, this.container.clientHeight)));
+  }
+
   /** How the camera is set to look, apart from where and from how far (for framing a shot). */
   private lens(): Lens {
-    return { fov: this.camera.fov, aspect: this.camera.aspect, yaw: this.yawGoal, pitch: this.pitchGoal, reach: CAMERA_REACH, box: this.shotBox };
+    return { fov: this.camera.fov, aspect: this.camera.aspect, yaw: this.yawGoal, pitch: this.pitchGoal, reach: CAMERA_REACH, box: this.shotBox, rise: this.riseGoal };
   }
 
   /**
@@ -6039,7 +6069,8 @@ export class WorldRenderer {
     this.pointer.y = e.clientY;
     this.pointer.inside = true;
     if (this.pointer.down) {
-      if (Math.hypot(e.clientX - this.pointer.downX, e.clientY - this.pointer.downY) > 6) {
+      // (A finger rolls a little as it presses: a tap may wander further than a click before it is a drag.)
+      if (Math.hypot(e.clientX - this.pointer.downX, e.clientY - this.pointer.downY) > (e.pointerType === "touch" ? TOUCH_SLOP : 6)) {
         this.pointer.dragged = true;
         this.cancelHold();
       }
@@ -6191,6 +6222,12 @@ export class WorldRenderer {
     this.hovered = pos;
     this.updatePath();
     this.callbacks.onHover(pos);
+  }
+
+  /** Point at a hex from outside the map (a face in the turn order, tapped): it shows as the one a finger last touched. */
+  pointAt(pos: HexPos) {
+    this.pointer.inside = true;
+    this.setHovered(pos);
   }
 
   private setHoveredPlace(place: string | null) {
@@ -6417,6 +6454,9 @@ export class WorldRenderer {
     // A game in the world swings the camera from the usual view round and down into its own: the bearing, distance
     // and height about the game's look point all ease over together, so it orbits in rather than sliding.
     let focus = this.camera.position.distanceTo(this.target);
+    // The picture, moved up clear of the bars over its foot (setClear); a game, below, frames itself in its own way.
+    this.riseNow = Math.abs(this.riseGoal - this.riseNow) < 0.0005 ? this.riseGoal : this.riseNow + (this.riseGoal - this.riseNow) * (1 - Math.exp(-dt * 6));
+    if (!this.minigame) this.aimLens(this.baseFov, 0, this.riseNow);
     if (this.minigame) {
       // The game's controls cover part of the view: it is framed in the rest, as if that were the whole window.
       const ease = 1 - Math.exp(-dt * 6);
@@ -6452,17 +6492,7 @@ export class WorldRenderer {
       const lr = this.cover.right * b;
       const want = THREE.MathUtils.lerp(this.baseFov, v.fov ?? this.baseFov, b);
       const fov = lb > 0.001 ? THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(want) / 2) / (1 - lb))) : want;
-      const shift = lb > 0.001 || lr > 0.001 ? `${lr.toFixed(4)},${lb.toFixed(4)}` : "";
-      if (Math.abs(fov - this.camera.fov) > 0.01 || shift !== this.coverShift) {
-        this.camera.fov = fov;
-        // In the view's own pixels: setViewOffset also sets the camera's aspect from them (fullWidth / fullHeight).
-        const w = Math.max(1, this.container.clientWidth);
-        const h = Math.max(1, this.container.clientHeight);
-        if (shift) this.camera.setViewOffset(w, h, (lr * w) / 2, (lb * h) / 2, w, h);
-        else this.camera.clearViewOffset();
-        this.coverShift = shift;
-        this.camera.updateProjectionMatrix();
-      }
+      this.aimLens(fov, lr / 2, lb / 2 + this.riseNow * (1 - b));
       this.hideOwnHero();
       // Unless the game is still waiting for your hero to walk up: till then the room draws them as ever.
       const mine = this.state?.you ? this.units.get(this.state.you) : undefined;
