@@ -91,6 +91,29 @@ export function withDoorsOpen(state: ZoneState): ZoneState {
   return { ...state, map: { ...state.map, tiles } };
 }
 
+/** A doorway with its door shut: what openedTile was made from. */
+const shutTile = (tile: Tile): Tile => ({ ...tile, biome: "gate", h: BASE_HEIGHT.gate });
+
+// Kept by the tiles and which doors are shut, so what is drawn of the ground is only drawn again when a door is seen to open.
+const shutTiles = new WeakMap<Tile[], Map<string, Tile[]>>();
+
+/**
+ * The ground as it is drawn: `tiles` as the rules have them, but a doorway whose door is still shut in `pois` (the
+ * picture's, which lag them: shown.ts) is shut. The same array when there is none, and the same one again for the same doors.
+ */
+export function tilesShown(tiles: Tile[], pois: readonly Poi[]): Tile[] {
+  const shut = new Set(pois.filter((p) => p.kind === "gate" && !p.cleared).map((p) => posKey(p.pos)));
+  if (shut.size === 0) return tiles;
+  const opened = tiles.filter((t) => t.biome !== "gate" && shut.has(posKey(t))).map(posKey);
+  if (opened.length === 0) return tiles;
+  let kept = shutTiles.get(tiles);
+  if (!kept) shutTiles.set(tiles, (kept = new Map()));
+  const key = opened.join(" ");
+  let drawn = kept.get(key);
+  if (!drawn) kept.set(key, (drawn = tiles.map((t) => (opened.includes(posKey(t)) ? shutTile(t) : t))));
+  return drawn;
+}
+
 /** The band the crash of a forced door at `at` brings: the nearest within NOISE_RANGE that has not noticed anyone yet. */
 export function heardBy(state: ZoneState, at: { q: number; r: number }): string | undefined {
   let best: { group: string; d: number } | undefined;

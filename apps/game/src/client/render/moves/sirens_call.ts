@@ -3,8 +3,8 @@
 // two arms with hands, one beckoning, and a fish tail curling to a fanned fin). She sings: slow
 // rings of teal light ripple out across the whole reach, teal notes drift outward on curling paths to every enemy in
 // it at once, and the song washes over them all together (one strikeAll), each with a faint glimmer at the head.
-// In a fight she does not sink: the lasting siren (the lure's image, TacticsLayer), held out of sight until now and facing
-// the same way, takes her place the frame she is removed, and the pool drains away. In the dev toolbox, where no image is laid,
+// In a fight she does not sink: she hands over to the lasting siren (the lure's image, TacticsLayer), facing the same
+// way (`handsOver`), and the pool drains away. In the dev toolbox, where nothing follows,
 // she sinks back as the pool drains. About 2.4 s.
 import * as THREE from "three";
 import { defineSounds, type SynthKit } from "../../audio/moveSounds";
@@ -22,7 +22,7 @@ const SINK = 0.4;
 export const move = defineMove({
   gesture: "cast",
   strikes: "manual",
-  laysImage: true,
+  handsOver: true,
   lasts: 3.2,
   play(ctx) {
     const at = (ctx.aimedGround ?? ctx.areaCentre).clone();
@@ -97,14 +97,15 @@ export const move = defineMove({
 
     // She sinks back, the pool drains.
     const SINK_AT = RISE + SING;
-    // In a fight she stays: the lasting image takes over from her this frame.
-    const stays = ctx.imageHeld;
+    // In a fight she stays, swaying, till the lasting siren takes her place.
+    const stays = ctx.leaves;
     let handed = false;
     ctx.after(SINK_AT, () => {
       if (stays) {
-        handed = true;
-        siren.visible = false;
-        ctx.revealImage();
+        ctx.handOver(() => {
+          handed = true;
+          siren.visible = false;
+        });
         return;
       }
       ctx.sound("sink", at);
@@ -130,7 +131,7 @@ export const move = defineMove({
       siren.rotation.y = yaw + (1 - up) * 2.6 + Math.sin(age * 1.5) * 0.12;
       const song = age > RISE && age < SINK_AT ? Math.min(1, (age - RISE) / 0.3) : 0;
       fig.update(age, song, Math.min(1, h * 1.6) * (1 - down * 0.6));
-      return age < SINK_AT + SINK + 0.9;
+      return age < SINK_AT + SINK + 0.9 || (stays && !handed);
     });
     return () => {
       ctx.remove(pool);

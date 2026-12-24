@@ -18,7 +18,8 @@ describe("water underfoot", () => {
     ann.conditions.push({ kind: "wet", rounds: 1 });
     const ctx: Ctx = { state, rng: makeRng(1), events: [] as ZoneEvent[], effects: [] };
     walk(ctx, ann, [at(3, 6), at(4, 6), at(5, 6), at(6, 6)], null);
-    expect(ctx.events).toEqual([{ t: "moved", id: "ann", path: [at(3, 6), at(4, 6), at(5, 6), at(6, 6)] }]);
+    // (How long it now stays is told as a `changed`, which says nothing and does not break the walk.)
+    expect(ctx.events.filter((e) => e.t !== "changed")).toEqual([{ t: "moved", id: "ann", path: [at(3, 6), at(4, 6), at(5, 6), at(6, 6)] }]);
     expect(ann.conditions.find((c) => c.kind === "wet")?.rounds).toBe(2);
   });
 });

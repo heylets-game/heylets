@@ -106,8 +106,9 @@ function unusedEntries(entries: Entry[]): Entry[] {
 
 const KIND_WORD = { recording: "recording", "built-in": "built-in", placeholder: "placeholder", missing: "missing" } as const;
 
-export default function SoundLab({ onClose }: { onClose(): void }) {
-  const [query, setQuery] = useState("");
+/** `start`: what is searched for as it opens. */
+export default function SoundLab({ start = "", onClose }: { start?: string; onClose(): void }) {
+  const [query, setQuery] = useState(start);
   const [indexed, setIndexed] = useState(false);
   const [playing, setPlaying] = useState<Record<string, string>>({});
   const [said, setSaid] = useState("");

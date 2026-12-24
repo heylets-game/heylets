@@ -176,6 +176,11 @@ export interface Unit {
   picked?: boolean;
   /** Enemies: gone into a pit (deep water, lava, off the edge of the land): it is down for good, and leaves no body to search. */
   lost?: "water" | "lava" | "void";
+  /**
+   * Heroes: down, and gone into this pit. They still count as on the hex they went over the edge from, to be got up there
+   * like anyone who has fallen, but there is no body on it to see. Gone as they get up (unitstate.ts getUp).
+   */
+  under?: "water" | "lava" | "void";
   /** Given a dev kit (DevOp "kit", the Maps tab): coming back to the map does not put the hero's own sheet back on. */
   devKit?: boolean;
   /**
@@ -834,19 +839,19 @@ type ZoneEventBody =
   /** `via`: the ability it was walked by, for one that moves its user by a walk of its own (a `scuttle`: told with a gait of its own). */
   | { t: "moved"; id: string; path: HexPos[]; cut?: HexPos; via?: string }
   /** A band has noticed the party and is in the fight: these of it (`units`), and why (`why`). */
-  | { t: "alert"; group: string; units: string[]; why: JoinCause }
-  | { t: "fight_start"; units: string[] }
+  | { t: "alert"; group: string; units: string[]; why: JoinCause; seats?: Seats }
+  | { t: "fight_start"; units: string[]; seats?: Seats }
   /** A hero comes into a fight already on, and why. */
-  | { t: "fight_join"; id: string; why: HeroJoinCause }
+  | { t: "fight_join"; id: string; why: HeroJoinCause; seats?: Seats }
   | { t: "roll"; roll: Roll }
   | { t: "round"; n: number }
-  | { t: "turn"; ids: string[] }
+  | { t: "turn"; ids: string[]; /** Encounter.turnNo. */ turnNo?: number }
   /**
    * A unit's turn begins, before anything its start does to it or round it (a Healing Aura, regrowing, the ground it
    * stands in, Drowning, a stun that skips it), so whose turn those come from can be shown first. Every unit's, an
    * enemy's too; a hero's `turn` follows once their turn is ready to be played.
    */
-  | { t: "began"; id: string }
+  | { t: "began"; id: string; /** Encounter.turnNo. */ turnNo?: number }
   /** Something done, said before its rolls: an ability, a common action, a throw, an enemy's attack by name. */
   /** Something tried to move a big unit by force (a shove, a pull, a wave), and it was too heavy to budge. */
   | { t: "heavy"; id: string; /** Not its size but what it holds that keeps it put (PassiveDef `unmoved`), by name. */ why?: string }
@@ -870,8 +875,8 @@ type ZoneEventBody =
   | { t: "fell"; id: string; levels: number }
   /** Someone knocked toward a drop or a pit (`at`) catches the edge, and stays where they are. */
   | { t: "held"; id: string; at: HexPos }
-  /** Someone goes into a pit: deep water, lava, or over the edge of the land. An enemy is gone; a hero is hauled back to the brink, down. */
-  /** `hauled`: they are pulled back out onto the brink (a hero), not gone for good (an enemy). */
+  /** Someone goes into a pit: deep water, lava, or over the edge of the land. An enemy is gone for good. */
+  /** `hauled`: they can be got up again, on the brink they went over from (a hero; their `down` event says `into`). */
   | { t: "sunk"; id: string; by: string | null; from: HexPos; into: HexPos; pit: "water" | "lava" | "void"; hauled?: true }
   /**
    * A condition put on, or lengthened; `spent`: one use of an untimed one spent, `amount` what is left (0: it is gone).
@@ -895,7 +900,7 @@ type ZoneEventBody =
   | { t: "vigor"; id: string; ap: number }
   /** Drowning: it failed to hold its breath, and loses 2 of its AP this turn. */
   | { t: "choked"; id: string }
-  | { t: "down"; id: string }
+  | { t: "down"; id: string; /** Into this pit: no body lies where they stood (Unit `under`). */ into?: "water" | "lava" | "void" }
   | { t: "up"; id: string }
   | { t: "surface"; kind: SurfaceKind | null; hexes: HexPos[] }
   | { t: "burst"; hexes: HexPos[] }
@@ -927,7 +932,7 @@ type ZoneEventBody =
    * A creature is called into the fight (Summon Sea Turtle, Brood Swarm) by `by`, standing `at` (it may have moved on by
    * the end of the same step: it is drawn coming in here); or one is gone (it fell, was replaced, or the fight is over).
    */
-  | { t: "summoned"; id: string; by: string; at: HexPos }
+  | { t: "summoned"; id: string; by: string; at: HexPos; seats?: Seats }
   | { t: "dismissed"; id: string }
   /** A hero gets away from the fight (Flee): out of the order, walking free. */
   | { t: "fled"; id: string }
@@ -997,7 +1002,19 @@ type ZoneEventBody =
   /** Something beside the ship struck her hull itself (a Kraken's Crushing Hold): so much off it, and by what. */
   | { t: "hull_crushed"; id: string; hull: number; name: string }
   /** It went under and came up again elsewhere in the water (a `dive` effect). */
-  | { t: "dived"; id: string; from: HexPos; to: HexPos };
+  | { t: "dived"; id: string; from: HexPos; to: HexPos }
+  /** What changed with nothing of its own to tell it (zone/shown.ts `quietly`): the state each thing is now in (null: it is gone). */
+  | { t: "changed"; units?: Record<string, Partial<Unit>>; surfaces?: Record<string, GroundSurface | null>; weather?: Weather[]; lights?: Record<string, { rounds: number; by: string | null } | null>; groups?: Record<string, { alerted: boolean }> };
+
+/**
+ * The fight's order, and what each rolled for their place in it, as they stood once whoever came in had their places:
+ * told with the events that bring them in, so what is shown can put them there (zone/shown.ts).
+ */
+export interface Seats {
+  order: string[];
+  init: Record<string, number>;
+  tie?: Record<string, number>;
+}
 
 /** Gold a hero owes for what a step did (kit.ts Tactic `price`). The server takes it first, and refuses the whole step if it cannot be paid. */
 export interface ZoneOwed {

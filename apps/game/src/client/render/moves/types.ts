@@ -206,12 +206,15 @@ export interface MoveCtx {
   remove(obj: THREE.Object3D): void;
 
   /**
-   * For a move with `laysImage`: true when a real lasting image is being held back for it (a fight), false where none is
-   * laid (the dev toolbox), so the move must close itself off there. `revealImage()` shows the held image this frame: hide
-   * or remove the move's own stand-in in the same frame. It may be called more than once, and happens by itself as the move ends.
+   * For a move with `handsOver`: true when what it leaves on the ground follows it (a fight), false where nothing does
+   * (the dev toolbox), so the move must close itself off there.
    */
-  imageHeld: boolean;
-  revealImage(): void;
+  leaves: boolean;
+  /**
+   * The move's figure is ready to give way to what it leaves (only where `leaves`): `hide` takes the figure away, and is
+   * run once the lasting thing is drawn, so there is no gap and never both. Keep the figure up until then.
+   */
+  handOver(hide: () => void): void;
 
   /** Whether the picture on screen shows this unit carrying this condition now. */
   holds(unitId: string, condition: string): boolean;
@@ -281,11 +284,11 @@ export interface MoveDef {
   /** Seconds a "manual" move may take before whatever it left unstruck is struck anyway. Default 3. */
   lasts?: number;
   /**
-   * The ability leaves a lasting image on the hexes it was aimed at or laid on (a weather: Siren's Call's siren, a Stone Wall,
-   * a Depth Charge's mine), its outline included. In a fight the image is kept out of sight from the moment the ability is used until the move calls `ctx.revealImage()` (or ends or is cut
-   * short), so the move leads into it rather than drawing over it: she may stay up as the cast's own figure goes. See `imageHeld`.
+   * The ability leaves something lasting on the ground (a weather: Siren's Call's siren, a Stone Wall, a Depth Charge's
+   * mine) and its move leads into it: the move calls `ctx.handOver` when it is ready to give way, and the weather is
+   * not shown before. See `leaves`.
    */
-  laysImage?: boolean;
+  handsOver?: boolean;
   /**
    * It carries its user through the air onto the hex they took beside their target (a leaping blow: Lead the Charge),
    * with `ctx.renderer.leapAt`: so the leap told before the blow is held for it, not drawn by itself as a Jump (ZoneView

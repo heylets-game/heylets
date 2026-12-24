@@ -9,7 +9,7 @@
 import { hexDistance, hexNeighbors, posKey, type HexPos } from "@heylets/core";
 import { tileAt } from "../map";
 import { cratesOn, hurtCrate } from "./crates";
-import { addCondition, addStacks, inPlay, saveRoll, tick, type Ctx } from "./engine";
+import { addCondition, addStacks, inPlay, keepIn, saveRoll, tick, type Ctx } from "./engine";
 import { has } from "./unitstate";
 import { rangeFor, rollRange } from "./rules";
 import { flies, hovers, inFight, traitOf, solid, span } from "./geometry";
@@ -19,6 +19,7 @@ import { CONDITION_INFO } from "./conditiontext";
 import { enemyTick, hpScale, unitTier } from "./enemystats";
 import { GROUND, TORCH_HELD_ROUNDS, WATER_ROUNDS } from "./kit";
 import { groundImmune, HARMFUL } from "./aim";
+import { quietly } from "./shown";
 
 export const SURFACE_INFO: Record<SurfaceKind, { name: string; blurb: string; color: string }> = {
   poison: { name: "Poison", blurb: "Hurts and Poisons whoever enters it or starts a turn in it. Fire sets it off.", color: "#84cc16" },
@@ -141,16 +142,13 @@ function act(ctx: Ctx, unit: Unit, ground: Pick<GroundSurface, "kind" | "power">
   const sure = traitOf(unit, "sure_footed") > 0;
   if (kind === "poison") {
     tick(ctx, unit, "poison", groundHurt(ctx, kind, power));
-    addCondition(ctx, unit, "poisoned", groundApplies(kind));
+    keepIn(ctx, unit, "poisoned", groundApplies(kind));
   } else if (kind === "fire") {
     // A little every time, and Burning only up to what it leaves: more fire does not pile it up (addStacks).
     tick(ctx, unit, "fire", groundHurt(ctx, kind, power));
     addStacks(ctx, unit, "burning", groundApplies(kind), { tick: EFFECT_TICK.burning + (power?.tick ?? 0), from: { ground: at } });
   } else if (kind === "water") {
-    // Already Wet: a further puddle only keeps it so, and nothing is said (no word, no pause, step after step).
-    const wet = unit.conditions.find((c) => c.kind === "wet");
-    if (wet) wet.rounds = Math.max(wet.rounds, groundApplies(kind));
-    else addCondition(ctx, unit, "wet", groundApplies(kind));
+    keepIn(ctx, unit, "wet", groundApplies(kind));
   } else if (kind === "slime" && moving && !sure) {
     // Already Slowed: each further hex of it changes nothing, so nothing is said (no word, no pause, step after step).
     if (!has(unit, "slowed")) addCondition(ctx, unit, "slowed", groundApplies(kind));
@@ -160,11 +158,7 @@ function act(ctx: Ctx, unit: Unit, ground: Pick<GroundSurface, "kind" | "power">
     const home = atHome(unit, kind);
     if (!home && sure) return false;
     const effect = home ? HOLDS[kind].home : "slowed";
-    // Already so: each further hex of it changes nothing, so nothing is said (no word, no pause, step after step).
-    if (has(unit, effect)) return false;
-    addCondition(ctx, unit, effect, 1);
-    const c = unit.conditions.find((x) => x.kind === effect);
-    if (c) delete c.fresh;
+    if (keepIn(ctx, unit, effect, 1)) delete unit.conditions.find((c) => c.kind === effect)!.fresh;
   } else if (kind === "ice" && moving && !sure) {
     if (!saveRoll(ctx, unit, groundDc(kind, power), "Keep your feet").ok) {
       addCondition(ctx, unit, "prone", groundApplies(kind));
@@ -194,7 +188,8 @@ export function enterSurface(ctx: Ctx, unit: Unit, flush?: () => void): boolean 
   // The way so far is told before what the ground does; ground that does nothing to them leaves the walk one walk.
   const mark = ctx.events.length;
   const stop = act(ctx, unit, under.surface, under.at, true);
-  if (flush && ctx.events.length > mark) {
+  // (A `changed` alone does not break a walk in two: it is nothing to stop and see.)
+  if (flush && ctx.events.slice(mark).some((e) => e.t !== "changed")) {
     const said = ctx.events.splice(mark);
     flush();
     ctx.events.push(...said);
@@ -361,6 +356,11 @@ function douse(ctx: Ctx, hexes: HexPos[]): void {
 
 /** A round of the fight has passed: every torch, held or lying, burns a round down, and the spent ones go out. */
 export function tickLights(ctx: Ctx): void {
+  quietly(ctx, () => burnDown(ctx));
+}
+
+/** A round off every torch, and what goes out told. */
+function burnDown(ctx: Ctx): void {
   for (const u of ctx.state.units) {
     if (!u.torch) continue;
     u.torch -= 1;
@@ -438,6 +438,12 @@ export function tickSurfaces(ctx: Ctx): void {
     hurtCrate(ctx, crate, rollRange(ctx.rng, rangeFor(BURST_DAMAGE)), { actor: ctx.state.surfaces[posKey(crate.pos)].by, what: "fire" });
   }
   const gone: HexPos[] = [];
+  quietly(ctx, () => wear(ctx, gone));
+  if (gone.length > 0) ctx.events.push({ t: "surface", kind: null, hexes: gone });
+}
+
+/** A round off every surface, and those spent taken up into `gone`. */
+function wear(ctx: Ctx, gone: HexPos[]): void {
   for (const [key, surface] of Object.entries(ctx.state.surfaces)) {
     // What a map's modifier put there stays.
     if (surface.lasting) continue;
@@ -447,5 +453,4 @@ export function tickSurfaces(ctx: Ctx): void {
     const [q, r] = key.split(",").map(Number);
     gone.push({ q, r });
   }
-  if (gone.length > 0) ctx.events.push({ t: "surface", kind: null, hexes: gone });
 }

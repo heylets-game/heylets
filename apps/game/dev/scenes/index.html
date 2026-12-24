@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Scenes</title>
+    <style>
+      body { margin: 0; background: #1f2640; color: #e8dcc0; font: 14px/1.4 system-ui, sans-serif; }
+      #view { width: 640px; height: 440px; position: relative; }
+      button { background: #e8dcc0; color: #1f2640; border: 0; border-radius: 4px; padding: 5px 10px; font: inherit; cursor: pointer; }
+      body.shown { overflow: hidden; }
+      body.shown #view { width: 100vw; height: calc(100vh - 90px); }
+      #begin { position: absolute; inset: 0; margin: auto; width: 160px; height: 60px; font-size: 22px; z-index: 5; }
+      #bar { padding: 8px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+      #list a { color: #a8e6ff; margin-right: 12px; }
+    </style>
+  </head>
+  <body>
+    <div id="view"></div>
+    <div id="bar"></div>
+    <div id="list"></div>
+    <script type="module" src="./pageClock.ts"></script>
+    <script type="module" src="./page.ts"></script>
+  </body>
+</html>

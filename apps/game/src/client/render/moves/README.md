@@ -127,12 +127,11 @@ play(ctx) {
 when it was cut short (the unit died, the fight ended): let a shield crack where a timed look would thaw. For a shield
 use `ctx.whileShielded(who, build)`, which lasts until `ctx.shield(who)` is 0 (the shield points the picture shows).
 
-A move that leads into a lasting **image** the rules lay on the aimed or picked hexes (a weather: Siren's Call's siren, a
-Stone Wall, a Depth Charge's mine) sets
-`laysImage: true`. In a fight the image is held out of sight from the moment the ability is used, and the move shows it with
-`ctx.revealImage()` (also done for it as it ends or is cut short): remove the move's own figure in the same frame, so there
-are never two. Where no image is laid (the dev toolbox) `ctx.imageHeld` is false, so the move must finish its own figure there
-(sink it). An image with a front reads it from the weather's `toward` (the rules store it), so it faces the same for all.
+A move that leads into something lasting the rules leave on the ground (a weather: Siren's Call's siren, a Stone Wall, a
+Depth Charge's mine) sets `handsOver: true`. In a fight the picture has the lasting thing only once its event is seen, and
+the move says when it is ready to give way: `ctx.handOver(hide)`, where `hide` takes the move's own figure away and is run
+once the lasting one is drawn (keep the figure up until then), so there is never a gap or two of them. Where nothing
+follows (the dev toolbox) `ctx.leaves` is false, so the move must finish its own figure there (sink it). An image with a front reads it from the weather's `toward` (the rules store it), so it faces the same for all.
 
 ### What else a move is told
 

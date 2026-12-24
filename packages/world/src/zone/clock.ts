@@ -19,6 +19,7 @@ import { LOSES_TURN, UNTIMED } from "./conditions";
 import { countDown, regenOf, removeCondition } from "./unitstate";
 import { heal, regrow, tickStacks, type Ctx } from "./engine";
 import { EXPLORE_ROUND_MS, TORCH_ROUND_MS } from "./kit";
+import { quietly } from "./shown";
 import { tickWeather } from "./weather";
 import { standInSurface, tickLights, tickSurfaces } from "./surfaces";
 import type { Unit, ZoneState } from "./types";
@@ -34,9 +35,11 @@ const MAX_TORCH_CATCHUP = 12;
  */
 export function exploreRound(ctx: Ctx, unit: Unit): void {
   if (unit.down) return;
-  removeCondition(unit, "guarded");
-  removeCondition(unit, "taunting");
-  for (const c of LOSES_TURN) removeCondition(unit, c);
+  quietly(ctx, () => {
+    removeCondition(unit, "guarded");
+    removeCondition(unit, "taunting");
+    for (const c of LOSES_TURN) removeCondition(unit, c);
+  });
   tickStacks(ctx, unit);
   if (unit.down) return;
   regrow(ctx, unit);
@@ -47,7 +50,7 @@ export function exploreRound(ctx: Ctx, unit: Unit): void {
     unit.cooldowns[key] -= 1;
     if (unit.cooldowns[key] <= 0) delete unit.cooldowns[key];
   }
-  countDown(unit);
+  quietly(ctx, () => countDown(unit));
 }
 
 /** The room says it is now `now`: count the rounds that have gone by out of a fight. */

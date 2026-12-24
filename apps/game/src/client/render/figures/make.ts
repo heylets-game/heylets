@@ -244,6 +244,8 @@ export interface Figure {
   setDim(on: boolean): void;
   /** How much of it is left to see, 1 (all there) to 0 (gone): it thins out pixel by pixel as a camera passes through it. */
   setFade(left: number): void;
+  /** Whether there is a body to draw at all: what hangs over it (its plate, a mark) stays either way. */
+  setShown(shown: boolean): void;
   /**
    * Show the figure through a tree or a wall it stands behind, as a flat shape of this colour (see silhouette.ts);
    * null stops. Only in a scene drawn with a stencil buffer and with what hides drawn first. Not while it is faded.
@@ -735,6 +737,9 @@ export function makeFigure(kind: string, look: Look, outfit?: Outfit, opts: Figu
     setGlow(k) {
       glowK = Math.max(0, k);
       mats.glow.color.setScalar((dim ? 0.4 : 1) * glowK);
+    },
+    setShown(shown) {
+      scaler.visible = shown;
     },
     setFade(left) {
       const was = fade.value;

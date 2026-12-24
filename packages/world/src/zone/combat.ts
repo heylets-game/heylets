@@ -27,8 +27,8 @@ import { hexDistance, hexNeighbors, posKey, type HexPos, type Stats } from "@hey
 import { ABILITIES, ENEMIES, type AbilityDef, type Inflict } from "../content";
 import { tileAt, type Poi } from "../map";
 import { DEBUFFS } from "./conditions";
-import { advantageDiceOf, blocked, windFrees, saveDcOf, UNTIMED_KEEPS, attackContext, defenceOf, has, inWater, removeCondition, liveBudget, shieldOf, unseen, type Blow } from "./unitstate";
-import { inPlay, attackMade, inflictAll, inspireNearest, land, saveAgainst, addCondition, addPart, addUses, addShield, addStacks, healBack, inflict, attackRoll, damage, giveAway, heal, saveRoll, shieldUnit, type Ctx } from "./engine";
+import { getUp, advantageDiceOf, blocked, windFrees, saveDcOf, UNTIMED_KEEPS, attackContext, defenceOf, has, inWater, removeCondition, liveBudget, shieldOf, unseen, type Blow } from "./unitstate";
+import { inPlay, attackMade, inflictAll, inspireNearest, land, saveAgainst, addCondition, addPart, addUses, addShield, addStacks, healBack, inflict, keepIn, attackRoll, damage, giveAway, heal, saveRoll, shieldUnit, type Ctx } from "./engine";
 import { hooksOf } from "./passivehooks";
 import { react } from "./traitreactions";
 import { cratesOn, crateById, hurtCrate } from "./crates";
@@ -42,6 +42,7 @@ import { damageRange, savesAgainst, throwableFor, healRangeFor, tacticFor } from
 import { modsOf } from "./mods";
 import { damageShares, enemyNumbers, heroNumbers, rollDamage, torchGround, withShares, type Numbers, type UseAim } from "./numbers";
 import { effectOf, reachOfTactic, specOfTactic, spreadOf, type AbilitySpec, type Effect } from "./spec";
+import { quietly } from "./shown";
 import type { KinCall } from "./enemyabilities";
 import { HERO_ROLLS, critMultiplier, fixedRoll, gotThrough, landing, rangeFor, hitChance, rollRange, rollShown, statOf, type RollRange } from "./rules";
 import { HINDERING, chill, clearSurfaces, dropTorch, enterSurface, ignite, placeSurface } from "./surfaces";
@@ -79,7 +80,7 @@ function provoke(ctx: Ctx, unit: Unit, next: HexPos, budget: Budget | null, flus
       // What the passives the foe holds do when it lands (PassiveHooks `opportunityLanded`: Hooked leaves the one walking away Slowed).
       if (strike(ctx, foe, ABILITIES[ability], tacticFor(foe, ability), unit)) for (const { hook } of hooksOf(foe, "opportunityLanded")) hook(ctx, foe, unit);
       // A blow of opportunity is an attack too: a Rally goes into it, and it spends a use of any spur (SPURS).
-      removeCondition(foe, "rallied");
+      quietly(ctx, () => removeCondition(foe, "rallied"));
       attackMade(ctx, foe);
     }
     delete ctx.reaction;
@@ -612,7 +613,7 @@ export function chartCourse(ctx: Ctx, unit: Unit): void {
 
 /** `user` strikes up a shanty (a `shanty` effect, as their ability grew it). One at a time: the new one starts afresh, nobody joined yet. */
 export function strikeUp(ctx: Ctx, user: Unit, e: Extract<Effect, { kind: "shanty" }>): void {
-  for (const kind of SHANTIES) removeCondition(user, kind);
+  quietly(ctx, () => SHANTIES.forEach((kind) => removeCondition(user, kind)));
   addCondition(ctx, user, e.shanty, SHANTY.rounds);
   Object.assign(shantyOf(user)!, { joined: [], joinedOwn: [], surge: 0 });
   carry(user, e.shanty, { ...e.song, heal: e.heal, join: e.join });
@@ -627,7 +628,7 @@ export function retune(ctx: Ctx): void {
   const enc = ctx.state.encounter;
   for (const u of ctx.state.units) {
     if (u.down) continue;
-    windFrees(ctx.state, u);
+    quietly(ctx, () => windFrees(ctx.state, u));
     const budget = liveBudget(ctx.state, u);
     if (!budget) continue;
     const owed = songMove(ctx.state, u) - (budget.song ?? 0);
@@ -802,12 +803,8 @@ export function fieldsCatch(ctx: Ctx, unit: Unit, start = false): void {
   for (const { holder, ability } of fieldsOver(state, unit)) {
     if (unit.down) return;
     const def = ENEMY_ABILITIES[ability];
-    if (effectOf(def, "field")?.slows && !has(unit, "slowed")) {
-      addCondition(ctx, unit, "slowed", 1);
-      // Only for this turn of theirs: they are Slowed again next turn only if they are still in it then.
-      const c = unit.conditions.find((x) => x.kind === "slowed");
-      if (c) delete c.fresh;
-    }
+    // Only for this turn of theirs: they are Slowed again next turn only if they are still in it then.
+    if (effectOf(def, "field")?.slows && keepIn(ctx, unit, "slowed", 1)) delete unit.conditions.find((c) => c.kind === "slowed")!.fresh;
     if (!(def.damage > 0 || savesAgainst(def.saveOr, def.bySave)) || unit.caughtBy?.includes(holder.id)) continue;
     const strike = unitStrike(state, holder, ability);
     if (!strike) continue;
@@ -883,7 +880,7 @@ export function useAbility(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, 
   const stride = effectOf(spec, "stride");
   if (stride && !user.down) moveMore(ctx.state, user, stride.hexes);
   if (wasUnseen && !spec.keepsUnseen) giveAway(ctx, user);
-  if (rallied) removeCondition(user, "rallied");
+  if (rallied) quietly(ctx, () => removeCondition(user, "rallied"));
   if (spec.attack) attackMade(ctx, user);
 }
 
@@ -959,7 +956,7 @@ function forOneStep(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, who: Un
       // Every light put out at once, each for a blow that cannot be dodged.
       const lit = litFoes(state, user);
       const rolled = rollDamage(ctx, user, n.dice);
-      for (const victim of lit) removeCondition(victim, "guiding_light");
+      quietly(ctx, () => lit.forEach((victim) => removeCondition(victim, "guiding_light")));
       for (const victim of lit) damage(ctx, victim, rolled.total, { ...n.blow, dice: rolled });
       return;
     }
@@ -1109,10 +1106,10 @@ function forOneStep(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, who: Un
       }
       return;
     case "cleanse":
-      for (const kind of DEBUFFS) removeCondition(who, kind);
+      quietly(ctx, () => DEBUFFS.forEach((kind) => removeCondition(who, kind)));
       return;
     case "clearWay":
-      for (const kind of DEBUFFS) removeCondition(who, kind);
+      quietly(ctx, () => DEBUFFS.forEach((kind) => removeCondition(who, kind)));
       clearSurfaces(ctx, wayBetween(state, user, who.pos).filter((p) => { const s = state.surfaces[posKey(p)]; return !!s && HINDERING.has(s.kind); }));
       return;
     case "taunt":
@@ -1486,7 +1483,7 @@ export function doCommon(ctx: Ctx, unit: Unit, what: CommonAction, aim: Aim, bud
   }
   else if (what === "help") {
     const target = unitById(ctx.state, aim.target!)!;
-    target.down = false;
+    getUp(target);
     target.hp = 0;
     ctx.events.push({ t: "up", id: target.id });
     heal(ctx, target, 1, { actor: unit.id, what: "help" });

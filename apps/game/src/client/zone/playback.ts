@@ -10,11 +10,47 @@ export type PlaybackClock = {
   clear(handle: unknown): void;
 };
 
-const PAGE: PlaybackClock = {
+export const PAGE: PlaybackClock = {
   now: () => performance.now(),
   set: (run, ms) => setTimeout(run, ms),
   clear: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
 };
+
+/**
+ * What goes on beside the playback, in time with the figures and effects and not with the story: a ring that spreads as a
+ * gesture ends, the next star of several. A blow holding the playback does not stop these (it may be waiting on them),
+ * and a hurried playback does not hurry them, as it does not hurry the gesture. They outlive the update they came of,
+ * unless it is cut short.
+ */
+export type Asides = {
+  readonly clock: PlaybackClock;
+  /** Run `run` after `ms`. `keep`: even if its update is cut short (someone out of sight has to be seen again). */
+  after(ms: number, run: () => void, keep?: boolean): void;
+  /** The update being shown is cut short: what is waiting is dropped, but for what is to be kept. `all`: that too. */
+  drop(all?: boolean): void;
+};
+
+export function asides(clock: PlaybackClock = PAGE): Asides {
+  const waiting = new Map<object, { handle: unknown; keep: boolean }>();
+  return {
+    clock,
+    after(ms, run, keep = false) {
+      const key = {};
+      const handle = clock.set(() => {
+        waiting.delete(key);
+        run();
+      }, Math.max(0, ms));
+      waiting.set(key, { handle, keep });
+    },
+    drop(all = false) {
+      for (const [key, w] of waiting) {
+        if (w.keep && !all) continue;
+        clock.clear(w.handle);
+        waiting.delete(key);
+      }
+    },
+  };
+}
 
 /** The longest one hold stops the clock for: a blow that never lands (a hidden tab draws nothing) is not waited on for ever. */
 export const HOLD_MAX_MS = 2500;

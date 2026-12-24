@@ -8,6 +8,7 @@
 // hurts): functions only, nothing run at load.
 
 import { hexDistance, type HexPos } from "@heylets/core";
+import { quietly } from "./shown";
 import type { Rng } from "../rng";
 import { gap, inFight, traitOf } from "./geometry";
 import { ABILITIES, EFFECT_TICK, type Element, STACKING, STACK_TURNS, isSpent, isStacking, type Inflict, type StackingEffect } from "../content";
@@ -28,7 +29,7 @@ import { CRIT_BASE, STAT_EDGES, critMultiplier, d20, landing, rangeFor, rollLand
 import { windward } from "./song";
 import type { ApSpent, TurnBegun } from "./metrics";
 import type { Condition, DotStack, Landed, LandedBy, Roll, RollMod, Rolled, StackSource, Unit, UnitCondition, ZoneEffect, ZoneEvent, ZoneOwed, ZoneState } from "./types";
-import { keptOff, removeCondition, setParts, setStacks, dotOf, pctTickOf, stacksNow, syncDrainedHp, UNTIMED_KEEPS, usesLeft, unseen, inWater, grownBy, saveDcOf, shieldOf, SHIELD_KEEPS, elementOfHit, weakness, passiveShares, has, heldCutBy, heldCut, soak, blocked, spursOn, type Blow, blowBase, TICK_ELEMENT, GROUND_TICKS, overTimeCuts, festered, healCutBy, staunch, attackContext, useFirsts, revengeTraits, vsOpportunity, defenceOf, momentOf, defenceMods, moreDice, dreadOver, firstSave, firstRollTraits, opportunityTraits, vsConditionOf, advantageOf, dcAgainst, saveBonus, saveMods } from "./unitstate";
+import { getUp, keptOff, removeCondition, setParts, setStacks, dotOf, pctTickOf, stacksNow, syncDrainedHp, UNTIMED_KEEPS, usesLeft, unseen, inWater, grownBy, saveDcOf, shieldOf, SHIELD_KEEPS, elementOfHit, weakness, passiveShares, has, heldCutBy, heldCut, soak, blocked, spursOn, type Blow, blowBase, TICK_ELEMENT, GROUND_TICKS, overTimeCuts, festered, healCutBy, staunch, attackContext, useFirsts, revengeTraits, vsOpportunity, defenceOf, momentOf, defenceMods, moreDice, dreadOver, firstSave, firstRollTraits, opportunityTraits, vsConditionOf, advantageOf, dcAgainst, saveBonus, saveMods } from "./unitstate";
 
 export interface Ctx {
   state: ZoneState;
@@ -64,6 +65,8 @@ export interface Ctx {
    * and whether it has healed its user, for what the user holds that heals them back after (PassiveDef `healsBack`).
    */
   mending?: { by: string; most: number; self: boolean };
+  /** Set while something is being watched for changes nothing tells of (shown.ts quietly), so it is told once. */
+  hushed?: boolean;
 }
 
 /**
@@ -113,6 +116,22 @@ export function addCondition(ctx: Ctx, unit: Unit, kind: Condition, rounds: numb
   if (at) now.at = { q: at.q, r: at.r };
   const shown = told?.mods?.filter((m) => m.n !== 0) ?? [];
   ctx.events.push({ t: "condition", target: unit.id, kind, rounds, ...(now.amount !== undefined ? { amount: now.amount } : {}), ...(now.at ? { at: now.at } : {}), ...(shown.length > 0 ? { mods: shown } : {}), ...(told?.added ? { added: told.added } : {}), ...(told?.from ? { from: told.from } : {}) });
+}
+
+/**
+ * What an area (ground, a weather, a field) leaves on whoever is in it, asked again at every hex and every turn: put on
+ * them the first time, and after that only kept going, with nothing said. So a walk through more of the same is one
+ * walk, with no word and no pause at each step (combat.ts walk). Returns whether it was newly put on.
+ */
+export function keepIn(ctx: Ctx, unit: Unit, kind: Condition, rounds: number): boolean {
+  const held = unit.conditions.find((c) => c.kind === kind);
+  // (One kept on it only by where it stands is not its own yet: addCondition makes it so.)
+  if (held && !held.kept) {
+    quietly(ctx, () => (held.rounds = Math.max(held.rounds, rounds)));
+    return false;
+  }
+  addCondition(ctx, unit, kind, rounds);
+  return has(unit, kind);
 }
 
 /**
@@ -296,9 +315,9 @@ function critFailedAgainst(ctx: Ctx, askerId: string, saver: Unit): void {
 }
 
 /** A unit goes down: no HP left, nothing on it any more. */
-export function strikeDown(ctx: Ctx, unit: Unit): void {
+export function strikeDown(ctx: Ctx, unit: Unit, into?: Unit["under"]): void {
   if (unit.down) return;
-  fall(ctx, unit);
+  fall(ctx, unit, into);
 }
 
 /** Dev switch (DevOp "undying"): a hero who cannot go down. Blows on them still count in full; their HP stops at 0. */
@@ -323,7 +342,7 @@ function hurtBy(ctx: Ctx, unit: Unit): void {
   }
 }
 
-function fall(ctx: Ctx, unit: Unit): void {
+function fall(ctx: Ctx, unit: Unit, into?: Unit["under"]): void {
   if (undying(ctx, unit)) return;
   // What their gear does as they go (TraitTrigger `downed`: Martyr, Resurrection): healed above 0 by it, they stay up.
   // At 0 first, whatever put them down (a pit takes them whole).
@@ -335,9 +354,10 @@ function fall(ctx: Ctx, unit: Unit): void {
   const carried = unit.conditions;
   unit.hp = 0;
   unit.down = true;
+  if (into) unit.under = into;
   unit.conditions = [];
   syncDrainedHp(unit);
-  ctx.events.push({ t: "down", id: unit.id });
+  ctx.events.push({ t: "down", id: unit.id, ...(into ? { into } : {}) });
   // What everyone else holds for one going down (TraitTrigger `ally_downed`, `foe_downed`: Never Forget). A creature
   // someone called is not an ally going down.
   for (const other of ctx.state.units) {
@@ -646,9 +666,9 @@ export function heal(ctx: Ctx, target: Unit, amount: number, opts: { actor: stri
     amount = kept;
     shieldOn = Math.round(kept * shell.shield);
   }
-  if (amount > 0) staunch(target);
+  if (amount > 0) quietly(ctx, () => staunch(target));
   if (target.down) {
-    target.down = false;
+    getUp(target);
     ctx.events.push({ t: "up", id: target.id });
   }
   const healed = Math.max(0, Math.min(target.maxHp - target.hp, Math.round(amount)));

@@ -1,8 +1,8 @@
 // Depth Charge (Warden). Setting it: the Warden heaves a heavy, barnacle-crusted iron mine (horned, chain stub
 // trailing) in a short low arc onto the hex. It lands with a thunk, a ring of dust, a bounce or two and a settle,
 // chain links rattling, and a small red light blinks on it once; it then hands over to the lasting mine drawn by
-// render/TacticsLayer.ts (the same iron ball with its horns and red crown), which sits where this one comes to rest and,
-// in a fight, is held out of sight until then (`laysImage`).
+// render/TacticsLayer.ts (the same iron ball with its horns and red crown), which sits where this one comes to rest
+// (`handsOver`).
 //
 // Going off (`detonation`, played when a mine is set off by someone shoved or pulled into it): a flash and a ground
 // shockwave, a towering geyser of white water over the mine's hex with a column on each of the six hexes round it,
@@ -91,7 +91,7 @@ export const move = defineMove({
   magic: false,
   strikes: "manual",
   lasts: 1.6,
-  laysImage: true,
+  handsOver: true,
   play(ctx) {
     const from = ctx.caster.hand.clone();
     const to = (ctx.aimedGround ?? ctx.areaCentre).clone();
@@ -125,11 +125,8 @@ export const move = defineMove({
       // The red light blinks once.
       (light.material as THREE.MeshBasicMaterial).color.set(landed > 0.4 && landed < 0.58 ? "#ff3a2a" : "#5a1a14");
       if (landed < 0.9) return true;
-      // Settled: in a fight the lasting mine takes over in this frame; elsewhere this one stays till the move ends.
-      if (ctx.imageHeld) {
-        group.visible = false;
-        ctx.revealImage();
-      }
+      // Settled: in a fight the lasting mine takes over; elsewhere this one stays till the move ends.
+      if (ctx.leaves) ctx.handOver(() => ctx.remove(group));
       return false;
     });
     ctx.after(FLIGHT, () => {

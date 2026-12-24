@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { at, fails, has, must, standEnemy as enemy, unit } from "../test/zoneBoard";
 import { hexDistance, type HexPos } from "@heylets/core";
 import { walk } from "./combat";
-import { zoneView } from "./zone";
+import { onlyWalked, zoneView } from "./zone";
 import type { ZoneAction, ZoneEvent } from "./types";
 import { board, tileEdit, hero } from "./testkit";
 
@@ -97,5 +97,17 @@ describe("free walking", () => {
     state = must(state, { type: "move", by: "ann", unit: "ann", to: at(3, 7) });
     expect(unit(state, "ann").pos).toEqual(at(3, 7));
     expect(unit(state, "di").pos).toEqual(at(3, 7));
+  });
+});
+
+describe("whether anything came of a walk but the walk (onlyWalked, asked by the rules and by the screen)", () => {
+  const moved = { t: "moved" as const, id: "ann", path: [{ q: 1, r: 0 }] };
+  it("does not count what changed in what is drawn", () => {
+    expect(onlyWalked([moved, { t: "changed", units: { bo: { conditions: [] } } }], "ann")).toEqual([moved]);
+  });
+  it("counts anything else, somebody else's walk, and no walk at all", () => {
+    expect(onlyWalked([moved, { t: "round", n: 2 }], "ann")).toBeNull();
+    expect(onlyWalked([{ ...moved, id: "bo" }], "ann")).toBeNull();
+    expect(onlyWalked([], "ann")).toBeNull();
   });
 });

@@ -2,12 +2,12 @@
 
 import { shoveReachesMs } from "../render/shoveTiming";
 import { hexDistance, type HexPos } from "@heylets/core";
-import { ABILITIES, ENEMY_ABILITIES, type Roll, type ZoneEvent, type ZoneView as ZoneViewState, passiveDef, TRAITS, type GearTrait } from "@heylets/world";
+import { ABILITIES, ENEMY_ABILITIES, type Roll, type Shown, type ZoneEvent, type ZoneView as ZoneViewState, passiveDef, TRAITS, type GearTrait } from "@heylets/world";
 import type { Fighter, Outcome, RollMoment } from "../audio/names";
 import * as THREE from "three";
 import { blinkLookFor } from "../render/fx/blinkLooks";
 import { gaitOf } from "../render/signatureMoves";
-import { DIVE, SINK, WorldRenderer } from "../render/WorldRenderer";
+import { DIVE, pitTime, WorldRenderer } from "../render/WorldRenderer";
 import { ownMove } from "./ownMoves";
 import { type Settled } from "./ahead";
 import { playback } from "./playback";
@@ -19,6 +19,12 @@ import type { MoveDef } from "../render/moves/types";
 export const PHASE_COLOR = "#b98cff";
 
 export const CAUSES = new Set<ZoneEvent["t"]>(["began", "stood", "reeled", "vigor", "used", "moved", "jumped", "blinked", "shoved", "dragged", "reaction", "turn", "round", "fight_start", "fight_end"]);
+
+/**
+ * The next event after `i` that is seen for itself: a `changed` tells what is seen with what is around it, and may stand
+ * between any two. `along`: but for one told on the way of a slide, which is shown as the slide passes it.
+ */
+export const nextShown = (events: ZoneEvent[], i: number, along = false): ZoneEvent | undefined => events.slice(i + 1).find((ev) => ev.t !== "changed" || (along && ev.along !== undefined));
 
 /**
  * Which events land on several at once, and which is the last of its run. What comes of one thing done
@@ -128,14 +134,57 @@ export function lungeBlow(events: ZoneEvent[], i: number, unitOf: (id: string) =
   return false;
 }
 
+/** What ends the doing of one thing, for what it leaves on the ground: the next thing anyone does. */
+const PAST_IT = new Set<ZoneEvent["t"]>(["used", "reaction", "moved", "turn", "round", "began", "fight_end"]);
+
+/**
+ * Where in `events` the weather is that what was done at `i` by `by` left on the ground (a wall, a siren, a mine):
+ * the event's index, or -1 if it left none. A move that leads into it hands over there (MoveDef `handsOver`).
+ */
+export function raisedBy(events: ZoneEvent[], i: number, by: string): number {
+  for (let k = i + 1; k < events.length && !PAST_IT.has(events[k].t); k++) {
+    const ev = events[k];
+    if (ev.t === "weather" && ev.by === by && ev.kind && ev.hexes.length > 0) return k;
+  }
+  return -1;
+}
+
 /** An update from the server waiting to be played out, its answer to anything of your own already settled. */
 export type Queued = { next: ZoneViewState; events: ZoneEvent[]; prev: ZoneViewState | null; told: Settled | null };
+
+/**
+ * Whether an update that comes while another is being shown waits for it: in a fight, turns are seen one after another.
+ * Asked of the fight as `shown` too, which goes on after the server's is over: the ground's next tick, or someone walking
+ * off, is not to cut short the end of it (the last ones falling, Victory or Defeated).
+ */
+export const waitsItsTurn = ({ next, prev }: Pick<Queued, "next" | "prev">, shown: Pick<Shown, "encounter"> | null): boolean =>
+  !!next.encounter || !!prev?.encounter || !!shown?.encounter;
+
+/**
+ * Whether the one being played is kept from walking and acting by what is still being shown: `watching` the enemy's turns,
+ * or the fight's `ending`, over for the server and not yet on screen. The server would take it, but where they really stand
+ * is not where they are drawn, and what is shown of it would jump there and back.
+ */
+export const heldBack = (o: { fighting: boolean; shownFighting: boolean; watching: boolean }): "watching" | "ending" | null =>
+  o.fighting ? (o.watching ? "watching" : null) : o.shownFighting ? "ending" : null;
+
+/** Whether one of a group may walk along with the one being played: up, and out of any fight, the server's and the one still drawn (see heldBack). */
+export const walksAlong = (u: { id: string; down?: boolean }, ...fights: ({ order: string[] } | null | undefined)[]): boolean => !u.down && !fights.some((f) => f?.order.includes(u.id));
 
 /** The most updates kept waiting behind the one being played out: past that, they are cut short to catch up. */
 export const BACKLOG_MAX = 3;
 
 /** How fast an update is played out with `behind` more waiting after it: a half again for each, up to two and a half times. */
 export const paceBehind = (behind: number) => Math.min(2.5, 1 + 0.5 * behind);
+
+/** Whether the one wave `by` sent at `i` or before has yet to sweep someone else away after it: they do not wait on each other. */
+export function sweepsOn(events: ZoneEvent[], i: number, by: string): boolean {
+  for (const ev of events.slice(i + 1)) {
+    if (ev.t === "shoved" && ev.id === by) return true;
+    if (CAUSES.has(ev.t)) return false;
+  }
+  return false;
+}
 
 /** The units a thing that happened is done by or to: its `id`, `actor` and `target`, whichever it has. */
 export function involved(ev: ZoneEvent): string[] {
@@ -172,6 +221,8 @@ export const BELL_PAN_MS = 500;
 export function dwell(ev: ZoneEvent, many: boolean, next: ZoneEvent | undefined, carried = false): number {
   const follows = (id: string) => !!next && ((next.t === "down" && next.id === id) || (next.t === "condition" && !next.spent && next.target === id));
   switch (ev.t) {
+    // Not a thing done: what it tells is seen with what is around it.
+    case "changed": return 0;
     case "moved": return Math.min(2400, (ev.path.length * 400) / (gaitOf(ev.via)?.hurry ?? 1));
     // A roll a blow carries is read as the blow lands: the blow's own dwell is the time to read it.
     case "roll": return ev.roll.kind === "initiative" ? 110 : many || carried ? 0 : 440;
@@ -193,8 +244,8 @@ export function dwell(ev: ZoneEvent, many: boolean, next: ZoneEvent | undefined,
     // Backing away with one hauled along: as long as the walk of its hexes, the user's scrabbling a little hurried.
     case "dragged": return Math.min(2400, (ev.path.length * 400) / (gaitOf(ev.via)?.hurry ?? 1)) + 200;
     case "shoved": return Math.max(ev.flung ? 900 : 400, shoveLands(ev) + 140);
-    // Gone in: an enemy is gone as it goes under; a hero goes in, comes up and is hauled out, waited out whole.
-    case "sunk": return ev.hauled ? 1000 * (SINK.fall + SINK.under + SINK.afloat + SINK.climb) : 500;
+    // Gone in: an enemy is gone as it goes under; a hero is seen all the way under, before they are told down.
+    case "sunk": return ev.hauled ? 1000 * pitTime(ev.pit) : 500;
     // The crouch, the leap and the landing: what follows waits for the feet to come down.
     case "jumped": return 700;
     case "blinked": return blinkLookFor(ev).ms;
@@ -285,7 +336,7 @@ export function marches(events: ZoneEvent[], where: { id: string; side: string; 
     }
     let end = i + 1;
     while (end < events.length && events[end].t === "moved" && doer(events[end]) === ev.id) end++;
-    const after = events[end];
+    const after = nextShown(events, end - 1);
     const alone = last !== ev.id && (!after || after.t === "turn" || after.t === "began" || after.t === "round" || after.t === "fight_end" || (doer(after) !== null && doer(after) !== ev.id));
     if (alone && far(ev.id)) for (let k = i; k < end; k++) out[k] = true;
     last = ev.id;
@@ -293,7 +344,13 @@ export function marches(events: ZoneEvent[], where: { id: string; side: string; 
   }
   // The start of a marcher's turn, with nothing coming of it before it sets off, is part of its march.
   events.forEach((ev, i) => {
-    if (ev.t === "began" && out[i + 1] && doer(events[i + 1]) === ev.id) out[i] = true;
+    if (ev.t !== "began") return;
+    const next = nextShown(events, i);
+    if (next && doer(next) === ev.id && out[events.indexOf(next)]) out[i] = true;
+  });
+  // And what changes with no event of its own, beside a march, is not what the march is waited for.
+  events.forEach((ev, i) => {
+    if (ev.t === "changed" && out[i - 1]) out[i] = true;
   });
   return out;
 }

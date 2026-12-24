@@ -12,6 +12,7 @@ import { hasCue } from "../moves";
 import type { MoveCaster, MoveCtx, MoveDef, MoveGround, MoveSummon, MoveTarget } from "../moves/types";
 import type { SpellFx } from "../SpellFx";
 import type { WorldRenderer } from "../WorldRenderer";
+import type { HandOver } from "./handOver";
 import type { ParticleFx } from "./particles";
 import { Strikes } from "./strikes";
 
@@ -39,8 +40,8 @@ export interface MoveInput {
   shield?(unitId: string): number;
   /** Whether the picture on screen shows this unit with this condition. */
   holds(unitId: string, condition: string): boolean;
-  /** A lasting image the move leads into is held back (ZoneView holds it as the ability is used): how to show it. Not given: none is laid (the dev toolbox). */
-  revealImage?(): void;
+  /** Where the move gives way to what it leaves on the ground (MoveDef `handsOver`). Not given: nothing follows it (the dev toolbox). */
+  handOver?: HandOver;
   /** Who is struck when: the playback waits on these (a fresh one if not given). */
   strikes?: Strikes;
 }
@@ -65,8 +66,9 @@ interface Run {
   frames: ((dt: number, age: number) => boolean | void)[];
   objects: THREE.Object3D[];
   stop?: () => void;
-  /** Show the lasting image held back for the move, if any (MoveInput `revealImage`). */
-  reveal?: () => void;
+  /** Its figure is waiting to give way (ctx.handOver): the run is not over till it has. */
+  handing?: boolean;
+  handOver?: HandOver;
   over: boolean;
 }
 
@@ -103,7 +105,7 @@ export class MovePlayer {
         run.timers = run.timers.filter((t) => t.at > run.age);
         for (const t of due) this.guard(() => t.fn());
         run.frames = run.frames.filter((f) => this.guard(() => f(step, run.age)) !== false);
-        if (run.over || (run.timers.length === 0 && run.frames.length === 0)) this.finish(run);
+        if (run.over || (!run.handing && run.timers.length === 0 && run.frames.length === 0)) this.finish(run);
       }
       for (const k of [...this.kept]) {
         k.age += step;
@@ -130,7 +132,7 @@ export class MovePlayer {
     let run: Run | null = null;
     const start = () => {
       if (run) return;
-      run = { age: 0, timers: [], frames: [], objects: [], over: false, ...(input.revealImage ? { reveal: input.revealImage } : {}) };
+      run = { age: 0, timers: [], frames: [], objects: [], over: false, ...(input.handOver ? { handOver: input.handOver } : {}) };
       this.runs.add(run);
       const ctx = this.contextFor(run, input, strikes, mark);
       // Struck on the move's own say; anything it leaves is struck at the end, so nothing waits on it for ever.
@@ -146,7 +148,7 @@ export class MovePlayer {
         if (run) this.finish(run, true);
         else {
           strikes.strikeAll();
-          input.revealImage?.();
+          input.handOver?.offer(() => {});
         }
       },
     };
@@ -156,7 +158,8 @@ export class MovePlayer {
   private finish(run: Run, cut = false) {
     if (!this.runs.delete(run)) return;
     run.over = true;
-    run.reveal?.();
+    // Nothing waits on a run that is over: what follows it is shown, whether or not it said it was ready.
+    run.handOver?.offer(() => {});
     if (cut) this.guard(() => run.stop?.());
     for (const o of run.objects) this.group.remove(o);
     run.objects = [];
@@ -221,8 +224,14 @@ export class MovePlayer {
         run.objects = run.objects.filter((o) => o !== obj);
       },
       holds: input.holds,
-      imageHeld: !!input.revealImage,
-      revealImage: () => run.reveal?.(),
+      leaves: !!input.handOver,
+      handOver: (hide) => {
+        run.handing = true;
+        input.handOver?.offer(() => {
+          run.handing = false;
+          hide();
+        });
+      },
       told: input.told ?? true,
       onEvent: (fn, until) => {
         const l = { fn, ...(until ? { until } : {}) };

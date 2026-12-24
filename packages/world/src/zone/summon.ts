@@ -23,9 +23,10 @@ import type { KinCall } from "./enemyabilities";
 import { modsOf } from "./mods";
 import type { Rng } from "../rng";
 import { enterSurface } from "./surfaces";
-import type { Unit, ZoneState } from "./types";
+import type { Unit, ZoneState, ZoneEvent } from "./types";
 import { enterWeather } from "./weather";
 import { summonSpots, replacedBy, summonsOf, harms } from "./aim";
+import { seatsOf } from "./shown";
 
 /** An enemy's HP at full health, for its kind at this tier on this map. */
 export const enemyMaxHp = (state: ZoneState, kind: string, tier: number): number => Math.round(enemyHp(kind, tier) * modsOf(state.options).hp);
@@ -109,8 +110,10 @@ export function summonCall(ctx: Ctx, caller: Unit, call: SummonCall, at: HexPos,
       ...(def.swim ? { waterStep: def.move / (def.move + def.swim) } : {}),
     };
     state.units.push(unit);
-    ctx.events.push({ t: "summoned", id: unit.id, by: caller.id, at: { ...unit.pos } });
+    const summoned: Extract<ZoneEvent, { t: "summoned" }> = { t: "summoned", id: unit.id, by: caller.id, at: { ...unit.pos } };
+    ctx.events.push(summoned);
     joinBehind(ctx, caller, unit, called.length, def.move);
+    if (ctx.state.encounter) summoned.seats = seatsOf(ctx.state.encounter);
     called.push(unit);
   });
   arrive(ctx, called);
@@ -248,8 +251,10 @@ export function callKin(ctx: Ctx, caller: Unit, call: KinCall): Unit[] {
     const unit = enemyUnit(state, kind, { q: pos.q, r: pos.r }, caller.group ?? "", unitTier(caller));
     unit.summon = { by: caller.id };
     state.units.push(unit);
-    ctx.events.push({ t: "summoned", id: unit.id, by: caller.id, at: { ...unit.pos } });
+    const summoned: Extract<ZoneEvent, { t: "summoned" }> = { t: "summoned", id: unit.id, by: caller.id, at: { ...unit.pos } };
+    ctx.events.push(summoned);
     joinBehind(ctx, caller, unit, called.length, ENEMIES[kind].move);
+    if (ctx.state.encounter) summoned.seats = seatsOf(ctx.state.encounter);
     called.push(unit);
   }
   arrive(ctx, called);

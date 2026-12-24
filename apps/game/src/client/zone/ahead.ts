@@ -27,7 +27,7 @@
 // what is drawn while the answer is on its way.
 
 import { hexDistance, posKey, type HexPos } from "@heylets/core";
-import { ALERT_RANGE, FLEE_RANGE, FREE_WALK, courseFor, moveLeft, pathIn, payMove, groundQuiet, sameHex, sees, slipsAway, strikesAsLeaving, watchedHexes, zoneReach, type Budget, type Unit, type ZoneEvent, type ZoneState, type ZoneView } from "@heylets/world";
+import { ALERT_RANGE, FLEE_RANGE, FREE_WALK, courseFor, moveLeft, pathIn, payMove, groundQuiet, sameHex, sees, slipsAway, strikesAsLeaving, watchedHexes, zoneReach, type Budget, type Shown, type Unit, type ZoneEvent, type ZoneState, type ZoneView } from "@heylets/world";
 
 /** A walk shown before the server has made it. */
 export interface WalkAhead {
@@ -182,6 +182,23 @@ export function standing(ahead: readonly Ahead[]): Map<string, HexPos> {
   const out = new Map<string, HexPos>();
   for (const a of ahead) if (a.kind === "walk" && !a.off) out.set(a.unit, a.path[a.path.length - 1]);
   return out;
+}
+
+/**
+ * The shown state with what is ahead laid over it, as `believe` does for the server's: heroes walked ahead stand
+ * where they were shown ending, and a turn ended is ended. The same object comes back when nothing is ahead.
+ */
+export function believeShown(shown: Shown, ahead: readonly Ahead[]): Shown {
+  const at = standing(ahead);
+  const ended = ahead.flatMap((a) => (a.kind === "end" ? [a.unit] : []));
+  if (at.size === 0 && ended.length === 0) return shown;
+  const units = shown.units.map((u) => {
+    const pos = at.get(u.id);
+    return pos ? { ...u, pos } : u;
+  });
+  const enc = shown.encounter;
+  const done = enc ? ended.filter((id) => enc.acting.includes(id) && !enc.done.includes(id)) : [];
+  return { ...shown, units, encounter: enc && done.length > 0 ? { ...enc, done: [...enc.done, ...done] } : enc };
 }
 
 /** What became of a walk that was shown ahead, once the server answered it. */

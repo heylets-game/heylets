@@ -426,13 +426,14 @@ describe("a chest", () => {
     expect(state.map.pois[0].cleared).toBe(true);
     const spot = spotOf(state, "box");
     expect(spot).toMatchObject({ kind: "chest", chest: "vault", name: "Strongbox", pos: at(6, 6), loot: {} });
-    // A strongbox: gold in its span, a piece of gear and a potion for certain. One lot of it, for the two of them.
+    // A strongbox: gold in its span, a piece of gear for certain. One lot of it, for the two of them.
     const inside = spot.shared!;
     const held = tallyItems(inside);
     expect(held.gold).toBeGreaterThanOrEqual(CHEST_PAY.vault.gold[0]);
     expect(held.gold).toBeLessThanOrEqual(CHEST_PAY.vault.gold[1]);
     expect(held.gear).toHaveLength(1);
-    expect(held.use.healing).toBe(1);
+    // (A potion in some of them, CHEST_PAY.)
+    expect(held.use.healing ?? 0).toBeLessThanOrEqual(1);
     expect(fails(state, open())).toMatch(/stands open already/);
     // Bo comes up and looks: he sees what she sees, and no dice are thrown for him.
     unit(state, "bo").pos = at(6, 5);

@@ -36,6 +36,12 @@ export const blowBase = (blow: Blow): number =>
   ABILITIES[blow.what]?.damage ??
   0;
 
+/** Back on their feet, however it came about: their body with them, if a pit had it. */
+export function getUp(unit: Unit): void {
+  unit.down = false;
+  delete unit.under;
+}
+
 /** This unit's budget, if it is in the middle of its turn in a fight: acting now and not done. */
 export function liveBudget(state: ZoneState, unit: Unit): Budget | undefined {
   const enc = state.encounter;

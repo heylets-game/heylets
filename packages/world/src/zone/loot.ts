@@ -55,8 +55,8 @@ type Loot = "chest" | "vault" | "hoard";
 
 /** What each kind pays: XP, a span of gold, the chance of a piece of gear and how good, and the chance of a potion. */
 export const CHEST_PAY: Record<Loot, Pay> = {
-  chest: { xp: 10, gold: [6, 16], gear: 0.25, quality: 0.3, potion: 0.3 },
-  vault: { xp: 20, gold: [20, 35], gear: 1, quality: 0.5, potion: 1 },
+  chest: { xp: 10, gold: [6, 16], gear: 0.25, quality: 0.3, potion: 0.15 },
+  vault: { xp: 20, gold: [20, 35], gear: 1, quality: 0.5, potion: 0.5 },
   hoard: { xp: 30, gold: [30, 50], gear: 1, quality: 0.7, potion: 0 },
 };
 

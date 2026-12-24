@@ -1,11 +1,12 @@
 // Aiming: choosing a target or hex for an ability, a move or a throw. What the pointer is over, what a pick would reach
 // and cover (the overlays), the card by the pointer (what a step costs), the hint for a pick made in several clicks, the
-// line of a shot, and what a shove would do. All read from the state and what is picked: the view holds the picking.
+// line of a shot, and what a shove would do. The outlines of how things stand are read from the picture; what a pick may
+// do, from the state and what is picked (the view holds the picking).
 //
 // To aim a new kind of ability, add its case to `aimOverlays` (and `aimHintFor` / `aimedArc` if it needs a hint or a line).
 
 import { hexDistance, posKey, type HexPos } from "@heylets/core";
-import { ABILITIES, ALERT_RANGE, AURAS, CONDITION_INFO, ENEMY_ABILITIES, effectOf, CONSTELLATION, type Effect, checkStrike, strikeAim, strikeHexes, unitStrike, FLEE_RANGE, pathIn, SURFACE_INFO, THROWABLES, abilityArea, besideSpot, heroLeapLanding, carrySpot, shantyOf, courseFor, shantyRadius, checkAbility, checkCommon, checkThrow, isBlink, blinkRange, apForMove, moveLeft, crateAt, jumpRange, sameHex, lineThrough, sees, tacticOf, throwReach, tileAt, unitAt, covers, gapTo, nearOf, span, big, noWayThere, fetterBars, lootIn, slipsAway, strikesAsLeaving, shiftInto, shoveStep, strikes, inArmsReach, unitsAt, type LootSpot, zoneBlast, zoneReach, type CommonAction, type Throwable, type Budget, type Tactic, type Unit, type ZoneState, type ZoneView as ZoneViewState, type Lean, FIELD_KINDS, auraReachOf, helpOf, shoveOf } from "@heylets/world";
+import { ABILITIES, ALERT_RANGE, AURAS, CONDITION_INFO, ENEMY_ABILITIES, effectOf, CONSTELLATION, type Effect, checkStrike, strikeAim, strikeHexes, unitStrike, FLEE_RANGE, pathIn, SURFACE_INFO, THROWABLES, abilityArea, besideSpot, heroLeapLanding, carrySpot, shantyOf, courseFor, shantyRadius, checkAbility, checkCommon, checkThrow, isBlink, blinkRange, apForMove, moveLeft, crateAt, jumpRange, sameHex, lineThrough, sees, tacticOf, throwReach, tileAt, unitAt, covers, gapTo, nearOf, span, big, noWayThere, fetterBars, lootIn, slipsAway, strikesAsLeaving, shiftInto, shoveStep, strikes, inArmsReach, unitsAt, type LootSpot, zoneBlast, zoneReach, type CommonAction, type Throwable, type Budget, type Tactic, type Unit, type Shown, type ZoneState, type ZoneView as ZoneViewState, type Lean, type WorldMap, FIELD_KINDS, auraReachOf, helpOf, shoveOf } from "@heylets/world";
 import * as THREE from "three";
 import { SpellFx } from "../render/SpellFx";
 import { DREAD } from "../render/signatureMoves";
@@ -119,6 +120,84 @@ const lootOn = (pos: HexPos | null): LootSpot | undefined => {
 }
 export type Aimer = ReturnType<typeof makeAimer>;
 
+// ---------- how things stand ----------
+//
+// The outlines that only say how things stand are drawn from the picture (docs/shown-state.md), and are not handed the
+// state: a band's sight does not go before its fight is seen to start. What the player may do is aimOverlays', below.
+
+/** What those outlines need beyond the picture. */
+export interface ShownAround {
+  /** The ground laid. What stands on it that can change (`pois`) is the picture's. */
+  map: Omit<WorldMap, "pois">;
+  /** The hero being played: who they are and whose side, which never play out. */
+  hero: { id: string; side: Unit["side"] };
+}
+
+/** Where walking would draw the hero into something: each quiet band's sight, and the reach of a fight they are out of. */
+export function noticeOverlays(shown: Shown, around: ShownAround): Overlay[] {
+  const { hero } = around;
+  const map: WorldMap = { ...around.map, pois: shown.pois };
+  const out: Overlay[] = [];
+  // Where each band that has noticed nobody can see: a thin red outline, its dashes crawling round, so the way past
+  // it can be told. Walk into it in plain sight and the band turns on you.
+  for (const group of Object.keys(shown.groups)) {
+    if (shown.groups[group].alerted) continue;
+    const members = shown.units.filter((u) => u.group === group && !u.down);
+    if (members.length === 0) continue;
+    const seen = map.tiles.filter((t) => members.some((m) => gapTo(m, t) <= ALERT_RANGE && sees(map, nearOf(m, t), t)));
+    out.push({ hexes: seen, color: "#ff3b3b", line: 0.7, march: true });
+  }
+  // A fight under way that the hero being played is out of: how near it they can come before it draws them in, in the
+  // same red as a band's sight. Within ALERT_RANGE of anyone standing in it; for one who fled it, only an enemy in it
+  // within FLEE_RANGE brings them back (zone.ts drawnIn).
+  const fight = shown.encounter;
+  if (fight && !fight.order.includes(hero.id) && !shown.units.some((u) => u.id === hero.id && u.down)) {
+    const fled = !!fight.fled?.includes(hero.id);
+    const fighters = shown.units.filter((u) => fight.order.includes(u.id) && !u.down && (!fled || u.side !== hero.side));
+    const range = fled ? FLEE_RANGE : ALERT_RANGE;
+    const near = map.tiles.filter((t) => fighters.some((f) => gapTo(f, t) <= range));
+    if (near.length > 0) out.push({ hexes: near, color: "#ff3b3b", line: 0.7, march: true });
+  }
+  return out;
+}
+
+/**
+ * How far each aura reaches (a shanty, a Paladin's Beacon or Healing Aura, a field, a Terror Aura): a dashed outline of
+ * its colour round its bearer (what is being aimed is drawn solid), and nothing over the ground inside, so allies can
+ * see where to stand to have it and where they would lose it.
+ */
+export function auraOverlays(shown: Shown, around: ShownAround): Overlay[] {
+  const map: WorldMap = { ...around.map, pois: shown.pois };
+  const fighting = !!shown.encounter?.order.includes(around.hero.id);
+  const out: Overlay[] = [];
+  for (const u of shown.units) {
+    if (u.down) continue;
+    const song = shantyOf(u);
+    if (song) out.push({ hexes: zoneBlast(map, u.pos, shantyRadius(song)), color: CONDITION_INFO[song.kind].color, line: 0.6, dashed: true });
+    for (const kind of ["beacon", "healing_aura"] as const) if (u.conditions.some((c) => c.kind === kind)) out.push({ hexes: zoneBlast(map, u.pos, AURAS.range + auraReachOf(u)), color: CONDITION_INFO[kind].color, line: 0.6, dashed: true });
+    // A field (a Slowing Field, a Blizzard Aura): as far as it reaches from any of its bearer's hexes.
+    for (const kind of FIELD_KINDS) {
+      const field = u.conditions.find((c) => c.kind === kind)?.amount;
+      if (field) out.push({ hexes: map.tiles.filter((t) => gapTo(u, t) <= field), color: CONDITION_INFO[kind].color, line: 0.6, dashed: true });
+    }
+    // A Terror Aura (an enemy's passive `aura`), in a fight: as far as it reaches.
+    for (const ability of fighting && u.side === "enemy" ? u.abilities : []) {
+      const aura = ENEMY_ABILITIES[ability]?.aura;
+      if (aura) out.push({ hexes: map.tiles.filter((t) => gapTo(u, t) <= aura.radius), color: DREAD.color, line: 0.6, dashed: true });
+    }
+  }
+  return out;
+}
+
+/** What there is still to search (for you): a gold ring round each, once no fight is on. */
+export function lootOverlays(shown: Shown, heroId: string, selfId: string): Overlay[] {
+  if (shown.encounter?.order.includes(heroId)) return [];
+  const left = shown.loot.filter((s) => (lootIn(s, selfId)?.length ?? 1) > 0);
+  return left.length > 0 ? [{ hexes: left.map((s) => s.pos), color: "#ffd23f", fill: 0.06, line: 0.75, dashed: true }] : [];
+}
+
+// ---------- what a pick reaches and covers ----------
+
 /** What the overlays are worked out from. */
 export interface OverlayInputs {
   state: ZoneViewState | null;
@@ -129,7 +208,8 @@ export interface OverlayInputs {
   dev: ReturnType<typeof useZoneDev>;
   foe: ReturnType<typeof sandboxFoe>;
   courseOnly: HexPos[];
-  fighting: boolean;
+  /** What is drawn (docs/shown-state.md), for the outlines of how things stand. */
+  shown: Shown;
   mover: Unit | undefined;
   reach: ReturnType<typeof zoneReach>;
   picking: boolean;
@@ -141,30 +221,12 @@ export interface OverlayInputs {
 
 /** What a pick reaches and would cover, as the overlays the map is drawn with (TacticsLayer). */
 export function aimOverlays(a: OverlayInputs): Overlay[] {
-  const { state, z, act, pick, hover, dev, foe, courseOnly, fighting, mover, reach, picking, selfId, tacticNow, leanIn, aimer } = a;
+  const { state, shown, z, act, pick, hover, dev, foe, courseOnly, mover, reach, picking, selfId, tacticNow, leanIn, aimer } = a;
   const { unitFor, within, inArm, bodyOn, carriable, aimsAt, crateOn } = aimer;
   const out: Overlay[] = [];
   if (!state || !z || !act) return out;
-  // Where each band that has noticed nobody can see: a thin red outline, its dashes crawling round, so the way past
-  // it can be told. Walk into it in plain sight and the band turns on you.
-  for (const group of Object.keys(state.groups)) {
-    if (state.groups[group].alerted) continue;
-    const members = state.units.filter((u) => u.group === group && !u.down);
-    if (members.length === 0) continue;
-    const seen = state.map.tiles.filter((t) => members.some((m) => gapTo(m, t) <= ALERT_RANGE && sees(state.map, nearOf(m, t), t)));
-    out.push({ hexes: seen, color: "#ff3b3b", line: 0.7, march: true });
-  }
-  // A fight under way that the hero being played is out of: how near it they can come before it draws them in, in the
-  // same red as a band's sight. Within ALERT_RANGE of anyone standing in it; for one who fled it, only an enemy in it
-  // within FLEE_RANGE brings them back (zone.ts drawnIn).
-  const fight = state.encounter;
-  if (fight && !fight.order.includes(act.id) && !act.down) {
-    const fled = !!fight.fled?.includes(act.id);
-    const fighters = state.units.filter((u) => fight.order.includes(u.id) && !u.down && (!fled || u.side !== act.side));
-    const range = fled ? FLEE_RANGE : ALERT_RANGE;
-    const near = state.map.tiles.filter((t) => fighters.some((f) => gapTo(f, t) <= range));
-    if (near.length > 0) out.push({ hexes: near, color: "#ff3b3b", line: 0.7, march: true });
-  }
+  const around: ShownAround = { map: state.map, hero: act };
+  out.push(...noticeOverlays(shown, around));
   if (dev.tool?.tool === "paint" && hover) out.push({ hexes: dev.tool.wide ? zoneBlast(state.map, hover, 1) : [hover], color: dev.tool.surface ? SURFACE_INFO[dev.tool.surface].color : "#ffffff", fill: 0.35, line: 0.9 });
   if (dev.tool?.tool === "spawn" && hover) out.push({ hexes: [hover], color: "#ff3b3b", fill: 0.35, line: 0.9 });
   // Walking one bigger than a hex: all the ground it would stand on there, light if it can, red if it cannot.
@@ -183,30 +245,9 @@ export function aimOverlays(a: OverlayInputs): Overlay[] {
     const hexes = strikeAim(aiming) === "unit" ? (target ? span(target) : []) : strikeHexes(z, picked, aiming, hover);
     out.push({ hexes, color: ok ? "#ff8a2a" : "#9a9a9a", fill: 0.3, line: 0.9 });
   }
-  // How far each aura reaches (a shanty, a Paladin's Beacon or Healing Aura): a dashed outline of its colour round its
-  // bearer (what is being aimed is drawn solid), and nothing over the ground inside, so allies can see where to stand to have it and where they would lose it.
-  for (const u of state.units) {
-    if (u.down) continue;
-    const song = shantyOf(u);
-    if (song) out.push({ hexes: zoneBlast(state.map, u.pos, shantyRadius(song)), color: CONDITION_INFO[song.kind].color, line: 0.6, dashed: true });
-    for (const kind of ["beacon", "healing_aura"] as const) if (u.conditions.some((c) => c.kind === kind)) out.push({ hexes: zoneBlast(state.map, u.pos, AURAS.range + auraReachOf(u)), color: CONDITION_INFO[kind].color, line: 0.6, dashed: true });
-    // A field (a Slowing Field, a Blizzard Aura): as far as it reaches from any of its bearer's hexes.
-    for (const kind of FIELD_KINDS) {
-      const field = u.conditions.find((c) => c.kind === kind)?.amount;
-      if (field) out.push({ hexes: state.map.tiles.filter((t) => gapTo(u, t) <= field), color: CONDITION_INFO[kind].color, line: 0.6, dashed: true });
-    }
-    // A Terror Aura (an enemy's passive `aura`), in a fight: as far as it reaches.
-    for (const ability of fighting && u.side === "enemy" ? u.abilities : []) {
-      const aura = ENEMY_ABILITIES[ability]?.aura;
-      if (aura) out.push({ hexes: state.map.tiles.filter((t) => gapTo(u, t) <= aura.radius), color: DREAD.color, line: 0.6, dashed: true });
-    }
-  }
+  out.push(...auraOverlays(shown, around));
   if (!pick && courseOnly.length > 0) out.push({ hexes: courseOnly, color: "#ff4d4d", fill: 0.12, line: 0.7, dashed: true });
-  // What there is still to search (for you): a gold ring round each, once no fight is on.
-  if (!pick && !fighting) {
-    const left = (state.loot ?? []).filter((s) => (lootIn(s, selfId)?.length ?? 1) > 0);
-    if (left.length > 0) out.push({ hexes: left.map((s) => s.pos), color: "#ffd23f", fill: 0.06, line: 0.75, dashed: true });
-  }
+  if (!pick) out.push(...lootOverlays(shown, act.id, selfId));
   // One big enough to stand on more than one hex (a Guardian), under the pointer: outlined whole, so it is plain that
   // any of its hexes is it.
   const hovered = hover ? unitFor(hover, "any") : undefined;
