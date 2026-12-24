@@ -15,6 +15,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { sounds } from "./audio/gameSounds";
 import { DragPanel } from "./DragPanel";
 import { uiZoom } from "./uiScale";
+import { useMedia } from "./useMedia";
 import { frozenClass, keepWheel, useAltFrozen } from "./ui/altFreeze";
 import "./shelf.css";
 
@@ -274,6 +275,8 @@ function Slot({ ware: w, order, picked, hop, onPick, onPoint, onLeave }: { ware:
 
 /** The thing picked off the shelf, at the cabinet's foot: what it is, what it costs, and the button to have it. */
 function Counter({ ware: w, hop, onAct }: { ware: ShelfWare | null; hop: boolean; onAct(w: ShelfWare): void }) {
+  // With no pointer to bring up the card beside the cabinet, its full detail is here.
+  const touch = useMedia("(hover: none), (max-width: 760px)");
   if (!w) return <div className="shelf-counter idle"><span>Pick something off the shelf to look it over.</span></div>;
   return (
     <div className={`shelf-counter ${hop ? "hop" : ""} ${w.owned ? "owned" : ""}`} key={w.key} style={{ "--c": w.color ?? "#e3b757" } as CSSProperties}>
@@ -290,6 +293,7 @@ function Counter({ ware: w, hop, onAct }: { ware: ShelfWare | null; hop: boolean
           <button className="primary sc-act" disabled={w.act.disabled} title={w.act.title} onClick={() => onAct(w)}>{w.act.label}</button>
         )}
       </div>
+      {touch && w.detail && <div className="sc-detail">{w.detail}</div>}
       {w.more && <div className="sc-more">{w.more}</div>}
     </div>
   );

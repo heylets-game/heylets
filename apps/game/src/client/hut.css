@@ -84,8 +84,9 @@
 .toast.fade { animation: toast-fade 4s ease forwards; }
 @keyframes toast-fade { 0%, 75% { opacity: 1; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .toast.fade { animation: none; } }
+/* No hover on a touch screen: a tap uses the piece (or walks up to whoever it is on) and says what it is, so the
+   pointer's tip would only linger. */
+@media (max-width: 760px), (hover: none) { .hut-view > .tip { display: none; } }
 @media (max-width: 760px) {
-  /* No hover on a phone: a tap uses the piece and says what it is, so the pointer's tip would only linger. */
-  .hut-view > .tip { display: none; }
   .hut-view .harbor-chat { bottom: 146px; }
 }

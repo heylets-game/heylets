@@ -499,10 +499,12 @@ export function PubView({ me, refresh, onLeave, resting = false }: { me: Me; ref
 
   /** What to do where you stand (a word with whoever is beside you, the board), for the top bar: the button over your head says the same. */
   const here: TopBarItem | null = holdingDice ? null
-    : near ? { key: "here", label: `Talk to ${near.short}`, icon: TALK, primary: true, disabled: !!talking, run: () => chat(near.id) }
-    : atCounter ? { key: "here", label: `Talk to ${PUB_BARKEEP.name}`, icon: TALK, primary: true, disabled: barOpen, run: () => chat("barkeep") }
+    // (The bar, the salesman's table and the board come before a regular who has drifted up beside you there: the
+    // regular can still be clicked, and only one button hangs over your head.)
+    : atCounter ? { key: "here", label: `Talk to ${PUB_BARKEEP.name}`, icon: TALK, primary: true, disabled: barOpen || sellingFish || records, run: () => chat("barkeep") }
     : atTrader && seller ? { key: "here", label: `Talk to ${seller.name}`, icon: TALK, primary: true, disabled: trading, run: () => chat("trader") }
     : atBoard ? { key: "here", label: "Read the board", icon: BOARD, primary: true, disabled: reading, run: () => setReading(true) }
+    : near ? { key: "here", label: `Talk to ${near.short}`, icon: TALK, primary: true, disabled: !!talking, run: () => chat(near.id) }
     : null;
   /**
    * The pub's top bar: where you are, what to do here, and the door. The pub's own panels (the bar's menu, a
@@ -613,10 +615,7 @@ export function PubView({ me, refresh, onLeave, resting = false }: { me: Me; ref
       {bag && me.character && <InventoryScreen key={me.player.id} me={me} refresh={refresh} onClose={() => setBag(false)} onLogbook={() => { setBag(false); setBook(true); }} />}
       {book && me.character && <Logbook key={me.player.id} me={me} refresh={refresh} onClose={() => setBook(false)} />}
       {atDoor && self && !holdingDice && <TileAction renderer={renderer} pos={self.pos} unitId={self.id} label="Leave" run={onLeave} />}
-      {near && self && !talking && !holdingDice && !atBoard && !talk.active && <TileAction renderer={renderer} pos={self.pos} unitId={self.id} label={`Talk to ${near.short}`} run={() => chat(near.id)} />}
-      {atCounter && self && !barOpen && !sellingFish && !records && !holdingDice && !talk.active && <TileAction renderer={renderer} pos={self.pos} unitId={self.id} label={`Talk to ${PUB_BARKEEP.name}`} run={() => chat("barkeep")} />}
-      {atTrader && seller && self && !trading && !holdingDice && !talk.active && <TileAction renderer={renderer} pos={self.pos} unitId={self.id} label={`Talk to ${seller.name.split(" ")[0]}`} run={() => chat("trader")} />}
-      {atBoard && self && !reading && !holdingDice && <TileAction renderer={renderer} pos={self.pos} unitId={self.id} label="Read the board" run={() => setReading(true)} />}
+      {here && !here.disabled && self && !atDoor && !talk.active && <TileAction renderer={renderer} pos={self.pos} unitId={self.id} label={here.label} run={here.run!} />}
       </>}
 
       {tip && <div className="tip">{tip}</div>}

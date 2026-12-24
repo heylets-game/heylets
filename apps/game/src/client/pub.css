@@ -53,9 +53,6 @@
 .menu-card:has(.menu-dish.eaten) .menu-card-foot { color: var(--ink-boost); }
 .pub-bar .row { display: flex; gap: 6px; }
 
-@media (max-width: 760px) {
-  .pub-bar { width: calc(70vw / var(--ui-z, 1)); max-height: calc(55vh / var(--ui-z, 1)); font-size: 12px; }
-}
 
 /* The traveling salesman's table (SalesmanPanel). */
 .story.pub-bar.salesman { width: min(440px, calc(100% - 24px)); }
@@ -83,10 +80,6 @@
 .errand-chip.xp { color: var(--gold); font-weight: bold; }
 .regular-panel .small-note { font-size: 11px; }
 .regular-panel .row button { flex: none; }
-@media (max-width: 760px) {
-  /* On a phone the camera eases the regular to the middle of the screen, so their panel docks at the bottom instead of covering them, over the "Here" bar. */
-  .story.pub-bar.regular-panel:not(.folded) { top: auto; bottom: 8px; max-height: calc(46vh / var(--ui-z, 1)); z-index: 14; }
-}
 
 /* The leaderboard on the back wall (PubLeaderboard). Its body scrolls when the crew is long. */
 .story.pub-bar.pub-board { width: min(460px, calc(100% - 24px)); }
@@ -109,6 +102,20 @@
   .pub-board-tabs .short { display: inline; }
   .pub-board-table .wide { display: none; }
   .pub-board-table th, .pub-board-table td { padding: 3px 4px; }
-  /* Docked at the bottom, as a regular's panel is, clear of the folded panels at the top and of the board itself, over the "Here" bar. */
-  .story.pub-bar.pub-board:not(.folded) { top: auto; bottom: 8px; max-height: calc(50vh / var(--ui-z, 1)); z-index: 14; }
+}
+/* On a phone every one of these panels keeps clear of whoever it is with, who the camera brings to what it leaves
+   free (useConversation): held upright it is docked along the bottom, over the way back to the conversation; on its
+   side, down the left, as tall as the screen, with the way back to the right of it. Shared with the shops
+   (shelf.css), which add only their own sizes. */
+@media (max-width: 760px) {
+  .story.pub-bar:not(.folded) { top: auto; left: 6px; bottom: 62px; width: calc(100vw / var(--ui-z, 1) - 12px); max-height: calc(64vh / var(--ui-z, 1)); z-index: 14; }
+}
+@media (max-height: 520px) {
+  .story.pub-bar:not(.folded) { top: 6px; left: 6px; bottom: auto; width: min(460px, calc(56vw / var(--ui-z, 1))); max-height: calc(100vh / var(--ui-z, 1) - 12px); z-index: 14; }
+  body.talking-panel .talk-back { left: auto; right: 16px; translate: none; }
+}
+@media (pointer: coarse) {
+  .pub-bar button:not(.min-btn, .panel-title, .link) { min-height: 38px; }
+  .pub-bar > .panel-tools .min-btn { position: relative; }
+  .pub-bar > .panel-tools .min-btn::after { content: ""; position: absolute; inset: -9px; }
 }
