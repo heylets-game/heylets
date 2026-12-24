@@ -2107,6 +2107,8 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
             },
           }}
           menu={(m) => {
+            // By finger there is no P and no Shift: the one being played has the party walk with them, or alone again.
+            if (finger && m.id === act.id && mine.length > 1 && !fighting) return [followers.length > 0 ? { label: "Walk alone", run: () => setGroup([]) } : { label: "Walk together", run: () => selectAll.current() }];
             if (mine.some((u) => u.id === m.id)) return [];
             const where = crew.find((x) => x.id === m.id)?.zone;
             return [
