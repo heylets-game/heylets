@@ -1102,6 +1102,32 @@ describe("fleeing", () => {
     expect(unit(state, "cy").abilities).toEqual(weapon);
   });
 
+  it("keeps a hero at full HP when a level or better gear raises their max after a won fight, and one who is hurt as hurt as they were", () => {
+    const sheet = standInHero("paladin", "ann", 3)!;
+    const better = { ...sheet, level: 4, maxHp: sheet.maxHp + 9 };
+    let state = must(board(), { type: "join", hero: sheet });
+    enemy(state, "skeleton", at(6, 6));
+    state = must(state, { type: "dev", by: "ann", dev: { op: "start_fight" } });
+    unit(state, "ann").hp = 5;
+    // Read again in the fight, nothing changes till it is over.
+    state = must(state, { type: "join", hero: better });
+    expect(unit(state, "ann")).toMatchObject({ hp: 5, maxHp: sheet.maxHp });
+    state = must(state, { type: "dev", by: "ann", dev: { op: "end_fight" } });
+    expect(state.encounter).toBeNull();
+    state = must(state, { type: "join", hero: better });
+    expect(unit(state, "ann")).toMatchObject({ hp: better.maxHp, maxHp: better.maxHp });
+    // Hurt by the ground since, say: 4 HP short before and after, whichever way the max goes.
+    unit(state, "ann").hp -= 4;
+    state = must(state, { type: "join", hero: sheet });
+    expect(unit(state, "ann").hp).toBe(sheet.maxHp - 4);
+    state = must(state, { type: "join", hero: better });
+    expect(unit(state, "ann").hp).toBe(better.maxHp - 4);
+    // And never put down by it.
+    unit(state, "ann").hp = 2;
+    state = must(state, { type: "join", hero: { ...sheet, maxHp: 10 } });
+    expect(unit(state, "ann")).toMatchObject({ hp: 1, down: false });
+  });
+
   it("keeps a hero whose player leaves in the middle of a fight in it", () => {
     let { state } = pair();
     state = must(state, { type: "away", player: "ann", away: true });
