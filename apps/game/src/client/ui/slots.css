@@ -165,7 +165,7 @@
   .overlay .bag.panel { padding: 18px 10px 10px; }
   /* Lying open (InventoryScreen's `wide`): what is worn on the left; the hero's line, the pack and the foot beside it. */
   .overlay .bag.panel.wide { width: auto; }
-  .bag.wide .bag-body { display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto auto 1fr; gap: 6px 12px; }
+  .bag.wide .bag-body { display: grid; grid-template-columns: auto auto; grid-template-rows: repeat(3, max-content) 1fr; gap: 6px 12px; }
   .bag.wide .bag-doll { grid-area: 1 / 1 / -1 / 2; }
   .bag.wide .bag-body > :not(.bag-doll) { grid-column: 2; }
   .bag.wide .bag-foot { align-self: end; }
@@ -199,6 +199,9 @@
 .chest-keys { font-size: 12px; flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bag-foot .carry { white-space: nowrap; }
 .chest-decor { display: flex; flex-direction: column; gap: 4px; }
+.chest-decor > .row { flex-wrap: nowrap; }
+.chest-decor > .row select { flex: 1 1 auto; min-width: 0; }
+.chest-decor > .row button { flex: none; }
 .chest-decor .hut-box-row { display: flex; align-items: center; gap: 8px; }
 .chest-decor .hut-box-row .with-icon { margin-right: auto; }
 .pack-item.decor.picked { box-shadow: inset 0 0 0 2px var(--gold); }
@@ -249,7 +252,8 @@
 .paired > :is(.bag, .party-window) > .bag-close { position: absolute; top: -16px; right: -2px; width: 38px; height: 38px; }
 .overlay.paired.stacked > :is(.chest-window, .trade-window, .party-window).window.timber { flex: 0 1 auto; min-height: min(100%, 230px); }
 .paired.abreast > .bag.panel.window, .paired.abreast > .party-window { flex: 0 0 calc(50% - 5px); width: auto; max-height: 100%; }
-.paired .town-ledger { min-height: 90px; }
+.paired .town-ledger { min-height: 90px; padding: 8px; }
+.paired .town-places, .paired .town-ledger.materials .town-places { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .paired .chest-keys { white-space: normal; line-height: 1.2; }
 /* A trade is closed by its Cancel button. Each side's gold is on the line of its name, and the two sides scroll together if they must, over the buttons. */
 .paired .trade-tabs, .paired > .trade-window > .bag-close { display: none; }
