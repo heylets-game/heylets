@@ -10,5 +10,5 @@ Take a line off once it is done.
 | Combat | [combat.md](docs/todo/combat.md) | ability bases and stat edges to set; golden recordings off |
 | Gear | [gear.md](docs/todo/gear.md) | trait pools to tune; the box figure for 59 new bases; passives' fight-log lines |
 | Enemies | [enemies.md](docs/todo/enemies.md) | level-named columns; heroes have no ice damage |
-| UI | [ui.md](docs/todo/ui.md) | every window still in the old pixel frame; the chat over the party picker |
+| UI | [ui.md](docs/todo/ui.md) | every window still in the old pixel frame; phones to try on a real device |
 | Charters and old names | [names.md](docs/todo/names.md) | after the id rename: the old-id readers to take out; charter leftovers |
