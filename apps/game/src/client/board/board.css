@@ -14,6 +14,11 @@
   .notice-head { padding-right: 68px; }
 }
 
+@media (pointer: coarse) {
+  :is(.notice-head, .gather-head) button, .dealer-panel button:not(.min-btn, .panel-title) { min-height: 38px; }
+  .release-details, .release-older { padding: 10px 6px; margin-block: -6px; }
+}
+
 /* The notice board's release notes. */
 .release-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
 .release { border: 1px solid var(--line); padding: 8px 10px; }

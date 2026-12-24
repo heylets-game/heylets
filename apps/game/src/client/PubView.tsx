@@ -269,6 +269,8 @@ export function PubView({ me, refresh, onLeave, resting = false }: { me: Me; ref
 
   const heroSheet = useHeroSheet(me.player.id);
 
+  /** The camera's rail, once the renderer is made: a phone's emote button goes in it (ChatInput). */
+  const [rail, setRail] = useState<HTMLElement | null>(null);
   useEffect(() => {
     const r = new WorldRenderer(mount.current!, { onPropClick: (id) => {
         if (pinned.current) return false;
@@ -318,6 +320,7 @@ export function PubView({ me, refresh, onLeave, resting = false }: { me: Me; ref
       onPropHover: (id) => renderer.current?.setGlow(!pinned.current && fishSlot(id) !== null ? { prop: id! } : null),
     }, { resting: born.current });
     renderer.current = r;
+    setRail(r.rail);
     if (latest.current) r.setState(latest.current);
     // With fancy graphics, the pub has windows onto the real Harbor outside: a second view of it, drawn off screen.
     let outlook: Outlook | null = null;
@@ -566,7 +569,7 @@ export function PubView({ me, refresh, onLeave, resting = false }: { me: Me; ref
           {pub.chat.map((l, i) => <div key={i} className="line hero"><strong>{l.name}: </strong>{l.text}</div>)}
           <div ref={chatEnd} />
         </div>
-        <ChatInput placeholder="Say something…" onSay={(text) => pub.send({ type: "say", text })} onEmote={(emote) => pub.send({ type: "emote", emote })} />
+        <ChatInput placeholder="Say something…" onSay={(text) => pub.send({ type: "say", text })} onEmote={(emote) => pub.send({ type: "emote", emote })} rail={rail} />
       </DragPanel>
 
       {!seatedAt && !talk.active && <TopBar title="The pub" subtitle={me.crew?.name} items={barItems} className="pub-top" />}
