@@ -11,7 +11,7 @@
   background: color-mix(in srgb, var(--tab, transparent) 16%, rgba(0, 0, 0, 0.4)); touch-action: none;
 }
 .bag button.town-tab:hover:not(:disabled) { color: var(--text); border-color: var(--out); border-top-color: var(--tab, var(--out)); background: color-mix(in srgb, var(--tab, transparent) 26%, var(--raise)); }
-.bag .town-tab.on { color: color-mix(in srgb, var(--tab, var(--brass-hi, #e3b757)) 55%, #fff); border-bottom-color: transparent; background: color-mix(in srgb, var(--tab, transparent) 34%, var(--raise)); }
+.bag .town-tab.on, .bag button.town-tab.on:hover:not(:disabled) { color: color-mix(in srgb, var(--tab, var(--brass-hi, #e3b757)) 55%, #fff); border-bottom-color: transparent; background: color-mix(in srgb, var(--tab, transparent) 34%, var(--raise)); }
 /* One being dragged along the bar stands where it would be let go. */
 .town-tabs.moving .town-tab { cursor: grabbing; }
 .bag .town-tab.dragged { outline: 1px dashed var(--brass-hi, var(--gold)); outline-offset: -3px; filter: brightness(1.25); }
@@ -34,3 +34,11 @@
 .town-naming { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .town-naming input { flex: 1 1 140px; min-width: 0; }
 .town-note { margin: 0; }
+/* Fingers: tabs and colours big enough for one, and the tabs a little closer so that three and the + stay on a line. */
+@media (pointer: coarse) {
+  .bag .town-tab { min-height: 36px; padding-inline: 8px; }
+  .bag .town-tab.add { min-width: 36px; justify-content: center; }
+  .bag .town-edit { min-height: 32px; }
+  .bag .town-swatch { width: 30px; height: 30px; }
+  .town-naming button { min-height: 36px; }
+}

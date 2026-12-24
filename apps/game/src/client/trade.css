@@ -1,5 +1,11 @@
 /* Trading: the notices under the top bar. (The trade table itself is in ui/slots.css.) */
 
-.trade-notices { position: absolute; left: 50%; top: 52px; transform: translateX(-50%); z-index: 35; display: flex; flex-direction: column; gap: 6px; align-items: center; max-width: calc(100% - 24px); }
-.trade-notice { display: flex; align-items: center; gap: 12px; padding: 6px 12px; }
-.trade-notice.incoming { border-color: var(--gold); }
+.trade-notices { position: absolute; left: 50%; top: 58px; transform: translateX(-50%); z-index: 35; display: flex; flex-direction: column; gap: 8px; align-items: center; width: max-content; max-width: calc(100% - 24px); }
+/* What is said, then what can be done about it: the buttons go under the words where the two do not fit on a line (a phone). */
+.trade-notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 12px; padding: 8px 12px; max-width: 460px; }
+.trade-notice-acts { display: flex; gap: 10px; }
+.trade-notice > span { flex: 1 1 200px; }
+.trade-notice.timber.incoming { box-shadow: 0 0 0 1px var(--t-brass), 0 8px 20px rgba(0, 0, 0, 0.5); }
+/* On a phone they keep clear of the crew's portraits down the right-hand side. */
+@media (max-width: 760px) { .trade-notices { left: 10px; transform: none; max-width: calc(100% - 78px); } }
+@media (pointer: coarse) { .trade-notice button { min-height: 38px; padding-inline: 14px; } }
