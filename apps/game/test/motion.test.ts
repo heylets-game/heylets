@@ -77,6 +77,16 @@ describe("figures' motion", () => {
     expect(ann.path).toHaveLength(0);
   });
 
+  it("forgets how it was going when its walk is dropped: a hauler that blinks or dives walks on facing its way", () => {
+    for (const drop of ["blinkUnit", "diveUnit"] as const) {
+      const [foe, ann] = [figureAt(b), figureAt(a)];
+      const { motion } = stand(foe, { ann });
+      motion.haul("foe", [c], "ann", [b], { hurry: 2.2 });
+      motion[drop]("foe", b);
+      expect([foe.hauling, foe.hurry, foe.rush, foe.glide], drop).toEqual([undefined, undefined, undefined, undefined]);
+    }
+  });
+
   it("runs it at once for a figure already there, or not drawn", () => {
     const { motion } = stand(figureAt(a));
     const then = vi.fn();

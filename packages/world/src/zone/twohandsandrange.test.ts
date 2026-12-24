@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { at, fails, flatBoard, has, must, standEnemy, standHero, unit } from "../test/zoneBoard";
 import { ENEMIES } from "../content";
 import { TRAITS, comesAt } from "../gear/traits";
+import { posKey } from "@heylets/core";
 import { makeRng } from "../rng";
 import { effectOf } from "./spec";
 import { tacticFor } from "./abilityscale";
@@ -92,6 +93,17 @@ describe("the end of a fight", () => {
     expect(over.encounter).toBeNull();
     for (const id of ["ann", "bea"]) expect(unit(over, id).hp).toBe(unit(over, id).maxHp);
     expect(Object.values(over.surfaces).some((s) => s.kind === "fire")).toBe(false);
+  });
+  it("leaves no fire where the heroes wake after losing one", () => {
+    const { state } = facing("bandit");
+    unit(state, "ann").hp = 0;
+    unit(state, "ann").down = true;
+    const ctx = ctxOf(state);
+    placeSurface(ctx, [state.start], "fire", 5, null);
+    const over = must(ctx.state, { type: "timeout" });
+    expect(over.encounter).toBeNull();
+    expect(unit(over, "ann").pos).toEqual(state.start);
+    expect(over.surfaces[posKey(state.start)]).toBeUndefined();
   });
 });
 

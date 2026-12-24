@@ -1063,11 +1063,6 @@ function aftermath(ctx: Ctx, enc: Encounter, { fighters, heroes, foes, won, fled
     h.hp = h.maxHp;
     h.cooldowns = {};
   }
-  // Nor is anyone hurt by the fight's ground just after it: what would harm a hero where they stand is put out, bar what is part of the map.
-  clearSurfaces(ctx, state.units.filter((u) => u.side === "hero").flatMap((h) => span(h, h.pos)).filter((p) => {
-    const under = state.surfaces[posKey(p)];
-    return !!under && !under.lasting && harms({ side: "hero", kind: "" }, under.kind);
-  }));
   if (won) {
     // Every hero who fought takes the whole XP. A stand-in takes nothing. What the fallen had on them stays on
     // them: they lie where they fell, to be searched (loot.ts).
@@ -1119,6 +1114,11 @@ function aftermath(ctx: Ctx, enc: Encounter, { fighters, heroes, foes, won, fled
     }
     for (const h of heroes) h.pos = freeHexNear(state.map, state.start, (p) => !!unitAt(state, p) || blockerAt(state, p), (p) => tileAt(state.map, p)) ?? state.start;
   }
+  // Nor is anyone hurt by the fight's ground just after it: what would harm a hero where they stand now (the start, if they lost) is put out, bar what is part of the map.
+  clearSurfaces(ctx, state.units.filter((u) => u.side === "hero").flatMap((h) => span(h, h.pos)).filter((p) => {
+    const under = state.surfaces[posKey(p)];
+    return !!under && !under.lasting && harms({ side: "hero", kind: "" }, under.kind);
+  }));
   sweep(state);
 }
 

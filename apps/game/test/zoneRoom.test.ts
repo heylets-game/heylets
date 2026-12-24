@@ -578,6 +578,41 @@ describe("ZoneRoom", () => {
     expect(ann).toBeDefined();
   });
 
+  it("puts a held torch back in the pack when its hero takes up a weapon for both hands, there or while away, and gives nothing twice", async () => {
+    sql.prepare("INSERT INTO consumables (player_id, kind, qty) VALUES ('ann', 'torch', 2), ('ann', 'healing', 3)").run();
+    const kept = () => Object.fromEntries((sql.prepare("SELECT kind, qty FROM consumables WHERE player_id = 'ann'").all() as { kind: string; qty: number }[]).map((r) => [r.kind, r.qty]));
+    const wield = (ref: string) => {
+      sql.prepare("DELETE FROM inventory WHERE player_id = 'ann' AND slot = 'main_hand'").run();
+      sql.prepare("INSERT INTO inventory (player_id, kind, ref, name, rarity, slot, equipped, created_at) VALUES ('ann', 'weapon', ?, 'Arms', 'common', 'main_hand', 1, 1)").run(ref);
+    };
+    wield("mace");
+    const { code, zone, ann } = await arrive();
+    const sheet = (ws: FakeSocket) => zone.webSocketMessage(ws as unknown as WebSocket, JSON.stringify({ type: "sheet" }));
+    expect(kept()).toEqual({ torch: 2, healing: 3 });
+
+    await act(zone, ann, { type: "light", unit: "ann" });
+    expect(ann.errors).toEqual([]);
+    expect(kept().torch).toBe(1);
+    wield("staff");
+    await sheet(ann);
+    expect(hero(saved(code), "ann").torch).toBeUndefined();
+    expect(kept()).toEqual({ torch: 2, healing: 3 });
+    // Read again, it is still the one torch.
+    await sheet(ann);
+    expect(hero(ann.state, "ann").items.torch).toBe(2);
+    expect(kept()).toEqual({ torch: 2, healing: 3 });
+
+    // The weapon changed while they were away: as they walk back on.
+    wield("mace");
+    await sheet(ann);
+    await act(zone, ann, { type: "light", unit: "ann" });
+    expect(kept().torch).toBe(1);
+    wield("staff");
+    const back = await connect(zone, code, "ann");
+    expect(hero(back.state, "ann").torch).toBeUndefined();
+    expect(kept()).toEqual({ torch: 2, healing: 3 });
+  });
+
   it("gives a cave saved without a mouth one as it is loaded, so it can be left", async () => {
     const code = await createZoneRow(db, "ann", zoneOptions({ biome: "caves", size: "small", groups: 1 }), "old-cave", "caves", "crew1");
     await connect(room(), code, "ann");

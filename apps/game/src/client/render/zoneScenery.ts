@@ -763,7 +763,9 @@ const front = (at: number, half: number, out: number, top?: number): Front => ({
  * there, its light lying on each of `fronts` where that one is.
  */
 function hangSconce(k: Kit, c: Ctx, light: boolean, at: number, s: number, fronts: readonly Front[]) {
-  const face = Math.max(...fronts.filter((f) => f.from <= at && f.to >= at).map((f) => f.out));
+  // (Hung past the end of them all, it is as far out as the wall itself, which comes first.)
+  const behind = fronts.filter((f) => f.from <= at && f.to >= at);
+  const face = Math.max(...(behind.length > 0 ? behind : fronts.slice(0, 1)).map((f) => f.out));
   const cuts = [...new Set(fronts.flatMap((f) => [f.from, f.to]))].sort((a, b) => a - b);
   const lit: LitFace[] = [];
   for (let i = 0; i < cuts.length - 1; i++) {
