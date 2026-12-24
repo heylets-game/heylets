@@ -1,4 +1,4 @@
-Summary: All hands! The spiders have been to the tailor: the Webweaver, the Giant Tarantula and the Huntsman each look their part, and new recruits answer to hundreds more names. Every ability says plainly what it does, the sea bag hands things straight to a crewmate, and each hero aboard ship starts at a station of their own.
+Summary: The spiders have been to the tailor: the Webweaver, the Giant Tarantula and the Huntsman each come ashore with a new look. Every hero on the map now ends a fight at full health, Coral Burst and Coral Field rise as proper reefs, and every ability says plainly what it does. Hand things straight to a crewmate from the sea bag, and find each hero at a station of their own aboard ship.
 
 - Fights: Every hero on the map ends a fight at full health, and no fire or poison is left under them
 - Fights: Scattershot fires the gun, with a blast of shot and smoke over the whole cone
