@@ -30,7 +30,7 @@
 
 /* On a phone the dock and the view are all there is room for: held upright (narrow) or on its side (short). */
 @media (max-width: 760px), (max-height: 500px) {
-  .pub-view.seated .roster-panel, .pub-view.seated .harbor-chat { display: none; }
+  .pub-view:has(.table-dock) :is(.roster-panel, .harbor-chat) { display: none !important; }
   .table-dock { font-size: 12px; max-height: calc(42vh / var(--ui-z, 1)); }
 }
 /* A phone on its side has no height to spare under the table: the dock stands in the bottom right corner instead, as

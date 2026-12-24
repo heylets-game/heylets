@@ -519,3 +519,8 @@ input::placeholder { color: #a5765a; }
   .chat.panel.timber .row button { min-width: 44px; }
   .chat.panel.timber .tall-handle { top: -14px; height: 20px; }
 }
+/* A tapped link keeps no hover behind its words: the finger has gone. */
+@media (hover: none) { button.link:hover:not(:disabled) { background: none; box-shadow: none; } }
+/* Folded, the crew's column is only as wide as its name, with the fold button inside the end of it. */
+.crew.folded { width: fit-content; min-width: 0; padding: 0; }
+.crew.folded > .panel-title { padding-right: 38px; }

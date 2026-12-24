@@ -1000,7 +1000,7 @@ export function HutView({ ownerId, me, refresh, onLeave }: { ownerId: string; me
         />
       )}
       {book && me.character && <Logbook key={me.player.id} me={me} refresh={reloadAll} onClose={() => setBook(false)} />}
-      {atDoor && self && <TileAction renderer={renderer} pos={self.pos} unitId={self.id} label="Leave" run={onLeave} />}
+      {atDoor && self && !decorating && <TileAction renderer={renderer} pos={self.pos} unitId={self.id} label="Leave" run={onLeave} />}
       {!atDoor && self && besideUse && <TileAction renderer={renderer} pos={self.pos} unitId={self.id} label={besideUse.label} run={() => doUse.current(besideUse.piece)} />}
       </>}
 

@@ -73,6 +73,14 @@
   .hut-carry button { height: 34px; min-width: 34px; }
   .hc-seg button { width: 36px; }
 }
+/* A phone on its side: one low row, its name on a single line, so the room still shows behind it. */
+@media (max-height: 460px) {
+  .hut-carry { flex-wrap: nowrap; gap: 6px; padding: 5px 8px; max-width: calc(100vw / var(--ui-z, 1) - 12px); }
+  .hc-name small { display: none; }
+  .hc-name strong { max-width: 110px; overflow: hidden; text-overflow: ellipsis; }
+  .hut-carry .hc-group { padding-left: 6px; }
+  .hut-carry button.hc-labelled { padding: 0 7px 0 5px; }
+}
 /* Clear of the top bar: the toast, and on a phone the crew's tab under it. */
 .run.hut-view:has(> .top-bar) .toast { top: 64px; }
 @media (max-width: 760px) {
