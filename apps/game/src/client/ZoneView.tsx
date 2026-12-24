@@ -79,7 +79,7 @@ import { CombatLog, RollToast, type LogEntry } from "./zone/CombatLog";
 import { TimedTurnBar, type SongCall } from "./zone/TurnBar";
 import { TurnBanner, type TurnBannerShow } from "./zone/TurnBanner";
 import { InitiativeStrip } from "./zone/InitiativeStrip";
-import { ABOARD_BODY, ABOARD_RAIL, BACKLOG_MAX, HOLD_REACHED, paceBehind, type Queued } from "./zone/playHelpers";
+import { ABOARD_BODY, ABOARD_RAIL, BACKLOG_MAX, HOLD_REACHED, paceBehind, waitsItsTurn, type Queued } from "./zone/playHelpers";
 import { playOut, type PlayCtx } from "./zone/playOut";
 import { looksOf, sceneOf } from "./zone/scene";
 import { aimHintFor, aimOverlays, aimedArc, laidAim, makeAimer, moveTipFor, reachLabel, cooldownText, shoveOutcome, type Pick } from "./zone/aiming";
@@ -365,9 +365,9 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
     // shown goes a little faster for each waiting: turns are seen one after another. Out of one, nothing waits its
     // turn (a group walking together is a walk each, and all set off at once): each cuts short the one before, as
     // does each when too many are behind, or in a hidden tab that draws nothing; only the last is played out in full.
-    const fighting = !!next.encounter || (!!prev && !!asState(prev).encounter);
+    const waits = waitsItsTurn({ next, prev }, shownNow.current);
     backlog.current.push({ next, events, prev, told });
-    if (!replaying.current || !fighting || document.hidden || backlog.current.length > BACKLOG_MAX) {
+    if (!replaying.current || !waits || document.hidden || backlog.current.length > BACKLOG_MAX) {
       while (backlog.current.length > 0) playOut(backlog.current.shift()!, play);
     } else playing.current?.rate(paceBehind(backlog.current.length));
   } });
@@ -1547,6 +1547,9 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
     ? <>{pick.kind === "ability" ? ABILITIES[pick.id].name : pick.kind === "item" ? THROWABLES[pick.item].name : COMMON_ACTIONS[pick.what].name} <span className="muted">· {pick.kind === "item" && THROWABLES[pick.item].drink ? "click where to throw it, or yourself to drink it" : pick.kind === "item" && THROWABLES[pick.item].light && !act?.torch ? "click where to throw it, or yourself to light it to hold" : "click a target on the map"}, or Esc to put it back</span></>
     : dev.tool
       ? <>Dev tool <span className="muted">· {dev.tool.tool === "spawn" ? "click a hex to place the group" : dev.tool.tool === "place" ? `click a hex to put ${foe?.name ?? act?.name ?? "them"} there` : dev.tool.tool === "strike" ? `click to aim ${foe?.name ?? "its"}'s ${ENEMY_ABILITIES[dev.tool.ability]?.name ?? "ability"}, or Esc` : "click hexes to paint"}</span></>
+      // In a fight already, but not yet seen to be: nothing here can be walked to or used till it is.
+      : fighting && !shownFighting
+        ? <>Hold on <span className="muted">· something is happening</span></>
       : (!shownFight || !shownFighting) && doorBeside
         ? <>A locked door <span className="muted">· {keys > 0 ? `${keysText} on the ring: one opens it` : "no key: it can be forced, but not quietly"}</span></>
       : (!shownFight || !shownFighting) && chestBeside
@@ -1728,7 +1731,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
 
   return (
     <div
-      className={`run zone-view ${picking ? "picking" : ""} ${shownFighting ? "in-fight" : ""} ${myTurn ? "my-turn" : ""}`}
+      className={`run zone-view ${picking ? "picking" : ""} ${shownFighting ? "in-fight" : ""} ${myTurn && shownFighting ? "my-turn" : ""}`}
       // A right-click off the map (on the hotbar, say) lets go of the pick. On the map the renderer says (onRightClick,
       // above), since only it knows whether the press turned the view, and this event comes before that is known.
       onContextMenu={(e) => {

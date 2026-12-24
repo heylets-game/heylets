@@ -25,3 +25,11 @@ See [TODO.md](../../TODO.md) for how these lists are kept.
 - Let render/conditions/water_elemental.ts use `LookCtx.shield()` and `camera()` if it needs them; it was being edited for anchors when the hooks were added.
 - The dev toolbox's Animations tab plays only the move, so a move that waits on a fight event (`ctx.onEvent`: Destiny claimed, Revitalizing Shanty's regeneration and joiners, Tomfoolery's laughers, Motes of Light's flying mote) shows nothing for it there (Tomfoolery shows a stand-in). Let the toolbox fake the follow-on events.
 - The dev toolbox's "clear surfaces" drops everything there is to loot with no event of it (`zone.ts` dev), so the shown state (docs/shown-state.md) keeps the bodies till the update ends, and a dev build warns.
+- An enemy that comes into sight (or goes out of it) in a dark cave while someone walks is drawn only once the walk has played out: no event
+  tells of it, and a dev build warns `[shown] ... is not on it / there` (docs/shown-state.md rule 3; `eventsSent` and `dark` in `zone/shown.ts`).
+- Reloading while a Kraken holds a hero or the mast draws its arm as a long straight beam across the sky for up to a second (`keepHolds` in
+  `ZoneView.tsx`, `setHolding` in `WorldRenderer.ts`).
+- Squid Toss shows nothing for about a second between the splash and the squid (its `holds`, `zone/playOut.tsx`).
+- Words over a head start at the same spot (`WorldRenderer.float`), so "Burning" covers Lighthouse Beam's damage and "Slowed" Chorus's.
+- A field that ends within 2.5 s of being drawn keeps its ring until then (`SpellFx.ts` `GRACE`).
+- Roll cards fall 2 to 3 s behind in a run of enemy blows, and still roll after "Your turn" (`zone/CombatLog.tsx`).

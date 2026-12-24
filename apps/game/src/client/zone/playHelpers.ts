@@ -2,7 +2,7 @@
 
 import { shoveReachesMs } from "../render/shoveTiming";
 import { hexDistance, type HexPos } from "@heylets/core";
-import { ABILITIES, ENEMY_ABILITIES, type Roll, type ZoneEvent, type ZoneView as ZoneViewState, passiveDef, TRAITS, type GearTrait } from "@heylets/world";
+import { ABILITIES, ENEMY_ABILITIES, type Roll, type Shown, type ZoneEvent, type ZoneView as ZoneViewState, passiveDef, TRAITS, type GearTrait } from "@heylets/world";
 import type { Fighter, Outcome, RollMoment } from "../audio/names";
 import * as THREE from "three";
 import { blinkLookFor } from "../render/fx/blinkLooks";
@@ -146,11 +146,28 @@ export function raisedBy(events: ZoneEvent[], i: number, by: string): number {
 /** An update from the server waiting to be played out, its answer to anything of your own already settled. */
 export type Queued = { next: ZoneViewState; events: ZoneEvent[]; prev: ZoneViewState | null; told: Settled | null };
 
+/**
+ * Whether an update that comes while another is being shown waits for it: in a fight, turns are seen one after another.
+ * Asked of the fight as `shown` too, which goes on after the server's is over: the ground's next tick, or someone walking
+ * off, is not to cut short the end of it (the last ones falling, Victory or Defeated).
+ */
+export const waitsItsTurn = ({ next, prev }: Pick<Queued, "next" | "prev">, shown: Pick<Shown, "encounter"> | null): boolean =>
+  !!next.encounter || !!prev?.encounter || !!shown?.encounter;
+
 /** The most updates kept waiting behind the one being played out: past that, they are cut short to catch up. */
 export const BACKLOG_MAX = 3;
 
 /** How fast an update is played out with `behind` more waiting after it: a half again for each, up to two and a half times. */
 export const paceBehind = (behind: number) => Math.min(2.5, 1 + 0.5 * behind);
+
+/** Whether the one wave `by` sent at `i` or before has yet to sweep someone else away after it: they do not wait on each other. */
+export function sweepsOn(events: ZoneEvent[], i: number, by: string): boolean {
+  for (const ev of events.slice(i + 1)) {
+    if (ev.t === "shoved" && ev.id === by) return true;
+    if (CAUSES.has(ev.t)) return false;
+  }
+  return false;
+}
 
 /** The units a thing that happened is done by or to: its `id`, `actor` and `target`, whichever it has. */
 export function involved(ev: ZoneEvent): string[] {

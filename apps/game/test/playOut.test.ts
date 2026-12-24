@@ -5,7 +5,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { band, play, VIEWER, type Seen } from "../../../packages/world/src/test/replay";
 import { fakeClock, nothingLeft, oddUpdates, playsOut, queued, standIn, walkedAhead } from "./playStandIn";
-import type { Queued } from "../src/client/zone/playHelpers";
+import { waitsItsTurn, type Queued } from "../src/client/zone/playHelpers";
 
 /** Each fight's steps, one after another as they happened. */
 const fights: Seen[][] = [];
@@ -65,6 +65,29 @@ describe("playing out updates with no screen", { timeout: 60_000 }, () => {
     await nothingLeft(s);
   });
 
+  it("has a wave sweep away all it reaches as it passes, not one after another", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const q = odd.find((q) => q.events[0].t === "used" && q.events[0].what === "tidal_wave")!;
+    const foes = [...q.next.units.filter((u) => u.id !== VIEWER)].slice(0, 2);
+    expect(foes).toHaveLength(2);
+    // The furthest first, as the rules move them.
+    const events = [q.events[0], ...foes.flatMap((u): Queued["events"] => [
+      { t: "hit", actor: VIEWER, target: u.id, amount: 3, what: "tidal_wave", crit: false },
+      { t: "shoved", id: VIEWER, target: u.id, from: u.pos, to: { q: u.pos.q + 1, r: u.pos.r } },
+    ])];
+    const s = standIn({ lands: true });
+    s.play({ ...q, events });
+    const at: number[] = [];
+    for (let ms = 0; ms < 15_000 && at.length < 2; ms += 20) {
+      await vi.advanceTimersByTimeAsync(20);
+      while (at.length < s.shown.filter((e) => e.t === "shoved").length) at.push(ms);
+    }
+    expect(at).toHaveLength(2);
+    // (What the stand-in takes to say someone has got there, twice over, and no slide or wave waited for besides.)
+    expect(at[1] - at[0]).toBeLessThan(700);
+    await s.finish();
+  });
+
   it("lets the last effects of an update come, with the next one already playing", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     const used = { ...odd[0], events: odd[0].events.slice(0, 1) };
@@ -83,6 +106,17 @@ describe("playing out updates with no screen", { timeout: 60_000 }, () => {
     s.play(used);
     await vi.advanceTimersByTimeAsync(30_000);
     expect(seen).toEqual(["late"]);
+  });
+
+  it("keeps an update waiting till the end of a fight has been seen", () => {
+    const calm = { encounter: null } as Queued["next"];
+    const fight = { encounter: { round: 1 } } as Queued["next"];
+    const enc = fight.encounter as never;
+    expect(waitsItsTurn({ next: fight, prev: calm }, null)).toBe(true);
+    expect(waitsItsTurn({ next: calm, prev: fight }, null)).toBe(true);
+    // The server's fight is over, and on screen it is still being lost: the burning ground's tick waits.
+    expect(waitsItsTurn({ next: calm, prev: calm }, { encounter: enc })).toBe(true);
+    expect(waitsItsTurn({ next: calm, prev: calm }, { encounter: null })).toBe(false);
   });
 
   it("takes up a walk already shown ahead", async () => {

@@ -2,7 +2,6 @@
 
 import type { HexPos } from "@heylets/core";
 import { gaitOf } from "../../render/signatureMoves";
-import { WAVE_PACE } from "../../render/SpellFx";
 import { blinkLookFor } from "../../render/fx/blinkLooks";
 import { DIVE } from "../../render/WorldRenderer";
 import { SEA_FOAM, dwell, lungeBlow, shoveLands } from "../playHelpers";
@@ -112,7 +111,7 @@ export const walking = {
     // at the end of the line before the wave gets there.
     const wave = p.use && p.use.id === ev.id ? p.use.wave : undefined;
     // (The clock stood still through the gesture that sent it: only its roll across the ground is waited for.)
-    if (wave) p.at = Math.max(p.at, wave.at + point(ev.from).setY(0).distanceTo(wave.from.clone().setY(0)) * WAVE_PACE * 1000);
+    if (wave) p.at = Math.max(p.at, p.reachedAt(wave, point(ev.from)));
     owe(ev.target);
     // The slide runs once, start to finish, with whatever the hexes on its way do shown as it passes them (events after it
     // marked `along`, played above): the clock stays at its start while they are, and is carried to its end after the last.

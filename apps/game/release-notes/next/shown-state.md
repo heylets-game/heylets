@@ -5,3 +5,5 @@ Summary: The fight on your screen keeps its story straight: nothing turns up bef
 - Fights: your health fills back up after the victory is shown
 - Fights: when several turns play in a row, every ability with a look of its own shows it
 - Fights: when a lot happens at once, the last stars, rings and wards of an ability are no longer skipped
+- Fights: a lost fight is shown to its end, with the fall and Defeated, even while the ground burns or a crewmate walks about
+- Fights: Chorus and Tidal Wave hurt each enemy as they reach them

@@ -1764,11 +1764,12 @@ export class SpellFx {
     });
   }
 
-  /** A roar of voices over a spot (Chorus): crescents of sound converging on it, then a burst of notes and a ring out over all it covers. */
-  chorus(from: THREE.Vector3, at: THREE.Vector3, color: string) {
+  /** A roar of voices over a spot (Chorus): crescents of sound converging on it, then a burst of notes and a ring out over all it covers. `onLand` as they meet there. */
+  chorus(from: THREE.Vector3, at: THREE.Vector3, color: string, onLand?: () => void) {
     const time = Math.max(0.25, Math.min(0.55, from.distanceTo(at) / 12));
     this.crescents(from, at.clone().setY(at.y + 0.8), color, { count: 4, stagger: 0.06, time, size: 1.1, notes: true });
     this.later(time, () => {
+      onLand?.();
       this.flash(at.clone().setY(at.y + 0.8), color, 2.2);
       this.lightUp(at, color, 16, 6, 0.6);
       this.ring(at, 2.8, color, 0.55);

@@ -5,7 +5,7 @@
 import { applyEvent, isCrateId, shownDiff, shownOf, type Shown, type ZoneEvent } from "@heylets/world";
 import { flushSync } from "react-dom";
 import { sounds } from "../audio/gameSounds";
-import { involved, AFTER_MANY, BEGIN_PAN_MS, CAUSES, MARCH_MS, TURN_BEAT, TURN_END_BEAT, WALK_MS, cardsFor, dwell, lungeBlow, marches, outcomesFor, paceBehind, runs, shoveReaches, type Queued } from "./playHelpers";
+import { involved, AFTER_MANY, BEGIN_PAN_MS, CAUSES, MARCH_MS, TURN_BEAT, TURN_END_BEAT, WALK_MS, cardsFor, dwell, lungeBlow, marches, outcomesFor, paceBehind, runs, shoveReaches, sweepsOn, type Queued } from "./playHelpers";
 import { ownMove } from "./ownMoves";
 import { playback } from "./playback";
 import { HANDLERS } from "./play/table";
@@ -147,7 +147,9 @@ export function playOut({ next, events, prev, told }: Queued, c: PlayCtx) {
     // Nor is it shown till whoever it is done by or to, and whoever was last acting, has got where they are going
     // (not the one sliding, who is on their way and is not waited for: that is the slide's own time).
     if (!marching[i]) p.arrive([...involved(ev).filter((id) => !onTheWay || id !== p.slide!.ev.target), p.acting, ...(onTheWay ? [] : p.forced)]);
-    if (!onTheWay) p.forced = ev.t === "shoved" ? [ev.target] : ev.t === "dragged" ? [ev.id, ev.target] : ev.t === "sunk" ? [ev.id] : [];
+    // One wave takes all it reaches: the rules move the furthest first, and the next is not kept till they have slid.
+    const sweeping = !!p.use?.wave && (ev.t === "roll" || ev.t === "hit" || ev.t === "miss" || (ev.t === "shoved" && ev.id === p.use.id)) && sweepsOn(events, i, p.use.id);
+    if (!onTheWay) p.forced = sweeping ? [] : ev.t === "shoved" ? [ev.target] : ev.t === "dragged" ? [ev.id, ev.target] : ev.t === "sunk" ? [ev.id] : [];
     // Whatever a move or a condition's look is listening for (ctx.onEvent) is told as this is shown.
     p.later(() => {
       movers.current?.deliver(ev);
@@ -212,6 +214,7 @@ export function playOut({ next, events, prev, told }: Queued, c: PlayCtx) {
     if (onTheWay && p.slide && events[i + 1]?.along?.target !== ev.along!.target) wait = Math.max(wait, p.slide.end - p.at);
     // What a move does to everyone it reaches is shown at once, not a beat apart: each waits on its own strike (hit, heal).
     if (p.inMove && many[i] && ev.t !== "used") wait = 0;
+    if (sweeping) wait = 0;
     // An enemy's move of its own that brings something only seen once it lands (SignatureMove `holds`) is waited out.
     if (ev.t === "used") {
       const by = draft.units.find((u) => u.id === ev.id);

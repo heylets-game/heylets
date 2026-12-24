@@ -204,6 +204,8 @@ export interface Playing {
   arrive(ids: Iterable<string | null | undefined>): void;
   /** Run `go` when a wave rolling from `wave.from` reaches `to` (at once if there is no wave). */
   whenReached(wave: Wave | undefined, to: THREE.Vector3, go: () => void): void;
+  /** When on the playback's own timeline `wave` reaches `to`, on the ground. */
+  reachedAt(wave: Wave, to: THREE.Vector3): number;
   /**
    * A use or a blow from `id` at a unit or a hex further off than a hand reaches, in a fight of yours: what has the
    * view draw back to take in both ends of it (unless they are on screen already), to be run as it is shown. What
@@ -218,7 +220,7 @@ export interface Playing {
 export type Handlers = { [T in ZoneEvent["t"]]: (ev: Extract<ZoneEvent, { t: T }>, p: Playing) => void };
 
 /** What of a Playing is the same whatever is in the update: made of its other fields. */
-type Ways = "later" | "beside" | "now" | "say" | "find" | "sideOf" | "point" | "owe" | "arrive" | "whenReached" | "shotFrom" | "leadsInto";
+type Ways = "later" | "beside" | "now" | "say" | "find" | "sideOf" | "point" | "owe" | "arrive" | "reachedAt" | "whenReached" | "shotFrom" | "leadsInto";
 
 /** `of`, given its ways. (Handlers take them off it and call them bare, so none of them reaches for `this`.) */
 export function withWays(of: Omit<Playing, Ways>): Playing {
@@ -264,6 +266,7 @@ export function withWays(of: Omit<Playing, Ways>): Playing {
         view.whenThere(where, () => go());
       });
     },
+    reachedAt: (wave, to) => wave.at + wave.from.clone().setY(0).distanceTo(to.clone().setY(0)) * WAVE_PACE * 1000,
     whenReached(wave, to, go) {
       if (!wave) return go();
       void wave.rolled.then((t0) => {

@@ -89,7 +89,8 @@ function blow(ev: Extract<ZoneEvent, { t: "hit" | "miss" }>, p: Playing) {
         sounds.zone("roll");
         setRoll(card);
       }
-      release();
+      // The wave's way here has been waited for by this: what it does next (a shove) does not wait for it again.
+      release(kind === "wave" && mine?.wave && to ? p.reachedAt(mine.wave, to) : undefined);
     };
     // A class or weapon ability's blow is drawn in its own colour (a torch's swing in fire, a sea slash in sea).
     if (kind === "melee") {

@@ -398,7 +398,10 @@ export const used = {
         const end = line[line.length - 1];
         cast(ev.id, ev.name, end.x, end.z, () => fxs.blast(from, end, look.color));
       } else if (look.kind === "chorus" && aim) {
-        cast(ev.id, ev.name, aim.x, aim.z, () => fxs.chorus(from, aim, look.color));
+        cast(ev.id, ev.name, aim.x, aim.z, () => {
+          const down = landing();
+          fxs.chorus(from, aim, look.color, down);
+        });
       } else if (clap) {
         cast(ev.id, ev.name, clap.x, clap.z, () => {
           const down = landing();

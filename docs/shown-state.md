@@ -57,7 +57,7 @@ A move that leads into what it leaves on the ground (a wall, a siren, a mine) ha
 
 All of the above. Not covered by the replay: what only happens on a voyage (harpoons, the hull). Still read from the server's state for drawing, for
 step 2 below: the voyage's own screen (`state.voyage` is not in `Shown`), the torch slot, the move tip, other crew members' outfits in the roster.
-Not tried in a browser: a move cut off by hiding the tab.
+
 
 ## The second round
 
