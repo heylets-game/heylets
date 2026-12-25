@@ -504,7 +504,7 @@ const contraband = (item: Throwable): Tactic =>
 /**
  * The Sage's stars (stars.ts). Guiding Light lasts `rounds` of the enemy's turns. Constellation puts a star on a hex
  * up to the ability's range off, and links from it an ally at most `link` hexes from the last one linked, in clear sight. Chart a Course gives `speed` movement for each AP of movement toward a mark up to
- * `range` hexes off, for `rounds` of the Sage's turns. North Star lasts `rounds` of the ally's turns, and each blow of theirs
+ * `range` hexes off, for `rounds` of the Sage's turns. Starfire lasts `rounds` of the ally's turns, and each blow of theirs
  * leaves `burn` rounds of Burning.
  */
 export const GUIDING_LIGHT = { rounds: 3 };

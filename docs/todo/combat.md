@@ -24,3 +24,4 @@ See [TODO.md](../../TODO.md) for how these lists are kept.
 - Starbeam and Lightning Strike draw nothing when aimed at a crate: neither look `things` (`render/moves/looks/aimed.ts`; `AT_THINGS` in `looks/index.ts`).
 - `ctx.around` measures from the middle hex of a creature that fills three, not from every hex it stands on as the rules do, so
   Taunt's "!" can miss one that is beside the hero (`zone/moveInput.ts`).
+- `pnpm look north_star` shows no rays: the made-up scene (`dev/scenes/made.ts`) stands no enemy beside whoever a blessing that also strikes is for.

@@ -538,7 +538,7 @@ describe("Sage weapons", () => {
     expect(unit(failed.state, foe).conditions.some((c) => c.kind === "exposed")).toBe(false);
   });
 
-  it("St. Elmo's Fire: a Bonus action that gives an ally within 4 hexes North Star, none of it a blow", () => {
+  it("St. Elmo's Fire: a Bonus action that gives an ally within 4 hexes Starfire, none of it a blow", () => {
     let { state } = duel("dummy", "sage", at(5, 6), at(11, 6));
     hero(state, "bo", "paladin", at(9, 6));
     hero(state, "cy", "rogue", at(12, 9));
