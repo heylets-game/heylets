@@ -16,6 +16,7 @@ import { proud } from "./apart";
 import type { BuildingGlow } from "./ambience";
 import { moteField, type Mote, type MoteField } from "./motes";
 import { torchFlame } from "./torchFlame";
+import { PaintedTexture, penFor } from "./paintedTexture";
 
 type Place = { x: number; y: number; z: number };
 
@@ -512,17 +513,17 @@ const DRAW: Record<DecorKind, (k: Kit, d: HarborDecor) => void> = {
   },
 };
 
-let courtArt: THREE.CanvasTexture | null = null;
+let courtArt: PaintedTexture | null = null;
 /**
  * The court's paving, seen from straight above: rings of worn flags about the gate, brass let into the stone in
  * two circles with a compass of eight points between them, and marks cut round the rim. Made once and shared.
  */
-function courtTexture(): THREE.CanvasTexture {
+function courtTexture(): PaintedTexture {
   if (courtArt) return courtArt;
   const size = 1024;
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = size;
-  const ctx = canvas.getContext("2d")!;
+  const ctx = penFor(canvas);
   const c = size / 2;
   ctx.fillStyle = "#3b3e46";
   ctx.fillRect(0, 0, size, size);
@@ -606,7 +607,7 @@ function courtTexture(): THREE.CanvasTexture {
     }
     ctx.restore();
   }
-  courtArt = new THREE.CanvasTexture(canvas);
+  courtArt = new PaintedTexture(canvas);
   courtArt.colorSpace = THREE.SRGBColorSpace;
   courtArt.anisotropy = 8;
   return courtArt;

@@ -9,6 +9,7 @@
 // broken ring with its signs, and the soft round of light it threw.
 
 import * as THREE from "three";
+import { PaintedTexture, penFor } from "./paintedTexture";
 
 export interface RingDef {
   /** How far out, how thick across, and how deep along its axis. */
@@ -124,14 +125,14 @@ export function arcPiece(def: RingDef, a0: number, a1: number, seed: number): { 
   return { body, signs: marks.length > 0 ? mergedFacets(marks) : null, at };
 }
 
-let haloDot: THREE.CanvasTexture | null = null;
+let haloDot: PaintedTexture | null = null;
 /** A soft round of light, for the glow at a gate's heart and the pool it throws on the ground. Made once and shared. */
-export function haloTexture(): THREE.CanvasTexture {
+export function haloTexture(): PaintedTexture {
   if (haloDot) return haloDot;
   const size = 128;
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = size;
-  const ctx = canvas.getContext("2d")!;
+  const ctx = penFor(canvas);
   const g = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
   g.addColorStop(0, "rgba(255,255,255,1)");
   g.addColorStop(0.18, "rgba(255,255,255,0.52)");
@@ -139,7 +140,7 @@ export function haloTexture(): THREE.CanvasTexture {
   g.addColorStop(1, "rgba(255,255,255,0)");
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, size, size);
-  haloDot = new THREE.CanvasTexture(canvas);
+  haloDot = new PaintedTexture(canvas);
   haloDot.colorSpace = THREE.SRGBColorSpace;
   return haloDot;
 }

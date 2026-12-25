@@ -2,6 +2,7 @@
 // a small glowing orb over the hex they still count as on, and the flash they come back in when they are got up.
 
 import * as THREE from "three";
+import { PaintedTexture, penFor } from "../paintedTexture";
 
 /** How big it is across, how far over the ground it hangs, how far it bobs, and how fast (radians a second). */
 const ORB = { size: 0.2, lift: 0.5, bob: 0.06, speed: 2.2, color: "#a8e6ff" };
@@ -9,17 +10,17 @@ const ORB = { size: 0.2, lift: 0.5, bob: 0.06, speed: 2.2, color: "#a8e6ff" };
 const FLASH = { s: 0.45, size: 2.2 };
 
 /** A soft round light, brightest in the middle: shared by every glow, never disposed of. */
-let glowMap: THREE.CanvasTexture | null = null;
-function glowTex(): THREE.CanvasTexture {
+let glowMap: PaintedTexture | null = null;
+function glowTex(): PaintedTexture {
   if (glowMap) return glowMap;
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 64;
-  const ctx = canvas.getContext("2d")!;
+  const ctx = penFor(canvas);
   const light = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
   for (const [at, a] of [[0, 1], [0.2, 0.7], [0.5, 0.2], [1, 0]]) light.addColorStop(at, `rgba(255,255,255,${a})`);
   ctx.fillStyle = light;
   ctx.fillRect(0, 0, 64, 64);
-  return (glowMap = new THREE.CanvasTexture(canvas));
+  return (glowMap = new PaintedTexture(canvas));
 }
 
 /** (`own`: laid over the ground in its own colour, not added to the ground's, which over grass would come out green.) */

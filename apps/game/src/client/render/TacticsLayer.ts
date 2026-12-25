@@ -18,6 +18,7 @@ import { WALL_WITHER, growWall, standWall, vineWall } from "./fx/vineWall";
 import { setSqualls } from "./wind";
 import { CRACK_DARK, CRACK_EDGE, crackGeometry, crackPaths } from "./cracks";
 import { hexToWorld, tileTop, type WorldRenderer } from "./WorldRenderer";
+import { PaintedTexture, penFor } from "./paintedTexture";
 
 /** Where Siren's Call's cast (moves/sirens_call.ts) leaves her: her waist this high above the hex, at this scale. */
 const SIREN_WAIST = 1.9;
@@ -26,13 +27,13 @@ const SIREN_SCALE = 1.2;
  * A compass rose, drawn once: an inked ring with a tick for each point, four long points and four short ones between,
  * the north point red and the rest brass and parchment. Real colours, not a shape to be tinted.
  */
-let roseTex: THREE.CanvasTexture | null = null;
-function compassRose(): THREE.CanvasTexture {
+let roseTex: PaintedTexture | null = null;
+function compassRose(): PaintedTexture {
   if (roseTex) return roseTex;
   const N = 256;
   const c = document.createElement("canvas");
   c.width = c.height = N;
-  const ctx = c.getContext("2d")!;
+  const ctx = penFor(c);
   const mid = N / 2;
   const ink = "#1b1830";
   ctx.lineJoin = "round";
@@ -92,25 +93,25 @@ function compassRose(): THREE.CanvasTexture {
   ctx.beginPath();
   ctx.arc(mid, mid, 7, 0, Math.PI * 2);
   ctx.fill();
-  roseTex = new THREE.CanvasTexture(c);
+  roseTex = new PaintedTexture(c);
   roseTex.colorSpace = THREE.SRGBColorSpace;
   return roseTex;
 }
 
 /** A soft round glow, drawn once, to be tinted: what the compass rose's glow is cut from. */
-let glowCanvas: THREE.CanvasTexture | null = null;
-function glowTex(): THREE.CanvasTexture {
+let glowCanvas: PaintedTexture | null = null;
+function glowTex(): PaintedTexture {
   if (glowCanvas) return glowCanvas;
   const c = document.createElement("canvas");
   c.width = c.height = 64;
-  const ctx = c.getContext("2d")!;
+  const ctx = penFor(c);
   const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
   g.addColorStop(0, "rgba(255,255,255,1)");
   g.addColorStop(0.5, "rgba(255,255,255,0.45)");
   g.addColorStop(1, "rgba(255,255,255,0)");
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 64, 64);
-  glowCanvas = new THREE.CanvasTexture(c);
+  glowCanvas = new PaintedTexture(c);
   return glowCanvas;
 }
 
@@ -157,13 +158,13 @@ const SQRT3 = Math.sqrt(3);
 const MENDING = { per: 3, rise: 1.3, period: 2.4, size: 0.34, color: "#7dff9a" };
 
 /** A soft cross with a glow round it, smooth and not in pixels, white at its heart and `color` at its edge: made once. */
-let crossMap: THREE.CanvasTexture | null = null;
-function crossTexture(): THREE.CanvasTexture {
+let crossMap: PaintedTexture | null = null;
+function crossTexture(): PaintedTexture {
   if (crossMap) return crossMap;
   const S = 64;
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = S;
-  const ctx = canvas.getContext("2d")!;
+  const ctx = penFor(canvas);
   const plus = (arm: number, long: number) => {
     const path = new Path2D();
     const r = arm / 2;
@@ -178,7 +179,7 @@ function crossTexture(): THREE.CanvasTexture {
   ctx.shadowBlur = 0;
   ctx.fillStyle = "#e8ffe9";
   ctx.fill(plus(6, 30));
-  crossMap = new THREE.CanvasTexture(canvas);
+  crossMap = new PaintedTexture(canvas);
   crossMap.colorSpace = THREE.SRGBColorSpace;
   return crossMap;
 }
@@ -1382,11 +1383,11 @@ export class TacticsLayer {
 }
 
 /** The alarm warning sign (setBellGoer): a rounded yellow triangle in a thick red rim, with a dark "!" in it. */
-function warningTexture(): THREE.CanvasTexture {
+function warningTexture(): PaintedTexture {
   const S = 256;
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = S;
-  const g = canvas.getContext("2d")!;
+  const g = penFor(canvas);
   const tri = (inset: number) => {
     const top = { x: S / 2, y: 22 + inset * 1.6 };
     const left = { x: 18 + inset * 1.4, y: S - 30 - inset * 0.8 };
@@ -1426,7 +1427,7 @@ function warningTexture(): THREE.CanvasTexture {
   g.beginPath();
   g.arc(S / 2, 193, 13, 0, Math.PI * 2);
   g.fill();
-  const tex = new THREE.CanvasTexture(canvas);
+  const tex = new PaintedTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }

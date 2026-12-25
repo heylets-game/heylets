@@ -7,6 +7,7 @@
 import * as THREE from "three";
 import { defineSounds } from "../../audio/moveSounds";
 import { defineMove } from "./types";
+import { PaintedTexture, penFor } from "../paintedTexture";
 
 const WATER = "#4fc3f7";
 const DEEP = "#1f86c4";
@@ -18,11 +19,11 @@ const COVER = 0.4; // seconds it stands full, hiding the figure, before it burst
 const FADE = 0.3; // seconds the burst's shell takes to go
 
 /** A diagonal band texture for the column's skin, scrolled round it to read as a spinning spiral. */
-function bands(): THREE.CanvasTexture {
+function bands(): PaintedTexture {
   const c = document.createElement("canvas");
   c.width = 128;
   c.height = 128;
-  const g = c.getContext("2d")!;
+  const g = penFor(c);
   g.fillStyle = "#2a9ad8";
   g.fillRect(0, 0, 128, 128);
   for (let i = -2; i < 6; i++) {
@@ -34,7 +35,7 @@ function bands(): THREE.CanvasTexture {
     g.lineTo(i * 32 + 64, 0);
     g.fill();
   }
-  const tex = new THREE.CanvasTexture(c);
+  const tex = new PaintedTexture(c);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(2, 2);
   return tex;
