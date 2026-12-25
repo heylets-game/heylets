@@ -403,6 +403,11 @@ export class CameraRig {
     this.targetGoal.set(x, y, z);
   }
 
+  /** Stand this far off at once, as zoom is counted: for a picture of something, framed by whoever takes it (dev/scenes). */
+  standOff(dist: number) {
+    this.camDist = this.userDist = dist;
+  }
+
   /** The player's own zoom: how far back the camera stands, as far as this map allows. */
   zoomTo(dist: number) {
     this.userDist = Math.max(MIN_ZOOM, Math.min(this.maxZoom, dist));
