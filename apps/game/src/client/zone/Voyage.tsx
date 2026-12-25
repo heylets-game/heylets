@@ -1068,7 +1068,7 @@ class VoyageLayer {
     });
   }
 
-  /** The guns your hero stands at, and how to loose one (zone/zone.ts `harpoon`): told by the view each time it draws. */
+  /** The guns your hero stands at, and how to loose one (zone/actions.ts `harpoon`): told by the view each time it draws. */
   setGuns(guns: { station: Station; ready: boolean }[], fire: (station: Station, aim: { x: number; y: number }) => void, self?: string) {
     // Leaving the gun: whoever manned it lets go and goes back to their hex.
     if (this.manned && (guns.length === 0 || this.manned !== self)) {

@@ -528,7 +528,7 @@ export interface ZoneState {
   /** On a voyage's map: the sea, the hull and the hold (voyage/voyage.ts). */
   voyage?: VoyageState;
   /**
-   * Each hero's last walk out of a fight, while nothing has come of it (zone.ts, move): where it set off, the hexes
+   * Each hero's last walk out of a fight, while nothing has come of it (strolls.ts): where it set off, the hexes
    * it went through, and when (server time). A walk clicked while it is still being played on screen may call it off
    * part of the way along and set off from there instead. Kept only by the server.
    */
@@ -724,7 +724,7 @@ type ZoneActionOf =
   /** On a voyage: fire a cannon the hero stands at, at something in the water on its side. In a fight it costs an action. */
   /**
    * At an enemy in the water (`target`, in a fight), at something adrift (`adrift`, its number in the sea, out of one),
-   * or at a spot (`aim`, from the gun in her frame): whatever is there, if anything, is what it hits. With more than one given, the spot counts first.
+   * or at a spot (`aim`, from the gun in her frame): whatever is there, if anything, is what it hits. (A client's message is read as one of them alone: actions.ts.)
    */
   | { type: "cannon"; by: string; unit: string; station: string; target?: string; adrift?: number; aim?: { x: number; y: number } }
   /** Below deck, at the hatch: patch leak `leak` with wood from the hold (voyage.ts patchLeak). */
@@ -812,7 +812,7 @@ export interface Rolled {
 }
 
 /**
- * Why a band that had noticed nobody is now in the fight (zone.ts engage). Each names the unit that set it off:
+ * Why a band that had noticed nobody is now in the fight (fighting.ts engage). Each names the unit that set it off:
  * `seen`: a hero walked into its sight. `heard`: someone in the fight (either side) came near enough to hear.
  * `struck`: a hero's blow, shove or throw reached it. `noise`: a hero forced a door, and it heard the crash.
  * `bell`: the enemy that rang the alarm bell.
@@ -820,7 +820,7 @@ export interface Rolled {
 export type JoinCause = { kind: "seen" | "struck" | "noise" | "bell"; by: string } | { kind: "heard"; near: string };
 
 /**
- * Why a hero is now in a fight already on (zone.ts pullIn, reachIn, engage). `near`: they came within ALERT_RANGE of
+ * Why a hero is now in a fight already on (fighting.ts pullIn, reachIn, engage). `near`: they came within ALERT_RANGE of
  * this one in it (or, having fled it, an enemy in it came within FLEE_RANGE of them). `acted`: they did something,
  * harm or help, to this one in it from outside. `band`: a band they set off came into it, and they with it (its
  * `alert` says why).

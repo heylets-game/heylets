@@ -1,6 +1,9 @@
 // What a client's message comes to as an action (actions.ts, devops.ts). What each action does has tests of its own, by area.
 import { describe, expect, it } from "vitest";
+import { must, unit } from "../test/zoneBoard";
 import { packUsedBy, zoneActionFrom } from "./actions";
+import { duel } from "./testkit";
+import { stepZone } from "./zone";
 import type { ZoneAction } from "./types";
 
 const read = (message: object, dev = false) => zoneActionFrom({ unit: "ann", ...message }, "ann", dev);
@@ -73,4 +76,17 @@ it("knows which actions draw on what a hero carries, and whose", () => {
   const using = Object.entries(MESSAGES).filter(([type, parts]) => packUsedBy(read({ type, ...parts })!) === "ann").map(([type]) => type);
   expect(using.sort()).toEqual(["drink", "light", "pickup", "stow", "throw"]);
   expect(packUsedBy({ type: "time", now: 1 })).toBeUndefined();
+});
+
+it("refuses a name that is no action or flask of the game's, even one every object answers to", () => {
+  const { state } = duel();
+  const ann = unit(state, "ann").pos;
+  const near = { q: ann.q, r: ann.r + 1 };
+  for (const name of ["__proto__", "constructor", "toString", "valueOf", "dance"]) {
+    for (const message of [{ type: "common", what: name, at: near, target: "ann" }, { type: "throw", item: name, at: near }, { type: "drink", item: name }]) {
+      expect(stepZone(state, read(message)!), `${message.type} ${name}`).toMatchObject({ ok: false, error: expect.stringMatching(/^No such/) });
+    }
+  }
+  // (And what there is still goes.)
+  must(state, read({ type: "drink", item: "healing" })!);
 });
