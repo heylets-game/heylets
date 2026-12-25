@@ -83,12 +83,16 @@ export const wards = given((ctx) => {
 /** A path of light laid to the ally helped; the heal itself shows as it lands. */
 export const way = given((ctx) => ctx.whom && ctx.fx.way(ctx.caster.ground, ctx.hexPoint(ctx.whom.hex, 0.05), ctx.color), { heals: "own" });
 
-/** Starfire on whoever it is for, for as long as they carry it: a great star over them, or (`small`) licks of it. */
+/** Starfire on whoever it is for, for as long as they carry it: a `great` star over them, whose light rolls out over every hex beside them and flares on each foe there, or only licks of it. */
 export const starfire = (o: { great: boolean }) =>
   given(
     (ctx) => {
       const holder = forWhom(ctx);
       ctx.fx.starfire({ key: `star:${holder}`, follow: () => ctx.renderer.unitHead(holder), holding: () => ctx.holds(holder, "north_star") }, ctx.color, o.great);
+      if (!o.great) return;
+      const hex = theirHex(ctx);
+      ctx.fx.ring(ctx.hexPoint(hex, 0.05), 2.6, ctx.color, 0.6);
+      for (const u of ctx.around(hex, 1)) if (u.side !== ctx.caster.side) ctx.fx.flash(ctx.hexPoint(u.hex, 0.6), ctx.color, 1.4);
     },
     { heals: "own" },
   );

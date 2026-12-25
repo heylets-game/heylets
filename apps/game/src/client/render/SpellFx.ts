@@ -22,6 +22,7 @@
 import * as THREE from "three";
 import { inkLine } from "./fancy";
 import { litLikeFigure, OUTLINE } from "./figures";
+import { particleTexture } from "./fx/particleTextures";
 import { fxTexture, type FxKind } from "./sprites";
 import { flickerFlame, torchFlame } from "./torchFlame";
 import type { WorldRenderer } from "./WorldRenderer";
@@ -3282,7 +3283,8 @@ export class SpellFx {
   /**
    * Starfire on someone (North Star, St Elmo's Fire): a twinkling star over their head and pale flames of it dancing
    * round their shoulders, following them, for as long as `bind.holding()` says it lasts. `star` makes the star the
-   * North Star's: bigger, and flashing as it rises.
+   * North Star's: one great four-pointed star in a glow, clear above their name plate and what is marked over it, flashing
+   * as it rises.
    */
   starfire(bind: Binding, color: string, star: boolean) {
     let released = false;
@@ -3292,11 +3294,16 @@ export class SpellFx {
     this.bound.get(bind.key)?.();
     this.bound.set(bind.key, release);
     const crown = this.speck("spark", paler(color, 0.3), new THREE.Vector3(), 0);
+    if (star) {
+      crown.material.map = particleTexture("sparkle");
+      crown.material.color.set(paler(color, 0.3));
+    }
     crown.renderOrder = 8;
+    const glow = star ? this.halo(new THREE.Vector3(), color, 0, 0.6) : null;
     const wisps = Array.from({ length: 3 }, (_, i) => ({ s: this.halo(new THREE.Vector3(), color, 0.4, 0), a: (i / 3) * Math.PI * 2 }));
     let gone = -1;
     let flashed = false;
-    this.run([crown, ...wisps.map((w) => w.s)], (age) => {
+    this.run([crown, glow, ...wisps.map((w) => w.s)], (age) => {
       const head = bind.follow();
       if (gone < 0 && (released || !head || (age > GRACE && !bind.holding()) || age > 600)) gone = age;
       const k = gone < 0 ? Math.min(1, age / 0.4) : Math.max(0, 1 - (age - gone) / 0.5);
@@ -3307,8 +3314,10 @@ export class SpellFx {
           this.lightUp(head, color, 12, 4, 0.6);
         }
         const twinkle = 0.75 + 0.25 * Math.sin(age * 7);
-        crown.position.copy(head).add(new THREE.Vector3(0, 0.45 + Math.sin(age * 2) * 0.05, 0));
-        crown.scale.setScalar((star ? 0.9 : 0.6) * twinkle * k);
+        crown.position.copy(head).add(new THREE.Vector3(0, (star ? 2.6 : 0.45) + Math.sin(age * 2) * 0.05, 0));
+        crown.scale.setScalar((star ? 1.5 : 0.6) * twinkle * k);
+        glow?.position.copy(crown.position);
+        glow?.scale.setScalar(1.7 * twinkle * k);
         for (const w of wisps) {
           const a = w.a + age * 2.4;
           w.s.position.copy(head).add(new THREE.Vector3(Math.cos(a) * 0.4, -0.45 + Math.sin(age * 5 + w.a) * 0.12, Math.sin(a) * 0.4));
