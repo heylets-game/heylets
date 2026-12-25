@@ -421,11 +421,10 @@ const TAG_ROWS = PIXEL_LINE_ROWS + 3;
 const LABEL_FONT = "12px ui-monospace, Menlo, Consolas, monospace";
 let measurer: CanvasRenderingContext2D | null = null;
 function measure(text: string): number {
-  if (!measurer) {
-    measurer = penFor(document.createElement("canvas"));
-    measurer.font = LABEL_FONT;
-    (measurer as CanvasRenderingContext2D & { letterSpacing?: string }).letterSpacing = "1px";
-  }
+  measurer ??= penFor(document.createElement("canvas"));
+  // Set each time: a browser that drops the page's graphics memory puts a context's font back to its default.
+  measurer.font = LABEL_FONT;
+  (measurer as CanvasRenderingContext2D & { letterSpacing?: string }).letterSpacing = "1px";
   return Math.ceil(measurer.measureText(text).width);
 }
 

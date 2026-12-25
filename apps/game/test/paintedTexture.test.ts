@@ -16,7 +16,7 @@ describe("painted textures", () => {
       .flatMap((f) =>
         readFileSync(join(CLIENT, f), "utf8")
           .split("\n")
-          .filter((line) => /new (THREE\.)?CanvasTexture\(/.test(line) && !line.includes(LIVE))
+          .filter((line) => /new (THREE\.)?(Canvas)?Texture\(/.test(line) && !line.includes(LIVE))
           .map((line) => `${f}: ${line.trim()}`),
       );
     expect(found).toEqual([]);
