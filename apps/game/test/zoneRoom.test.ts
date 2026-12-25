@@ -692,6 +692,22 @@ describe("ZoneRoom", () => {
       logged.mockRestore();
     });
 
+    it("does not forget a lost leaving because someone else does something first", async () => {
+      const logged = quiet();
+      const { code, zone, ann } = await arrive();
+      const bo = await connect(zone, code, "bo");
+      bo.close();
+      failNextSave();
+      await zone.webSocketClose(bo as unknown as WebSocket, 1000);
+      const at = hero(ann.state, "ann").pos;
+      const to = ann.state.map.tiles.find((t) => hexDistance(t, at) === 1 && t.biome === "plains" && !ann.state.units.some((u) => u.pos.q === t.q && u.pos.r === t.r))!;
+      await act(zone, ann, { type: "move", unit: "ann", to: { q: to.q, r: to.r } });
+      expect(alarm).toBeLessThanOrEqual(Date.now() + 5_000);
+      await pickFight(zone, ann);
+      expect(alarm).toBeLessThanOrEqual(Date.now() + 5_000);
+      logged.mockRestore();
+    });
+
     it("marks a hero away once the database is back, however long it is gone", async () => {
       const logged = quiet();
       const { code, zone } = await arrive();
