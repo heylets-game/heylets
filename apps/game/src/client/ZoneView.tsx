@@ -692,6 +692,8 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   return (
     <div
       className={`run zone-view ${picking ? "picking" : ""} ${shownFighting ? "in-fight" : ""} ${myTurn && shownFighting ? "my-turn" : ""}`}
+      // Escape puts back what is being aimed, or shuts the which-one menu: it has it before the game menu (OptionsMenu).
+      data-closes-on-escape={pick || whichOne ? "" : undefined}
       // A right-click off the map (on the hotbar, say) lets go of the pick. On the map the renderer says (onRightClick,
       // above), since only it knows whether the press turned the view, and this event comes before that is known.
       onContextMenu={(e) => {
