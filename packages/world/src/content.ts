@@ -828,7 +828,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   // life out of whoever is beside it, its curse their strength, and the face it shows down a cone haunts whoever fails to
   // look away, hurting them each turn it can still see them.
   specter: {
-    kind: "specter", name: "Spectre", hp: 40, defence: 12, move: 3, save: 2, init: 1, xp: 22,
+    kind: "specter", name: "Specter", hp: 40, defence: 12, move: 3, save: 2, init: 1, xp: 22,
     abilities: ["ghastly_touch", "enfeebling_curse", "terrifying_visage"],
   },
   // A skeleton with a bow: it shoots as an Archer does, and now and then looses an arrow clean through a line of heroes,
