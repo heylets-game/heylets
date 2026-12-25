@@ -4,7 +4,8 @@
 // a stray tap walking your hero off. Off until chosen; remembered on this device.
 //
 // With it off, whatever is aimed in a fight (or goes off at once from the bar) still never goes unseen: holding a
-// finger down shows what it would do, letting go does it, and sliding off calls it off. A quick tap only shows it.
+// finger down shows what it would do, letting go does it, and sliding off calls it off. A quick tap on the map only
+// shows it; one on the bar never brings up a card, which is there only while its slot is held (ui/Hud.tsx).
 
 /**
  * What a finger's press does in a fight: "tap" acts on any tap; "release" shows while it is down and acts on letting

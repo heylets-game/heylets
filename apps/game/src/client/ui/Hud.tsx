@@ -45,7 +45,7 @@
 // as two lines of five big enough for a thumb, with a button beside them that
 // switches to the other row. No keys are shown on it.
 
-import { Children, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { Children, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { dragSource, useDropTarget } from "../dragDrop";
 import { ITEM_AP, RARITY_COLOR, heroExtras, isTwoHanded, loadoutOf, maxHpFor, parsePassiveLoadout, mealBonus, statsFrom, sumBonuses, atMaxLevel, xpToNext } from "@heylets/world";
 import { api, type Me } from "../api";
@@ -59,7 +59,7 @@ import { ITEM_ICON } from "../zone/actionIcons";
 import { logbookNews, openedLevel } from "../Logbook";
 import { GOLD_ICON, ThingIcon } from "../thingIcons";
 import { BAR_ROW } from "../zone/hotbar";
-import { SEEN_MS, type FingerPress } from "../holdTap";
+import { SEEN_MS, holdTap, type FingerPress } from "../holdTap";
 import { PHONE_QUERY, TOUCH_QUERY, useMedia } from "../useMedia";
 import { frozenClass, keepWheel, useAltFrozen } from "./altFreeze";
 import "./hud.css";
@@ -102,10 +102,12 @@ export interface HudSlot {
   picked?: boolean;
   /** Cannot be used right now: too few AP left, on cooldown, none to throw. */
   spent?: boolean;
-  /** How a finger uses it, where a quick tap should not (that only shows its card): by letting go after holding it, or
+  /** How a finger uses it, where a quick tap should not: by letting go after holding it, or
    *  by holding it until it goes (holdTap.ts). For what goes off at once in a fight, with nothing to aim. A held finger
    *  does not pick it up to move it then. None, or "tap": a tap uses it. */
   press?: FingerPress;
+  /** A quick tap by finger on one that is held to be used (`press`): it did nothing, so say how it is used. */
+  onQuickTap?(): void;
   run?(): void;
 }
 
@@ -140,6 +142,8 @@ interface Props {
   onSlotMove?(from: number, to: number): void;
   /** The player asked to choose what goes in a slot (a right-click, or a click on an empty one). */
   onSlotMenu?(index: number): void;
+  /** By finger: slot `index` was carried off the bar and let go. */
+  onSlotOff?(index: number): void;
   /**
    * On a map, the off hand can hold a lit torch: rounds of light left on the one held (null with none), how many are
    * carried, `light` to light one into it, and `stow` to put the one held out and back in the pack (each absent when it cannot be done now; `why`
@@ -178,7 +182,7 @@ function Tip({ name, line, more, keys, detail }: { name: string; line?: string; 
   );
 }
 
-export function HudBar({ me, place, children, hp, meter: given, pips = [], chips, slots, slotsBelow, plaque, onSlotMove, onSlotMenu, torch, turn, rest, emote, onBag, bagBlocked, onBook, menu }: Props) {
+export function HudBar({ me, place, children, hp, meter: given, pips = [], chips, slots, slotsBelow, plaque, onSlotMove, onSlotMenu, onSlotOff, torch, turn, rest, emote, onBag, bagBlocked, onBook, menu }: Props) {
   const c = me.character;
   // The pack is read out of its stored form (each row's JSON) when it changes, not every time the bar is drawn.
   const items = useMemo(() => me.inventory.map(toOwned), [me.inventory]);
@@ -201,10 +205,19 @@ export function HudBar({ me, place, children, hp, meter: given, pips = [], chips
   /** A finger down on a slot that a tap does not use (HudSlot.press): which, and the wait for it to go of itself. */
   const held = useRef<{ id: string; timer: number; used: boolean; since: number } | null>(null);
   const [holding, setHolding] = useState<string | null>(null);
+  /** With Hold to confirm off, a finger brings up a slot's card only by holding the slot, and only while it does: a tap
+   *  uses the slot and shows nothing. With it on, a tap shows the card, as on the rest of the bar. */
+  const holdOn = useSyncExternalStore(holdTap.subscribe, holdTap.get);
+  const reading = useRef(0);
   const letGo = () => {
     if (held.current) clearTimeout(held.current.timer);
     setHolding(null);
+    if (!reading.current) return;
+    clearTimeout(reading.current);
+    reading.current = 0;
+    setTip(null);
   };
+  useEffect(() => () => clearTimeout(reading.current), []);
   const board = useRef<HTMLDivElement>(null);
   // React passes pointer events up out of a portal as if it were inside the thing that drew it (the menu's window is
   // the cog's), though on screen it is not: over one of those, the pointer is not over the thing at all.
@@ -221,6 +234,13 @@ export function HudBar({ me, place, children, hp, meter: given, pips = [], chips
   };
   /** Pressing something on the bar: a finger's press shows its card (there is no hovering a touch screen), any other hides it. */
   const pressTip = (e: ReactPointerEvent<HTMLElement>, node: ReactNode) => (e.pointerType === "touch" ? tipOver(e.currentTarget, node, true) : setTip(null));
+  /** Pressing a slot: a finger has to rest on it for its card to come up (letGo takes it away again). */
+  const pressSlot = (e: ReactPointerEvent<HTMLElement>, node: ReactNode) => {
+    if (holdOn || e.pointerType !== "touch") return pressTip(e, node);
+    const thing = e.currentTarget;
+    clearTimeout(reading.current);
+    reading.current = window.setTimeout(() => tipOver(thing, node, true), SEEN_MS);
+  };
   const hover = (node: ReactNode) => ({
     onPointerEnter: (e: ReactPointerEvent<HTMLElement>) => {
       if (e.pointerType !== "touch" && inside(e)) tipOver(e.currentTarget, node);
@@ -231,6 +251,9 @@ export function HudBar({ me, place, children, hp, meter: given, pips = [], chips
     // Onto the menu's window (or anything else it drew elsewhere): gone, as it would be on leaving.
     onPointerOver: (e: ReactPointerEvent<HTMLElement>) => !inside(e) && setTip(null),
   });
+
+  /** The same for an empty slot, whose card a finger brings up as a filled one's. */
+  const slotHover = (node: ReactNode) => ({ ...hover(node), onPointerDown: (e: ReactPointerEvent<HTMLElement>) => pressSlot(e, node), onPointerUp: letGo, onPointerCancel: letGo });
 
   // Energy (gathering outings left today) is always on the right. A view that keeps its own count (the Harbor, a
   // hut) hands it in, fresh after each outing or rest; anywhere else the bar reads it once, on the way in.
@@ -309,16 +332,21 @@ export function HudBar({ me, place, children, hp, meter: given, pips = [], chips
     (thing) => thing.kind === "slot" && rack.current.shown[thing.index]?.id === "it:torch" && !!rack.current.light,
     () => rack.current.light?.(),
   );
-  /** A slot as something to drag: pressing it also hides its tip (a finger's press shows it). One used by holding it
-   *  or letting go of it (HudSlot.press) is not picked up by a finger. */
+  /** A slot as something to drag: pressing it also hides its tip (a finger resting on it shows it, until it is carried
+   *  off or let go). One used by holding it or letting go of it (HudSlot.press) is not picked up by a finger. */
   const slotDrag = (i: number, s: HudSlot | null, tip: ReactNode) => {
-    const d = dragSource({ kind: "slot", index: i }, { onLift: () => setTip(null) });
+    const d = dragSource({ kind: "slot", index: i }, { onLift: () => { letGo(); setTip(null); held.current = null; }, still: !holdOn, onMiss: (over) => !root.current?.contains(over) && onSlotOff?.(i) });
     return {
       ...d,
       onPointerDown: (e: ReactPointerEvent<HTMLElement>) => {
-        pressTip(e, tip);
+        pressSlot(e, tip);
         held.current = null;
-        if (!s?.press || s.press === "tap" || e.pointerType !== "touch") return d.onPointerDown?.(e);
+        if (e.pointerType !== "touch") return d.onPointerDown?.(e);
+        if (!s?.press || s.press === "tap") {
+          // Letting go after reading its card uses it, as a tap does: a browser may not count so long a press as a click.
+          if (!holdOn && s) held.current = { id: s.id, used: false, timer: 0, since: e.timeStamp };
+          return d.onPointerDown?.(e);
+        }
         if (!s.run || s.spent) return;
         const run = s.run;
         if (s.press === "release") {
@@ -338,9 +366,10 @@ export function HudBar({ me, place, children, hp, meter: given, pips = [], chips
       onPointerUp: (e: ReactPointerEvent<HTMLElement>) => {
         letGo();
         const press = held.current;
-        if (s?.press !== "release" || press?.id !== s.id || press.used || e.timeStamp - press.since < SEEN_MS) return;
+        if (!s || s.press === "hold" || !press || press.id !== s.id || press.used) return;
         // A finger's press stays with the slot it began on: slid off it, letting go calls it off.
         if (!e.currentTarget.contains(document.elementFromPoint(e.clientX, e.clientY))) return;
+        if (e.timeStamp - press.since < SEEN_MS && s.press === "release") return s.onQuickTap?.();
         press.used = true;
         setTip(null);
         if (!s.spent) s.run?.();
@@ -424,11 +453,12 @@ export function HudBar({ me, place, children, hp, meter: given, pips = [], chips
       ...slotDrop,
       onContextMenu: (e: MouseEvent) => {
         e.preventDefault();
-        onSlotMenu?.(i);
+        // A long press on a phone is also a right-click: not while it is bringing up the slot's card.
+        if (!reading.current) onSlotMenu?.(i);
       },
     };
     if (!s) {
-      return <button key={`empty${i}`} className="hud-slot act empty" aria-label={`Empty slot ${keys}`} onClick={() => onSlotMenu?.(i)} {...arrange} {...hover(<Tip name="Empty slot" line={onSlotMenu ? `${finger ? "Tap" : "Click"} to choose what goes here.` : "Drag a slot here to move it."} more={onSlotMenu ? finger ? "Hold a slot and drag it onto another to swap them; hold one still to change it." : "Drag a slot onto another to swap them; right-click one to change it." : undefined} keys={keys} />)} />;
+      return <button key={`empty${i}`} className="hud-slot act empty" aria-label={`Empty slot ${keys}`} onClick={() => onSlotMenu?.(i)} {...arrange} {...slotHover(<Tip name="Empty slot" line={onSlotMenu ? `${finger ? "Tap" : "Click"} to choose what goes here.` : "Drag a slot here to move it."} more={onSlotMenu ? finger ? "Hold a slot and drag it onto another to swap them, or off the bar to change it." : "Drag a slot onto another to swap them; right-click one to change it." : undefined} keys={keys} />)} />;
     }
     const tip = <Tip name={s.name} line={s.line} more={finger && s.press && s.press !== "tap" ? [s.more, s.press === "hold" ? "Hold it to use it." : "Hold it, then let go to use it."].filter(Boolean).join(" ") : s.more} keys={keys} detail={s.detail} />;
     return (
@@ -439,11 +469,12 @@ export function HudBar({ me, place, children, hp, meter: given, pips = [], chips
         aria-label={s.name}
         aria-pressed={!!s.picked}
         aria-disabled={!s.run || !!s.spent}
-        onClick={() => {
+        onClick={(e) => {
           // A finger's press on one a tap does not use: it only showed its card (or has used it already).
           const press = held.current;
           held.current = null;
-          if (press?.id === s.id) return;
+          // (A click from the keyboard, `detail` 0, is no finger's.)
+          if (press?.id === s.id && e.detail > 0) return;
           if (!s.spent) s.run?.();
         }}
         {...arrange}

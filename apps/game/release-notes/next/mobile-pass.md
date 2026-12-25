@@ -1,6 +1,8 @@
 Summary: All hands with a phone in them! The whole Harbor now fits a small screen, upright or on its side: fights, the sea bag, trades, shops, huts, the pub and the atlas. In a fight, hold to see what an ability would do and let go to use it.
 
 - Phones: In a fight, press and hold to see what an ability would do, let go to use it, or slide your finger away to call it off
+- Phones: Hold an ability on the bar to read its card; tapping it goes straight to aiming, with nothing in the way
+- Phones: To change what a slot holds, hold it and drag it off the bar
 - Phones: While you aim in a fight, buttons beside the turn bar cancel, undo or use the ability
 - Phones: Turn on "Hold to confirm" in Settings to keep holding until the ring fills instead, for walking too
 - Phones: The turn bar and the "Your turn" banner take less room, and a long turn order slides under your finger

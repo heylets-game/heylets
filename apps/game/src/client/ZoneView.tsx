@@ -113,6 +113,9 @@ const JOIN_LIFT: Record<ShantyKind, [string, string]> = {
   revitalizing_shanty: ["You: healed at once", "Everyone in it: +1 to the shanty's regeneration"],
 };
 
+/** Said when a finger only tapped something in the bar that goes off at once: it is held first. */
+const holdToUse = (name: string) => `Hold ${name} to see what it does, then let go to use it.`;
+
 /** What joining a shanty does, in a few lines, for the Join button's tooltip. */
 function joinTip(bard: string, kind: ShantyKind, summoned = false): string {
   const who = bard.split(" ")[0];
@@ -1541,6 +1544,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       spent: !canPay(tactic.cost) || poor || (fighting && wait > 0) || (!fighting && onlyInFights(def) && !state.encounter),
       // In a fight, what goes off at once is used by finger as a hex is acted on: never by a quick tap.
       press: fighting && atOnce(id) ? barPress : undefined,
+      onQuickTap: () => setNote(holdToUse(def.name)),
       run: () => choose(id),
     };
   }
@@ -1556,6 +1560,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       picked: (pick?.kind === "common" && pick.what === what) || taken.has(`do:${what}`),
       spent: !canPay(cost) || (needsFight && !fighting) || (what === "flee" && !!fleeBlock) || (what === "disengage" && disengaged),
       press: fighting && needsFight ? barPress : undefined,
+      onQuickTap: () => setNote(holdToUse(COMMON_ACTIONS[what].name)),
       run: () => (needsFight ? common(what) : setPick((p) => (p?.kind === "common" && p.what === what ? null : { kind: "common", what }))),
     };
   }
@@ -1760,19 +1765,23 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
     : [];
 
   // By finger, what Enter, the right button and Esc do while something is aimed: go with what is laid, take the last
-  // back, and put it away; with what it is and what to tap next.
+  // back, and put it away; with what to tap next, where that is not plain.
   const laid = pick?.kind === "ability" ? (pick.placed?.length ?? 0) : 0;
+  // The words are for what the picture cannot say: picks made in steps, and what a flask or a torch does on yourself.
+  // The rest is told only with Hold to confirm on; with it off, holding the slot is what says what an ability is (ui/Hud.tsx).
+  const aimWords = !pick ? null
+    : aimHint
+      ?? (pick.kind === "item" && THROWABLES[pick.item].drink ? "Tap where to throw it, or yourself to drink it"
+        : pick.kind === "item" && THROWABLES[pick.item].light && !act.torch ? "Tap where to throw it, or yourself to hold it lit"
+        : holdOn ? (fighting ? "Hold a finger on the target" : "Tap a target") : null);
   const aimKeys = finger && pick ? (
-    <div className="aim-keys timber" role="group" aria-label="Aiming">
-      <span className="aim-what">
-        <strong>{pick.kind === "ability" ? ABILITIES[pick.id].name : pick.kind === "item" ? THROWABLES[pick.item].name : COMMON_ACTIONS[pick.what].name}</strong>
-        <small>
-          {aimHint
-            ?? (pick.kind === "item" && THROWABLES[pick.item].drink ? "Tap where to throw it, or yourself to drink it"
-              : pick.kind === "item" && THROWABLES[pick.item].light && !act.torch ? "Tap where to throw it, or yourself to hold it lit"
-              : !fighting ? "Tap a target" : holdOn ? "Hold a finger on the target" : "Hold on a target to see it, let go to use it")}
-        </small>
-      </span>
+    <div className={`aim-keys timber ${aimWords ? "" : "bare"}`} role="group" aria-label="Aiming">
+      {aimWords && (
+        <span className="aim-what">
+          {holdOn && <strong>{pick.kind === "ability" ? ABILITIES[pick.id].name : pick.kind === "item" ? THROWABLES[pick.item].name : COMMON_ACTIONS[pick.what].name}</strong>}
+          <small>{aimWords}</small>
+        </span>
+      )}
       {pick.kind === "ability" && laid > 0 && (
         <>
           <button type="button" onClick={unlay}>Undo</button>
@@ -2218,6 +2227,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
         slotsBelow={foe ? <SandboxEnemy foe={foe} /> : undefined}
         plaque={foe ? { tag: "T", n: unitTier(foe), name: `${foe.name}, tier ${unitTier(foe)}`, line: "Click to change its tier", onClick: () => setTierOf((open) => (open === foe.id ? null : foe.id)) } : undefined}
         onSlotMove={foe ? undefined : (from, to) => arrange(moveSlot(bar, from, to))}
+        onSlotOff={foe || fighting ? undefined : (index) => setBarMenu(index)}
         onSlotMenu={foe ? undefined : (index) => setBarMenu((open) => (open === index ? null : index))}
         // The off hand takes a lit torch: put one there to light it.
         torch={{
