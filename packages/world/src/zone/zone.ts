@@ -1630,9 +1630,12 @@ function join(ctx: Ctx, action: Extract<ZoneAction, { type: "join" }>): string |
       if (action.midFight) Object.assign(here, { passives: hero.passives, abilities: heroAbilities(hero) });
       return null;
     }
+    // How hurt they are is the HP they are missing, not the HP they have: a hero at full stays at full when a level or a
+    // piece of gear raises their max.
+    const missing = Math.max(0, here.maxHp - here.hp);
     Object.assign(here, { name: hero.name, kind: hero.classId, level: hero.level, stats: hero.stats, outfit: hero.outfit, lantern: hero.lantern, bothHands: isTwoHanded(hero.weapon) || undefined, traits: hero.traits, extras: hero.extras, passives: hero.passives, sheet: hero.sheet, maxHp: hero.maxHp, hpDrained: undefined });
     here.abilities = heroAbilities(hero);
-    here.hp = Math.min(here.hp, here.maxHp);
+    here.hp = Math.max(1, here.maxHp - missing);
     // Come back with a weapon for both hands: the torch in one of them is put out and away.
     if (here.bothHands && !checkStow(here)) stowTorch(ctx, here);
     return null;
