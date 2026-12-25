@@ -93,6 +93,18 @@ export class Library {
     this.sortedKeys = Object.keys(files).sort();
   }
 
+  /** List the built-in sounds again: more recipes have been added to them. What was rendered from a recipe since `changed` is let go. */
+  listBuiltIn(changed: readonly string[] = []) {
+    const stale = new Set(changed);
+    for (const [url, c] of [...this.cache]) {
+      if (!stale.has(/^synth\/move\/(.+)_\d+$/.exec(c.key)?.[1] ?? "")) continue;
+      this.cache.delete(url);
+      this.bytes -= c.bytes;
+    }
+    this.index = { version: 1, files: { ...this.index.files, ...synthIndex() } };
+    this.sortedKeys = Object.keys(this.index.files).sort();
+  }
+
   keys(): string[] {
     return this.sortedKeys;
   }
@@ -135,6 +147,8 @@ export class Library {
     const entry: Cached = { key, promise: Promise.resolve(null), buffer: null, bytes: 0, used: ++this.tick };
     entry.promise = this.decode(source, mono).then(
       (buffer) => {
+        // Let go of while it was still decoding (listBuiltIn): good for whoever asked, but no longer kept.
+        if (this.cache.get(url) !== entry) return buffer;
         entry.buffer = buffer;
         entry.bytes = buffer.length * buffer.numberOfChannels * 4;
         this.bytes += entry.bytes;
@@ -142,7 +156,7 @@ export class Library {
         return buffer;
       },
       (err: unknown) => {
-        this.cache.delete(url);
+        if (this.cache.get(url) === entry) this.cache.delete(url);
         // Opus refused: this browser cannot decode it after all, so use AAC from now on.
         const aac = this.index.files[key]?.urls.aac;
         if (this.format === "opus" && source === this.index.files[key]?.urls.opus && aac) {

@@ -31,7 +31,7 @@ const gathered = gatherLookSounds(sounds);
 /** Every look's sound recipes, for the built-in synth to render (audio/synth.ts). */
 export const lookRecipes = gathered.recipes;
 
-/** Every look's sound events, for the audio manifest to merge in (audio/manifest.ts). */
+/** Every look's sound events, for the audio engine to add to its own (audio/fightSounds.ts). */
 export const lookEvents = gathered.events;
 
 /** Whether a sound cue was declared by a look. */

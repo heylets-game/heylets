@@ -2,6 +2,7 @@
 // empty page. It stands round the whole app (main.tsx), so it uses no game state and nothing that draws.
 
 import { Component, type ReactNode } from "react";
+import { dismissBoot } from "./boot";
 import { GRAPHICS_HELP, GraphicsUnavailable } from "./render/graphics";
 
 interface State {
@@ -13,6 +14,11 @@ export class CrashScreen extends Component<{ children: ReactNode }, State> {
 
   static getDerivedStateFromError(error: unknown): State {
     return { error };
+  }
+
+  componentDidCatch() {
+    // It may have failed behind the opening screen.
+    dismissBoot();
   }
 
   render() {

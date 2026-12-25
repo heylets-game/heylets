@@ -9,8 +9,7 @@
 // names them in `fallback`: a real recording in `files` wins when there is one,
 // and a placeholder never beats them.
 
-import { lookRecipes } from "../render/conditions";
-import { moveRecipes as moveOnly } from "../render/moves";
+import type { MoveRecipe } from "./moveSounds";
 import type { AudioFile } from "./types";
 
 /** What a footstep lands on, as far as its sound goes. */
@@ -931,8 +930,15 @@ const TABLES = Object.keys(TABLE_LENGTH) as SynthTable[];
 const COMBATS = Object.keys(COMBAT_LENGTH) as SynthCombat[];
 const takesOf = (sound: SynthCombat) => (STINGS.has(sound) ? STING_TAKES : COMBAT_TAKES);
 
-/** Every move's and condition look's own sound recipes, by `<id>__<cue>` (the key after `synth/move/`). */
-const moveRecipes = { ...moveOnly, ...lookRecipes };
+/** Every move's and condition look's own sound recipes, by `<id>__<cue>` (the key after `synth/move/`): none until they are added. */
+const moveRecipes: Record<string, MoveRecipe> = {};
+
+/** More recipes to render from: those of a SoundSet. Returns the cues that had another recipe until now (a saved file, while developing). */
+export function addRecipes(more: Record<string, MoveRecipe>): string[] {
+  const changed = Object.keys(more).filter((cue) => cue in moveRecipes && moveRecipes[cue] !== more[cue]);
+  Object.assign(moveRecipes, more);
+  return changed;
+}
 
 /** What a key renders: a footstep, a combat sound, a table sound or a sound of the sea, and which take. */
 function parse(key: string): { kind: "step"; ground: SynthGround; take: number } | { kind: "combat"; sound: SynthCombat; take: number } | { kind: "table"; sound: SynthTable; take: number } | { kind: "sea"; sound: SynthSea; take: number } | { kind: "move"; cue: string; take: number } | null {
@@ -955,7 +961,7 @@ export function synthIndex(): Record<string, AudioFile> {
   for (const g of GROUNDS) for (let i = 1; i <= STEP_TAKES; i++) out[`synth/step/${g}_${i}`] = entry(STEP[g].decay + 0.12);
   for (const c of COMBATS) for (let i = 1; i <= takesOf(c); i++) out[`synth/combat/${c}_${i}`] = entry(COMBAT_LENGTH[c]);
   for (const t of TABLES) for (let i = 1; i <= TABLE_TAKES; i++) out[`synth/table/${t}_${i}`] = entry(TABLE_LENGTH[t]);
-  // A move's own sounds, declared in its file (render/moves/<id>.ts).
+  // The moves' own sounds, declared in their files (render/moves/<id>.ts): those added so far.
   for (const [cue, r] of Object.entries(moveRecipes)) for (let i = 1; i <= r.takes; i++) out[`synth/move/${cue}_${i}`] = entry(r.length);
   return out;
 }

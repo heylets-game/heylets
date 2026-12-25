@@ -14,8 +14,8 @@ three moves at once without touching the same file.
   here is taken for a move).
 - **Imports.** A move file imports only `three`, `@heylets/world`, `@heylets/core`, its folder's `types`,
   `../../audio/moveSounds`, other `../fx/*` helpers, and types. Never `SpellFx`, `WorldRenderer` or `ZoneView` at run
-  time: the audio manifest loads these files too (for their sounds), and that would pull the renderer into the sound
-  engine. A move gets the renderer, `SpellFx` and the particle system through `ctx`.
+  time: these files are also read for their sounds alone (`audio/fightSounds.ts`), and that would pull the renderer in
+  with them. A move gets the renderer, `SpellFx` and the particle system through `ctx`.
 
 A file may also export `detonation` (a `defineMove`, `gesture: "none"`) for an ability that leaves something that goes
 off later (a Depth Charge's mine, when someone is moved into it: the `detonated` event). It is played where the thing

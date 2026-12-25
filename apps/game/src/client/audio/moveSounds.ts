@@ -5,7 +5,7 @@
 // sounds and this file turns them into what the audio engine needs:
 //
 //   - the recipes, which synth.ts renders as `synth/move/<id>__<cue>_<take>`;
-//   - the manifest events, which audio/manifest.ts merges into its own.
+//   - the manifest events, which the engine adds to its own (`audio.add`, with every fight sound at once: fightSounds.ts).
 //
 // The cues a move can declare, and the event each is heard as (`slug` is the ability's display name as a sound
 // name, "Chain Lightning" is "chain_lightning"; names.ts has the fallbacks each falls back to when a move has none):
@@ -97,6 +97,14 @@ export interface MoveRecipe {
   length: number;
   takes: number;
   render: MoveCue["render"];
+}
+
+/** Sounds that come later than the game's own, with the screen that plays them: the engine adds them to what it has. */
+export interface SoundSet {
+  /** Manifest events. One of these beats the manifest's own of the same name. */
+  events: Record<string, SoundEvent>;
+  /** The recipes the events' `synth/move/...` fallbacks are rendered from, by cue (`cueKey`). */
+  recipes: Record<string, MoveRecipe>;
 }
 
 /** The `synth/move/...` file key stem for one cue of one move. */
