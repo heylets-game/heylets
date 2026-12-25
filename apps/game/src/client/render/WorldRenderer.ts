@@ -70,6 +70,7 @@ import { Walls, type Outlook, dressingKey } from "./world/walls";
 import { Ground, NIGHT_SEA } from "./world/ground";
 import { Places } from "./world/places";
 import { CameraRig } from "./world/cameraRig";
+import { HexMarker } from "./world/marker";
 
 /** What `setGlow` lights: a place by id, a map's landing by its hex, or a prop by id. */
 type GlowTarget = string | HexPos | { prop: string | number } | { stand: string } | null;
@@ -380,21 +381,6 @@ const SEA_GRID = { size: 96, cells: 192 };
 /** How high over the water any deck a view lays over it may stand (setDecked), and how finely a ray is marched through that band to find it. */
 const DECKED_ABOVE = 2.2;
 const DECKED_STEPS = 48;
-/** How high the hover marker's column of light rises, in world units. */
-const HOVER_BEAM = 1.5;
-
-/** A small square texture filled with a gradient: for soft light that fades away (the hover marker's glow, column and motes). */
-function gradientTexture(fill: (ctx: CanvasRenderingContext2D, size: number) => CanvasGradient): THREE.CanvasTexture {
-  const size = 64;
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = size;
-  const ctx = canvas.getContext("2d")!;
-  ctx.fillStyle = fill(ctx, size);
-  ctx.fillRect(0, 0, size, size);
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
 /** The hour the ambience is held at under a roof (the `dark` backdrop): it is not seen, and nothing of the night comes out by it. */
 const ROOF_TIME = 0.5;
 /** What is heard of the sky there: nothing. And how far toward the night's glow the picture is finished (see post.ts). */
@@ -688,20 +674,6 @@ export class WorldRenderer {
   private groundTorchKey = "";
   /** Every torch flame on the map, in a hand or on the ground, to flicker each frame. */
   private liveFlames = new Set<THREE.Object3D>();
-  private pathGroup = new THREE.Group();
-  /** The shape and the light of one dot of the way to the hovered hex, shared by every dot: freed in dispose. */
-  private pathDot = {
-    geometry: new THREE.SphereGeometry(0.09, 8, 6),
-    material: new THREE.MeshBasicMaterial({ color: "#eaf6ff", transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }),
-  };
-  /** Red outlines around the hexes close enough to join a fight at each camp or lair. */
-  /** The marker on the hex under the pointer: a fine bright outline, a soft glow inside it, a column of light rising off it and a few motes drifting up. */
-  private hoverRing: THREE.Group;
-  private hoverParts!: { line: THREE.MeshBasicMaterial; glow: THREE.MeshBasicMaterial; beam: THREE.MeshBasicMaterial; motes: THREE.Points; seeds: Float32Array };
-  /** When the marker last moved to a new hex, so it can bloom up there rather than snap. */
-  private hoverBorn = 0;
-  /** Whether the hex under the pointer can be walked to: lit and alive if so, a dim outline if not. */
-  private hoverLive = false;
   private units = new Map<string, Unit>();
   /** The sea's daytime colour for this map; night deepens it toward navy. */
   private seaBase = new THREE.Color("#3577cf");
@@ -779,6 +751,9 @@ export class WorldRenderer {
     pointedHex: () => this.pointedHex,
     revealed: () => this.revealed,
   });
+
+  /** The mark on the hex under the pointer, and the way to it (world/marker.ts). */
+  private readonly marker: HexMarker;
 
   /** Effect sprites, waves, puffs and afterimages (world/effects.ts). */
   private readonly effects = new Effects({
@@ -969,10 +944,15 @@ export class WorldRenderer {
     this.seaGrid.frustumCulled = false;
     this.scene.add(this.seaGrid);
 
-    this.hoverRing = this.buildHoverMarker();
-    this.hoverRing.visible = false;
+    this.marker = new HexMarker({
+      state: () => this.state,
+      clock: () => this.clock,
+      standAt: (pos) => this.standAt(pos),
+      hovered: () => this.hovered,
+      reach: () => this.reach,
+    });
 
-    this.scene.add(this.ground.decor, this.places.group, this.propGroup, this.pathGroup, this.hoverRing, this.unitGroup, this.effects.fxGroup, this.wake.group, this.groundTorches);
+    this.scene.add(this.ground.decor, this.places.group, this.propGroup, this.marker.path, this.marker.ring, this.unitGroup, this.effects.fxGroup, this.wake.group, this.groundTorches);
 
     canvas.addEventListener("pointerdown", this.onPointerDown);
     canvas.addEventListener("pointermove", this.onPointerMove);
@@ -1198,8 +1178,7 @@ export class WorldRenderer {
     this.hoverGlow.dispose();
     this.unitGlow.dispose();
     this.aimGlow.dispose();
-    this.pathDot.geometry.dispose();
-    this.pathDot.material.dispose();
+    this.marker.dispose();
     this.renderer.dispose();
     // Give the WebGL context back, not whenever the canvas is collected: a page holds only so many, and the
     // browser drops the oldest (the HUD's portrait renderer) to make room. Every view makes its own canvas, so
@@ -1315,7 +1294,7 @@ export class WorldRenderer {
     if (!state.reach && roaming) this.reachSeats(state);
     this.ground.repaint();
     this.syncUnits(state);
-    this.updatePath();
+    this.marker.show();
 
     this.rig.settle(me ? this.standAt(me.pos) : null, first, !!state.indoors);
     if (first && !this.opts.backdrop) loadNote(`built ${state.code}`, performance.now() - began);
@@ -3002,124 +2981,6 @@ export class WorldRenderer {
     }
   }
 
-  // ---------- hover and path ----------
-
-  /**
-   * The hover marker's parts. All of it is light: drawn additively and never written to the depth buffer, so
-   * it lies over the ground and glows through whatever stands on the hex.
-   */
-  private buildHoverMarker(): THREE.Group {
-    const group = new THREE.Group();
-    const light = { transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide } as const;
-    const flat = (mesh: THREE.Mesh) => {
-      mesh.rotation.x = -Math.PI / 2;
-      mesh.rotation.z = Math.PI / 6;
-      return mesh;
-    };
-    // The outline: a fine line just inside the hex's edge.
-    const line = new THREE.MeshBasicMaterial({ color: "#f4fbff", ...light });
-    group.add(flat(new THREE.Mesh(new THREE.RingGeometry(0.9, 0.955, 6), line)));
-    // The glow: brightest against the outline, thinning to nothing toward the middle.
-    const glowTex = gradientTexture((ctx, n) => {
-      const g = ctx.createRadialGradient(n / 2, n / 2, n * 0.12, n / 2, n / 2, n / 2);
-      g.addColorStop(0, "rgba(255, 255, 255, 0)");
-      g.addColorStop(0.7, "rgba(255, 255, 255, 0.16)");
-      g.addColorStop(1, "rgba(255, 255, 255, 0.85)");
-      return g;
-    });
-    const glow = new THREE.MeshBasicMaterial({ color: "#bfe6ff", map: glowTex, ...light });
-    group.add(flat(new THREE.Mesh(new THREE.CircleGeometry(0.9, 6), glow)));
-    // The column: the hex's own outline drawn up into the air, bright at the ground and gone a little way up.
-    const beamTex = gradientTexture((ctx, n) => {
-      const g = ctx.createLinearGradient(0, n, 0, 0);
-      g.addColorStop(0, "rgba(255, 255, 255, 0.7)");
-      g.addColorStop(0.35, "rgba(255, 255, 255, 0.2)");
-      g.addColorStop(1, "rgba(255, 255, 255, 0)");
-      return g;
-    });
-    const beam = new THREE.MeshBasicMaterial({ color: "#a9dcff", map: beamTex, ...light });
-    const column = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, HOVER_BEAM, 6, 1, true), beam);
-    column.position.y = HOVER_BEAM / 2;
-    group.add(column);
-    // Motes: a few specks of light drifting up through the column, each at its own pace.
-    const count = 14;
-    const seeds = new Float32Array(count * 4);
-    for (let i = 0; i < count; i++) {
-      const turn = Math.random() * Math.PI * 2;
-      const out = 0.15 + Math.random() * 0.6;
-      seeds.set([Math.cos(turn) * out, Math.sin(turn) * out, Math.random(), 0.25 + Math.random() * 0.4], i * 4);
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(count * 3), 3));
-    const moteTex = gradientTexture((ctx, n) => {
-      const g = ctx.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2);
-      g.addColorStop(0, "rgba(255, 255, 255, 1)");
-      g.addColorStop(0.4, "rgba(255, 255, 255, 0.45)");
-      g.addColorStop(1, "rgba(255, 255, 255, 0)");
-      return g;
-    });
-    const motes = new THREE.Points(geo, new THREE.PointsMaterial({ color: "#eaf6ff", map: moteTex, size: 0.16, sizeAttenuation: true, ...light }));
-    motes.frustumCulled = false;
-    group.add(motes);
-    this.hoverParts = { line, glow, beam, motes, seeds };
-    return group;
-  }
-
-  /** Each frame: the marker blooms up where it lands, breathes slowly while it rests, and its motes climb. */
-  private animateHover() {
-    if (!this.hoverRing.visible) return;
-    const { line, glow, beam, motes, seeds } = this.hoverParts;
-    // Up from nothing over a fifth of a second on a new hex.
-    const arrive = Math.min(1, (this.clock - this.hoverBorn) / 0.2);
-    const bloom = arrive * arrive * (3 - 2 * arrive);
-    const breath = 0.5 + 0.5 * Math.sin(this.clock * 2.1);
-    const live = this.hoverLive;
-    line.color.set(live ? "#f4fbff" : "#5a6788");
-    line.opacity = bloom * (live ? 0.5 + 0.18 * breath : 0.45);
-    glow.opacity = bloom * (live ? 0.26 + 0.14 * breath : 0.1);
-    beam.opacity = live ? bloom * (0.22 + 0.1 * breath) : 0;
-    this.hoverRing.scale.setScalar(0.94 + 0.06 * bloom);
-    motes.visible = live;
-    if (!live) return;
-    const at = motes.geometry.getAttribute("position") as THREE.BufferAttribute;
-    for (let i = 0; i < at.count; i++) {
-      const rise = (seeds[i * 4 + 2] + this.clock * seeds[i * 4 + 3] * 0.35) % 1;
-      // A slow sway as it climbs.
-      const sway = Math.sin(this.clock * 1.3 + i * 2.4) * 0.05;
-      at.setXYZ(i, seeds[i * 4] + sway, 0.05 + rise * HOVER_BEAM * 0.9, seeds[i * 4 + 1] + sway);
-    }
-    at.needsUpdate = true;
-    (motes.material as THREE.PointsMaterial).opacity = bloom * (0.4 + 0.25 * breath);
-  }
-
-  private updatePath() {
-    this.pathGroup.clear();
-    const state = this.state;
-    const hovered = this.hovered;
-    this.hoverRing.visible = false;
-    // While carrying a piece the ghost shows where it would go; no walking route.
-    if (!state || !hovered || state.holding) return;
-    const at = this.standAt(hovered);
-    if (this.hoverRing.position.distanceToSquared(new THREE.Vector3(at.x, at.y + 0.04, at.z)) > 1e-6) this.hoverBorn = this.clock;
-    this.hoverRing.position.set(at.x, at.y + 0.04, at.z);
-    this.hoverRing.visible = true;
-    const reach = this.reach.get(key(hovered));
-    const me = state.heroes.find((h) => h.id === state.you);
-    this.hoverLive = !!reach && reach.cost > 0;
-    if (!reach || reach.cost === 0 || !me || (!state.freeRoam && !state.reach)) return;
-    // The reach carries its own way back to the start, whether it was handed in or found over the terrain.
-    // Reckoned with a course charted (Chart a Course), the way is carried whole: the hexes before may be best reached another way.
-    const steps: HexPos[] = reach.way ? [...reach.way] : [];
-    if (!reach.way) for (let at: typeof reach | undefined = reach; at && at.prev !== null; at = this.reach.get(at.prev)) steps.unshift(at.pos);
-    for (const step of steps) {
-      // The way there: small lights, glowing rather than solid.
-      const dot = new THREE.Mesh(this.pathDot.geometry, this.pathDot.material);
-      const p = this.standAt(step);
-      dot.position.set(p.x, p.y + 0.2, p.z);
-      this.pathGroup.add(dot);
-    }
-  }
-
   /** The place whose model the last `pick` landed on, if it landed on one. */
   private pickedPlace: string | null = null;
   /** The figure the last `pick` landed on, if it landed on one. */
@@ -3539,7 +3400,7 @@ export class WorldRenderer {
   private setHovered(pos: HexPos | null) {
     if ((pos && this.hovered && key(pos) === key(this.hovered)) || (!pos && !this.hovered)) return;
     this.hovered = pos;
-    this.updatePath();
+    this.marker.show();
     this.callbacks.onHover(pos);
   }
 
@@ -3626,7 +3487,7 @@ export class WorldRenderer {
     }
     // A place's first frame is worked through but not drawn (see `warm`).
     const dry = this.warming === "wait" && !!this.ground.terrain;
-    this.animateHover();
+    this.marker.step();
 
     if (this.pointer.dirty && this.pointer.inside && !this.minigame) {
       this.pointer.dirty = false;
