@@ -678,6 +678,7 @@ export type DevOp =
  */
 export type ZoneAction = ZoneActionOf & { calm?: true };
 
+/** Those with a `by` and a `unit` are a player's: each has an entry in PLAYER_ACTIONS (actions.ts), or it does not compile. */
 type ZoneActionOf =
   /**
    * `near`: arrive beside this unit (a crewmate teleported to) and not at the start, unless they are in a fight.
@@ -723,7 +724,7 @@ type ZoneActionOf =
   /** On a voyage: fire a cannon the hero stands at, at something in the water on its side. In a fight it costs an action. */
   /**
    * At an enemy in the water (`target`, in a fight), at something adrift (`adrift`, its number in the sea, out of one),
-   * or at a spot (`aim`, from the gun in her frame): whatever is there, if anything, is what it hits.
+   * or at a spot (`aim`, from the gun in her frame): whatever is there, if anything, is what it hits. With more than one given, the spot counts first.
    */
   | { type: "cannon"; by: string; unit: string; station: string; target?: string; adrift?: number; aim?: { x: number; y: number } }
   /** Below deck, at the hatch: patch leak `leak` with wood from the hold (voyage.ts patchLeak). */
@@ -739,9 +740,6 @@ type ZoneActionOf =
   /** The server's own, never a client's: what a hero carries to drink or throw, as their pack holds it now. */
   | { type: "stock"; unit: string; items: Partial<Record<Throwable, number>> }
   | { type: "dev"; by: string; dev: DevOp };
-
-/** Action types a player's client may send. `dev` is let through only on a development deployment. */
-export const ZONE_CLIENT_ACTIONS: ReadonlySet<ZoneAction["type"]> = new Set(["move", "use", "common", "throw", "drink", "light", "pickup", "stow", "open", "loot", "take", "unlock", "forage", "harpoon", "steer", "cannon", "patch", "end_turn", "dev"]);
 
 /** One d20 roll, as shown on the roll card. */
 export interface Roll {

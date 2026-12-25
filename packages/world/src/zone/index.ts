@@ -43,6 +43,7 @@ export { MAX_CATCHUP_ROUNDS, nextTick } from "./clock";
 export { CHEST_PAY, PARTY_SPOILS_PER_HERO, SPOILS_ID, bountyPay, checkOpen, checkLoot, lootGroup, lootIn, partyPortions, sharedLoot, unopened, unlooted, zoneCleared } from "./loot";
 export { ENEMY_FAMILY, FAMILY_LOOT, BOSS_LOOT, rollBody, rollChest, rollSpoils, type Family } from "./spoils";
 export { ENEMY_DEV_MAX_TIER, KIT_MAX_LEVEL } from "./zone";
+export { packUsedBy, zoneActionFrom } from "./actions";
 export { watchedHexes } from "./fighting";
 export { HAUL_XP, troubleBand } from "./sea";
 export { onlyWalked } from "./strolls";

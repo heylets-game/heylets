@@ -20,7 +20,7 @@
 
 import { STARTING_STATS, hexDistance, hexNeighbors, posKey, type HexPos } from "@heylets/core";
 import { classAbilitiesOf, poolFor, unlockLevelOf, withClassAbilities } from "../classabilities";
-import { ABILITIES, ENEMIES, HERO_CLASSES, REELING_AP, WEAPONS, abilitiesFor } from "../content";
+import { ENEMIES, HERO_CLASSES, REELING_AP, WEAPONS, abilitiesFor } from "../content";
 import { weaponItem } from "../gear/make";
 import { isTwoHanded } from "../gear/weapons";
 import { auraReachOf, passiveDefs, withClassPassives } from "../classpassives";
@@ -30,49 +30,45 @@ import { addStats, maxHpFor } from "../progression";
 import { makeRng, seedFromString } from "../rng";
 import { enemyTurn } from "./ai";
 import { pickBellGoer, placeBell } from "./bell";
-import { harms, abilityArea, checkAbility, checkCommon, checkDrink, checkLight, checkThrow, isBlink } from "./aim";
-import { courseFor, goldPrice, moveLeft } from "./movement";
-import { doCommon, drinkItem, enemyAct, fieldsCatch, heroSpec, resolveAbility, throwItem, walk } from "./combat";
+import { harms } from "./aim";
+import { enemyAct, fieldsCatch } from "./combat";
 import { checkStrike } from "./strikes";
 import { tallyStep } from "./metrics";
 import { ruleOf } from "./conditions";
 import { LOSES_TURN } from "./conditions";
 import { getUp, strideAfter, windFrees, turnLost, UNTIMED_KEEPS, bonusMods, syncAuras, syncDrainedHp, leaveFight, regenOf, removeCondition, untilOver, usesLeft } from "./unitstate";
-import { damage, heal, regenerate, regrow, tickStacks, type Ctx } from "./engine";
+import { heal, regenerate, regrow, tickStacks, type Ctx } from "./engine";
 import { react } from "./traitreactions";
 import { ALERT_RANGE, freeHexNear, generateZone, zoneOptions } from "./gen";
-import { driftField } from "../voyage/drift";
 import { SEA_THINGS } from "../voyage/seathings";
 import { SEA_TROUBLE } from "../voyage/trouble";
-import { STATIONS, blastAdrift, cannonDamage, founder, layAdrift, cannonProblem, deckPlan, looseHarpoon, newVoyage, openBerth, patchLeak, putOver, springLeak, seaOf, troubleSeed, shipFrame, stationProblem, stationsOn } from "../voyage/voyage";
+import { founder, layAdrift, deckPlan, newVoyage, openBerth, springLeak, troubleSeed } from "../voyage/voyage";
 import { generateDelve } from "./delve";
 import { noteClearing, noteWin } from "./clearing";
-import { checkLoot, checkOpen, clearEmptied, leaveBody, look, lootFor, lootGroup, openChest, payBounty, take } from "./loot";
+import { leaveBody, lootFor, payBounty } from "./loot";
 import { PARTY_SIZES, siteOpen, spaced } from "./sites";
-import { FREE_WALK, big, blast, blockerAt, caught, covers, gap, inFight, isDead, noWayThere, pathIn, traitOf, roomAt, sameHex, solid, span, unitAt, unitById, zoneReach } from "./geometry";
-import { ACTION_AP, AP_MAX, AP_TURN, SUMMON_AP_TURN, AURAS, ITEM_AP, STARTING_ITEMS, THROWABLES, THROWABLE_KINDS, cleanItems, commonCostFor } from "./kit";
+import { big, blockerAt, covers, gap, inFight, isDead, traitOf, roomAt, sameHex, solid, span, unitAt, unitById, zoneReach } from "./geometry";
+import { AP_MAX, AP_TURN, SUMMON_AP_TURN, AURAS, STARTING_ITEMS, THROWABLE_KINDS, cleanItems } from "./kit";
 import { ENEMY_MOVE_AP, unitStrike, enemyXpShare, MIN_ENEMY_TIER, unitTier } from "./enemystats";
-import { tacticFor } from "./abilityscale";
 import { ENEMY_ABILITIES } from "./enemyabilities";
-import { HERO_ROLLS, rangeFor, rollRange, rollShown, type RollRange } from "./rules";
+import { HERO_ROLLS, rangeFor, rollRange, type RollRange } from "./rules";
 import { hiddenEnemies, sentToClient } from "./light";
 import { clearFightWeather, driftAtTurn, quakeAtTurn, tickWeather, weatherAtTurn } from "./weather";
 import { isForm } from "./forms";
-import { checkPickup, checkStow, clearSurfaces, lightTorch, pickUpTorch, placeSurface, stowTorch, standInSurface, tickLights, tickSurfaces, tierGround } from "./surfaces";
+import { checkStow, clearSurfaces, placeSurface, stowTorch, standInSurface, tickLights, tickSurfaces, tierGround } from "./surfaces";
 import { exploreRound, passTime } from "./clock";
-import { checkUnlock, dropKeys, heardBy, withDoorsOpen, workDoor } from "./doors";
-import { checkForage, forage } from "./forage";
+import { dropKeys, withDoorsOpen } from "./doors";
 import { dismiss, enemyMaxHp, enemyUnit } from "./summon";
 import { drowningAtStart, holdBreath } from "./drowning";
 import { shantyOf, songHeal, songMove, songRegen } from "./song";
 import { courseMarks } from "./stars";
 import { quietly } from "./shown";
-import { effectOf } from "./spec";
 import type { Condition, DevOp, Encounter, LootSpot, Throwable, Unit, ZoneAction, ZoneEffect, ZoneEvent, ZoneHero, ZoneOptions, ZoneState, ZoneStep, ZoneView } from "./types";
-import { mine, sandboxing, topUp, strideOf, budgetOf, spentOut, spending, spend, endTurn } from "./turns";
-import { standing, drawnIn, pullIn, reachIn, opens, shedOutside, reachBack, engage, noticedBy, watchedHexes, flee } from "./fighting";
-import { sail, comeThrough, sunk, burstOut, payBand, board } from "./sea";
-import { cutShort, keepStroll } from "./strolls";
+import { mine, sandboxing, topUp, strideOf, spentOut, spending, endTurn } from "./turns";
+import { standing, drawnIn, pullIn, shedOutside, engage, noticedBy } from "./fighting";
+import { sail, comeThrough, sunk, board } from "./sea";
+import { playerAct } from "./actions";
+import { keepStroll } from "./strolls";
 
 /** Rounds a surface painted from the dev toolbox lasts. */
 const PAINT_ROUNDS = 6;
@@ -391,8 +387,6 @@ export function standInHero(classId: string, id: string, level: number): ZoneHer
 
 // ---------- fights ----------
 
-/** How near where a cannonball lands an enemy in the water must be for it to be hit (hexes, her frame). */
-const CANNON_NEAR = 0.9;
 
 /** How far a band will come to a fight it was roused to, in movement: further than any map is across, short of for ever. */
 const ROUSE_REACH = 400;
@@ -1057,6 +1051,9 @@ function dev(ctx: Ctx, by: string, op: DevOp): string | null {
     // And everything there is to loot: the bodies of the fallen, open chests' contents, the spoils. (One who falls in a
     // fight still on lies where they fell until it is over, and is a body then.)
     delete state.loot;
+  } else {
+    // Every order the toolbox can give is above: one that is not does not compile.
+    op satisfies never;
   }
   return null;
 }
@@ -1119,6 +1116,7 @@ function join(ctx: Ctx, action: Extract<ZoneAction, { type: "join" }>): string |
   return null;
 }
 
+/** Do what was asked: the server's own word on the map (who is here, what time it is), the dev toolbox's, or a player's action (actions.ts). */
 function act(ctx: Ctx, action: ZoneAction): string | null {
   const { state } = ctx;
   if (action.type === "away") {
@@ -1146,314 +1144,7 @@ function act(ctx: Ctx, action: ZoneAction): string | null {
     return null;
   }
   if (action.type === "dev") return dev(ctx, action.by, action.dev);
-
-  const unit = mine(state, action.by, action.unit);
-  if (typeof unit === "string") return unit;
-  const budget = budgetOf(state, unit);
-  if (typeof budget === "string") return budget;
-  if (budget && action.calm) return "A fight has begun.";
-
-  if (action.type === "end_turn") {
-    if (!budget) return "There is no turn to end.";
-    state.encounter!.done.push(unit.id);
-    return null;
-  }
-  if (action.type === "move") {
-    // Clicked again while the last walk is still being played: it stops where it had got to, and this one sets off from there.
-    const cut = budget ? null : cutShort(state, unit, action.from, action.now);
-    const mark = ctx.events.length;
-    if (cut) unit.pos = cut;
-    if (sameHex(action.to, unit.pos)) {
-      // Called off on the very hex asked for: the walk ends there, and everyone is told so.
-      if (cut) ctx.events.push({ t: "moved", id: unit.id, path: [cut], cut });
-      return null;
-    }
-    // Only the hex asked for and the way to it are read, so the flood stops at it (zoneReach `enough`).
-    // A wary walk out of a fight (one of a group following its lead) goes round wherever a band would see them.
-    const shut = action.wary && !budget ? watchedHexes(state, unit) : undefined;
-    shut?.delete(posKey(unit.pos));
-    const reach = zoneReach(state, unit, budget ? moveLeft(budget) : FREE_WALK, shut, courseFor(state, unit, budget), (r) => sameHex(r.pos, action.to));
-    const end = reach.get(posKey(action.to));
-    if (!end) return noWayThere(state, unit, action.to) ?? (budget ? "You cannot get there with the AP you have left." : "You cannot get there.");
-    if (!end.stop) return "Someone is standing there.";
-    walk(ctx, unit, pathIn(reach, action.to) ?? [], budget);
-    if (cut) {
-      const first = ctx.events.slice(mark).find((ev) => ev.t === "moved" && ev.id === unit.id);
-      if (first?.t === "moved") first.cut = cut;
-      else ctx.events.splice(mark, 0, { t: "moved", id: unit.id, path: [cut], cut });
-    }
-    return null;
-  }
-  if (action.type === "use") {
-    const def = ABILITIES[action.ability];
-    const tactic = tacticFor(unit, action.ability);
-    const aim = { target: action.target, at: action.at, lean: action.lean, hexes: action.hexes, leans: action.leans, targets: action.targets };
-    const wrong = checkAbility(state, unit, action.ability, aim);
-    if (wrong) return wrong;
-    // Something that takes a shape can catch a group that had not noticed anyone: it has now. A mark on the map touches nobody.
-    const area = new Set(effectOf(tactic, "chart") ? [] : abilityArea(state, unit, action.ability, action.at, action.target, action.lean, action.hexes, action.leans).map(posKey));
-    const touched = state.units.filter((u) => u.id === action.target || caught(u, area));
-    const back = reachBack(state, unit, touched);
-    if (back) return back;
-    // Out of a fight too: there its cooldown runs down a round at a time on the clock (clock.ts).
-    if ((unit.cooldowns[action.ability] ?? 0) > 0) return `${def.name} is not ready yet.`;
-    const spec = heroSpec(unit, action.ability);
-    const cost = spend(budget, spec.cost);
-    if (cost) return cost;
-    const price = goldPrice(unit, action.ability);
-    if (spec.cooldown) unit.cooldowns[action.ability] = spec.cooldown;
-    // A heal splashed among enemies is a kindness, as a healing potion thrown is: it starts nothing.
-    const struck = effectOf(tactic, "mendSplash") ? [] : touched.filter((u) => u.side === "enemy" && !u.down).map((u) => u.group!);
-    ctx.opening = opens(state, struck, touched);
-    resolveAbility(ctx, unit, action.ability, aim);
-    ctx.opening = false;
-    if (price > 0) {
-      ctx.owed = { heroId: unit.id, gold: price };
-      ctx.events.push({ t: "paid", id: unit.id, gold: price });
-    }
-    engage(ctx, struck, { kind: "struck", by: unit.id });
-    reachIn(ctx, unit, touched);
-    shedOutside(state, [unit, ...touched]);
-    return null;
-  }
-  if (action.type === "common") {
-    const aim = { target: action.target, at: action.at };
-    const wrong = checkCommon(state, unit, action.what, aim, budget);
-    if (wrong) return wrong;
-    const target = action.what === "shove" || action.what === "help" ? unitById(state, action.target!) : undefined;
-    const back = reachBack(state, unit, target ? [target] : []);
-    if (back) return back;
-    const cost = spend(budget, commonCostFor(unit, action.what, action.what === "jump" && isBlink(state, unit, aim.at)));
-    if (cost) return cost;
-    const struck = action.what === "shove" && target?.group ? [target.group] : [];
-    ctx.opening = !!target && opens(state, struck, [target]);
-    doCommon(ctx, unit, action.what, aim, budget);
-    ctx.opening = false;
-    engage(ctx, struck, { kind: "struck", by: unit.id });
-    if (target) reachIn(ctx, unit, [target]);
-    shedOutside(state, [unit, ...(target ? [target] : [])]);
-    if (action.what === "flee") flee(ctx, unit);
-    return null;
-  }
-  if (action.type === "drink") {
-    const wrong = checkDrink(unit, action.item);
-    if (wrong) return wrong;
-    const cost = spend(budget, ITEM_AP.drink);
-    if (cost) return cost;
-    drinkItem(ctx, unit, action.item);
-    return null;
-  }
-  if (action.type === "pickup") {
-    const wrong = checkPickup(state, unit, action.at);
-    if (wrong) return wrong;
-    // Out of a fight it is free; in one, it takes AP, like lighting one.
-    const cost = spend(budget, ITEM_AP.pickup);
-    if (cost) return cost;
-    pickUpTorch(ctx, unit, action.at);
-    return null;
-  }
-  if (action.type === "open") {
-    const chest = state.map.pois.find((p) => p.id === action.poi && p.kind === "cache");
-    const wrong = checkOpen(state, unit, chest);
-    if (wrong) return wrong;
-    const cost = spend(budget, ITEM_AP.open);
-    if (cost) return cost;
-    openChest(ctx, unit, chest!);
-    // Out of a fight, whoever opened it is looking into it.
-    const spot = state.loot?.find((s) => s.id === chest!.id);
-    if (spot && !checkLoot(state, unit, spot)) {
-      look(ctx, unit, spot);
-      ctx.events.push({ t: "looked", id: unit.id, spot: spot.id });
-    }
-    return null;
-  }
-  if (action.type === "loot" || action.type === "take") {
-    const spot = state.loot?.find((s) => s.id === action.spot);
-    const wrong = checkLoot(state, unit, spot);
-    if (wrong) return wrong;
-    if (action.type === "take") return take(ctx, unit, spot!, { index: action.index, uid: action.uid });
-    // A body: the others beside it are gone through with it (lootGroup), all in the one window.
-    const group = lootGroup(state, spot!);
-    for (const s of group) if (!checkLoot(state, unit, s)) look(ctx, unit, s);
-    ctx.events.push({ t: "looked", id: unit.id, spot: spot!.id });
-    // (One found with nothing on it is gone at once, where the dead are cleared away.)
-    clearEmptied(ctx, group);
-    return null;
-  }
-  if (action.type === "cannon") {
-    const [v, voyage] = [state.options.voyage, state.voyage];
-    if (!v || !voyage) return "There is no ship here.";
-    const station = stationsOn(v).find((s) => s.id === action.station && s.kind === "cannon");
-    const wrong = stationProblem(v, voyage, station, unit.pos);
-    if (wrong) return wrong;
-    // Aimed at a spot: it hits what is there (something adrift out of a fight, an enemy in the water in one), or nothing.
-    let adrift = action.adrift;
-    let targetId = action.target;
-    let aimedAt: { x: number; y: number } | undefined;
-    if (action.aim) {
-      const from = shipFrame(v, station!.pos);
-      const len = Math.hypot(action.aim.x, action.aim.y);
-      if (!(len > 0)) return "That gun does not bear on the other side.";
-      const far = Math.min(len, STATIONS.cannon.farReach ?? STATIONS.cannon.reach!);
-      const land = { x: from.x + (action.aim.x / len) * far, y: from.y + (action.aim.y / len) * far };
-      // It bears on its own side of her: anywhere out that side, ahead or astern, never across her.
-      if (land.x * station!.side <= 0) return "That gun does not bear on the other side.";
-      aimedAt = { x: land.x - from.x, y: land.y - from.y };
-      if (state.encounter) {
-        const there = state.units.find((u) => u.side === "enemy" && !u.down && tileAt(state.map, u.pos)?.biome === "water" && Math.hypot(shipFrame(v, u.pos).x - land.x, shipFrame(v, u.pos).y - land.y) <= CANNON_NEAR);
-        targetId = there?.id;
-      } else {
-        if (voyage.outcome) return "The voyage is over.";
-        const gone = new Set([...voyage.taken, ...voyage.struck]);
-        const hit = driftField(seaOf(voyage), voyage.t, voyage.steers, gone)
-          .filter((d) => SEA_THINGS[d.kind].cannon && Math.hypot(d.x - land.x, d.y - land.y) <= SEA_THINGS[d.kind].size + (STATIONS.cannon.slack ?? 0))
-          .sort((a, b) => Math.hypot(a.x - land.x, a.y - land.y) - Math.hypot(b.x - land.x, b.y - land.y))[0];
-        adrift = hit?.n;
-      }
-      // Nothing there: the ball goes into the sea, and the gun has to be loaded again all the same.
-      if (adrift === undefined && targetId === undefined) {
-        if (state.encounter) {
-          const round = state.encounter.round;
-          if (voyage.fired?.[station!.id] === round) return "That cannon has fired this round: it is being loaded.";
-          const cost = spend(budget, ACTION_AP);
-          if (cost) return cost;
-          voyage.fired = { ...(voyage.fired ?? {}), [station!.id]: round };
-        } else {
-          if ((voyage.ready[station!.id] ?? 0) > voyage.t) return "The cannon is being loaded.";
-          voyage.ready[station!.id] = voyage.t + STATIONS.cannon.reload;
-        }
-        ctx.events.push({ t: "blasted", id: unit.id, station: station!.id, aim: aimedAt });
-        return null;
-      }
-    }
-    if (adrift !== undefined) {
-      // Out of a fight, at something coming down on her: a raiders' raft, sunk before it can reach her.
-      if (state.encounter) return "Not with boarders on the deck.";
-      if (voyage.outcome) return "The voyage is over.";
-      const shot = blastAdrift(v, voyage, station!, adrift);
-      if ("error" in shot) return shot.error;
-      const told = { t: "blasted" as const, id: unit.id, station: station!.id, ...(aimedAt ? { aim: aimedAt } : {}), n: shot.hit.n, kind: shot.hit.kind, left: shot.left, ...(shot.broke ? { broke: shot.broke.map((p) => p.n) } : {}) };
-      if (!shot.sunk) {
-        ctx.events.push(told);
-        return null;
-      }
-      // Sunk with all hands: each hero is paid what its band would have been worth beaten on the deck (told after
-      // the shot, so the shot comes first).
-      const at = ctx.events.length;
-      const xp = payBand(ctx, shot.hit.n);
-      ctx.events.splice(at, 0, { ...told, sunk: true, ...(xp > 0 ? { xp } : {}) });
-      // Powder: up it goes, with whatever was round it.
-      if (shot.burst) burstOut(ctx, shot.burst);
-      return null;
-    }
-    const target = unitById(state, targetId ?? "");
-    if (!target || target.side !== "enemy" || target.down) return "There is nothing there to fire at.";
-    const round = state.encounter ? state.encounter.round : null;
-    const off = cannonProblem(v, voyage, station!, target.pos, tileAt(state.map, target.pos)?.biome, round);
-    if (off) return off;
-    const cost = spend(budget, ACTION_AP);
-    if (cost) return cost;
-    if (round !== null) voyage.fired = { ...(voyage.fired ?? {}), [station!.id]: round };
-    ctx.events.push({ t: "cannon", id: unit.id, station: station!.id, target: target.id });
-    const rolled = rollShown(ctx.rng, cannonDamage(state.options.tier));
-    damage(ctx, target, rolled.total, { actor: unit.id, what: "Cannon", dice: rolled });
-    // A shot out of a fight starts one with whatever it was fired at.
-    if (!state.encounter && target.group && !target.down) engage(ctx, [target.group], { kind: "struck", by: unit.id });
-    return null;
-  }
-  if (action.type === "patch") {
-    const [v, voyage] = [state.options.voyage, state.voyage];
-    if (!v || !voyage) return "There is no ship here.";
-    if (state.encounter) return "Not with boarders on the deck.";
-    const wrong = stationProblem(v, voyage, stationsOn(v).find((s) => s.kind === "hatch"), unit.pos);
-    if (wrong) return wrong;
-    const refused = patchLeak(voyage, action.leak);
-    if (refused) return refused;
-    ctx.events.push({ t: "patched", id: unit.id, leak: action.leak });
-    return null;
-  }
-  if (action.type === "harpoon" || action.type === "steer") {
-    const [v, voyage] = [state.options.voyage, state.voyage];
-    if (!v || !voyage) return "There is no ship here.";
-    if (state.encounter) return "Not with boarders on the deck.";
-    const stations = stationsOn(v);
-    const station = action.type === "harpoon" ? stations.find((s) => s.id === action.station && s.kind === "harpoon") : stations.find((s) => s.kind === "helm");
-    const wrong = stationProblem(v, voyage, station, unit.pos);
-    if (wrong) return wrong;
-    if (action.type === "steer") {
-      const refused = putOver(voyage, station!, action.dir);
-      if (refused) return refused;
-      ctx.events.push({ t: "steered", id: unit.id, dir: action.dir });
-      return null;
-    }
-    const shot = looseHarpoon(v, voyage, state.seed, state.options.tier, station!, action.aim);
-    if ("error" in shot) return shot.error;
-    const told = { t: "harpooned" as const, id: unit.id, station: station!.id, aim: action.aim };
-    if ("hauled" in shot) ctx.events.push({ ...told, n: shot.hauled.n, kind: shot.hauled.kind, haul: shot.haul });
-    else if ("held" in shot) ctx.events.push({ ...told, n: shot.held.n, kind: shot.held.kind, needs: shot.needs });
-    else if ("burst" in shot) {
-      ctx.events.push({ ...told, n: shot.burst[0]?.n, kind: shot.burst[0]?.kind });
-      burstOut(ctx, shot.burst);
-    } else ctx.events.push(told);
-    return null;
-  }
-  if (action.type === "forage") {
-    const patch = state.map.pois.find((p) => p.id === action.poi && p.kind === "glowcap");
-    const wrong = checkForage(state, unit, patch);
-    if (wrong) return wrong;
-    const cost = spend(budget, ITEM_AP.forage);
-    if (cost) return cost;
-    forage(ctx, unit, patch!);
-    return null;
-  }
-  if (action.type === "unlock") {
-    const door = state.map.pois.find((p) => p.id === action.poi && p.kind === "gate");
-    const wrong = checkUnlock(state, unit, door);
-    if (wrong) return wrong;
-    const cost = spend(budget, ITEM_AP.unlock);
-    if (cost) return cost;
-    // A key is quiet. Forcing it is heard, whether the door gives or not: the nearest band that has not noticed anyone comes.
-    const { forced } = workDoor(ctx, unit, door!);
-    const heard = forced ? heardBy(state, door!.pos) : undefined;
-    if (heard) engage(ctx, [heard], { kind: "noise", by: unit.id });
-    return null;
-  }
-  if (action.type === "light") {
-    const wrong = checkLight(unit);
-    if (wrong) return wrong;
-    const cost = spend(budget, ITEM_AP.light);
-    if (cost) return cost;
-    lightTorch(ctx, unit);
-    return null;
-  }
-  if (action.type === "stow") {
-    const wrong = checkStow(unit);
-    if (wrong) return wrong;
-    // Like lighting one: free out of a fight, AP in one.
-    const cost = spend(budget, ITEM_AP.stow);
-    if (cost) return cost;
-    stowTorch(ctx, unit);
-    return null;
-  }
-  // Throw.
-  const wrong = checkThrow(state, unit, action.item, action.at);
-  if (wrong) return wrong;
-  const def = THROWABLES[action.item];
-  const area = new Set(blast(state.map, action.at, def.radius).map(posKey));
-  const touched = state.units.filter((u) => caught(u, area));
-  const back = reachBack(state, unit, touched);
-  if (back) return back;
-  const cost = spend(budget, ITEM_AP.throw);
-  if (cost) return cost;
-  // A healing potion among enemies is a kindness; anything else is a declaration.
-  const struck = def.heal ? [] : touched.filter((u) => u.side === "enemy" && !u.down).map((u) => u.group!);
-  ctx.opening = opens(state, struck, touched);
-  throwItem(ctx, unit, action.item, action.at);
-  ctx.opening = false;
-  engage(ctx, struck, { kind: "struck", by: unit.id });
-  reachIn(ctx, unit, touched);
-  shedOutside(state, [unit, ...touched]);
-  return null;
+  return playerAct(ctx, action);
 }
 
 export function stepZone(prev: ZoneState, action: ZoneAction): ZoneStep {
