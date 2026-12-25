@@ -2,7 +2,7 @@
 // laid out on her shelves (ShopShelf.tsx): she sells from her own stock for gold
 // and brews from what you bring. (The smith's room is SmithyPanel.tsx, with a
 // bench of its own, and the galley's cook has a panel too, but nothing to sell.)
-// The hotbar is put away meanwhile; "Step away" walks you back from the keeper and brings it back.
+// The hotbar is put away meanwhile; the × in the corner puts the panel away and brings it back.
 //
 // At the apothecary anything with a gold price can be haggled over, once a day:
 // pick how much to ask off, and the server rolls for whether she agrees.
