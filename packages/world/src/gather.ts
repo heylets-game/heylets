@@ -53,7 +53,7 @@ export const GATHER_SPOTS: Record<GatherSpot, GatherSpotDef> = {
     name: "Felling in the tree line",
     stat: "str",
     pays: ["wood"],
-    blurb: "Thirty seconds in the tree line. Pick a tree, set the angle of your cut, and click as fast as you can. A cut only goes so deep before the axe binds: cut from the other side to meet it and a chunk pops out. With an eighth of the trunk left it topples. The sapling falls fastest; the old oak takes longest but gives the most logs, and a tree still standing at the end gives nothing. Each log is a piece of firewood.",
+    blurb: "Thirty seconds in the tree line. Pick a tree, set the angle of your cut, and chop as fast as you can. A cut only goes so deep before the axe binds: cut from the other side to meet it and a chunk pops out. With an eighth of the trunk left it topples. The sapling falls fastest; the old oak takes longest but gives the most logs, and a tree still standing at the end gives nothing. Each log is a piece of firewood.",
   },
   quarry: {
     id: "quarry",

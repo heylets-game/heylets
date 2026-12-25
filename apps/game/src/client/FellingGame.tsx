@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { FELL_ROUND_MS, GATHER_MAX_UNITS, HARBOR_GATHER, HARBOR_SPAWN, RESOURCE_KINDS, TREES, TREE_SLOTS, type GatherChoice, type GatherView, type Resources } from "@heylets/world";
 import * as THREE from "three";
+import { TOUCH_QUERY, useMedia } from "./useMedia";
 import type { XpResult } from "./api";
 import { label } from "./labels";
 import { resourceIcon, ThingIcon } from "./thingIcons";
@@ -97,6 +98,7 @@ export function FellingGame({ outing, busy, error, paid, xp, staminaLeft, render
   start(): Promise<boolean>;
   onClose(): void;
 }) {
+  const finger = useMedia(TOUCH_QUERY);
   // Before an outing is started there is only the card, as at the start of a round.
   const f = outing?.felling ?? null;
   const phase = f?.phase ?? "ready-chop";
@@ -207,7 +209,7 @@ export function FellingGame({ outing, busy, error, paid, xp, staminaLeft, render
           <NotchArt />
           <ol className="fc-steps">
             <li><b>Aim</b> above or below the cut: from above it slopes down, from below it slopes up.</li>
-            <li><b>Click</b> to chop, as fast as you like. The axe binds once the cut is deep enough.</li>
+            <li><b>{finger ? "Tap" : "Click"}</b> to chop, as fast as you like. The axe binds once the cut is deep enough.</li>
             <li><b>Notch</b> from the other side to meet it: the chunk pops out, and you can go deeper.</li>
             <li>With an eighth of the trunk left, it <b>topples</b>.</li>
           </ol>
@@ -222,7 +224,7 @@ export function FellingGame({ outing, busy, error, paid, xp, staminaLeft, render
               </li>
             ))}
           </ul>
-          <p className="fc-keys"><Key k="Click" /> chop <span className="keys">· <Key k="↑" /><Key k="↓" /> angle · <Key k="Space" /> chop · <Key k="1" /><Key k="2" /><Key k="3" /> tree</span></p>
+          <p className="fc-keys"><Key k={finger ? "Tap" : "Click"} /> chop <span className="keys">· <Key k="↑" /><Key k="↓" /> angle · <Key k="Space" /> chop · <Key k="1" /><Key k="2" /><Key k="3" /> tree</span></p>
           <p className="fc-note">A tree still standing when time runs out gives nothing. Each log is a piece of firewood.</p>
           {outing || staminaLeft > 0
             ? <button className="primary big fc-go" disabled={busy} onClick={() => void begin()} autoFocus>Start felling{!outing && <small> · 1 stamina</small>}</button>

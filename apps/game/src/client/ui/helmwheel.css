@@ -59,3 +59,9 @@
   .hw-plate.port { padding-right: 18px; }
   .hw-plate.starboard { padding-left: 18px; }
 }
+/* On its side: small, and low enough to leave the voyage's gauges at the top clear. */
+@media (max-height: 520px) {
+  .helm-wheel { grid-template-columns: auto 72px auto; bottom: calc(var(--hud-all-h, 110px) / var(--ui-z, 1) + 6px); }
+  .hw-svg { width: 72px; }
+  .helm-wheel .hw-plate { height: 40px; margin-top: 8px; }
+}

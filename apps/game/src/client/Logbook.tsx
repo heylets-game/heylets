@@ -40,7 +40,7 @@ import { api, type Me, type StatKey } from "./api";
 import { BestiaryPage, bestiaryNews } from "./Bestiary";
 import { CatchBookPanel } from "./CatchBook";
 import { useAct } from "./useAct";
-import { PHONE_QUERY } from "./useMedia";
+import { PHONE_QUERY, useMedia } from "./useMedia";
 import { retireWarning } from "./MainMenu";
 import { MAIN_MENU_HASH } from "./OptionsMenu";
 import { toOwned } from "./items";
@@ -110,9 +110,11 @@ function abilitySlotOpen(c: Hero): boolean {
 /** The way into the logbook from another panel: "Assign skills and stats", with a star when something is waiting. */
 export function LogbookButton({ hero, onOpen, wide = false }: { hero: Hero; onOpen(): void; /** Stretched across the panel it sits in. */ wide?: boolean }) {
   const news = logbookNews(hero);
+  // Beside the bag's other buttons on a phone there is room for a word.
+  const short = useMedia(PHONE_QUERY) && !wide;
   return (
     <button type="button" className={`small logbook-btn ${wide ? "wide" : ""}`} onClick={onOpen} title={news ? "Something to spend, pick or see in the logbook (L)" : "Open the logbook (L)"}>
-      Assign skills and stats{news && <NewsStar at="inline" />}
+      {short ? "Skills" : "Assign skills and stats"}{news && <NewsStar at="inline" />}
     </button>
   );
 }

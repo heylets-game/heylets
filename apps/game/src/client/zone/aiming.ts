@@ -445,27 +445,29 @@ export function moveTipFor(a: {
 }
 export type MoveTip = ReturnType<typeof moveTipFor>;
 
-/** What to click next, for an ability aimed in several clicks (a blink, an aimed push, hexes laid one at a time). */
-export function aimHintFor(pick: Pick | null, tacticNow: (ability: string) => Tactic, state: ZoneViewState | null) {
+/** What to click next, for an ability aimed in several clicks (a blink, an aimed push, hexes laid one at a time). `finger`: in a touch screen's words. */
+export function aimHintFor(pick: Pick | null, tacticNow: (ability: string) => Tactic, state: ZoneViewState | null, finger = false) {
+  // By finger there are buttons for going with what is laid and for taking the last back (ZoneView's aim keys).
+  const rest = (name: string) => (finger ? "" : `. Enter or ${name} again to go with these; right-click takes the last back`);
   if (pick?.kind === "ability" && tacticNow(pick.id).shape === "placed") {
     const left = (tacticNow(pick.id).places ?? 1) - (pick.placed?.length ?? 0);
     const name = ABILITIES[pick.id]?.name ?? "it";
     if (tacticNow(pick.id).clumps)
       return pick.placed?.length
-        ? `Up to ${left} more area${left === 1 ? "" : "s"}. Enter or ${name} again to go with these; right-click takes the last back`
+        ? `Up to ${left} more area${left === 1 ? "" : "s"}${rest(name)}`
         : `Pick up to ${left} area${left === 1 ? "" : "s"}, one at a time`;
     if (tacticNow(pick.id).picks === "foes")
       return pick.placed?.length
-        ? `Up to ${left} more ${left === 1 ? "enemy" : "enemies"}. Enter or ${name} again to go with these; right-click takes the last back`
+        ? `Up to ${left} more ${left === 1 ? "enemy" : "enemies"}${rest(name)}`
         : `Pick up to ${left} ${left === 1 ? "enemy" : "enemies"}, one at a time`;
     return pick.placed?.length
-      ? `${left} more hex${left === 1 ? "" : "es"}, each touching one laid. Enter or ${ABILITIES[pick.id]?.name ?? "it"} again to go with these; right-click takes the last back`
+      ? `${left} more hex${left === 1 ? "" : "es"}, each touching one laid${rest(name)}`
       : `Pick ${left} hex${left === 1 ? "" : "es"}, one at a time, each touching one laid`;
   }
-  if (pick?.kind === "ability" && effectOf(tacticNow(pick.id), "push")?.aimed) return pick.first ? "Pick the way to throw them (click them again to pick another)" : "Pick an enemy";
+  if (pick?.kind === "ability" && effectOf(tacticNow(pick.id), "push")?.aimed) return pick.first ? `Pick the way to throw them (${finger ? "tap" : "click"} them again to pick another)` : "Pick an enemy";
   if (pick?.kind !== "ability" || !effectOf(tacticNow(pick.id), "blink")) return null;
   const first = pick.first ? state?.units.find((u) => u.id === pick.first)?.name : undefined;
-  if (tacticNow(pick.id).shape === "self") return first ? `Taking ${first} (click yourself to go alone): pick where to go` : "Pick where to go alone, or an ally beside you to take along first";
+  if (tacticNow(pick.id).shape === "self") return first ? `Taking ${first} (${finger ? "tap" : "click"} yourself to go alone): pick where to go` : "Pick where to go alone, or an ally beside you to take along first";
   return first ? "Pick where to go after the blow, or yourself to stay" : "Pick an enemy beside you";
 }
 

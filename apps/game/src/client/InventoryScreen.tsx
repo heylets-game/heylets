@@ -125,6 +125,7 @@ import {
 } from "@heylets/world";
 import { api, type ChestView, type Hut, type InventoryItem, type Me } from "./api";
 import { useAct } from "./useAct";
+import { PHONE_QUERY, TOUCH_QUERY, useMedia } from "./useMedia";
 import { frozenClass, keepWheel, useAltFrozen } from "./ui/altFreeze";
 import { Icon, ItemDetail, ItemTile, TraitBadge, toOwned, type OwnedItem } from "./items";
 import { label } from "./labels";
@@ -180,8 +181,55 @@ const NARROW_SIDES = 2 * 6 + 2 * 3 + 2 * 6 + 2 * 4;
 const SHORT_H = 520;
 /** What a short screen's bag needs above what is worn, in CSS pixels: the overlay's padding, the bag's, and its top row. */
 const SHORT_CHROME = 34 + 10 + 18 + 10 + 44 + 10;
+/**
+ * On a short screen wide enough for it the bag lies open: what is worn on the left, the pack beside it, both in sight
+ * with nothing to scroll (slots.css `.wide`). What it needs across besides its two lots of twelve squares, and down
+ * besides what is worn.
+ */
+const WIDE_CHROME = { x: 72, y: 34 + 10 + 28 + 46 + 18 };
 /** The smallest a square of the bag is drawn, however narrow the screen. */
 const MIN_U = 20;
+
+/**
+ * A window open beside the bag (a chest, the town chest, a trade, the party's packs) stands to its left where the view
+ * has room for both. Where it has not (a phone, held either way), the two are laid out as a pair that fills the screen:
+ * one over the other, or side by side, whichever lets the squares be drawn bigger. Paired, the bag is only its pack:
+ * what is worn is left out unless there is height for it. slots.css (`.paired`) counts the same pixels.
+ */
+const PAIR_BELOW = 44 + BAG_W + 16 + 30 * CHEST_COLS + 46;
+/** Of a pair, in CSS pixels: the overlay's padding across and down (less down on a short screen), and the gap between the two. */
+const PAIR_PAD = { x: 12, y: 42, shortY: 16 };
+const PAIR_GAP = 10;
+/** A paired window's edge, padding and grid frame, across; and all the bag needs down the screen besides its squares. */
+const PAIR_SIDES = 26;
+const PAIR_BAG_CHROME = 80;
+/** What each window beside the bag needs down the screen besides its squares, and how many rows of squares it should show. */
+const PAIR_SIDE = {
+  trade: { chrome: 172, rows: 0 },
+  chest: { chrome: 84, rows: 0 },
+  town: { chrome: 136, rows: TOWN_TAB_CELLS / CHEST_COLS },
+  party: { chrome: 90, rows: 5 },
+};
+/** Paired, their side of a trade is drawn only this deep until they lay down more. */
+const PAIR_THEIR_ROWS = 3;
+
+/** How a pair is laid out on a view: side by side or not, how big its squares are (`u`, and the bag's own), and whether what is worn fits too. */
+function pairLayout(viewW: number, viewH: number, side: { chrome: number; rows: number }): { abreast: boolean; u: number; bagU: number; doll: boolean } {
+  const h = viewH - (viewH <= SHORT_H ? PAIR_PAD.shortY : PAIR_PAD.y);
+  const w = viewW - PAIR_PAD.x;
+  const acrossU = ((w - PAIR_GAP) / 2 - PAIR_SIDES) / PACK_COLS;
+  const besideU = Math.min(acrossU, (h - side.chrome) / side.rows);
+  const stackedU = Math.min((w - PAIR_SIDES) / PACK_COLS, (h - PAIR_GAP - side.chrome - PAIR_BAG_CHROME) / (side.rows + PACK_ROWS));
+  const abreast = acrossU >= MIN_U && besideU > stackedU;
+  const square = (px: number) => Math.max(MIN_U, Math.min(U, Math.floor(px)));
+  const u = square(abreast ? besideU : stackedU);
+  if (!abreast) return { abreast, u, bagU: u, doll: false };
+  // Side by side the bag has a height of its own to fill: with what is worn over the pack, if that leaves the squares as big as the other window's.
+  const bagRoom = h - PAIR_BAG_CHROME;
+  const withDoll = (bagRoom - 28) / (DOLL_ROWS + PACK_ROWS);
+  const doll = withDoll >= u;
+  return { abreast, u, bagU: square(Math.min(acrossU, doll ? withDoll : bagRoom / PACK_ROWS)), doll };
+}
 /**
  * On a touchscreen a thing dragged rides this far above the fingertip (in CSS pixels, beyond half its own height),
  * so the finger does not hide it or the outline of where it will go.
@@ -210,6 +258,8 @@ type Zone = "pack" | "chest";
 /** What is in hand, and where it was lifted from: a grid, or off the figure. */
 type Held = { stack: Stack; from: Zone | "worn" };
 type Verdict = "ok" | "swap" | "bad";
+/** How things are handled between the bag and a chest, in the chest's foot. */
+const CHEST_KEYS = { mouse: "Shift-click sends a thing across · right-click splits a stack", touch: "Tap a thing to pick it up · hold it to read or split it" };
 /** Said when a potion or a flask is sent toward a chest or the trade table. */
 const STAYS_IN_PACK = "Potions, flasks and bombs stay in your pack: they cannot be stowed or traded yet.";
 const CHARTERS_STAY = "Charters are not stowed at home or traded hand to hand: the town chest, in the square, takes them, and the whole crew shares it.";
@@ -478,6 +528,8 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
   const [partyNote, setPartyNote] = useState<string | null>(null);
   /** What is pointed at in a party member's box, for its card. */
   const [partyHover, setPartyHover] = useState<{ pack: PartyPack; stack: Stack } | null>(null);
+  /** The same, tapped by a finger: its card is over the whole screen until it is closed. */
+  const [partySheet, setPartySheet] = useState<{ pack: PartyPack; stack: Stack } | null>(null);
   useEffect(() => {
     let live = true;
     readPartyPacks().then((p) => live && setPartyPacks(p)).catch(() => live && setPartyPacks([]));
@@ -523,6 +575,10 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
   const [catchOpen, setCatchOpen] = useState(false);
   /** Minimized to its title, as the other windows can be. Only while it is open: it opens again whole. */
   const [folded, setFolded] = useState(false);
+  /** A finger is what points here: the words say tap and hold, not shift-click and right-click. */
+  const touch = useMedia(TOUCH_QUERY);
+  /** A phone, held either way: some buttons are cut to a word. */
+  const phone = useMedia(PHONE_QUERY);
   /** The detailed stats window, open over the bag. */
   const [statsOpen, setStatsOpen] = useState(false);
   const [saved, setSaved] = useState<Saved>(() => loadSaved(me.player.id));
@@ -576,7 +632,7 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
   /** The bag's squares: full size, or on a phone as big as still lets the pack's twelve fit across the screen. */
   // On a short screen (a phone on its side, slots.css) they shrink too, until what is worn fits in the height
   // with the bag's top row above it; the pack is scrolled to under it.
-  const bu = Math.max(MIN_U, Math.min(U, Math.floor((viewW - NARROW_SIDES) / PACK_COLS), viewH <= SHORT_H ? Math.floor((viewH - SHORT_CHROME) / DOLL_ROWS) : U));
+  const alone = Math.max(MIN_U, Math.min(U, Math.floor((viewW - NARROW_SIDES) / PACK_COLS), viewH <= SHORT_H ? Math.floor((viewH - SHORT_CHROME) / DOLL_ROWS) : U));
 
   // What the hero has with them, with the changes of gear still on their way already made.
   const items = useMemo(() => wornAhead(me.inventory, wearing).map(toOwned), [me.inventory, wearing]);
@@ -656,10 +712,18 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
   const chestLayout = useMemo(() => layoutPack(chestShapes, chestSaved, chestRows), [chestShapes, chestSaved, chestRows]);
   const chestUsed = chestShapes.reduce((n, s) => n + s.w * s.h, 0);
   const chestFree = Math.max(0, chestTotal - chestUsed);
+  /** The window beside the bag has no room there: the two are laid out as a pair (see pairLayout). */
+  const beside = trade ? { ...PAIR_SIDE.trade, rows: PAIR_THEIR_ROWS + TRADE_ROWS } : town ? PAIR_SIDE.town : box ? { ...PAIR_SIDE.chest, rows: chestRows } : partyOpen ? PAIR_SIDE.party : null;
+  const pair = beside && (viewW < PAIR_BELOW || viewH <= SHORT_H) ? pairLayout(viewW, viewH, beside) : null;
+  /** The bag's own squares. */
+  // Not on the atlas, nor beside something being searched: things are dragged between the bag and what it would cover.
+  const wideRoom = Math.floor(Math.min((viewW - WIDE_CHROME.x) / (2 * PACK_COLS), (viewH - WIDE_CHROME.y) / DOLL_ROWS));
+  const wide = !pair && !stones && !onLootDrop && viewH <= SHORT_H && wideRoom >= MIN_U;
+  const bu = pair?.bagU ?? (wide ? Math.min(U, wideRoom) : alone);
   /** A chest's squares: the pack's size where the view is wide enough for both, smaller where it is not. */
   const wideU = Math.min(bu, Math.max(30, Math.min(U, Math.floor((viewW - 44 - BAG_W - CHEST_GAP - 16 - 46) / CHEST_COLS))));
   /** The trade table is two grids tall, so its squares also shrink to the height there is above the bottom bar. */
-  const CU = trade ? Math.max(28, Math.min(wideU, Math.floor((viewH - 188 - 290) / (TRADE_ROWS * 2)))) : wideU;
+  const CU = pair ? pair.u : trade ? Math.max(28, Math.min(wideU, Math.floor((viewH - 188 - 290) / (TRADE_ROWS * 2)))) : wideU;
 
   // ---- their side of the trade: there to be looked at ----
   const theirStacks = useMemo(() => (trade ? toStacks(trade.theirs.gear, trade.theirs.resources) : []), [trade?.theirs.gear, trade?.theirs.resources]);
@@ -900,6 +964,7 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
       if (catchOpen) setCatchOpen(false);
       else if (statsOpen) setStatsOpen(false);
       else if (sheet) setSheet(null);
+      else if (partySheet) setPartySheet(null);
       else if (held) setHeld(null);
       else if (chest) chest.onClose();
       else onClose();
@@ -933,7 +998,7 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
       removeEventListener("keydown", key);
       removeEventListener("click", click, { capture: true });
     };
-  }, [held, onClose, catchOpen, statsOpen, chest, bu, sheet]);
+  }, [held, onClose, catchOpen, statsOpen, chest, bu, sheet, partySheet]);
   // The rest of the party's cards on the view light up while something they could be given is in hand (partyDrop.ts),
   // and come out from under the bag, unless their packs are open beside it or a chest is what the thing is bound for.
   const root = useRef<HTMLDivElement>(null);
@@ -1214,23 +1279,72 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
   const charterBlocked = holdingCharter && stones ? stones.blocked(holdingCharter.stone) : undefined;
   const useBlocked = holdingUse && usable ? usable.blocked(holdingUse.kind) : undefined;
   const picked = inside.find((f) => f.id === pickedDecor) ?? null;
+  /** What stands in the way of the trade, or what was just refused, in red. */
+  const tradeNote = trade ? (trade.note ?? refused ?? (trade.mineOk ? null : trade.problem)) : null;
+
+  /**
+   * What a shift-click does with a thing where it lies, as buttons for a finger: on its card (held open by a press),
+   * and in the bag's strip with it in hand. `why` is why it cannot be done just now.
+   */
+  const actsOn = (zone: Zone | "worn" | "theirs" | "party", s: Stack): { verb: string; why?: string | null; run(): void }[] => {
+    if (zone === "theirs" || zone === "party") return [];
+    if (zone === "worn") return s.t === "gear" ? [{ verb: "Take off", why: gearLocked, run: () => unequip(s.item.id) }] : [];
+    if (zone === "chest") return [{ verb: trade ? "Take back" : "Take out", why: outProblem(s), run: () => moveOut(s) }];
+    const acts: ReturnType<typeof actsOn> = [];
+    if (sideOpen && !fixed(s)) acts.push({ verb: trade ? "Offer" : tab ? "Put in" : "Stow", why: inProblem(s), run: () => moveIn(s) });
+    if (s.t === "gear" && !trade) acts.push({ verb: "Wear", why: gearLocked ?? equipProblem(s.item, c.class_id, c.level), run: () => equip(s.item.id) });
+    if (s.t === "use" && usable) acts.push({ verb: "Use", why: usable.blocked(s.kind), run: () => usable.use(s.kind) });
+    if (s.t === "stone" && stones) acts.push({ verb: "Put in the slot", why: stones.blocked(s.stone), run: () => void putCharter(s.stone) });
+    return acts;
+  };
 
   /** A thing in a party member's pack (PartyBags.tsx): its usual card, which the party window shows beside itself. Gear is weighed for its holder. */
   const frozenParty = useAltFrozen(partyHover);
-  const partyCard = frozenParty.value && !held && !split ? (
-    frozenParty.value.stack.t === "gear"
-      ? <ItemDetail item={frozenParty.value.stack.item} current={null} equipped={false} classId={frozenParty.value.pack.classId} level={frozenParty.value.pack.level} hero={null} />
-      : frozenParty.value.stack.t === "stone"
-      ? <CharterDetail stone={frozenParty.value.stack.stone} total={frozenParty.value.stack.total} who={frozenParty.value.pack.name} how={PARTY_HOW} />
-      : frozenParty.value.stack.t === "use"
-      ? <ConsumableDetail kind={frozenParty.value.stack.kind} total={frozenParty.value.stack.total} who={frozenParty.value.pack.name} how={PARTY_HOW} />
-      : <MaterialDetail kind={frozenParty.value.stack.kind} total={frozenParty.value.stack.total} where="party" who={frozenParty.value.pack.name} />
-  ) : null;
+  const partyDetail = ({ pack, stack }: { pack: PartyPack; stack: Stack }) =>
+    stack.t === "gear" ? <ItemDetail item={stack.item} current={null} equipped={false} classId={pack.classId} level={pack.level} hero={null} />
+    : stack.t === "stone" ? <CharterDetail stone={stack.stone} total={stack.total} who={pack.name} how={touch ? PARTY_HOW.touch : PARTY_HOW.mouse} />
+    : stack.t === "use" ? <ConsumableDetail kind={stack.kind} total={stack.total} who={pack.name} how={touch ? PARTY_HOW.touch : PARTY_HOW.mouse} />
+    : <MaterialDetail kind={stack.kind} total={stack.total} where="party" who={pack.name} />;
+  // A finger has no hover: it taps a thing there for its card, over the whole screen.
+  const partyCard = frozenParty.value && !finger.current && !held && !split ? partyDetail(frozenParty.value) : null;
+  const partySheetStack = partySheet?.stack ?? null;
+  const charterHow = (stone: Charter, inChest: boolean) =>
+    stones ? (stones.blocked(stone) ?? (touch ? "Drag it onto the place's slot, or put it in from here." : "Drag it onto the place's slot, or shift-click it."))
+    : !tab ? undefined
+    : inChest ? (touch ? "Take a stack out from here, or split it to take part." : "Shift-click to take a stack out, or right-click to take part of it.")
+    : touch ? "Drag it into the town chest, or put it in from here."
+    : "Drag it into the town chest, or shift-click it.";
+
+  const carryCount = carry && (
+    <span
+      className={`carry ${packUsed > carry.limit ? "bad" : packUsed === carry.limit ? "warn" : "muted"}`}
+      title={`The pack is ${CARRY_FORMULA}. Each thing takes its own footprint; a stack of up to ${STACK_MAX} of a material takes one.${carry.hasHome ? ` ${carry.room} free squares in the chests at home.` : " No storage yet: build a shack on a plot in the Harbor for a chest."}`}
+    >
+      {packUsed} / {carry.limit}{packUsed > carry.limit ? " · over" : ""}
+    </span>
+  );
+  const tidyPack = <button className="small" title="Pack everything tight, biggest first" onClick={() => tidy("pack")}>Tidy</button>;
+
+  // The card stands out to the bag's left. With a chest open there, it lies over the gear instead, clear of both grids
+  // (unless it is the gear being looked at). Opened by a finger's press and hold it is a CardSheet, drawn outside the
+  // bag: a bag that has been moved would be the frame of anything fixed inside it.
+  const detail = shown && look && !held && !split && (sheet || !finger.current) && (
+    shown.t === "gear"
+      ? <ItemDetail item={shown.item} current={comparedWith(shown.item, (s) => worn.get(s))} equipped={shown.item.equipped} classId={c.class_id} level={c.level} />
+      : shown.t === "stone"
+      ? <CharterDetail stone={shown.stone} total={shown.total} inChest={look.zone === "chest"} how={charterHow(shown.stone, look.zone === "chest")} />
+      : shown.t === "use"
+      ? <ConsumableDetail kind={shown.kind} total={shown.total} how={usable ? (usable.blocked(shown.kind) ?? (touch ? "Take it in hand from here, then tap where it goes." : "Shift-click to take it in hand, then click where it goes.")) : "Used on a map: thrown, or drunk."} />
+      : <MaterialDetail kind={shown.kind} total={shown.total} where={look.zone === "theirs" ? "theirs" : look.zone === "chest" ? (trade ? "offer" : tab ? "town" : "chest") : tab ? "at-town" : "pack"} />
+  );
+  const card = detail && !sheet && look && (
+    <aside className={`bag-card panel ${sideOpen && look.zone !== "worn" ? "over-doll" : ""} ${frozenClass(frozenLook.frozen)}`} onWheel={keepWheel}>{detail}</aside>
+  );
 
   return (
-    <div ref={root} className={`overlay inv-overlay bag-overlay ${sideOpen ? "with-chest" : ""}`}>
+    <div ref={root} className={`overlay inv-overlay bag-overlay ${sideOpen ? "with-chest" : ""} ${pair ? `paired ${pair.abreast ? "abreast" : "stacked"}` : ""}`} style={pair ? ({ "--u": `${pair.u}px` } as CSSProperties) : undefined}>
       {partyOpen && !sideOpen && !trade && (
-        <PartyBags packs={partyPacks} busy={partyBusy} note={partyNote} onMove={(from, to, thing) => void partyMove(from, to, thing)} onHover={setPartyHover} card={partyCard} cardFrozen={frozenParty.frozen} onClose={() => (setPartyOpen(false), setPartyHover(null))} />
+        <PartyBags packs={partyPacks} busy={partyBusy} note={partyNote} onMove={(from, to, thing) => void partyMove(from, to, thing)} onHover={setPartyHover} onTap={(pack, stack) => finger.current && setPartySheet({ pack, stack })} card={partyCard} cardFrozen={frozenParty.frozen} onClose={() => (setPartyOpen(false), setPartyHover(null))} />
       )}
       {trade && (
         <div className={`bag trade-window panel window timber ${held ? "holding" : ""}`} role="dialog" aria-label={`Trade with ${trade.with}`} style={{ "--u": `${CU}px` } as CSSProperties} onContextMenu={putBack}>
@@ -1240,74 +1354,80 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
           <div className="trade-tabs"><span className="trade-tab">{trade.with}</span></div>
 
           {/* Each side's box is ringed in green once that player has accepted the table as it stands. */}
-          <section className={`trade-box ${trade.theirs.ok ? "ok" : ""}`} aria-label={`${trade.with}'s offer${trade.theirs.ok ? ", accepted" : ""}`}>
-            <h3>{trade.with}'s offer{trade.theirs.ok && <span className="trade-said">Accepted</span>}</h3>
-            <div className="pack-wrap">
-              <PackGrid
-                zone="theirs"
-                name={`${trade.with}'s offer`}
-                u={CU}
-                rows={theirLayout.rows}
-                baseRows={TRADE_ROWS}
-                stacks={theirStacks}
-                spots={theirLayout.spots}
-                held={null}
-                target={null}
-                onCell={() => undefined}
-                onSetDown={() => undefined}
-                onHover={(key) => setHover(key ? { zone: "theirs", key } : null)}
-                onPress={() => undefined}
-                onPick={() => undefined}
-                onQuick={() => undefined}
-              />
-            </div>
-            <div className="trade-gold" title={`Gold ${trade.with} adds to the trade`}><Icon name="cash" color="#ffd23f" size={20} /><strong>{trade.theirs.gold}</strong><span className="muted">gold</span></div>
-          </section>
+          <div className="trade-boxes">
+            <section className={`trade-box ${trade.theirs.ok ? "ok" : ""}`} aria-label={`${trade.with}'s offer${trade.theirs.ok ? ", accepted" : ""}`}>
+              <h3>{trade.with}'s offer{trade.theirs.ok && <span className="trade-said">Accepted</span>}</h3>
+              <div className="pack-wrap">
+                <PackGrid
+                  zone="theirs"
+                  name={`${trade.with}'s offer`}
+                  u={CU}
+                  rows={pair ? Math.max(PAIR_THEIR_ROWS, ...theirShapes.map((s) => (theirLayout.spots.get(s.key)?.y ?? 0) + s.h)) : theirLayout.rows}
+                  baseRows={TRADE_ROWS}
+                  stacks={theirStacks}
+                  spots={theirLayout.spots}
+                  held={null}
+                  target={null}
+                  onCell={() => undefined}
+                  onSetDown={() => undefined}
+                  onHover={(key) => setHover(key ? { zone: "theirs", key } : null)}
+                  onPress={() => undefined}
+                  onPick={() => undefined}
+                  onQuick={() => undefined}
+                />
+              </div>
+              <div className="trade-gold" title={`Gold ${trade.with} adds to the trade`}><Icon name="cash" color="#ffd23f" size={20} /><strong>{trade.theirs.gold}</strong><span className="muted">gold</span></div>
+            </section>
 
-          <section className={`trade-box ${trade.mineOk ? "ok" : ""}`} aria-label={`Your offer${trade.mineOk ? ", accepted" : ""}`}>
-            <h3>Your offer{trade.mineOk && <span className="trade-said">Accepted</span>}</h3>
-            <div className="pack-wrap">
-              <PackGrid
-                zone="chest"
-                name="Your offer"
-                u={CU}
-                rows={chestLayout.rows}
-                baseRows={TRADE_ROWS}
-                stacks={chestStacks}
-                spots={chestLayout.spots}
-                held={held}
-                target={targetIn("chest")}
-                {...gridHandlers("chest")}
-                // Shift-click: back into the pack.
-                onQuick={(s) => moveOut(s)}
-                onSplit={(s, at) => setSplit({ stack: s, into: false, at })}
-              />
-            </div>
-            <label className="trade-gold" title="Gold you add to the trade">
-              <Icon name="cash" color="#ffd23f" size={20} />
-              <input
-                type="number"
-                min={0}
-                max={c.gold}
-                step={1}
-                inputMode="numeric"
-                placeholder="0"
-                aria-label="Gold you offer"
-                value={trade.mine.gold || ""}
-                onChange={(e) => trade.setMine({ ...trade.mine, gold: Math.max(0, Math.min(c.gold, Math.floor(Number(e.target.value)) || 0)) })}
-              />
-              <span className="muted">of your {c.gold} gold</span>
-            </label>
-          </section>
+            <section className={`trade-box ${trade.mineOk ? "ok" : ""}`} aria-label={`Your offer${trade.mineOk ? ", accepted" : ""}`}>
+              <h3>Your offer{trade.mineOk && <span className="trade-said">Accepted</span>}</h3>
+              <div className="pack-wrap">
+                <PackGrid
+                  zone="chest"
+                  name="Your offer"
+                  u={CU}
+                  rows={chestLayout.rows}
+                  baseRows={TRADE_ROWS}
+                  stacks={chestStacks}
+                  spots={chestLayout.spots}
+                  held={held}
+                  target={targetIn("chest")}
+                  {...gridHandlers("chest")}
+                  // Shift-click: back into the pack.
+                  onQuick={(s) => moveOut(s)}
+                  onSplit={(s, at) => setSplit({ stack: s, into: false, at })}
+                />
+              </div>
+              <label className="trade-gold" title="Gold you add to the trade">
+                <Icon name="cash" color="#ffd23f" size={20} />
+                <input
+                  type="number"
+                  min={0}
+                  max={c.gold}
+                  step={1}
+                  inputMode="numeric"
+                  placeholder="0"
+                  aria-label="Gold you offer"
+                  value={trade.mine.gold || ""}
+                  enterKeyHint="done"
+                  // A phone's keyboard is put away by its Done key.
+                  onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+                  onChange={(e) => trade.setMine({ ...trade.mine, gold: Math.max(0, Math.min(c.gold, Math.floor(Number(e.target.value)) || 0)) })}
+                />
+                <span className="muted">{pair ? `of ${c.gold}` : `of your ${c.gold} gold`}</span>
+              </label>
+            </section>
+          </div>
 
           {trade.theirs.missing > 0 && <p className="bad trade-note">{trade.with} no longer has {trade.theirs.missing === 1 ? "one of the things" : "some of the things"} they offered.</p>}
-          {(trade.note ?? refused ?? (trade.mineOk ? null : trade.problem)) && <p className="bad trade-note" role="status">{trade.note ?? refused ?? trade.problem}</p>}
+          {/* Paired with the bag there is no line to spare for it: it is said in the foot. */}
+          {tradeNote && !pair && <p className="bad trade-note" role="status">{tradeNote}</p>}
           <footer className="bag-foot trade-foot">
             <button className={trade.mineOk ? "" : "primary"} disabled={trade.busy || (!trade.mineOk && !!trade.problem)} onClick={() => trade.accept(!trade.mineOk)}>
               {trade.mineOk ? "Cancel accept" : "Accept"}
             </button>
-            <span className="muted trade-state">
-              {trade.mineOk && trade.theirs.ok ? "Trading…" : trade.mineOk ? `Waiting for ${trade.with} to accept.` : trade.theirs.ok ? `${trade.with} has accepted.` : "Shift-click or drag things from your bag."}
+            <span className={`trade-state ${pair && tradeNote ? "bad" : "muted"}`} role={pair ? "status" : undefined}>
+              {pair && tradeNote ? tradeNote : trade.mineOk && trade.theirs.ok ? "Trading…" : trade.mineOk ? `Waiting for ${trade.with} to accept.` : trade.theirs.ok ? `${trade.with} has accepted.` : touch ? "Tap or drag things over from your pack." : "Shift-click or drag things from your bag."}
             </span>
             <span className="spacer" />
             <button onClick={onClose}>Cancel</button>
@@ -1370,7 +1490,7 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
             >
               {chestUsed} / {chestTotal}{chestUsed > chestTotal ? " · over" : ""}
             </span>
-            <span className="muted chest-keys">Shift-click sends a thing across · right-click splits a stack</span>
+            <span className="muted chest-keys">{touch ? CHEST_KEYS.touch : CHEST_KEYS.mouse}</span>
             <span className="spacer" />
             <button className="small" title="Pack everything tight, biggest first" onClick={() => tidy("chest")}>Tidy</button>
           </footer>
@@ -1439,13 +1559,13 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
                 >
                   {chestUsed} / {chestTotal}{chestUsed > chestTotal ? " · over" : ""}
                 </span>
-                <span className="muted chest-keys">Shift-click sends a thing across · right-click splits a stack</span>
+                <span className="muted chest-keys">{touch ? CHEST_KEYS.touch : CHEST_KEYS.mouse}</span>
                 <span className="spacer" />
                 <button className="small" title="Pack everything tight, biggest first" onClick={() => tidy("chest")}>Tidy</button>
               </>
             ) : tab ? (
               <>
-                <span className="muted chest-keys">Drop {tab.kind === "materials" ? "materials" : "charters"} anywhere here · shift-click takes a stack out · right-click takes part</span>
+                <span className="muted chest-keys">Drop {tab.kind === "materials" ? "materials" : "charters"} anywhere here · {touch ? "hold one to take part of it" : "shift-click takes a stack out · right-click takes part"}</span>
                 <span className="spacer" />
                 <button
                   className="small"
@@ -1462,11 +1582,12 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
       )}
 
       <div
-        {...move.bind}
-        className={`bag panel window timber ${held ? "holding" : ""} ${move.dragging ? "dragging" : ""} ${folded ? "folded" : ""}`}
+        // Paired with another window it is laid out with that one, wherever it was left when alone, and cannot be moved or minimized.
+        {...(pair ? { ref: move.bind.ref } : move.bind)}
+        className={`bag panel window timber ${held ? "holding" : ""} ${move.dragging ? "dragging" : ""} ${folded && !pair ? "folded" : wide ? "wide" : ""}`}
         role="dialog"
         aria-label="Sea bag"
-        style={{ ...move.bind.style, "--u": `${bu}px` } as CSSProperties}
+        style={{ ...(pair ? {} : move.bind.style), "--u": `${bu}px` } as CSSProperties}
         onContextMenu={putBack}
         {...lootDrop}
       >
@@ -1474,7 +1595,7 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
         <BrassCorners />
         {/* The close button and the one that minimizes it, and the way into the logbook beside them. Minimized, the
             bag is only this row: whatever was in hand goes back where it was. */}
-        <div className="bag-top">
+        {!pair && <div className="bag-top">
           <button className="bag-close hud-btn" aria-label="Close" title="Close (Esc)" onClick={onClose}>×</button>
           <button
             className="bag-close bag-min hud-btn"
@@ -1488,20 +1609,36 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
           </button>
           {folded && <span className="bag-folded-name">Sea Bag</span>}
           {onLogbook && <LogbookButton hero={c} onOpen={onLogbook} />}
-          {!folded && <button type="button" className="small ds-open" title="Every number of your hero's, and what makes it up" onClick={() => setStatsOpen(true)}>Detailed stats</button>}
-        </div>
+          {!folded && <button type="button" className="small ds-open" title="Every number of your hero's, and what makes it up" onClick={() => setStatsOpen(true)}>{phone ? "Stats" : "Detailed stats"}</button>}
+        </div>}
         {(error ?? (trade ? null : refused)) && <div className="banner error">{error ?? refused}</div>}
 
         {/* What is worn and what is carried: on a short screen (a phone on its side) this scrolls, the bag's top staying put. */}
         <div className="bag-body">
-        <div className={`bag-doll ${gearLocked ? "locked" : ""}`} style={{ height: DOLL_ROWS * bu }}>
+        {(!pair || pair.doll) && <div className={`bag-doll ${gearLocked ? "locked" : ""}`} style={{ height: DOLL_ROWS * bu }}>
           <DollChart slots={CHART_SLOTS} unit={bu} focus={{ x: DOLL.body.x + DOLL.body.w / 2, y: DOLL.body.y + DOLL.body.h / 2 }} pad={{ x: 3, y: 8 }} />
           {SLOTS.map(slotCell)}
-        </div>
+        </div>}
 
         {/* Between the gear and the pack: who this is and what the gear adds up to; or, with a thing in hand, what can be done with it. */}
         <div className="bag-strip">
-          {holding ? (
+          {pair && held && held.from !== "worn" ? (
+            <>
+              <strong className="bag-who" style={held.stack.t === "gear" ? { color: RARITY_COLOR[held.stack.item.rarity] } : undefined}>{stackName(held.stack)}</strong>
+              <span className="spacer" />
+              {actsOn(held.from, held.stack).map((a) => (
+                <button key={a.verb} className="small" disabled={!!a.why} title={a.why ?? undefined} onClick={() => { setHeld(null); a.run(); }}>{a.verb}</button>
+              ))}
+              <button className="small" onClick={() => setHeld(null)}>Put back</button>
+            </>
+          ) : pair ? (
+            <>
+              <strong className="bag-who">Your pack</strong>
+              {carryCount}
+              <span className="spacer" />
+              {tidyPack}
+            </>
+          ) : holding ? (
             <>
               <strong className="bag-who" style={{ color: RARITY_COLOR[holding.rarity] }}>{holding.name}</strong>
               <span className="spacer" />
@@ -1513,7 +1650,7 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
                   title={!carry?.hasHome ? "You have no storage yet. Build a shack on a plot in the Harbor." : carry.room <= 0 ? "Every chest at home is full." : "Off to a chest in your hut. Take it back from inside the hut."}
                   onClick={() => { setHeld(null); void act(() => api.store(holding.id)); }}
                 >
-                  Send to storage
+                  {phone ? "Store" : "Send to storage"}
                 </button>
               )}
             </>
@@ -1579,50 +1716,38 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
           />
         </div>
 
-        <footer className="bag-foot">
+        {!pair && <footer className="bag-foot">
           <span className="gold" title="Gold"><Icon name="cash" color="#ffd23f" size={18} /> {c.gold}</span>
-          {carry && (
-            <span
-              className={`carry ${packUsed > carry.limit ? "bad" : packUsed === carry.limit ? "warn" : "muted"}`}
-              title={`The pack is ${CARRY_FORMULA}. Each thing takes its own footprint; a stack of up to ${STACK_MAX} of a material takes one.${carry.hasHome ? ` ${carry.room} free squares in the chests at home.` : " No storage yet: build a shack on a plot in the Harbor for a chest."}`}
-            >
-              {packUsed} / {carry.limit}{packUsed > carry.limit ? " · over" : ""}
-            </span>
-          )}
+          {carryCount}
           <span className="spacer" />
-          <button className="small" title="Pack everything tight, biggest first" onClick={() => tidy("pack")}>Tidy</button>
+          {tidyPack}
           {!onIsland && <button className="small" onClick={() => setCatchOpen(true)} title="The icebox and the trophy chest">Your catch</button>}
-        </footer>
+        </footer>}
         </div>
 
-        {/* The card stands out to the bag's left. With a chest open there, it lies over the gear instead, clear of both grids (unless it is the gear being looked at).
-            Opened by a finger's press and hold, it is over the whole screen, with an X, and a Split button where a right click would split the stack. */}
-        {shown && look && !held && !split && (sheet || !finger.current) && (
-          <aside className={sheet ? "bag-card bag-sheet panel timber" : `bag-card panel ${sideOpen && look.zone !== "worn" ? "over-doll" : ""} ${frozenClass(frozenLook.frozen)}`} onWheel={keepWheel} role={sheet ? "dialog" : undefined} aria-label={sheet ? stackName(shown) : undefined}>
-            {sheet && <button className="bag-sheet-close hud-btn" aria-label="Close" onClick={() => setSheet(null)}>×</button>}
-            {shown.t === "gear"
-              ? <ItemDetail item={shown.item} current={comparedWith(shown.item, (s) => worn.get(s))} equipped={shown.item.equipped} classId={c.class_id} level={c.level} />
-              : shown.t === "stone"
-              ? <CharterDetail stone={shown.stone} total={shown.total} inChest={look.zone === "chest"} how={stones ? (stones.blocked(shown.stone) ?? "Drag it onto the place's slot, or shift-click it.") : tab ? (look.zone === "chest" ? "Shift-click to take a stack out, or right-click to take part of it." : "Drag it into the town chest, or shift-click it.") : undefined} />
-              : shown.t === "use"
-              ? <ConsumableDetail kind={shown.kind} total={shown.total} how={usable ? (usable.blocked(shown.kind) ?? "Shift-click to take it in hand, then click where it goes.") : "Used on a map: thrown, or drunk."} />
-              : <MaterialDetail kind={shown.kind} total={shown.total} where={look.zone === "theirs" ? "theirs" : look.zone === "chest" ? (trade ? "offer" : tab ? "town" : "chest") : tab ? "at-town" : "pack"} />}
-            {sheet && sheetSplit && (
-              <div className="bag-sheet-foot">
-                <button
-                  className="primary"
-                  onClick={() => {
-                    setSheet(null);
-                    setSplit({ stack: sheetSplit, into: look.zone === "pack", at: { x: innerWidth / 2, y: innerHeight / 3 } });
-                  }}
-                >
-                  Split…
-                </button>
-              </div>
-            )}
-          </aside>
-        )}
+        {!sheet && card}
       </div>
+      {sheet && detail && shown && (
+        <CardSheet
+          label={stackName(shown)}
+          onClose={() => setSheet(null)}
+          acts={[
+            ...(sheetSplit ? [{ verb: "Split…", run: () => setSplit({ stack: sheetSplit, into: sheet.zone === "pack", at: { x: innerWidth / 2, y: innerHeight / 3 } }) }] : []),
+            ...actsOn(sheet.zone, shown),
+          ]}
+        >
+          {detail}
+        </CardSheet>
+      )}
+      {partySheet && partySheetStack && (
+        <CardSheet
+          label={stackName(partySheetStack)}
+          onClose={() => setPartySheet(null)}
+          acts={[{ verb: "Take it", why: partyBusy ? "Moving something else first…" : outProblem(partySheetStack), run: () => void partyMove(partySheet.pack.id, me.player.id, thingOf(partySheetStack)) }]}
+        >
+          {partyDetail(partySheet)}
+        </CardSheet>
+      )}
 
       {/* Drawn into the view itself, not the bag's layer: it rides over the party's cards too, wherever it is carried. */}
       {held && createPortal(
@@ -1656,6 +1781,28 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
       {catchOpen && <CatchPanel buyer={null} onClose={() => setCatchOpen(false)} />}
       {statsOpen && <DetailedStats me={me} worn={[...worn.values()]} onClose={() => setStatsOpen(false)} />}
     </div>
+  );
+}
+
+/**
+ * A thing's card, opened by a finger: over the whole screen until its X is tapped, with a button for each thing that can
+ * be done with it. One that cannot be done just now says why under the buttons, as a finger has no tooltips.
+ */
+function CardSheet({ label, acts, onClose, children }: { label: string; acts: { verb: string; why?: string | null; run(): void }[]; onClose(): void; children: ReactNode }) {
+  const whys = [...new Set(acts.flatMap((a) => (a.why ? [a.why] : [])))];
+  return (
+    <aside className="bag-card bag-sheet timber" role="dialog" aria-label={label}>
+      <button className="bag-sheet-close hud-btn" aria-label="Close" onClick={onClose}>×</button>
+      <div className="bag-sheet-body">{children}</div>
+      {acts.length > 0 && (
+        <div className="bag-sheet-foot">
+          {whys.map((w) => <p key={w} className="muted">{w}</p>)}
+          {acts.map((a, i) => (
+            <button key={a.verb} className={i === acts.length - 1 ? "primary" : ""} disabled={!!a.why} onClick={() => (onClose(), a.run())}>{a.verb}</button>
+          ))}
+        </div>
+      )}
+    </aside>
   );
 }
 
@@ -1710,10 +1857,14 @@ function ConsumableDetail({ kind, total, how, who }: { kind: Throwable; total: n
 }
 
 /** How a thing in a party member's box is moved, on its card. */
-const PARTY_HOW = "Drag it onto your bag to take it, or onto another hero to give it to them.";
+const PARTY_HOW = {
+  mouse: "Drag it onto your bag to take it, or onto another hero to give it to them.",
+  touch: "Hold it a moment, then drag it onto your pack to take it, or onto another hero to give it to them.",
+};
 
 /** What a material is and where it goes. */
 function MaterialDetail({ kind, total, where = "pack", who }: { kind: ResourceKind; total: number; where?: "pack" | "at-town" | "chest" | "town" | "offer" | "theirs" | "party"; /** Another hero of the party who carries it ("party"). */ who?: string }) {
+  const touch = useMedia(TOUCH_QUERY);
   const price = (STALL_BUYS as Partial<Record<ResourceKind, number>>)[kind];
   return (
     <div className="mat-detail">
@@ -1729,9 +1880,9 @@ function MaterialDetail({ kind, total, where = "pack", who }: { kind: ResourceKi
         : <p>{where === "chest" ? "Kept in here:" : where === "offer" ? "You offer" : where === "theirs" ? "Offered to you:" : where === "party" ? `${who ?? "They"} carries` : "You carry"} <strong>{total}</strong>, {Math.ceil(total / STACK_MAX)} square{total > STACK_MAX ? "s" : ""} of up to {STACK_MAX}.</p>}
       <p className="muted">Spent from your pack on crafting, building, crew projects and the workshops. Inside your own hut, what is in its chests counts too.</p>
       {where === "chest" || where === "offer" || where === "town"
-        ? <p className="muted">Shift-click to take {where === "town" ? "a" : "the"} stack {where === "offer" ? "back" : "out"}, or right-click to take part of it.</p>
-        : where === "at-town" ? <p className="muted">Drag it into the town chest, or shift-click it; right-click to put in part of it.</p>
-        : where === "party" ? <p className="muted">{PARTY_HOW}</p>
+        ? <p className="muted">{touch ? "Take" : "Shift-click to take"} {where === "town" ? "a" : "the"} stack {where === "offer" ? "back" : "out"}{touch ? " from here, or split it to take part." : ", or right-click to take part of it."}</p>
+        : where === "at-town" ? <p className="muted">{touch ? "Drag it into the town chest, or put it in from here; split it to put in part." : "Drag it into the town chest, or shift-click it; right-click to put in part of it."}</p>
+        : where === "party" ? <p className="muted">{touch ? PARTY_HOW.touch : PARTY_HOW.mouse}</p>
         : where === "pack" && <p className="muted">Stow it in a chest in your hut to free the square, or hand it to a crewmate in a trade.</p>}
       {price && <p className="muted">The market stall buys it for {price}g each.</p>}
       {kind === "gem" && <p className="muted">Charter & Trade buys them for {GEM_PRICE}g each. Sealing a charter there takes gems, and so does annotating one with a boon.</p>}

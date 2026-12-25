@@ -309,7 +309,7 @@ export function MainMenu({ me, refresh, invite, onContinue }: Props) {
   return (
     <Backdrop>
       <div className="mm-layout">
-        <WoodWindow className="mm-panel" role="region" label="Main menu">
+        <WoodWindow className={`mm-panel ${view === "home" ? "home" : "sub"}`} role="region" label="Main menu">
           <header className="mm-title">
             <AnchorMark />
             <HarborTitle name={GAME_TITLE} compact />

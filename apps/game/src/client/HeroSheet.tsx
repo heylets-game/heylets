@@ -118,6 +118,14 @@ export function HeroSheet({ id, you, onClose, logbook }: Props) {
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose, changing, renaming]);
 
+  /** The picked piece's card, brought into view: on a phone the sheet is short, and it would open below its edge. */
+  const card = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (picked) card.current?.scrollIntoView({ block: "nearest" });
+  }, [picked]);
+  /** The stat whose explanation is open: a finger cannot hover for it. */
+  const [stat, setStat] = useState<StatKey | null>(null);
+
   const startRename = (name: string) => {
     setRenameError(null);
     setRenaming(name);
@@ -271,14 +279,15 @@ export function HeroSheet({ id, you, onClose, logbook }: Props) {
           </div>
           <div className="hs-col">{RIGHT.map(slot)}</div>
         </div>
-        {pickedItem && <ItemDetail item={pickedItem} equipped classId={hero.classId} level={hero.level} hero={hero.id === you ? undefined : null} />}
+        <div ref={card}>{pickedItem && <ItemDetail item={pickedItem} equipped classId={hero.classId} level={hero.level} hero={hero.id === you ? undefined : null} />}</div>
 
         <div className="hs-stats">
           {STAT_KEYS.map((k) => (
-            <div key={k} className="hs-stat" title={STAT_BLURB[k]}>
+            <div key={k} className="hs-stat" title={STAT_BLURB[k]} onClick={() => setStat(stat === k ? null : k)}>
               <span>{STAT_LABEL[k]}</span>
               <strong>{total(k)}</strong>
               <span className={hero.bonus[k] ? "good" : "muted"}>{hero.bonus[k] ? `(${hero.base[k]} +${hero.bonus[k]})` : ""}</span>
+              {stat === k && <small className="hs-stat-more muted">{STAT_BLURB[k]}</small>}
             </div>
           ))}
         </div>

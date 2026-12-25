@@ -428,6 +428,9 @@
 .fo-view::before, .fo-view::after { content: ""; position: absolute; top: 0; bottom: 0; width: 26px; z-index: 2; pointer-events: none; opacity: 0; transition: opacity 0.2s; }
 .fo-view::before { left: 0; background: linear-gradient(90deg, #2a1614, rgba(42, 22, 20, 0)); }
 .fo-view::after { right: 0; background: linear-gradient(270deg, #2a1614, rgba(42, 22, 20, 0)); }
+/* Dragged along by hand (InitiativeStrip): it keeps under the finger, and the page does not scroll with it. */
+.fo-view { touch-action: none; }
+.fo-view.dragging .fo-track { transition: none; }
 .fo-view.more-left::before, .fo-view.more-right::after { opacity: 1; }
 /* A face: the picture in a frame of its side's colour, and its health under it. */
 .fight-ui button.fo-face {
@@ -724,6 +727,11 @@
   .run:has(.bag-overlay) .fight-loot.panel { right: auto; left: 50%; top: 12px; translate: -50% 0; animation: none; }
 }
 .fight-loot .win-plate { max-width: calc(100% + 30px); overflow: hidden; text-overflow: ellipsis; }
+/* Its name stands over its top edge: a phone has it further down, for the whole of the name to be on the screen. */
+@media (max-width: 760px), (max-height: 520px) {
+  .run:has(.bag-overlay) .fight-loot.panel { top: 36px; }
+  .loot-grid { max-height: min(calc(var(--lu) * 8), calc(100dvh / var(--ui-z, 1) - 190px)); }
+}
 /* The bag's own close button, held to its corner here whatever order the stylesheets load in. */
 .fight-loot .bag-close { position: absolute; top: -6px; right: -6px; width: 30px; height: 30px; padding: 0; font-size: 20px; line-height: 1; z-index: 5; }
 /* Whose it is: a body or a chest is everyone's, first come first served (gold, as the ring round it on the map); the spoils are your own share. */
@@ -755,50 +763,81 @@
 .loot-all kbd { font: bold 11px/1.3 ui-monospace, Consolas, monospace; padding: 0 5px; color: var(--text, #fbe6c8); background: rgba(0, 0, 0, 0.3); border: 1px solid rgba(0, 0, 0, 0.5); }
 /* The card for the thing pointed at: out to the window's left, as the bag's is. */
 .loot-card.panel { position: absolute; right: calc(100% + 22px); top: 0; z-index: 7; width: 270px; max-height: 420px; overflow-y: auto; padding: 10px 12px; pointer-events: none; font-size: 13px; }
+/* A phone has no room to its left: the card hangs under the window, as wide as it is. */
+@media (max-width: 760px), (max-height: 520px) {
+  .loot-card.panel { right: auto; left: 0; top: calc(100% + 10px); width: 100%; box-sizing: border-box; max-height: 200px; }
+}
 .loot-card .detail p, .loot-card .mat-detail p { margin: 0; }
 .loot-card .loot-how { color: var(--f-brass-hi); font-size: 12px; }
 /* The sea bag while loot is dragged over it: it is where the loot goes. */
 .overlay .bag.panel.window.loot-over, .overlay .bag.panel.window[data-drag-over] { outline: 3px solid var(--good, #86d86c); outline-offset: 4px; box-shadow: 0 0 0 1px var(--t-rim), 0 0 0 4px var(--t-out), 0 0 0 9px rgba(134, 216, 108, 0.16), 0 14px 40px rgba(0, 0, 0, 0.65); }
 
 /* ==========================================================================
-   A phone held upright: the turn bar is two rows (whose turn and End Turn
-   over, the points and the walking under), so the points are never squeezed
-   out, and what stands above it stands clear of the taller bar. Both rows are
-   kept squat, so the bar covers as little of the map as it can.
+   A phone, held either way: the turn bar is one low row, so the map keeps the
+   screen. On your turn, the points with the walking under them, and End Turn:
+   the gold rim says whose turn it is, and the turn order whose name. On
+   anyone else's, who is being waited for stands where the points were, and
+   End Turn is only its clock.
    ========================================================================== */
 @container fight-turn (max-width: 600px) {
-  .fight-turn-bar { flex-wrap: wrap; height: auto; gap: 2px 8px; padding: 0 7px 4px 0; }
-  .ft-plate { flex: 1 1 0; width: auto; min-width: 0; height: 42px; margin: -7px 0 0 -7px; }
-  .ft-plate-in { padding: 0 22px 1px 12px; }
+  .fight-turn-bar { height: 54px; gap: 8px; padding: 0 5px 0 0; }
+  .fight-turn.mine .ft-plate, .fight-turn.waiting .ft-res { display: none; }
+  .ft-plate { flex: 1 1 0; width: auto; min-width: 0; margin: -6px 0 -6px -7px; }
+  .ft-plate-in { padding: 0 24px 2px 14px; }
   .ft-plate small { font-size: 11px; line-height: 1.05; }
-  .ft-plate strong, .fight-turn.waiting .ft-plate strong { font-size: 19px; }
-  .fight-turn.mine .ft-plate strong { font-size: 23px; }
-  .fight-ui button.ft-end { align-self: flex-start; width: 140px; height: 38px; margin-top: 2px; gap: 6px; padding: 0 8px 0 4px; }
-  .ft-end-text strong { font-size: 20px; }
-  .ft-ring { width: 30px; height: 30px; }
-  .ft-ring b { font-size: 12px; }
-  .ft-res { order: 3; flex: 1 0 100%; gap: 3px; padding-left: 9px; }
-  .ft-ap { gap: 7px; }
-  .ft-ap-num { width: 40px; }
-  .ft-ap-num b { font-size: 30px; line-height: 24px; }
-  .ft-ap-num i { font-size: 16px; }
-  .ft-ap-num small { font-size: 10px; }
-  .ft-sockets { justify-content: flex-start; gap: 6px; }
-  .ft-sockets i { width: 30px; height: 30px; }
-  .ft-sockets i::before { inset: 3px; }
-  .ft-sockets i::after { inset: 5px; }
-  .ft-walk { gap: 6px; height: 19px; padding-top: 2px; font-size: 12px; }
+  .fight-turn.waiting .ft-plate strong { font-size: 21px; }
+  .fight-ui button.ft-end { width: 122px; height: 42px; gap: 6px; padding: 0 6px 0 4px; }
+  .ft-end-text strong { font-size: 19px; }
+  .ft-end-text small { font-size: 10px; letter-spacing: 0.03em; }
+  .fight-turn.waiting .ft-end { width: 44px; justify-content: center; padding: 0; }
+  .fight-turn.waiting .ft-end-text { display: none; }
+  .ft-ring { width: 32px; height: 32px; }
+  .ft-ring b { font-size: 13px; }
+  .ft-res { gap: 2px; padding-left: 6px; }
+  .ft-ap { gap: 6px; }
+  .ft-ap-num { flex-direction: row; gap: 4px; width: auto; min-width: 44px; }
+  .ft-ap-num b { font-size: 27px; line-height: 24px; }
+  .ft-ap-num i { font-size: 15px; }
+  .ft-ap-num small { display: none; }
+  .ft-ap-cost { margin: 0; min-width: 20px; padding: 0 2px; font-size: 12px; line-height: 13px; }
+  /* As big as there is room for: smaller on a narrow phone, with a cost shown beside the number. */
+  .ft-sockets { justify-content: flex-start; gap: 4px; padding: 0 3px 0 1px; }
+  .ft-sockets i { flex: 0 1 21px; width: auto; min-width: 0; height: auto; aspect-ratio: 1; box-shadow: 0 0 0 1px var(--f-out), 0 2px 0 1px rgba(0, 0, 0, 0.4); }
+  .ft-sockets i::before { inset: 2px; }
+  .ft-sockets i::after { inset: 3px; }
+  .ft-sockets i.bank { outline-width: 1px; outline-offset: 1px; }
+  .ft-sockets i.first-bank { margin-left: 3px; }
+  .ft-walk { gap: 5px; height: 18px; padding-top: 2px; font-size: 11px; letter-spacing: 0.02em; }
+  .ft-boot { width: 13px; height: 13px; }
+  .ft-walk > span > b { font-size: 14px; line-height: 14px; }
+  .ft-walk > .ft-track { display: none; }
+  .ft-walk .ft-long { display: none; }
+  .ft-walk .ft-short { display: inline; }
   .ft-tip { left: 0; translate: 0 4px; max-width: min(270px, 100cqw); }
   :hover > .ft-tip, :focus-visible > .ft-tip { translate: 0 0; }
-  /* No room off the end of the bar: the songs are a row over it, each a smaller square. */
+  /* No room off the end of the bar: the songs are a row over it, each a low button with its note beside its words. */
   .ft-songs { position: static; flex-direction: row; flex-wrap: wrap; justify-content: flex-start; gap: 8px; }
-  .fight-ui button.ft-song { width: 92px; height: 86px; gap: 4px; }
-  .ft-song-note { width: 32px; height: 32px; }
-  .ft-song-note svg { width: 17px; height: 17px; }
+  .fight-ui button.ft-song { flex-direction: row; width: auto; max-width: 100%; height: 44px; gap: 10px; padding: 0 44px 0 9px; }
+  .ft-song-note { width: 24px; height: 24px; }
+  .ft-song-note svg { width: 14px; height: 14px; }
+  .ft-song-text { align-items: flex-start; }
   .ft-song-text strong { font-size: 18px; }
 }
+/* What a finger has in place of Enter, the right button and Esc while something is aimed (ZoneView's aim keys): what
+   it is, what to tap next, and a button for each. Over the turn bar in a fight, over the hero's bar out of one. */
+.aim-keys {
+  display: flex; align-items: center; gap: 6px; box-sizing: border-box; width: 100%; padding: 4px 5px 4px 10px; pointer-events: auto; text-align: left; color: var(--text, #fbe6c8);
+  background: linear-gradient(180deg, rgba(255, 214, 170, 0.08), rgba(0, 0, 0, 0.3)), linear-gradient(rgba(18, 7, 6, 0.55), rgba(18, 7, 6, 0.55)), var(--tex-wood, none) 0 0 / 128px 128px, #2a1614;
+  box-shadow: inset 0 1px 0 rgba(214, 150, 96, 0.25), 0 0 0 1px var(--t-rim, #6b3524), 0 4px 12px rgba(0, 0, 0, 0.5);
+}
+/* Nothing to say: only as wide as its buttons, in the corner, so the map shows beside them. */
+.aim-keys.bare { width: max-content; left: auto; margin-left: auto; margin-right: 0; }
+.aim-what { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.15; }
+.aim-what strong { font-family: var(--font-head); font-weight: normal; font-size: 15px; letter-spacing: 0.03em; color: var(--t-brass-hi, #f6e2a1); }
+.aim-what small { font-size: 12px; color: #d6bb9a; }
+.aim-keys.timber button { flex: none; height: 40px; min-width: 48px; padding: 0 11px; font-size: 14px; }
 @media (max-width: 640px) {
-  .fight-ui { --f-turn-h: var(--fight-turn-h, 150px); }
+  .fight-ui { --f-turn-h: var(--fight-turn-h, 66px); }
   /* The log keeps to the left, clear of the camera's buttons down the right edge. */
   .fight-log { right: auto; left: 12px; }
 }
@@ -812,7 +851,7 @@
      portraits down the right edge, never past either. Smaller faces, and a narrower round. */
   .fight-order {
     --room: calc(100vw / var(--ui-z, 1) - var(--rail-w, 0px) - 66px);
-    --face: clamp(24px, calc((var(--room) - 64px) / var(--n, 8) - 6px), 36px);
+    --face: clamp(32px, calc((var(--room) - 64px) / var(--n, 8) - 6px), 36px);
     left: var(--rail-w, 6px); translate: none; animation-name: fo-in-phone;
   }
   @keyframes fo-in-phone { from { translate: 0 -110%; } to { translate: 0 0; } }
@@ -820,6 +859,20 @@
   .fo-round strong { font-size: 24px; }
   .fo-track { gap: 5px; padding: 6px 7px 0; }
   .fo-now { font-size: 12px; max-width: 130px; }
+  /* A face's card, clear of the name hung under whoever's turn it is, and from the board's own left edge: hung from the
+     middle of a face near either end it would run off the screen. */
+  .fo-tip, .fo-tip.low { top: calc(var(--face) * 1.36 * 44 / 36 + 62px); left: 0 !important; translate: none; z-index: 12; max-width: var(--room); animation: none; }
+
+  /* The announcement: a slim ribbon under the turn order, and not a sweep of the whole screen. Its words are as big as
+     the ribbon, whatever they announce; how a fight ended may be a size larger, there being no more to do under it. */
+  .fight-banner:is(.yours, .ally, .enemy, .round, .fight, .victory, .defeat, .cleared) {
+    --size: 24px; --wide: 100%; inset: 118px 0 auto; background: none;
+  }
+  .fight-banner:is(.victory, .defeat, .cleared) { --size: 34px; }
+  .fight-banner.yours::before { display: none; }
+  .fight-banner:is(.yours, .ally, .enemy, .round, .fight, .victory, .defeat, .cleared) .fb-band { padding: 3px 0 5px; gap: 12px; }
+  .fight-banner:is(.yours, .ally, .enemy, .round, .fight, .victory, .defeat, .cleared) .fb-words span { font-size: 11px; letter-spacing: 0.12em; }
+  .fight-banner .fb-flourish { display: none; }
 
   /* The log, opened from the button of more (ZoneView), is a sheet over the top of the map: beside that button's column,
      under the turn order in a fight (clear of its largest faces and the name hung under whoever's turn it is), left of
@@ -831,6 +884,11 @@
   }
   .run:has(.fight-order) .fight-log.sheet { --sheet-top: 116px; }
   .fight-log.sheet .fl-body { min-height: 40px; }
+  /* For a finger: the head that shuts it, and the line to say something (at 16px, or an iPhone zooms the page to it). */
+  .fight-ui.fight-log.sheet .fl-head { min-height: 38px; }
+  .fight-log.sheet .fl-say input { height: 36px; box-sizing: border-box; font-size: 16px; }
+  .fight-log.sheet .fl-say button { height: 36px; padding: 0 12px; font-size: 14px; }
+  .fight-log.sheet.talk button.fl-jump { bottom: 56px; }
 
   /* The roll: a slim strip over the turn bar, the die small beside who rolled and how it came out. What made the
      difference and the damage's makings are left to the log. */
@@ -841,7 +899,7 @@
   .fight-roll.landed .fr-d20.dropped { margin: 0 -8px; }
   .fr-text { min-width: 0; gap: 1px; }
   .fr-who { font-size: 12px; letter-spacing: 0.03em; white-space: normal; }
-  .fr-who em { margin-left: 4px; padding: 0 4px; font-size: 9px; }
+  .fr-who em { display: inline-block; margin-left: 4px; padding: 0 4px; font-size: 9px; }
   .fr-line { gap: 10px; min-height: 0; }
   .fr-sum { font-size: 12px; }
   .fr-sum strong { font-size: 18px; margin: 0 2px; }
@@ -851,12 +909,13 @@
   .fr-dmg .rr-bar { width: 32px; height: 5px; }
   .fr-parts, .fr-swing { display: none; }
 }
-/* A phone on its side, where height is what is short: the turn bar drawn smaller (from its foot, so it still stands on
-   the bar), smaller faces in the turn order, and the log a sheet down the left, beside the button of more, as tall as
+/* A phone on its side, where height is what is short: the turn bar no wider than its one row needs, smaller faces in the turn order, and the log a sheet down the left, beside the button of more, as tall as
    the room above the turn bar. */
 @media (max-height: 520px) and (min-width: 561px) {
-  .fight-turn { scale: 0.78; transform-origin: 50% 100%; }
-  .fight-order { --face: clamp(22px, calc((var(--room) - 64px) / var(--n, 8) - 6px), 28px); }
+  .fight-turn { width: min(460px, calc(100% - 24px)); }
+  /* Clear of both of the corner's buttons, side by side here. */
+  .fight-order { --rail-w: 112px; --face: clamp(28px, calc((var(--room) - 64px) / var(--n, 8) - 6px), 32px); }
+  .fight-banner:is(.yours, .ally, .enemy, .round, .fight, .victory, .defeat, .cleared) { inset: 88px 0 auto; }
   .fight-log.sheet, .run:has(.fight-order) .fight-log.sheet {
     --sheet-top: 8px; right: auto; width: min(360px, 48vw); z-index: 15;
     max-height: max(120px, calc((100dvh - var(--view-foot, 0px)) / var(--ui-z, 1) - 16px));

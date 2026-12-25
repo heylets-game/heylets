@@ -103,3 +103,12 @@
 }
 /* While the camera is down at the face, the Harbor's floating panels are put away. */
 body.mining .draggable:not(.gather), body.mining .tip { display: none !important; }
+/* The way in stays at the card's foot however short the screen. */
+.qa-foot { position: sticky; bottom: 0; background: #15132a; }
+/* A phone has no room for the Harbor's bar and the crew over a run. */
+@media (max-width: 760px), (max-height: 520px) {
+  body:is(.mining, .fishing) .harbor-view :is(.harbor-top, .roster-panel) { visibility: hidden; }
+  .mine-top, .fish-top { top: 10px; }
+}
+@media (max-height: 520px) and (min-width: 641px) { .mine-side { top: 10px; max-width: 150px; } .mine-top { width: min(300px, calc(100% - 340px)); } }
+@media (pointer: coarse) { .qa-close { min-width: 38px; min-height: 38px; } }
