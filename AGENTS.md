@@ -82,4 +82,6 @@ The summary (`Summary:` in a notes file) is the release's voice on the Harbor's 
   `pnpm --filter @heylets/game test`, and the same for `@heylets/world` if you touched the rules. Not after each
   change or before each commit: the suites are slow, and several sessions often run on the same machine at once.
 - `apps/game/wrangler.jsonc` is local and gitignored. CI writes it from the `WRANGLER_GAME_CONFIG` secret, so a new binding, variable or Durable Object also needs that secret updated by the repo owner before it deploys.
-- Pushing a `game-v*` tag deploys to production with no approval step. Do not push one unless you were asked to release.
+- Pushing a `game-v*` tag, or running `deploy-game.yml` with `target=production`, deploys to production with no
+  approval step. Do neither unless you were asked to release. Where a tag cannot be pushed (a cloud session), start the
+  release from the workflow with `release` and `commit` (the README has the command).

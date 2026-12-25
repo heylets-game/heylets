@@ -4,6 +4,9 @@ name: Deploy game
 #
 #   - Manual run (Actions tab, or `gh workflow run deploy-game.yml -f target=…`):
 #     either environment.
+#   - A manual run with `release` and `commit` filled in: a release. It tags
+#     that commit of main, then deploys the tag to production, as pushing the
+#     tag by hand would (.github/scripts/release-tag.sh has the checks).
 #   - A tag `game-v*` (e.g. game-v2026.11.12): production.
 #   - A push to main: staging, but ONLY when the repo variable
 #     GAME_STAGING_AUTODEPLOY is "true". Off by default, so the hand-deploy
@@ -17,7 +20,7 @@ name: Deploy game
 # confirm the newest migration is recorded -> build -> deploy -> smoke test.
 # A failure at any step stops before the Worker changes.
 #
-# After a production deploy from a tag, the `release` job writes that tag's
+# After a production deploy of a tag, the `release` job writes that tag's
 # GitHub release from the same notes the game shows on its notice board.
 
 on:
@@ -28,6 +31,14 @@ on:
         type: choice
         options: [staging, production]
         default: staging
+      release:
+        description: "Production only: the release to make, e.g. game-v2026.12.24. Tags `commit` with it and deploys that."
+        type: string
+        default: ""
+      commit:
+        description: "With `release`: the full hash of the commit on main to release"
+        type: string
+        default: ""
       reset_staging_db:
         description: "Staging only: empty the staging database first, so every migration runs from 0001 (after a renumbering, say). Its players and heroes are lost; the bookmark step can restore it."
         type: boolean
@@ -51,26 +62,58 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       target: ${{ steps.pick.outputs.target }}
+      # The release's tag, or empty when what is deployed is no release.
+      tag: ${{ steps.pick.outputs.tag }}
     steps:
       - id: pick
         env:
           EVENT: ${{ github.event_name }}
           REF: ${{ github.ref }}
           INPUT: ${{ inputs.target }}
+          RELEASE: ${{ inputs.release }}
+          COMMIT: ${{ inputs.commit }}
           AUTODEPLOY: ${{ vars.GAME_STAGING_AUTODEPLOY }}
         run: |
-          if [ "$EVENT" = "workflow_dispatch" ]; then t="$INPUT"
-          elif [[ "$REF" == refs/tags/game-v* ]]; then t=production
+          tag=
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            t="$INPUT"; tag="$RELEASE"
+            if [ -n "$RELEASE$COMMIT" ] && { [ "$t" != production ] || [ -z "$RELEASE" ] || [ -z "$COMMIT" ]; }; then
+              echo "::error::a release needs target production, and both release and commit"; exit 1
+            fi
+          elif [[ "$REF" == refs/tags/game-v* ]]; then t=production; tag="${REF#refs/tags/}"
           elif [ "$REF" = "refs/heads/main" ] && [ "$AUTODEPLOY" = "true" ]; then t=staging
           else t=none
           fi
-          echo "target=$t" >> "$GITHUB_OUTPUT"
-          echo "Target: $t"
+          { echo "target=$t"; echo "tag=$tag"; } >> "$GITHUB_OUTPUT"
+          echo "Target: $t${tag:+, release $tag}"
+
+  # Only for a release started by hand. A tag pushed with the workflow's own token starts no run of its own, so this
+  # run goes on to deploy it.
+  tag:
+    name: Tag the release
+    needs: pick
+    if: github.event_name == 'workflow_dispatch' && needs.pick.outputs.tag != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Check and tag the commit
+        env:
+          TAG: ${{ needs.pick.outputs.tag }}
+          COMMIT: ${{ inputs.commit }}
+        run: .github/scripts/release-tag.sh "$TAG" "$COMMIT"
 
   deploy:
     name: Deploy to ${{ needs.pick.outputs.target }}
-    needs: pick
-    if: needs.pick.outputs.target == 'staging' || needs.pick.outputs.target == 'production'
+    needs: [pick, tag]
+    # `tag` is skipped for all but a release started by hand, which would skip this too: so what it needs is spelled out.
+    if: >-
+      !cancelled() && needs.pick.result == 'success' && (needs.tag.result == 'success' || needs.tag.result == 'skipped')
+      && (needs.pick.outputs.target == 'staging' || needs.pick.outputs.target == 'production')
     runs-on: ubuntu-latest
     environment:
       name: ${{ needs.pick.outputs.target }}
@@ -93,6 +136,8 @@ jobs:
       # release notes out of git (apps/game/scripts/release-notes.ts).
       - uses: actions/checkout@v5
         with:
+          # A release: its tag. Anything else: what started the run.
+          ref: ${{ needs.pick.outputs.tag != '' && format('refs/tags/{0}', needs.pick.outputs.tag) || '' }}
           fetch-depth: 0
 
       - uses: pnpm/action-setup@v5
@@ -182,7 +227,8 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: pnpm exec wrangler deploy --message "${GITHUB_REF_NAME}@${GITHUB_SHA::7} (run ${GITHUB_RUN_ID})"
+          TAG: ${{ needs.pick.outputs.tag }}
+        run: pnpm exec wrangler deploy --message "${TAG:-$GITHUB_REF_NAME}@$(git rev-parse --short=7 HEAD) (run ${GITHUB_RUN_ID})"
 
       # Read-only checks: the page loads, and the API answers without a session.
       # It does not sign in, so it creates no rows in the database.
@@ -202,14 +248,16 @@ jobs:
   release:
     name: GitHub release notes
     needs: [pick, deploy]
-    if: needs.pick.outputs.target == 'production' && startsWith(github.ref, 'refs/tags/game-v')
+    # (Spelled out as for `deploy`: the skipped `tag` job would skip this.)
+    if: ${{ !cancelled() && needs.deploy.result == 'success' && needs.pick.outputs.target == 'production' && needs.pick.outputs.tag != '' }}
     runs-on: ubuntu-latest
-    # Only this job may write to the repository, and only its releases.
+    # Only this job (releases) and `tag` (the release's tag) may write to the repository.
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v5
         with:
+          ref: refs/tags/${{ needs.pick.outputs.tag }}
           fetch-depth: 0
 
       - uses: actions/setup-node@v5
@@ -220,7 +268,7 @@ jobs:
       - name: Write the release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ needs.pick.outputs.tag }}
         run: |
           node --experimental-strip-types apps/game/scripts/release-notes.ts --markdown "$TAG" > notes.md
           cat notes.md
