@@ -838,6 +838,81 @@ describe("two things starting a muster at once", () => {
   });
 });
 
+describe("a muster whose room went away as it set out", () => {
+  /** Ann's muster for `node`, kept as a room that was making its map when it went away left it. */
+  async function interrupted(node: string, stone?: string) {
+    const b = inTown(bo);
+    inTown(ann);
+    await called(ann, node, stone);
+    storage.set("muster", { ...kept(), starting: true });
+    alarm = null;
+    return b;
+  }
+
+  it("sets out when anyone asks after it, and spends the charter once", async () => {
+    const far = await farPlace();
+    give("ann");
+    give("ann");
+    const b = await interrupted(far, "");
+    expect(await answer(ann, "cancel")).toMatchObject({ status: 409, json: { error: "They are setting out this moment." } });
+    expect(alarm).toBe(Date.now());
+    await room().alarm();
+    expect(zones()).toHaveLength(1);
+    expect(b.musters.at(-1)).toMatchObject({ code: zones()[0].code });
+    expect(await chartersOf(db, "ann")).toEqual([{ stone: [], qty: 1 }]);
+  });
+
+  it("goes to the map it had made already, and spends nothing more", async () => {
+    const far = await farPlace();
+    give("ann");
+    give("ann");
+    const b = await interrupted(far, "");
+    const went = await openNode(db, CREW, "ann", far, 1, "");
+    await room().alarm();
+    expect(zones()).toHaveLength(1);
+    expect(b.musters.at(-1)).toMatchObject({ code: (went as { code: string }).code });
+    expect(await chartersOf(db, "ann")).toEqual([{ stone: [], qty: 1 }]);
+  });
+
+  it("is called off if it is long past, and another can be called", async () => {
+    await interrupted(first());
+    vi.setSystemTime(T0 + 3_600_000);
+    expect((await call(ann, first())).status).toBe(409);
+    await room().alarm();
+    expect(kept()!.muster.failed).toMatch(/interrupted/);
+    expect(zones()).toHaveLength(0);
+    expect((await call(ann, first())).status).toBe(200);
+  });
+
+  it("has an alarm to take it up again from the moment it sets out", async () => {
+    inTown(ann);
+    inTown(bo);
+    await called(ann, first());
+    const one = room();
+    const batch = db.batch.bind(db);
+    let during: number | null = null;
+    const spy = vi.spyOn(db, "batch").mockImplementation((async (stmts: D1PreparedStatement[]) => ((during ??= alarm), batch(stmts))) as typeof db.batch);
+    await ask("/answer", { who: bo, answer: "ready" }, one);
+    spy.mockRestore();
+    expect(during).toBeGreaterThan(Date.now());
+    expect(during).toBeLessThan(T0 + MUSTER_MS);
+  });
+});
+
+describe("setting out", () => {
+  it("spends nothing when the map cannot be made", async () => {
+    const far = await farPlace();
+    give("ann");
+    const batch = db.batch.bind(db);
+    const spy = vi.spyOn(db, "batch").mockImplementation((async (stmts: D1PreparedStatement[]) => batch(stmts.some((s) => (s as unknown as { text: string }).text.startsWith("INSERT INTO atlas_nodes")) ? [...stmts, db.prepare("INSERT INTO nowhere VALUES (1)")] : stmts)) as typeof db.batch);
+    await expect(openNode(db, CREW, "ann", far, 1, "")).rejects.toThrow();
+    spy.mockRestore();
+    expect(zones()).toHaveLength(0);
+    expect(nodeRow(far)).toBeUndefined();
+    expect(await chartersOf(db, "ann")).toEqual([{ stone: [], qty: 1 }]);
+  });
+});
+
 describe("a muster's map once it is left alone", () => {
   it("a place whose map has gone stale is mustered for afresh", async () => {
     inTown(ann);

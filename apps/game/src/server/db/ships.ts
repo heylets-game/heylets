@@ -27,17 +27,24 @@ export async function shipOf(db: D1Database, crewId: string): Promise<{ ship: Sh
  * A voyage has worn a ship's hull by `damage` (how much less she came home with than she set out with): taken off
  * what the yard has for her, never below nothing. Off whatever stands now, so mending done while she was out is kept.
  */
-export async function wearShip(db: D1Database, crewId: string, shipId: string, damage: number): Promise<void> {
+export function wearStatements(db: D1Database, crewId: string, shipId: string, damage: number): D1PreparedStatement[] {
   const ship = shipById(shipId);
-  if (!ship || !(damage > 0)) return;
+  if (!ship || !(damage > 0)) return [];
   const worn = Math.round(damage);
-  await db
-    .prepare(
-      `INSERT INTO crew_ships (crew_id, ship_id, hull, updated_at) VALUES (?1, ?2, MAX(0, ?3 - ?4), ?5)
-       ON CONFLICT(crew_id, ship_id) DO UPDATE SET hull = MAX(0, crew_ships.hull - ?4), updated_at = ?5`,
-    )
-    .bind(crewId, ship.id, ship.hull, worn, Date.now())
-    .run();
+  return [
+    db
+      .prepare(
+        `INSERT INTO crew_ships (crew_id, ship_id, hull, updated_at) VALUES (?1, ?2, MAX(0, ?3 - ?4), ?5)
+         ON CONFLICT(crew_id, ship_id) DO UPDATE SET hull = MAX(0, crew_ships.hull - ?4), updated_at = ?5`,
+      )
+      .bind(crewId, ship.id, ship.hull, worn, Date.now()),
+  ];
+}
+
+/** Wear her now (wearStatements), on its own. */
+export async function wearShip(db: D1Database, crewId: string, shipId: string, damage: number): Promise<void> {
+  const worn = wearStatements(db, crewId, shipId, damage);
+  if (worn.length > 0) await db.batch(worn);
 }
 
 /** A crew's ship as its Harbor is told of it. */

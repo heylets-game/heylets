@@ -109,10 +109,20 @@ export async function payStatements(db: D1Database, playerId: string, cost: Cost
   return spendStatements(db, await shareCost(db, playerId, cost, extra), alsoIf);
 }
 
-/** Take `gold` from `playerId`'s party (purse.ts) now, the hero's own first. Gives why not, in words, or null once it is paid. */
-export async function payGold(db: D1Database, playerId: string, gold: number): Promise<string | null> {
-  const [first] = await db.batch(await payStatements(db, playerId, { gold }));
-  return first.meta.changes > 0 ? null : `That costs ${gold} gold, and you have ${await partyGold(db, playerId)}.`;
+/**
+ * A statement that fails its whole batch, so that nothing in it is written, unless the statement before it changed a
+ * row. Put it after a price (payStatements) when what is being paid for is many statements that could not each be
+ * guarded with `changes() > 0`. The batch then throws: ask again what they hold to say why (goldRefusal).
+ */
+export function orNothing(db: D1Database): D1PreparedStatement {
+  // SQLite has no way to raise an error outside a trigger, but reading text that is not JSON as JSON is one.
+  return db.prepare("SELECT json(CASE WHEN changes() > 0 THEN '1' ELSE 'not paid' END)");
+}
+
+/** Why `playerId`'s party (purse.ts) cannot pay `gold` as things stand, in words, or null if they can. */
+export async function goldRefusal(db: D1Database, playerId: string, gold: number): Promise<string | null> {
+  const have = await partyGold(db, playerId);
+  return have >= gold ? null : `That costs ${gold} gold, and you have ${have}.`;
 }
 
 /**

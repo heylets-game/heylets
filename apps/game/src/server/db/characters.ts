@@ -40,12 +40,13 @@ export async function getCharacter(db: D1Database, playerId: string): Promise<Ch
  * Heroes who were active in clearing an island of `tier` (world zone/clearing.ts): each one's island tier goes up to it,
  * and never down. The shops roll their gear at it (gear/shop.ts shopStock).
  */
-export async function raiseIslandTier(db: D1Database, heroIds: readonly string[], tier: number): Promise<void> {
-  if (heroIds.length === 0) return;
-  await db
-    .prepare(`UPDATE characters SET island_tier = MAX(island_tier, ?1) WHERE player_id IN (${heroIds.map((_, i) => `?${i + 2}`).join(", ")})`)
-    .bind(Math.max(0, Math.floor(tier)), ...heroIds)
-    .run();
+export function islandTierStatements(db: D1Database, heroIds: readonly string[], tier: number): D1PreparedStatement[] {
+  if (heroIds.length === 0) return [];
+  return [
+    db
+      .prepare(`UPDATE characters SET island_tier = MAX(island_tier, ?1) WHERE player_id IN (${heroIds.map((_, i) => `?${i + 2}`).join(", ")})`)
+      .bind(Math.max(0, Math.floor(tier)), ...heroIds),
+  ];
 }
 
 /** A hero name as typed, tidied (runs of spaces made one), or null when it is not 2 to 20 characters. */

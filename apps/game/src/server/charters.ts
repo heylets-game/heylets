@@ -69,12 +69,6 @@ export async function partyCharters(db: D1Database, playerId: string): Promise<H
     .sort((a, b) => b.stone.length - a.stone.length || charterKey(a.stone).localeCompare(charterKey(b.stone)));
 }
 
-/** Take one charter out of the packs of a hero's party (their own first, purse.ts). False if none of them holds one like it. */
-export async function spendCharter(db: D1Database, playerId: string, stone: Charter): Promise<boolean> {
-  const [paid] = await db.batch(await payStatements(db, playerId, { items: { [charterItem(stone)]: 1 } }));
-  return paid.meta.changes > 0;
-}
-
 /**
  * Draw up a blank charter (a plain charter) from pelts and wood (the party's, purse.ts), into the pack. The materials are taken and the stone gained in
  * one batch, which checks again that the materials are there and (for the first of a stack, which takes a

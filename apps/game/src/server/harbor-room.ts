@@ -68,9 +68,14 @@ interface KeptMuster {
   /** The crew's ship is holed through: the trip is by the ferry (voyage/ships.ts), and its fare comes from the caller when the map is made. */
   ferry?: boolean;
   muster: Muster;
-  /** Its map is being made right now: it takes no more answers, and nothing starts it a second time. */
+  /** Its map is being made right now: it takes no more answers, and nothing starts it a second time. If the room goes away meanwhile, it is taken up again (keptMuster). */
   starting?: boolean;
 }
+
+/** How long a muster that was setting out when the room went away waits to be taken up again, if nobody asks after it sooner. */
+const MUSTER_RETRY_MS = 10_000;
+/** One interrupted longer ago than this is called off instead: nobody is still waiting to be taken there. */
+const MUSTER_STALE_MS = 5 * 60_000;
 
 const MAP = generateHarbor();
 
@@ -149,7 +154,7 @@ export class HarborRoom extends DurableObject<Env> {
     if (pathname === "/muster/call") {
       const body = (await request.json().catch(() => null)) as { by?: MusterMember; to?: { node: string; place: string; site?: string; level?: number; most?: number; ferry?: boolean }; stone?: unknown; ferry?: unknown } | null;
       if (!body?.by?.id || !body.to?.node) return Response.json({ error: "Nothing to muster for." }, { status: 400 });
-      const kept = renameOldIds(await this.ctx.storage.get<KeptMuster>("muster"));
+      const kept = await this.keptMuster();
       if (kept && musterOpen(kept.muster)) {
         return Response.json({ error: kept.muster.by.id === body.by.id ? "You are mustering already." : `${kept.muster.by.name} is mustering for ${kept.muster.place}: answer that first.` }, { status: 409 });
       }
@@ -165,7 +170,7 @@ export class HarborRoom extends DurableObject<Env> {
     }
     if (pathname === "/muster/answer") {
       const body = (await request.json().catch(() => null)) as { who?: MusterMember; answer?: MusterAnswer; left?: unknown } | null;
-      const kept = renameOldIds(await this.ctx.storage.get<KeptMuster>("muster"));
+      const kept = await this.keptMuster();
       if (!body?.who?.id || !body.answer || !MUSTER_ANSWERS.includes(body.answer)) return Response.json({ error: "That is no answer." }, { status: 400 });
       if (!kept || !musterOpen(kept.muster)) return Response.json({ error: "There is no muster to answer." }, { status: 409 });
       if (kept.starting || this.startingMuster === kept.muster.id) return Response.json({ error: "They are setting out this moment." }, { status: 409 });
@@ -229,9 +234,21 @@ export class HarborRoom extends DurableObject<Env> {
 
   // ---------- the muster ----------
 
+  /** The muster as it is kept. One that was setting out when the room went away has an alarm set for it to be taken up again at once. */
+  private async keptMuster(): Promise<KeptMuster | undefined> {
+    const kept = renameOldIds(await this.ctx.storage.get<KeptMuster>("muster"));
+    if (kept && this.interrupted(kept)) await this.ctx.storage.setAlarm(Date.now());
+    return kept;
+  }
+
+  /** Whether it is down as setting out, but not in this room as it is now: the one that was making its map is gone. */
+  private interrupted(kept: KeptMuster): boolean {
+    return !!kept.starting && musterOpen(kept.muster) && this.startingMuster !== kept.muster.id;
+  }
+
   /** The muster worth telling anyone about: one waiting for answers, or one that ended a moment ago. */
   private async musterNow(): Promise<Muster | null> {
-    const kept = renameOldIds(await this.ctx.storage.get<KeptMuster>("muster"));
+    const kept = await this.keptMuster();
     if (!kept) return null;
     if (musterShown(kept.muster, Date.now())) return kept.muster;
     await this.dropMuster();
@@ -246,7 +263,7 @@ export class HarborRoom extends DurableObject<Env> {
 
   /** Someone a muster was waiting on has left town without answering: it stops waiting for them, and starts if they were the last. */
   private async musterLeft(id: string): Promise<void> {
-    const kept = renameOldIds(await this.ctx.storage.get<KeptMuster>("muster"));
+    const kept = await this.keptMuster();
     if (!kept || kept.starting || this.startingMuster === kept.muster.id || !musterOpen(kept.muster)) return;
     const { muster } = kept;
     if (!muster.asked.some((a) => a.id === id) || muster.ready.some((r) => r.id === id) || muster.declined.includes(id)) return;
@@ -276,15 +293,23 @@ export class HarborRoom extends DurableObject<Env> {
     // caller's "start"): it is marked as starting first, in the room's own storage, so none of them starts it again.
     if (this.startingMuster === kept.muster.id) return kept.muster;
     this.startingMuster = kept.muster.id;
+    try {
+      return await this.setOut(kept, left);
+    } finally {
+      this.startingMuster = null;
+    }
+  }
+
+  /** startMuster's own work, one at a time. */
+  private async setOut({ starting: _starting, ...kept }: KeptMuster, left?: unknown): Promise<Muster> {
     const now = renameOldIds(await this.ctx.storage.get<KeptMuster>("muster"));
-    if (now && now.muster.id === kept.muster.id && (now.starting || !musterOpen(now.muster))) return now.muster;
+    if (now && now.muster.id === kept.muster.id && !musterOpen(now.muster)) return now.muster;
     // Each party as it is now, not as it was when its hero answered: it may have changed since.
     const fresh: Muster = { ...kept.muster, ready: await Promise.all(kept.muster.ready.map(async (r) => this.withParty(r))) };
     fresh.by = fresh.ready.find((r) => r.id === fresh.by.id) ?? fresh.by;
     const settled = settleMuster(fresh, Date.now(), left);
     if (!settled.start) {
       // Too many: the caller chooses. Nothing has been made, so it is not starting after all.
-      this.startingMuster = null;
       await this.ctx.storage.put("muster", { ...kept, muster: settled.muster } satisfies KeptMuster);
       await this.ctx.storage.setAlarm(settled.muster.deadline);
       this.here.broadcast({ type: "muster", muster: settled.muster });
@@ -293,6 +318,9 @@ export class HarborRoom extends DurableObject<Env> {
     const muster = settled.muster;
     kept = { ...kept, muster };
     await this.ctx.storage.put("muster", { ...kept, starting: true } satisfies KeptMuster);
+    // Should the room go away before the map is made, this takes it up again. That is safe: what the map costs is
+    // taken in the same write that makes it (atlas.ts makeMap), and a map already made is the one they go to.
+    await this.ctx.storage.setAlarm(Date.now() + MUSTER_RETRY_MS);
     const went = await openNode(this.env.DB, kept.crewId, muster.by.id, muster.node, musterGoing(muster, muster.left), kept.stone, false, kept.ferry === true).catch((err: unknown) => ({ error: err instanceof Error ? err.message : "The map could not be made.", status: 409 as const }));
     // Those left behind do not come onto it with their party (zone-room.ts): only the ones the caller took.
     if (!("error" in went) && muster.left?.length) {
@@ -322,7 +350,13 @@ export class HarborRoom extends DurableObject<Env> {
     const kept = renameOldIds(await this.ctx.storage.get<KeptMuster>("muster"));
     if (!kept) return;
     const now = Date.now();
-    if (kept.starting) return;
+    if (this.interrupted(kept)) {
+      if (now > kept.muster.deadline + MUSTER_STALE_MS) await this.endMuster({ ...kept, muster: { ...kept.muster, failed: "Setting out was interrupted. Call it again." } });
+      else await this.startMuster(kept, kept.muster.left);
+      return;
+    }
+    // Its map is being made here and now: only looked at again in case that never ends.
+    if (kept.starting) return void (await this.ctx.storage.setAlarm(now + MUSTER_RETRY_MS));
     if (musterOpen(kept.muster)) {
       if (musterDue(kept.muster, now)) await this.startMuster(kept);
       else await this.ctx.storage.setAlarm(kept.muster.deadline);
