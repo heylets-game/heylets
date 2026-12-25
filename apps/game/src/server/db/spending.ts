@@ -84,7 +84,9 @@ export function sharesHeldSql(shares: readonly Share[]): string {
   return parts.length > 0 ? parts.join(" AND ") : "1";
 }
 
-/** Statements that take each hero's share, each only while `guard` (SQL on the hero acting, ?1) holds: what `sharesHeldSql` checked. */
+/** Statements that take each hero's share, each only while `guard` (SQL on the hero acting, ?1) holds: what `sharesHeldSql`
+ * checked. A share not held is not taken, so whatever is given for them must hang on that check of all of them together
+ * (sumShares, if a hero pays more than once). */
 export function takeSharesStatements(db: D1Database, playerId: string, shares: readonly Share[], guard: string): D1PreparedStatement[] {
   return shares.flatMap((s) => [
     ...(s.gold > 0 ? [db.prepare(`UPDATE characters SET gold = gold - ${Math.floor(s.gold)} WHERE player_id = ?2 AND gold >= ${Math.floor(s.gold)} AND ${guard}`).bind(playerId, s.id)] : []),
