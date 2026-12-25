@@ -39,17 +39,17 @@ describe("the scene", () => {
     Object.assign(wolf, { pos: hex(8, 8), hp: wolf.maxHp - 1 });
     const { world } = sceneOf(shown, around());
     expect(world.heroes[0]).toMatchObject({ id: "ann", pos: hex(9, 9), hp: 3, maxHp: ann.maxHp, shield: 4 });
-    expect(world.units.find((u) => u.id === wolf.id)).toMatchObject({ pos: hex(8, 8), hp: (wolf.maxHp - 1) / wolf.maxHp });
+    expect(world.units!.find((u) => u.id === wolf.id)).toMatchObject({ pos: hex(8, 8), hp: (wolf.maxHp - 1) / wolf.maxHp });
   });
 
   it("gives an enemy's shield to its bar, and puts the bar up for it", () => {
     const shown = picture();
     const wolf = wolfIn(shown);
-    const plain = sceneOf(shown, around()).world.units.find((u) => u.id === wolf.id)!;
+    const plain = sceneOf(shown, around()).world.units!.find((u) => u.id === wolf.id)!;
     expect(plain.hp).toBeUndefined();
     expect(plain.shield).toBeUndefined();
     shieldOn(wolf, 5);
-    const shielded = sceneOf(shown, around()).world.units.find((u) => u.id === wolf.id)!;
+    const shielded = sceneOf(shown, around()).world.units!.find((u) => u.id === wolf.id)!;
     expect(shielded).toMatchObject({ hp: 1, shield: 5 / wolf.maxHp, shieldPoints: 5 });
   });
 
@@ -59,16 +59,16 @@ describe("the scene", () => {
     shown.loot = [spot({ id: "dead", unit: "wolf" }), spot({ id: "spoils", kind: "spoils", pos: hex(3, 3) })];
     shown.pois = [{ id: "chest", kind: "cache", pos: hex(4, 4), hidden: false, cleared: true, usedBy: [], enemies: [] }];
     const { world } = sceneOf(shown, around());
-    expect(world.units.find((u) => u.id === "dead")).toMatchObject({ kind: "wolf", pos: hex(2, 2), down: true });
+    expect(world.units!.find((u) => u.id === "dead")).toMatchObject({ kind: "wolf", pos: hex(2, 2), down: true });
     expect(world.map.pois.map((p) => [p.id, p.kind, p.cleared])).toEqual([["chest", "cache", true], ["spoils", "cache", true]]);
   });
 
-  it("leaves out what the dark hides and what a pit took", () => {
+  it("leaves out what the dark hides and what the void took", () => {
     const shown = picture();
     const [first, second] = shown.units.filter((u) => u.side === "enemy");
     shown.dark = [first.id];
-    second.lost = "pit";
-    const drawn = sceneOf(shown, around()).world.units.map((u) => u.id);
+    second.lost = "void";
+    const drawn = sceneOf(shown, around()).world.units!.map((u) => u.id);
     expect(drawn).not.toContain(first.id);
     expect(drawn).not.toContain(second.id);
   });

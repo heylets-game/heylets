@@ -18,7 +18,7 @@ let db: D1Database;
 /** Every pack is the same grid. The rings these tests fill it with take a square each. */
 const LIMIT = CARRY_BASE;
 
-const loot: ItemDef = { kind: "trinket", ref: "ring", name: "Sea Ring", rarity: "rare", slot: "ring", power: 0, statBonus: {}, tier: 1, icon: "ring" };
+const loot: ItemDef = { kind: "trinket", ref: "ring", name: "Sea Ring", rarity: "rare", slot: "ring", statBonus: {}, tier: 1, icon: "ring" };
 /** What a map pays a hero who found `item` on it; says where the item went. */
 const grant = async (item: ItemDef | null = loot) => (await applyZoneGrant(db, "ann", { xp: 0, resources: {}, gold: 0, item })).place;
 const one = <T = Row>(text: string, ...args: (string | number)[]) => sql.prepare(text).get(...args) as T;

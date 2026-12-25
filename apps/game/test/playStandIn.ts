@@ -24,7 +24,7 @@ export function walkedAhead(q: Queued): Queued {
   const ev = q.events[i];
   if (ev?.t !== "moved") return q;
   const entry = { n: 1, kind: "walk" as const, unit: ev.id, from: ev.path[0], path: ev.path.slice(0, 1), cost: 1, at: 0 };
-  return { ...q, told: { ahead: [], entry, walk: { unit: ev.id, kept: 1, shown: new Map([[i, 1]]), at: performance.now() - 500 }, recall: [] } };
+  return { ...q, told: { ahead: [], entry, walk: { unit: ev.id, kept: 1, back: null, shown: new Map([[i, 1]]), at: performance.now() - 500 }, recall: [] } };
 }
 
 /** Which argument of a call is run when what it starts has landed, or is over. */
@@ -101,7 +101,7 @@ export function standIn(o: { lands: boolean; view?: boolean }) {
     },
   });
 
-  const ref = <T,>(current: T) => ({ current });
+  const ref = <T,>(current: T): { current: T } => ({ current });
   const shownNow = ref<Shown | null>(null);
   const names = ref(new Map<string, string>());
   const nobody = () => {};

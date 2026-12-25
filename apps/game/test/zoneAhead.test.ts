@@ -227,7 +227,7 @@ describe("settling what was shown against the server's answer", () => {
 
   it("calls off every later walk of a hero whose walk did not go as shown, and leaves their answers to be played as told", () => {
     const next = walkAhead(2, path[2], [hex(4, 0)]);
-    const act: Ahead = { n: 3, kind: "act", unit: "ann", cost: "action" };
+    const act: Ahead = { n: 3, kind: "act", unit: "ann", cost: 1 };
     const told = settle([walkAhead(1, from, path), next, act], 1, false, []);
     expect(told.ahead).toEqual([{ ...next, off: true }, act]);
     expect(standing(told.ahead).size).toBe(0);
@@ -244,14 +244,14 @@ describe("settling what was shown against the server's answer", () => {
   });
 
   it("gives up as lost anything sent before the answer that was never answered itself", () => {
-    const told = settle([walkAhead(1, from, path), walkAhead(2, path[2], [hex(4, 0)]), { n: 3, kind: "act", unit: "ann", cost: "action" }], 3, true, []);
+    const told = settle([walkAhead(1, from, path), walkAhead(2, path[2], [hex(4, 0)]), { n: 3, kind: "act", unit: "ann", cost: 1 }], 3, true, []);
     expect(told.ahead).toEqual([]);
     expect(told.recall).toEqual([{ unit: "ann", to: from }]);
     expect(told.walk).toBeNull();
   });
 
   it("settles an action that was not a walk by simply dropping it", () => {
-    const act: Ahead = { n: 7, kind: "act", unit: "ann", cost: "action", named: true };
+    const act: Ahead = { n: 7, kind: "act", unit: "ann", cost: 1, named: true };
     const told = settle([act], 7, true, [{ t: "used", id: "ann", what: "bash", name: "Bash" }]);
     expect(told).toMatchObject({ ahead: [], entry: act, walk: null, recall: [] });
   });
