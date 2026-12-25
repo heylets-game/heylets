@@ -1,8 +1,8 @@
-Summary: All hands with a phone in them! The whole Harbor now fits a small screen, upright or on its side: fights, the sea bag, trades, shops, huts, the pub and the atlas. In a fight, hold to see what an ability would do and let go to use it.
+Summary: All hands with a phone in them! The whole Harbor now fits a small screen, upright or on its side, and in a fight you tap a target to use an ability or hold to see what it would do first. Heroes in full health stay that way when they gain a level or change into better gear, and an enemy felled by the very first blow pays its XP like any other.
 
 - Phones: In a fight, tap a target to use an ability on it, or hold to see what it would do first: let go to use it, slide your finger away to call it off
 - Phones: Hold an ability on the bar to read its card; tapping it goes straight to aiming, with nothing in the way
-- Phones: To change what a slot holds, hold it and drag it off the bar
+- Phones: To change what a slot holds, hold it and drag it off the bar outside a fight
 - Phones: While you aim in a fight, buttons beside the turn bar cancel, undo or use the ability
 - Phones: Turn on "Hold to confirm" in Settings to keep holding until the ring fills instead, for walking too
 - Phones: The turn bar and the "Your turn" banner take less room, and a long turn order slides under your finger
@@ -14,4 +14,9 @@ Summary: All hands with a phone in them! The whole Harbor now fits a small scree
 - Phones: Decorating a hut uses a slimmer bar with the phone on its side, so the room stays in view
 - Phones: Small buttons are easier to hit, emotes sit with the camera's buttons, and the page no longer zooms by accident
 - Phones: Instructions say tap where they used to say click
+- Phones: The main menu and hero creation fit a small screen
+- Phones: On a map, call the party to walk together from the card of the hero you are playing
 - Hut: The Leave button over the door hides while you decorate, so it no longer covers your furniture
+- Pub: Only one button hangs over your head when a regular stands by the bar
+- Fights: Enemies felled by the blow that opens a fight pay their XP, even if it fells every one of them
+- Fights: A new level or better gear after a fight raises your health along with your max HP

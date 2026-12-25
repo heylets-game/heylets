@@ -32,8 +32,9 @@ export interface InitiativeUnit {
   hp: number;
   maxHp: number;
   shield?: number;
-  /** What they rolled for the order, and the roll that broke a tie, if one did. */
-  init: number;
+  /** What they rolled for the order, and the roll that broke a tie, if one did. No `init`: they never rolled (felled by the blow that
+   *  opened the fight). */
+  init?: number;
   tie?: number;
   /** Whose turn it is now. */
   turn: boolean;
@@ -146,6 +147,8 @@ export function InitiativeStrip({ round, units, onPick, quiet }: InitiativeStrip
             const d = drag.current;
             const v = view.current;
             if (!d || d.id !== e.pointerId || !v) return;
+            // Let go of off the row, before it had moved far enough to be a drag: nobody told the row.
+            if (e.buttons === 0) return void (drag.current = null);
             if (!d.moved) {
               if (Math.abs(e.clientX - d.x) < DRAG_SLOP) return;
               d.moved = true;
@@ -204,7 +207,7 @@ export function InitiativeStrip({ round, units, onPick, quiet }: InitiativeStrip
           {shown.hidden
             ? <span>Not in sight.</span>
             : <span><em>{Math.max(0, shown.hp)}</em> / {shown.maxHp} HP{shown.shield ? <> · <em>{shown.shield}</em> shield</> : null}</span>}
-          <span>Initiative <em>{shown.init}</em>{shown.tie !== undefined ? <> · tie broken on a <em>{shown.tie}</em></> : null}</span>
+          {shown.init !== undefined && <span>Initiative <em>{shown.init}</em>{shown.tie !== undefined ? <> · tie broken on a <em>{shown.tie}</em></> : null}</span>}
           <span>{shown.down ? "Down." : shown.turn ? "Their turn now." : shown.spent ? "Has acted this round." : "Still to act this round."}{shown.mine ? " Yours." : ""}</span>
         </div>
       )}
