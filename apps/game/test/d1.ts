@@ -98,6 +98,16 @@ export function failBatch(db: D1Database, o: { with: string; nth?: number; wrote
   }) as typeof db.batch;
 }
 
+/** The database is away altogether, for reading and writing, until what this returns is called. */
+export function dbDown(db: D1Database): () => void {
+  const { prepare, batch } = db;
+  const away = () => {
+    throw new Error("D1 is away");
+  };
+  Object.assign(db, { prepare: away, batch: async () => away() });
+  return () => void Object.assign(db, { prepare, batch });
+}
+
 export interface HeroSeed {
   id: string;
   name: string;

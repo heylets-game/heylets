@@ -146,7 +146,7 @@ What starts it:
   ```bash
   git tag game-v2026.11.12 origin/main && git push origin game-v2026.11.12
   ```
-  Or use a manual run from the Actions tab.
+  Or use a manual run from the Actions tab, with `release` (the tag) and `commit` (the full hash on `main`) filled in: it makes the tag itself. Left empty, it deploys with no tag, and the notice board has no notes for it.
 - **Staging:** every push to `main` that touches the game, because the repo variable `GAME_STAGING_AUTODEPLOY` is `true`. Set it to anything else to go back to manual runs only.
 
 Set up on 2026-11-13: `WRANGLER_GAME_CONFIG` is set (section 3), and the GitHub Environment `production` has a required reviewer, so every production run waits for approval. The first manual staging run passed every step, so the existing `CLOUDFLARE_API_TOKEN` has the permissions it needs. When an environment block in `wrangler.jsonc` changes, set `WRANGLER_GAME_CONFIG` again.

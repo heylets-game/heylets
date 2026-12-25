@@ -15,7 +15,7 @@ import { hexDistance } from "@heylets/core";
 import { ALERT_RANGE, ATLAS_HOME, EXPLORE_ROUND_MS, atlasNodeById, zoneActionFrom, zoneOptions, type ZoneEvent, type ZoneState, type ZoneView } from "@heylets/world";
 import { atlasSeed, chartFor, openNode } from "../src/server/atlas";
 import { CAVE_IDLE_MS, createZoneRow, crewPlaces, openCave, teleportTo } from "../src/server/zones";
-import { addHero, failBatch, openDb } from "./d1";
+import { addHero, dbDown, failBatch, openDb } from "./d1";
 import { FakeSocket as RoomSocket, fakeUpgrades } from "./rooms";
 
 /** Says which socket the room is handed as the server's end of the next upgrade. */
@@ -687,6 +687,24 @@ describe("ZoneRoom", () => {
       await zone.webSocketClose(bo as unknown as WebSocket, 1000);
       expect(hero(ann.state, "bo")).toBeDefined();
       expect(alarm).toBeLessThanOrEqual(Date.now() + 5_000);
+      await zone.alarm();
+      expect(saved(code).parked?.map((u) => u.id)).toEqual(["bo"]);
+      logged.mockRestore();
+    });
+
+    it("marks a hero away once the database is back, however long it is gone", async () => {
+      const logged = quiet();
+      const { code, zone } = await arrive();
+      const bo = await connect(zone, code, "bo");
+      bo.close();
+      const back = dbDown(db);
+      await zone.webSocketClose(bo as unknown as WebSocket, 1000).catch(() => {});
+      for (let i = 0; i < 3; i++) {
+        alarm = null;
+        await zone.alarm().catch(() => {});
+        expect(alarm).toBeLessThanOrEqual(Date.now() + 5_000);
+      }
+      back();
       await zone.alarm();
       expect(saved(code).parked?.map((u) => u.id)).toEqual(["bo"]);
       logged.mockRestore();
