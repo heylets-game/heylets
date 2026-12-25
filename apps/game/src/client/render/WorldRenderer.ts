@@ -48,14 +48,12 @@ import { HoverGlow, type GlowColours } from "./hoverGlow";
 /** The outline round a figure a picked ability would strike: a hot red line and an ember glow, a blow's colours, not a click's brass. */
 const AIM_GLOW: GlowColours = { line: [1, 0.42, 0.34], lamp: [0.95, 0.2, 0.12] };
 import { WaterMirror } from "./mirror";
-import { SEA_TROUGH, waterSmooth } from "./water";
-import { addFancyWater, addSeaLift, setGroundWet, setOpenSea, setWaterNight, updateWater } from "./water";
-import { easeSea, roughen, roughness, seaFromSky, seaState, type SeaState } from "./seaState";
-import { audio } from "../audio/engine";
+import { setGroundWet, setWaterNight, updateWater } from "./water";
+import { type SeaState } from "./seaState";
 import { ghostModel, propModel, tintGhost, type LightKind } from "./props";
 import { SQRT3, hexToWorld, yawOf } from "./places/placing";
 import { buildHexGrid, disposeHexGrid } from "./hexGrid";
-import { nearWater, openEar, sounds } from "../audio/gameSounds";
+import { nearWater, openEar } from "../audio/gameSounds";
 import type { Fighter, Outcome } from "../audio/names";
 import { worldToHex } from "./footsteps";
 import { lookFor, plateFontsReady, spriteKey, type Badge, type PlateStats, type PlateTone } from "./sprites";
@@ -66,12 +64,13 @@ import type { MoveCtx } from "./moves/types";
 import { type WordedFigure, type UnitWords, Words } from "./world/words";
 import { key, tileTop, FLOOR_TOP, hexesOf, round } from "./world/hexes";
 import { Walls, type Outlook, dressingKey } from "./world/walls";
-import { Ground, NIGHT_SEA } from "./world/ground";
+import { Ground } from "./world/ground";
 import { Places } from "./world/places";
 import { CameraRig } from "./world/cameraRig";
 import { HexMarker } from "./world/marker";
 import { Picker } from "./world/picker";
 import { Input } from "./world/input";
+import { Sea, SEA_Y } from "./world/sea";
 
 /** What `setGlow` lights: a place by id, a map's landing by its hex, or a prop by id. */
 type GlowTarget = string | HexPos | { prop: string | number } | { stand: string } | null;
@@ -347,8 +346,7 @@ const DOWN_MARK: Badge = { kind: "downed", color: "#ff7a68", rounds: 0 };
 /** The turn, about y, from `from` to `to` by the shorter way round. */
 const turnBy = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 const PLAYER_COLORS = ["#ffd23f", "#5ce1e6", "#ff7ab6", "#9dff6b"];
-/** On a map of the world (RenderState.far): what lies under everything the map does not hold, and what the distance is lost in. */
-const FAR_FLOOR = new THREE.Color("#4d5568");
+/** On a map of the world (RenderState.far): what the distance is lost in. */
 export const FAR_MIST = new THREE.Color("#aeb9cf");
 /**
  * How far off the distance begins to be lost and where it is gone, in world units past what the camera looks at.
@@ -364,24 +362,10 @@ export { hexToWorld };
 export { tileTop } from "./world/hexes";
 // What a fight waits out (playOut.tsx), kept with the moves they time.
 export { DIVE, pitTime } from "./world/motion";
-/** Where the sea's surface lies; and the fine sheet of it laid round the view on the open sea (world units across, cells each way). */
-const SEA_Y = 0.1;
-const SEA_GRID = { size: 96, cells: 192 };
-/** How high over the water any deck a view lays over it may stand (setDecked), and how finely a ray is marched through that band to find it. */
-const DECKED_ABOVE = 2.2;
-const DECKED_STEPS = 48;
 /** The hour the ambience is held at under a roof (the `dark` backdrop): it is not seen, and nothing of the night comes out by it. */
 const ROOF_TIME = 0.5;
 /** What is heard of the sky there: nothing. And how far toward the night's glow the picture is finished (see post.ts). */
 const ROOF_SKY = { time: 0.5, night: 0, rain: 0, storm: 0 };
-/**
- * The open sea's two long swells, as the water's shader has them (`seaHeight` in water.ts: keep the two alike):
- * the way each runs (dx, dz), how tight (k), how fast on the waves' clock (w), and where it starts.
- */
-const SEA_SWELLS = [
-  { dx: 0.12, dz: 0.99, k: 0.9, w: 1.2, shift: 0 },
-  { dx: -0.42, dz: 0.91, k: 1.37, w: 1.45, shift: 1.3 },
-];
 const ROOF_GLOW = 0.8;
 /** How many frames a view is drawn under its veil once its place is built, before the veil opens: time for shadows and lights to settle. */
 const REVEAL_FRAMES = 4;
@@ -647,8 +631,6 @@ export class WorldRenderer {
   /** The glow round a figure the ability picked would strike if clicked (see `setAimGlow`), and whose: red, a blow's. */
   private aimGlow = new HoverGlow(AIM_GLOW);
   private aimGlowId: string | null = null;
-  private sea: THREE.Mesh;
-  private seaGrid: THREE.Mesh;
   private unitGroup = new THREE.Group();
   /** The foam left behind boats on the water. */
   private wake = new BoatWake();
@@ -658,24 +640,6 @@ export class WorldRenderer {
   /** Every torch flame on the map, in a hand or on the ground, to flicker each frame. */
   private liveFlames = new Set<THREE.Object3D>();
   private units = new Map<string, Unit>();
-  /** The sea's daytime colour for this map; night deepens it toward navy. */
-  private seaBase = new THREE.Color("#3577cf");
-  /**
-   * The open sea on a map played at sea (RenderState.openSea): how it is running now, eased toward what the
-   * weather and any push make it (seaState.ts); how fast it runs past (world units a second, set by whoever
-   * sails the ship); and how far it has run since the map was drawn, which its waves ride on.
-   */
-  private seaNow = seaState();
-  private seaGoal = seaState();
-  private seaPush: { push: Partial<SeaState>; weight: number } | null = null;
-  private seaFlow = { x: 0, z: 0 };
-  private seaRun = { x: 0, z: 0 };
-  /** The waves' own clock: it runs at the sea's pace, so a change of pace speeds them up and never jumps them. */
-  private seaClock = 0;
-  private seaFresh = true;
-  /** Where a hull meets the sea (a ship's bow), for the slap of each wave on it; and which crest of each swell last went by. */
-  private seaBow: { x: number; z: number } | null = null;
-  private seaCrests = [NaN, NaN];
   private pulsing = new Set<string>();
   // Scratch for the frame loop, so a frame makes less garbage: the feet of everyone standing on the map, the next
   // step and the resting place of the unit being moved, a spot over each torch on the ground, and a plate's place.
@@ -712,6 +676,9 @@ export class WorldRenderer {
 
   /** The player's hands on the map: pointer, touches, wheel and keys (world/input.ts). */
   private readonly input: Input;
+
+  /** The sea round the map (world/sea.ts). */
+  private readonly water: Sea;
 
   /** Effect sprites, waves, puffs and afterimages (world/effects.ts). */
   private readonly effects = new Effects({
@@ -798,7 +765,7 @@ export class WorldRenderer {
     units: () => this.units,
     ground: this.ground,
     places: this.places,
-    deckedHit: (ray, before) => this.deckedHit(ray, before),
+    deckedHit: (ray, before) => this.water.deckedHit(ray, before),
   });
 
   /** Blows, shots and spells, and whoever they rock (world/blows.ts). */
@@ -896,23 +863,14 @@ export class WorldRenderer {
     this.ambience = new Ambience(this.scene, this.renderer);
     this.scene.add(this.nightLife.group, this.gulls.group, this.holes.group, this.flotsam.group, this.storm.bolt, this.walls.panes, this.walls.wallPanels);
 
-    // Far bigger than anything the camera can see the end of: it is kept under the camera (see frame), and its far
-    // reaches are lost in the mist.
-    // (Laid flat in its geometry, so its own "up" is the world's: the open sea's swell lifts it along that, water.ts.)
-    const sea = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: "#3577cf" }));
-    addFancyWater(sea.material);
-    sea.position.y = SEA_Y;
-    sea.receiveShadow = true;
-    this.scene.add(sea);
-    this.sea = sea;
-    // Round the view, out on the open sea with fancy graphics: a fine sheet of the same water, so its swell can lift
-    // and drop the surface itself (water.ts SEA_LIFT). The flat sea is laid under its deepest trough meanwhile.
-    this.seaGrid = new THREE.Mesh(new THREE.PlaneGeometry(SEA_GRID.size, SEA_GRID.size, SEA_GRID.cells, SEA_GRID.cells).rotateX(-Math.PI / 2), sea.material);
-    this.seaGrid.position.y = SEA_Y;
-    this.seaGrid.receiveShadow = true;
-    this.seaGrid.visible = false;
-    this.seaGrid.frustumCulled = false;
-    this.scene.add(this.seaGrid);
+    this.water = new Sea({
+      scene: this.scene,
+      ground: this.ground,
+      ambience: () => this.ambience,
+      state: () => this.state,
+      still: () => this.still,
+      silent: () => !!this.opts.backdrop,
+    });
 
     this.marker = new HexMarker({
       state: () => this.state,
@@ -1120,6 +1078,7 @@ export class WorldRenderer {
     this.unwatchGrass();
     this.nightLife.dispose();
     this.gulls.dispose();
+    this.water.dispose();
     this.holes.dispose();
     this.flotsam.dispose();
     this.storm.dispose();
@@ -1217,7 +1176,7 @@ export class WorldRenderer {
       }
       this.voidBackdrop = backdrop === "sea" ? null : new VoidBackdrop(backdrop, this.ground.land);
       if (this.voidBackdrop) this.scene.add(this.voidBackdrop.group);
-      if (!first) this.sea.visible = !this.voidBackdrop && state.kind !== "caverns";
+      if (!first) this.water.show(!this.voidBackdrop && state.kind !== "caverns");
     }
     if (first) this.walls.buildPanes(state);
     if (first || repapered) this.walls.buildWallPanels(state);
@@ -1233,7 +1192,7 @@ export class WorldRenderer {
       this.rig.open(state);
       // No sea under a hut's floor, nor in the caverns; nor under a map of the world, where what is not land is
       // the mist itself (so nothing shows through the thin edge of whatever the view draws over it).
-      this.sea.visible = !state.indoors && state.kind !== "caverns" && !state.far && !this.voidBackdrop;
+      this.water.show(!state.indoors && state.kind !== "caverns" && !state.far && !this.voidBackdrop);
       (this.scene.background as THREE.Color).set(state.indoors ? "#1d1a2b" : "#a9dcf7");
       // Under the open sky the distance is lost in mist (see frame), and the camera sees as far as the mist does.
       const open = !state.indoors && state.kind !== "caverns" && !this.opts.backdrop;
@@ -1615,14 +1574,8 @@ export class WorldRenderer {
   private layGround(state: RenderState, recentre: boolean) {
     this.ground.build(state, recentre);
     this.places.stale();
-    // Round a map of the world there is only more fog: what lies past its edge is the fog's own grey.
-    if (state.far) this.seaBase.copy(FAR_FLOOR);
-    else this.seaBase.set(this.ground.sodden ? "#2b4558" : "#3577cf");
-    (this.sea.material as THREE.MeshLambertMaterial).color.copy(this.seaBase);
+    this.water.fresh(!!state.far);
     this.wake.clear();
-    this.seaRun.x = this.seaRun.z = 0;
-    this.seaFresh = true;
-    this.seaBow = null;
     if (!recentre) return;
     this.rig.centre(this.ground.middle);
   }
@@ -1653,18 +1606,11 @@ export class WorldRenderer {
   private standAt(pos: HexPos): THREE.Vector3 {
     const { x, z } = hexToWorld(pos);
     const tile = this.state ? tileAt(this.state.map, pos) : undefined;
-    const over = tile?.biome === "water" ? this.decked?.(x, z) : null;
+    const over = tile?.biome === "water" ? this.water.deckAt(x, z) : null;
     return new THREE.Vector3(x, over ?? tileTop(tile), z);
   }
-
-  /**
-   * Water a view has decked over with something of its own (a ship's hull built round a map's deck): the height of
-   * the deck at a point, or null where there is none. Whoever stands on such water stands on that deck, and a
-   * creature of the sea there is out of the water. Null for none.
-   */
-  private decked: ((x: number, z: number) => number | null) | null = null;
   setDecked(deck: ((x: number, z: number) => number | null) | null) {
-    this.decked = deck;
+    this.water.setDecked(deck);
   }
 
   /**
@@ -1684,27 +1630,6 @@ export class WorldRenderer {
   private viewDepth = 1;
   setViewDepth(depth: number) {
     this.viewDepth = depth;
-  }
-
-  /**
-   * Where the pointer's ray first meets water a view has decked over, nearer than `before` along it: that deck is
-   * what is seen there, so pointing at it means the water hex under it (whoever stands there stands on it). Marched
-   * through the band of heights a deck can have, which is short.
-   */
-  private deckedHit(ray: THREE.Ray, before: number): HexPos | null {
-    if (!this.decked || !this.state || Math.abs(ray.direction.y) < 1e-4) return null;
-    const along = (y: number) => (y - ray.origin.y) / ray.direction.y;
-    const [from, to] = [Math.max(0, along(DECKED_ABOVE)), Math.min(before, along(tileTop({ q: 0, r: 0, biome: "water", h: 0 })))];
-    if (!(to > from)) return null;
-    const p = new THREE.Vector3();
-    for (let i = 0; i <= DECKED_STEPS; i++) {
-      ray.at(from + ((to - from) * i) / DECKED_STEPS, p);
-      const top = this.decked(p.x, p.z);
-      if (top === null || p.y > top) continue;
-      const hex = worldToHex(p.x, p.z);
-      return tileAt(this.state.map, hex)?.biome === "water" ? hex : null;
-    }
-    return null;
   }
 
   /**
@@ -2242,114 +2167,23 @@ export class WorldRenderer {
   get playing(): WorldMinigame | null {
     return this.minigame?.game ?? null;
   }
-
-  /**
-   * How fast the open sea runs past, world units a second (a ship that stands still on the map while the sea goes
-   * by): its waves ride on it. Call it every frame or once; it holds until changed. Nothing on still water.
-   */
   setSeaFlow(x: number, z: number) {
-    this.seaFlow.x = x;
-    this.seaFlow.z = z;
+    this.water.setSeaFlow(x, z);
   }
-
-  /**
-   * Told each time a swell's crest strikes the hull (slapHull): where (her bow), and how hard, 0 to about 1. Whoever
-   * drew the hull shows it (spray up her side). Null for none.
-   */
-  private seaSlap: ((bow: { x: number; z: number }, strength: number) => void) | null = null;
   setSeaSlap(fn: ((bow: { x: number; z: number }, strength: number) => void) | null) {
-    this.seaSlap = fn;
+    this.water.setSeaSlap(fn);
   }
-
-  /**
-   * Have everything drawn under `what` (or that material) ride this view's open sea: lifted and dropped with its swell where it lies
-   * (foam at a ship's bow, her wake). Each material is taught once; anything added under it later is not.
-   */
   rideSea(what: THREE.Object3D | THREE.Material) {
-    const sea = this.sea.material as THREE.Material;
-    const teach = (m: THREE.Material) => {
-      if (m.userData.ridesSea) return;
-      m.userData.ridesSea = true;
-      addSeaLift(m, sea);
-    };
-    if (what instanceof THREE.Material) return teach(what);
-    what.traverse((o) => {
-      const look = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
-      for (const m of Array.isArray(look) ? look : look ? [look] : []) teach(m);
-    });
+    return this.water.rideSea(what);
   }
-
-  /** Where a hull meets the open sea (a ship's bow): each swell is heard slapping her there as it runs past. Null for none. */
   setSeaBow(x: number | null, z = 0) {
-    if (x === null) this.seaBow = null;
-    else {
-      this.seaBow ??= { x, z };
-      this.seaBow.x = x;
-      this.seaBow.z = z;
-    }
+    this.water.setSeaBow(x, z);
   }
-
-  /**
-   * Make the open sea rougher than the weather has it, `weight` (0 to 1) of the way toward `push` (a squall, a
-   * kraken's churn), or let it go back to the weather's with null. The change is eased in over a few seconds.
-   */
   pushSea(push: Partial<SeaState> | null, weight = 1) {
-    this.seaPush = push ? { push, weight } : null;
+    this.water.pushSea(push, weight);
   }
-
-  /** How the open sea is running right now (read only): nothing to say on still water. */
   get openSea(): Readonly<SeaState> {
-    return this.seaNow;
-  }
-
-  /** The open sea, each frame: its state follows the weather and any push, and its waves are carried past. */
-  private stepOpenSea(dt: number) {
-    const open = this.state?.openSea ? 1 : 0;
-    if (open) {
-      const a = this.ambience;
-      seaFromSky(this.seaGoal, a.overcast, a.raining, a.storming);
-      if (this.seaPush) roughen(this.seaGoal, this.seaPush.push, this.seaPush.weight);
-      // A new map starts with its sea as it is: only changes after that are eased.
-      easeSea(this.seaNow, this.seaGoal, this.seaFresh ? 1 : dt, 4);
-      this.seaFresh = false;
-      if (!this.still) {
-        this.seaRun.x += this.seaFlow.x * dt;
-        this.seaRun.z += this.seaFlow.z * dt;
-        this.seaClock += this.seaNow.pace * dt;
-      }
-      // The sound of the sea follows it too (audio/manifest.ts, the "sea" parameter). A backdrop is never at sea.
-      if (!this.opts.backdrop) {
-        audio.setParam("sea", roughness(this.seaNow));
-        this.slapHull();
-      }
-    }
-    setOpenSea(this.sea.material as THREE.Material, open, this.seaNow, this.seaClock, this.seaRun.x, this.seaRun.z);
-    if (this.ground.terrain) setOpenSea(this.ground.terrain.material as THREE.Material, open, this.seaNow, this.seaClock, this.seaRun.x, this.seaRun.z);
-  }
-
-  /**
-   * Each crest of the two long swells, as it runs past the bow, is heard against her hull; in a rough sea now
-   * and then one breaks beside her. The swells are the shader's own (`seaHeight` in water.ts), so a slap is heard
-   * as a wave is seen to reach her.
-   */
-  private slapHull() {
-    const bow = this.seaBow;
-    if (!bow) return;
-    const sx = bow.x - this.seaRun.x;
-    const sz = bow.z - this.seaRun.z;
-    SEA_SWELLS.forEach((w, i) => {
-      const phase = (sx * w.dx + sz * w.dz) * w.k - this.seaClock * w.w + w.shift;
-      const crest = Math.floor((phase - Math.PI / 2) / (Math.PI * 2));
-      const was = this.seaCrests[i];
-      this.seaCrests[i] = crest;
-      if (Number.isNaN(was) || crest === was) return;
-      const sea = this.seaNow;
-      // A calm sea's slaps are soft; the second swell is the smaller.
-      sounds.sea("slap", bow, -14 + 14 * sea.swell - i * 4);
-      // And seen: whoever drew the hull throws spray off it (setSeaSlap), the heavier the sea the more.
-      this.seaSlap?.(bow, Math.max(0, sea.swell - i * 0.3) * (0.5 + 0.5 * sea.whitecaps));
-      if (Math.random() < sea.whitecaps * 0.5) sounds.sea("crash", { x: bow.x + (Math.random() < 0.5 ? -1 : 1) * (2 + Math.random() * 3), z: bow.z + Math.random() * 6 }, -10 + 10 * sea.whitecaps);
-    });
+    return this.water.openSea;
   }
 
   /** How dark it is outdoors, 0 (day) to 1 (dead of night). */
@@ -2368,7 +2202,7 @@ export class WorldRenderer {
 
   /** Whether a point of the map is over open water: a creature of the sea there swims, and on anything else stands. */
   private afloat(at: THREE.Vector3): boolean {
-    return !!this.state && tileAt(this.state.map, worldToHex(at.x, at.z - 0.25))?.biome === "water" && (this.decked?.(at.x, at.z) ?? null) === null;
+    return !!this.state && tileAt(this.state.map, worldToHex(at.x, at.z - 0.25))?.biome === "water" && this.water.deckAt(at.x, at.z) === null;
   }
 
   /** Run `fn` every frame before drawing, with the frame's time step, the camera and the render clock. Returns the way to stop. */
@@ -3101,7 +2935,7 @@ export class WorldRenderer {
     }
     // Night reaches the open sea too, not just the lit ground.
     const night = this.ambience.night;
-    (this.sea.material as THREE.MeshLambertMaterial).color.copy(this.seaBase).lerp(NIGHT_SEA, night * 0.8);
+    this.water.darken(night);
     // Night life and the night sky on the water: out under an open sky as the light goes, and hidden by cloud.
     // Rain on the land: the ground wets in a few seconds and takes most of a minute to dry.
     const raining = openSky ? this.ambience.raining : 0;
@@ -3134,17 +2968,7 @@ export class WorldRenderer {
     setWaterNight(clearSky, this.ground.land.x + (moon.x / across) * offshore, this.ground.land.z + (moon.z / across) * offshore, Math.max(0, (clearSky - 0.55) / 0.45));
     this.ambience.smoothSea = fancy.get() || !!this.state?.openSea;
     // The sea goes with the camera, so it has no edge to come to, and the distance is lost in mist the colour of the sky.
-    this.sea.position.x = Math.round(this.rig.target.x);
-    this.sea.position.z = Math.round(this.rig.target.z);
-    // Its swell lifting the surface itself round the view (moved a whole cell at a time, so the waves stay put on it).
-    const lifting = !!this.state?.openSea && fancy.get() && waterSmooth();
-    this.seaGrid.visible = lifting;
-    this.sea.position.y = lifting ? SEA_Y - SEA_TROUGH : SEA_Y;
-    if (lifting) {
-      const cell = SEA_GRID.size / SEA_GRID.cells;
-      this.seaGrid.position.x = Math.round(this.rig.target.x / cell) * cell;
-      this.seaGrid.position.z = Math.round(this.rig.target.z / cell) * cell;
-    }
+    this.water.keepUnder(this.rig.target);
     const mist = this.scene.fog as THREE.Fog | null;
     if (mist) {
       const sky = this.scene.background as THREE.Color;
@@ -3163,8 +2987,8 @@ export class WorldRenderer {
     // The HUD's trim and the health orb are lit by the same sun or moon, from wherever the camera stands.
     reportEnv(this.ambience.sunDir, this.rig.yaw, this.ambience.sunGlint(this.litRim), this.scene.background as THREE.Color);
     this.wake.update(this.clock);
-    this.stepOpenSea(dt);
-    updateWater(fancy.get(), this.clock, this.ambience.sunDir, this.ambience.sunGlint(this.litRim), (this.sea.material as THREE.MeshLambertMaterial).color, this.scene.background as THREE.Color, this.ambience.raining);
+    this.water.step(dt);
+    updateWater(fancy.get(), this.clock, this.ambience.sunDir, this.ambience.sunGlint(this.litRim), this.water.color, this.scene.background as THREE.Color, this.ambience.raining);
     const step = Math.round(night * 10);
     this.ground.paintFor(step);
     if (this.state?.indoors) this.walls.lowerNearWalls();
@@ -3307,7 +3131,7 @@ export class WorldRenderer {
     // Under the water (a game played in a ship's hold), the surface is not seen from below: the sea and the ground
     // (whose water hexes would cross the room) are left out of this frame.
     const under = !!this.minigame?.game.underwater && this.camera.position.y < SEA_Y;
-    const surface = under ? [this.sea, this.seaGrid, this.ground.terrain].filter((o): o is THREE.Mesh => !!o) : [];
+    const surface = under ? [...this.water.sheets, this.ground.terrain].filter((o): o is THREE.Mesh => !!o) : [];
     const shown = surface.map((o) => o.visible);
     for (const o of surface) o.visible = false;
     if (this.mirror.on && !under) this.mirror.render(this.renderer, this.scene, this.camera, this.clock, fancy.get());
