@@ -103,7 +103,9 @@ The game has two environments, both set in `apps/game/wrangler.jsonc`:
   ```bash
   git fetch origin && git tag game-v2026.11.13 origin/main && git push origin game-v2026.11.13
   ```
-  There is no approval step: the push deploys to production once the tests and migrations pass. Before tagging, read what the release will say on the notice board (see [Release notes](#release-notes) below). The run's last job writes the tag's GitHub release from the same notes.
+  Or, where a tag cannot be pushed, have the workflow make it: `gh workflow run deploy-game.yml --ref main -f target=production -f release=game-v2026.11.13 -f commit=<full hash on main>` tags that commit and deploys it in the one run. It refuses a commit that is not on `main` or has no notes file for the release, and never moves a tag; run it again if the deploy failed.
+
+  There is no approval step: either deploys to production once the tests and migrations pass. Before tagging, read what the release will say on the notice board (see [Release notes](#release-notes) below). The run's last job writes the tag's GitHub release from the same notes.
 - **Config:** CI gets the whole `apps/game/wrangler.jsonc` from the repo secret `WRANGLER_GAME_CONFIG`. When you change an environment block (a new binding, var or Durable Object), update the secret too, or CI keeps deploying the old config: `gh secret set WRANGLER_GAME_CONFIG < apps/game/wrangler.jsonc`.
 
 ### By hand (fallback)
@@ -125,7 +127,7 @@ npx wrangler deploy                                           # 3. deploy what w
 ### Branches and shipping a change
 
 - `main` is the only long-lived branch. Feature branches open PRs into it; start them from a fresh `origin/main`.
-- A push to `main` that touches the game deploys it to **staging** (see above). Production only ever deploys from a `game-v*` tag.
+- A push to `main` that touches the game deploys it to **staging** (see above). Production deploys from a `game-v*` tag, pushed or made by the workflow.
 
 For collaborators, a change goes out like this:
 
