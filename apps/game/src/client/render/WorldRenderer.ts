@@ -10,23 +10,20 @@ import * as THREE from "three";
 import { LYING, Motion, SEA_LEVEL, type MotionHost, type MovingFigure } from "./world/motion";
 import { bodyBack, makeOrb, type Orb } from "./world/orb";
 import { flamesIn, flickerFlame, torchFlame } from "./torchFlame";
-import { buildCaveDressing } from "./caveDressing";
 import { reportEnv } from "../ui/env";
 import { makeRenderer } from "./graphics";
 import { nearFor } from "./apart";
-import { Ambience, type RoomLight, TILE_RADIUS, TORCH_LIFT, dryPatch, meadowAt, tallGrass, type BuildingGlow } from "./ambience";
+import { Ambience, type RoomLight, TILE_RADIUS, TORCH_LIFT, type BuildingGlow } from "./ambience";
 import "./camera.css";
 import { MORE_ICON, PINCH_PAN_SLACK, followIconSvg, pixelGlyphSvg, readFollow, writeFollow } from "./cameraFollow";
 import type { HexPos } from "@heylets/core";
-import { hexDistance } from "@heylets/core";
-import { lookStep, lookYaw, HARBOR_HEART_AT, BIG_REACH, ENEMIES, HEX_DIRS, SEATS, spanAt, tileCost, hexAt, reachable, tileAt, wallSheets, type WallSheet, type Biome, type Clime, type Emote, type Outfit, type Pit, type Poi, type Tile, type WorldMap, type FloorLook, type WallLook } from "@heylets/world";
+import { lookStep, lookYaw, BIG_REACH, ENEMIES, HEX_DIRS, SEATS, spanAt, tileCost, hexAt, reachable, tileAt, wallSheets, type WallSheet, type Emote, type Outfit, type Pit, type Poi, type Tile, type WorldMap, type FloorLook, type WallLook } from "@heylets/world";
 import { fancy, fancyGrass, inkLine } from "./fancy";
 import { NightLife } from "./nightlife";
 import { Storm } from "./storm";
 import { WIND_DIR, gustAt, setFieldWalkers, updateWind } from "./wind";
 import { waveFlag } from "./flag";
-import { OAK_SHAPES, Woods, tintOf, type BoulderSpot, type TreeSpot } from "./woods";
-import { Gulls, type GullSpot } from "./gulls";
+import { Gulls } from "./gulls";
 import { FishingHoleMarks, type HoleMark } from "./fishingHoles";
 import { FlotsamMarks, type FlotsamMark } from "./flotsam";
 import { OVERLAY_LAYER, PostFx, type Air } from "./post";
@@ -49,17 +46,15 @@ import { placeLoading, placeReady, placesLoading } from "./preload";
 import { loadNote, loadShown } from "./loadLog";
 import { dismissBoot } from "../boot";
 import { VoidBackdrop, type BackdropKind } from "./backdrop";
-import { CAVE_FLOOR, ZoneScenery } from "./zoneScenery";
 import { CombatView, cutawayButton, type CutSpot } from "./cutaway";
 import { FLOOR_RANGE, FightCamera, SHOT_BOX, type Box, type Lens, type ShotEnd } from "./fightCamera";
 import { HoverGlow, type GlowColours } from "./hoverGlow";
 
 /** The outline round a figure a picked ability would strike: a hot red line and an ember glow, a blow's colours, not a click's brass. */
 const AIM_GLOW: GlowColours = { line: [1, 0.42, 0.34], lamp: [0.95, 0.2, 0.12] };
-import { buildTownDressing, type TownDressing } from "./townDressing";
 import { WaterMirror } from "./mirror";
 import { SEA_TROUGH, waterSmooth } from "./water";
-import { GROUND_KIND, addFancyWater, addSeaLift, setGroundFine, setGroundWet, setOpenSea, setWaterNight, setWaterStanding, shoreSide, updateWater, waterAttribute, type Standing } from "./water";
+import { addFancyWater, addSeaLift, setGroundWet, setOpenSea, setWaterNight, setWaterStanding, updateWater, type Standing } from "./water";
 import { easeSea, roughen, roughness, seaFromSky, seaState, type SeaState } from "./seaState";
 import { audio } from "../audio/engine";
 import { ghostModel, propModel, tintGhost, type LightKind } from "./props";
@@ -79,8 +74,9 @@ import { type BlowFigure, Blows } from "./world/blows";
 import type { EnemyMove } from "./moves/enemies";
 import type { MoveCtx } from "./moves/types";
 import { type WordedFigure, type UnitWords, Words } from "./world/words";
-import { key, tileTop, FLOOR_TOP, hexColumn, GROUND_FLOOR, noise, hexesOf, round } from "./world/hexes";
+import { key, tileTop, FLOOR_TOP, noise, hexesOf, round } from "./world/hexes";
 import { Walls, type Outlook, dressingKey } from "./world/walls";
+import { Ground, NIGHT_SEA } from "./world/ground";
 
 /** What `setGlow` lights: a place by id, a map's landing by its hex, or a prop by id. */
 type GlowTarget = string | HexPos | { prop: string | number } | { stand: string } | null;
@@ -353,8 +349,6 @@ const MAX_ZOOM = 40;
 /** On a map of the world (RenderState.far): how far back the camera may pull, and where it starts. */
 const FAR_MAX_ZOOM = 66;
 const FAR_ZOOM = 40;
-/** And how much finer its painted ground and water are drawn than a map a hero walks on. */
-const FAR_FINE = 2.6;
 /** Below 1 makes a pinch zoom less than the fingers move. */
 const PINCH_DAMPING = 0.55;
 /** With hold-to-confirm on (setFingerPress "hold"), how long a finger stays still on a hex for that to count as a tap. */
@@ -391,48 +385,6 @@ const COMBAT_LIFT = 0.15;
 /** Camera distance per unit of zoom, kept from when the tilt was fixed. */
 const CAMERA_REACH = Math.hypot(0.72, 0.78);
 const PLAYER_COLORS = ["#ffd23f", "#5ce1e6", "#ff7ab6", "#9dff6b"];
-const BIOME_COLOR: Record<string, string> = { plains: "#7cb856", forest: "#4c9a52", undergrowth: "#4a8a42", hills: "#a39672", water: "#3f86dc", dock: "#9a7748", cobble: "#6f7279", mud: "#5f5140", rampart: "#6c6f55", floor: "#b08a5c", wall: "#6e5a48", cave: "#4a4552", rock: "#2a2730", gate: "#4a4552", fog: "#2b3140", sand: "#e2d09a", paved: "#8b8f98" };
-/**
- * How the ground is painted in each climate that is not the greenwood (Tile.clime): the same kinds of ground,
- * in that climate's own colours. Snowfields and blue ice in the frost; sand, scrub and red rock in the dunes;
- * moss, mud and dark water in the mire; cinders and black rock in the ashlands.
- */
-const CLIME_COLOR: Record<Exclude<Clime, "greenwood">, Partial<Record<Biome, string>>> = {
-  frost: { plains: "#e6edf4", forest: "#cfdbe6", undergrowth: "#cfdbe6", hills: "#a3afbf", sand: "#b9dcec", water: "#2b5a8a", rock: "#8793a4", paved: "#9aa6b8" },
-  dunes: { plains: "#d9aa66", forest: "#c2965a", undergrowth: "#c2965a", hills: "#ad5c38", sand: "#ead29a", water: "#2f9ea4", rock: "#874830", paved: "#cdab7c" },
-  mire: { plains: "#586a3a", forest: "#3f5238", undergrowth: "#3f5238", hills: "#625d4c", sand: "#66553a", water: "#3b5a44", rock: "#3a372e", paved: "#69725f" },
-  ash: { plains: "#58525d", forest: "#443d46", undergrowth: "#443d46", hills: "#36303a", sand: "#29232b", water: "#3b3340", rock: "#221e26", paved: "#4d4751" },
-};
-/** The ashlands' lowest ground is molten: far brighter than anything lit can be, so it glows where there is glow to be had. */
-const MOLTEN = new THREE.Color(1.5, 0.4, 0.07);
-const MOLTEN_DEEP = new THREE.Color(0.7, 0.11, 0.03);
-/** What a loose stone's own colour is multiplied by in a climate: the stone there is not the greenwood's grey. */
-const ROCK_TINT: Partial<Record<Clime, THREE.Color>> = { frost: new THREE.Color(1.3, 1.36, 1.46), dunes: new THREE.Color(1.3, 0.8, 0.55), mire: new THREE.Color(0.74, 0.74, 0.6), ash: new THREE.Color(0.44, 0.41, 0.47) };
-/** Such a hex is molten (and not the cooled crust beside it) when it lies this low. */
-const MOLTEN_BELOW = 0.09;
-/** On a map of the world the greenwood is painted a little deeper than underfoot: seen whole, the brighter greens are too much. */
-const FAR_COLOR: Partial<Record<Biome, string>> = { plains: "#6c9c4b", forest: "#3f7b47", hills: "#93886b", sand: "#d8c58f", water: "#2c72c0" };
-/** What a tree's own colours are multiplied by in a climate: rimed with frost, dark with wet, charred. */
-const TREE_TINT: Partial<Record<Clime, THREE.Color>> = { frost: new THREE.Color(1.22, 1.5, 1.72), mire: new THREE.Color(0.72, 0.82, 0.6), ash: new THREE.Color(0.42, 0.38, 0.4), dunes: new THREE.Color(1.15, 1.0, 0.78) };
-/** How much of a greenwood's trees stand in a climate's woods. */
-const TREE_SHARE: Partial<Record<Clime, number>> = { dunes: 0.3, ash: 0.5, mire: 0.75 };
-/** Which painted detail a hex of ground gets on top (see GROUND_KIND), by its climate: a snowfield has no flowers in it. */
-const groundKind = (t: Tile): number => {
-  // Laid stone is laid stone in every climate.
-  if (t.biome === "paved") return GROUND_KIND.paved;
-  if (!t.clime) return GROUND_KIND[t.biome] ?? 0;
-  if (t.biome === "water") return 0;
-  if (t.clime === "ash" && t.biome === "sand" && t.h < MOLTEN_BELOW) return 0;
-  return t.clime === "mire" && (t.biome === "plains" || t.biome === "forest" || t.biome === "undergrowth") ? 2 : 3;
-};
-/** How the water of a climate is told to the shader (see water.ts): 0 the sea as it is, 1 cold, 2 dark and still, 3 clear and green. */
-const WATER_KIND: Partial<Record<Clime, number>> = { frost: 1, mire: 2, dunes: 3 };
-
-/** What grass and trees are pulled toward under the Harbor's low cloud. */
-const DRAB = new THREE.Color("#5d6a5c");
-/** What open grass is pulled toward where it has dried out (see dryPatch): straw under dead grass, dusty brown on dry ground. */
-const PARCHED = new THREE.Color("#a59a5a");
-const DUSTY = new THREE.Color("#9a835a");
 /** The places that are buildings: inked round with a dark line, like the people, so a hero and the house behind them are drawn alike. */
 const BUILDINGS = new Set<Poi["kind"]>(["plot", "pub", "shop", "works", "lighthouse", "apothecary", "smithy", "galley", "chartmaker", "fishing"]);
 /**
@@ -471,8 +423,6 @@ function inkBuilding(g: THREE.Group, scale: number) {
     piece.add(shell);
   }
 }
-/** The open sea at the dead of night. */
-const NIGHT_SEA = new THREE.Color("#0f1a33");
 /** On a map of the world (RenderState.far): what lies under everything the map does not hold, and what the distance is lost in. */
 const FAR_FLOOR = new THREE.Color("#4d5568");
 export const FAR_MIST = new THREE.Color("#aeb9cf");
@@ -484,8 +434,6 @@ export const FAR_MIST = new THREE.Color("#aeb9cf");
 const MIST = { far: [20, 54], open: [90, 420] } as const;
 /** The time of day a map of the world is held at: mid-afternoon, the light warm and the shadows long enough to shape the land. */
 const FAR_TIME = 0.6;
-/** And the sea there: cold and grey-green. */
-const GREY_SEA = new THREE.Color("#2f4a5f");
 
 // Where a hex is in the world: kept with how places are stood (places/placing.ts), and still given out from here.
 export { hexToWorld };
@@ -529,8 +477,6 @@ const SEA_SWELLS = [
   { dx: -0.42, dz: 0.91, k: 1.37, w: 1.45, shift: 1.3 },
 ];
 const ROOF_GLOW = 0.8;
-/** Still water under a roof or under ground, where there is no sky in it. */
-const DARK_WATER = "#16303f";
 /** How many frames a view is drawn under its veil once its place is built, before the veil opens: time for shadows and lights to settle. */
 const REVEAL_FRAMES = 4;
 
@@ -718,8 +664,6 @@ export class WorldRenderer {
   /** Units turned to face someone (turnUnit), with the way they faced before. */
   private turnedFrom = new Map<string, number>();
   private minigame: { game: WorldMinigame; group: THREE.Group; hidden: { obj: THREE.Object3D; was: boolean }[]; felled: boolean; sight?: THREE.Vector3 } | null = null;
-  /** The trees on forest hexes and the boulder heaps on the hills; a minigame may clear some trees for room. */
-  private woods: Woods | null = null;
   /** The camera's normal field of view, which a minigame may widen. */
   private baseFov = 35;
   /**
@@ -752,24 +696,17 @@ export class WorldRenderer {
   private storm = new Storm();
   /** How wet the ground is, 0 to 1: it follows the rain up quickly and down slowly. */
   private wet = 0;
-  /** The middle of this map's land and how far it reaches, for placing the moon's reflection off its shore. */
-  private land = { x: 0, z: 0, reach: 6 };
   /** The sky as the finishing pass is told of it each frame. */
   private air: Air = { outdoors: true, clock: 0, sunDir: new THREE.Vector3(0, 1, 0), sun: new THREE.Color(), sky: new THREE.Color(), overcast: 0, sunHeight: 9, flash: 0 };
   private litRim = new THREE.Color();
   private last = performance.now();
   private clock = 0;
-
-  private terrain: THREE.InstancedMesh | null = null;
   /** Whether the canvas has a stencil buffer to do that with: without one, nobody is shown through anything. */
   private seeThrough = false;
-  private tiles: Tile[] = [];
   /** This map's place in the sound: where you stand, its sky, its fires and its water. */
   private ear: ReturnType<typeof openEar>;
   /** The fires and lamps the ear was last told of: told again when the view comes back from being put away. */
   private earLights: Parameters<ReturnType<typeof openEar>["lights"]>[0] = [];
-  /** The middle of every water hex, for hearing where the sea is. */
-  private water: { x: number; z: number }[] = [];
   private frames = 0;
   /** Frames drawn with the place built, until the veil starts to open; -1 once it has. */
   private settling = 0;
@@ -796,13 +733,7 @@ export class WorldRenderer {
   private gone = false;
   /** The place growing up round your hex as the veil clears; null once it is all up. */
   private rise: Rise | null = null;
-  private mapCode = "";
   private ambience: Ambience;
-  private decor = new THREE.Group();
-  /** The caverns' moss, puddles, rocks and spikes, in the decor while underground. */
-  private caveDressing: THREE.Group | null = null;
-  /** What stands on a zone's hexes (walls, pillars, braziers, ladders: zoneScenery.ts), in the decor while the map has any. */
-  private scenery: ZoneScenery | null = null;
   /** The void a map floats over when it does not stand in the sea (RenderState.backdrop), and which kind was last asked for. */
   private voidBackdrop: VoidBackdrop | null = null;
   private backdropKind: BackdropKind = "sea";
@@ -816,8 +747,6 @@ export class WorldRenderer {
   private poiGroup = new THREE.Group();
   /** The parts of the places that move by themselves (the Harbor's fountain, the ship on the swell): each is turned every frame, and put away when the places are rebuilt. */
   private liveParts: LivePart[] = [];
-  /** What dresses the Harbor and is no place (townDressing.ts): its court, lamps, quay, forecourt. In the decor while the map is the Harbor's. */
-  private townDressing: TownDressing | null = null;
   /** The lanterns over the pub's game tables. Hung in poiGroup, and rebuilt with it. */
   private tableLamps = new TableLamps();
   private poiSig = "";
@@ -888,13 +817,6 @@ export class WorldRenderer {
   /** Where a hull meets the sea (a ship's bow), for the slap of each wave on it; and which crest of each swell last went by. */
   private seaBow: { x: number; z: number } | null = null;
   private seaCrests = [NaN, NaN];
-  /** How dark the tiles were last painted for, in steps, so they are only repainted when night moves on. */
-  private paintedNight = -1;
-  /**
-   * What the tiles were last painted from: everything paintTiles reads that can change without the ground being
-   * built again. setState paints again only when one of these has changed. Null (a new ground): paint whatever.
-   */
-  private paintedFrom: { terrain: THREE.InstancedMesh; night: number; far: boolean; roofed: boolean; places: string; reach: Map<string, unknown> | null } | null = null;
   private pulsing = new Set<string>();
   // Scratch for the frame loop, so a frame makes less garbage: the feet of everyone standing on the map, the next
   // step and the resting place of the unit being moved, a spot over each torch on the ground, and a plate's place.
@@ -946,14 +868,8 @@ export class WorldRenderer {
   private userPitch = DEFAULT_PITCH;
   /** Movement keys held down right now (W A S D and the arrows), for sliding the view. */
   private heldKeys = new Set<string>();
-  /** The map is a wet, walled port (it has streets): greens are drawn drab. */
-  private sodden = false;
   /** How many hexes the map had when the ground was last drawn (-1: draw it again whatever it has). */
   private hexCount = -1;
-  /** Water hexes far enough from land that they are not drawn: the open sea shows instead. */
-  private deep = new Set<string>();
-  /** The middle of the map's ground. Indoors the walls are cut about it, wherever the camera has gone (following a hero, or panned). */
-  private middle = new THREE.Vector3();
   private rotateButtons: HTMLDivElement;
   /**
    * A place in the camera column for a view's own buttons (a map's combat log and emotes, on a phone), opened and
@@ -1021,12 +937,26 @@ export class WorldRenderer {
     addTicker: (fn) => this.addTicker(fn),
   });
 
-  /** A room's walls and windows (world/walls.ts). */
-  private readonly walls = new Walls({
+  /** The map's ground, how it is painted and what grows on it (world/ground.ts). */
+  private readonly ground: Ground = new Ground({
     state: () => this.state,
-    terrain: () => this.terrain,
-    tiles: () => this.tiles,
-    middle: () => this.middle,
+    reach: () => this.reach,
+    backdrop: () => this.backdropKind,
+    gulless: () => !!this.opts.backdrop || this.still,
+    walls: () => this.walls,
+    ambience: () => this.ambience,
+    nightLife: this.nightLife,
+    gulls: this.gulls,
+    flames: this.liveFlames,
+    scene: this.scene,
+  });
+
+  /** A room's walls and windows (world/walls.ts). */
+  private readonly walls: Walls = new Walls({
+    state: () => this.state,
+    terrain: () => this.ground.terrain,
+    tiles: () => this.ground.tiles,
+    middle: () => this.ground.middle,
     yaw: () => this.yaw,
     furniture: () => this.propModels.values(),
     seeThrough: () => this.seeThrough,
@@ -1175,7 +1105,7 @@ export class WorldRenderer {
     this.hoverRing = this.buildHoverMarker();
     this.hoverRing.visible = false;
 
-    this.scene.add(this.decor, this.poiGroup, this.propGroup, this.pathGroup, this.hoverRing, this.unitGroup, this.effects.fxGroup, this.wake.group, this.groundTorches);
+    this.scene.add(this.ground.decor, this.poiGroup, this.propGroup, this.pathGroup, this.hoverRing, this.unitGroup, this.effects.fxGroup, this.wake.group, this.groundTorches);
 
     canvas.addEventListener("pointerdown", this.onPointerDown);
     canvas.addEventListener("pointermove", this.onPointerMove);
@@ -1261,7 +1191,7 @@ export class WorldRenderer {
    * its own canvas, to be copied before the browser takes the frame. Null while it has nothing of its own to show.
    */
   picture(): { canvas: HTMLCanvasElement; origin: { x: number; y: number } | null } | null {
-    if (this.opts.backdrop || this.resting || this.veil || this.carried || !this.terrain || this.warming !== "done") return null;
+    if (this.opts.backdrop || this.resting || this.veil || this.carried || !this.ground.terrain || this.warming !== "done") return null;
     cancelAnimationFrame(this.raf);
     this.frame(performance.now());
     const mine = this.state?.you ? this.units.get(this.state.you) : undefined;
@@ -1284,7 +1214,7 @@ export class WorldRenderer {
     const done = () => {
       if (this.warming !== "busy" || this.gone) return;
       this.warming = "done";
-      if (!this.opts.backdrop) loadNote(`compiled ${this.mapCode}`, performance.now() - asked);
+      if (!this.opts.backdrop) loadNote(`compiled ${this.ground.mapCode}`, performance.now() - asked);
       this.last = performance.now();
       this.prime();
     };
@@ -1299,7 +1229,7 @@ export class WorldRenderer {
    * the finishing pass), so the frame the player first sees of it is an ordinary one.
    */
   private prime() {
-    if (!this.unprimed || !this.resting || !this.terrain || this.warming === "busy") return;
+    if (!this.unprimed || !this.resting || !this.ground.terrain || this.warming === "busy") return;
     // Its first frame is worked through undrawn and its shaders asked for; this is called again when they are ready.
     if (this.warming === "wait") {
       cancelAnimationFrame(this.raf);
@@ -1313,7 +1243,7 @@ export class WorldRenderer {
     this.frame(performance.now());
     cancelAnimationFrame(this.raf);
     this.release();
-    loadNote(`primed ${this.mapCode}`, performance.now() - began);
+    loadNote(`primed ${this.ground.mapCode}`, performance.now() - began);
     this.noWait();
   }
 
@@ -1427,7 +1357,7 @@ export class WorldRenderer {
     this.flotsam.dispose();
     this.storm.dispose();
     this.walls.dispose();
-    this.scenery?.dispose();
+    this.ground.dispose();
     this.voidBackdrop?.dispose();
     this.ambience.dispose();
     this.tableLamps.clear();
@@ -1492,7 +1422,7 @@ export class WorldRenderer {
   setState(state: RenderState) {
     // Dev server only: the view being fed state is the live one (a view torn down after it was made would otherwise be left in the hook).
     if (import.meta.env.DEV && !this.opts.backdrop && !this.resting) (globalThis as { __gqWorld?: WorldRenderer }).__gqWorld = this;
-    const first = this.mapCode !== state.code;
+    const first = this.ground.mapCode !== state.code;
     // The ground is redrawn for a new map, and whenever this one has more or fewer hexes than it was drawn with.
     const hexCount = state.map.tiles.length;
     this.ambience.floorLook = state.floor ?? "planks";
@@ -1513,13 +1443,13 @@ export class WorldRenderer {
     if (first || turned) this.ambience.heldTime = state.far ? FAR_TIME : backdrop === "dark" ? ROOF_TIME : null;
     // And for another window of a world (see RenderState.far), under a camera that stays where it is.
     const began = performance.now();
-    if (first || turned || relaid || hexCount !== this.hexCount || (!!state.far && state.map.tiles !== this.tiles)) this.buildTerrain(state, first);
+    if (first || turned || relaid || hexCount !== this.hexCount || (!!state.far && state.map.tiles !== this.ground.tiles)) this.layGround(state, first);
     if (first || turned) {
       if (this.voidBackdrop) {
         this.scene.remove(this.voidBackdrop.group);
         this.voidBackdrop.dispose();
       }
-      this.voidBackdrop = backdrop === "sea" ? null : new VoidBackdrop(backdrop, this.land);
+      this.voidBackdrop = backdrop === "sea" ? null : new VoidBackdrop(backdrop, this.ground.land);
       if (this.voidBackdrop) this.scene.add(this.voidBackdrop.group);
       if (!first) this.sea.visible = !this.voidBackdrop && state.kind !== "caverns";
     }
@@ -1561,7 +1491,7 @@ export class WorldRenderer {
     const roaming = !!me && !!state.freeRoam;
     this.reach = state.reach ?? (roaming ? reachable(state.map, me!.pos, FREE_ROAM_REACH, this.stepCost(state)) : new Map());
     if (!state.reach && roaming) this.reachSeats(state);
-    if (this.paintStale()) this.paintTiles();
+    this.ground.repaint();
     this.syncUnits(state);
     this.updatePath();
 
@@ -1933,345 +1863,20 @@ export class WorldRenderer {
     this.words.xpGain(unitId, amount, levelUp);
   }
 
-  // ---------- terrain ----------
-
-  private buildTerrain(state: RenderState, recentre = true) {
-    this.mapCode = state.code;
-    this.sodden = state.map.tiles.some((t) => t.biome === "cobble");
+  /** Lay a map's ground, or this one's again; and with it start its sea afresh. `recentre`: look at the middle of it. */
+  private layGround(state: RenderState, recentre: boolean) {
+    this.ground.build(state, recentre);
+    this.poiSig = "";
     // Round a map of the world there is only more fog: what lies past its edge is the fog's own grey.
     if (state.far) this.seaBase.copy(FAR_FLOOR);
-    else this.seaBase.set(this.sodden ? "#2b4558" : "#3577cf");
+    else this.seaBase.set(this.ground.sodden ? "#2b4558" : "#3577cf");
     (this.sea.material as THREE.MeshLambertMaterial).color.copy(this.seaBase);
-    this.tiles = state.map.tiles;
-    this.water = state.map.tiles.filter((t) => t.biome === "water").map(hexToWorld);
-    if (this.terrain) {
-      this.scene.remove(this.terrain);
-      this.terrain.geometry.dispose();
-    }
-    this.decor.clear();
-    this.poiSig = "";
-    this.paintedFrom = null;
-
-    const geo = hexColumn();
-    // Its normals are its own: flat on the flats, turning smoothly over the fillet. A hex's column is cut off
-    // at y = 0, where the old ones ended: a room's walls and floor do not hang down into the dark under it.
-    const terrain = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ clippingPlanes: [GROUND_FLOOR], clipShadows: true }), this.tiles.length);
-    const m = new THREE.Matrix4();
-    // Open sea is left to the sea itself: only water within a couple of hexes of land is drawn as hexes,
-    // with a ragged edge, so the map does not end in a straight-sided block of water.
-    const land = this.tiles.filter((t) => t.biome !== "water");
-    // For the night life: where the grass is, and where the land lies.
-    this.nightLife.setGrass(
-      this.tiles.filter((t) => (t.biome === "plains" || t.biome === "forest" || t.biome === "undergrowth") && !t.built).map((t) => {
-        const { x, z } = hexToWorld(t);
-        return new THREE.Vector3(x, tileTop(t), z);
-      }),
-    );
-    const spots = (land.length > 0 ? land : this.tiles).map(hexToWorld);
-    this.land.x = spots.reduce((n, s) => n + s.x, 0) / Math.max(1, spots.length);
-    this.land.z = spots.reduce((n, s) => n + s.z, 0) / Math.max(1, spots.length);
-    this.land.reach = Math.max(2, ...spots.map((s) => Math.hypot(s.x - this.land.x, s.z - this.land.z)));
     this.wake.clear();
     this.seaRun.x = this.seaRun.z = 0;
     this.seaFresh = true;
     this.seaBow = null;
-    this.deep = new Set(
-      this.tiles
-        .filter((t) => {
-          // Water with something standing in it (rocks, a wreck) stays, so it can still be pointed at.
-          if (t.biome !== "water" || state.map.pois.some((p) => p.pos.q === t.q && p.pos.r === t.r)) return false;
-          // A map that is all sea is drawn whole, and so is a map of the world: its seas are part of it, and what
-          // lies round it is mist, not water.
-          // Nor is any of it left out over a void: there is no sea there to show in its place.
-          if (land.length === 0 || state.far || state.openSea || this.backdropKind !== "sea") return false;
-          // The Harbor's sea is only as wide as a boat can go (HARBOR_SEA_REACH), and all of it is drawn, so its
-          // edge is where the rowing stops.
-          if (this.mapCode === "harbor") return false;
-          const near = Math.min(...land.map((l) => hexDistance(l, t)));
-          return near > 2 || (near === 2 && noise(t.q, t.r, 31) < 0.45);
-        })
-        .map(key),
-    );
-    // For the fancy water: which hexes are water, how near the shore, and which of their sides touch land.
-    addFancyWater(terrain.material as THREE.MeshLambertMaterial, true);
-    setGroundFine(terrain.material, state.far ? FAR_FINE : 1);
-    const water = waterAttribute(this.tiles.length);
-    const byKey = new Map(this.tiles.map((t) => [key(t), t]));
-    const isLand = (t: Tile | undefined) => !!t && t.biome !== "water";
-    // Under ground the rock is the scenery's to draw, as one mass: its hexes are left out of the ground. So are those of a hall's outer wall.
-    const sceneryOpts = { floating: this.backdropKind !== "sea" && !this.roofed, roofed: this.roofed };
-    this.tiles.forEach((t, i) => {
-      const { x, z } = hexToWorld(t);
-      const shown = this.deep.has(key(t)) || ZoneScenery.draws(t, sceneryOpts, (q, r) => byKey.get(key({ q, r }))) ? 0 : 1;
-      m.compose(new THREE.Vector3(x, tileTop(t), z), new THREE.Quaternion(), new THREE.Vector3(shown, shown ? 1 : 0, shown));
-      terrain.setMatrixAt(i, m);
-      // (A pool in the ashlands is lava: painted molten, and no water is drawn on it.)
-      if (t.biome !== "water" || t.clime === "ash") {
-        // (A cave's floor is painted as bare rock is.)
-        // (And the Harbor's bare shore is a strand of sand and shingle, banded and mottled as worn rock is, not one flat brown.)
-        water.setXYZ(i, 0, 0, (this.roofed && t.biome === "cave") || (this.mapCode === "harbor" && t.biome === "mud") ? GROUND_KIND.hills : groundKind(t));
-        return;
-      }
-      let sides = 0;
-      for (const dir of HEX_DIRS) {
-        const next = { q: t.q + dir.q, r: t.r + dir.r };
-        if (!isLand(byKey.get(key(next)))) continue;
-        const to = hexToWorld(next);
-        sides |= 1 << shoreSide(to.x - x, to.z - z);
-      }
-      // (Under a roof no wind reaches it: dark and still, whatever the climate.)
-      water.setXYZ(i, 1, sides, this.roofed ? 2 : (t.clime && WATER_KIND[t.clime]) || 0);
-    });
-    geo.setAttribute("aWater", water);
-    terrain.castShadow = true;
-    terrain.receiveShadow = true;
-    this.terrain = terrain;
-    this.scene.add(terrain);
-    this.walls.raise(state, geo);
-
-    // The Harbor's dressing (townDressing.ts): the fountain's court, the lamps, the quay, the caverns' forecourt.
-    this.townDressing?.dispose();
-    this.townDressing = state.code === "harbor" && !state.far ? buildTownDressing(state.map, (p) => ({ ...hexToWorld(p), y: tileTop(tileAt(state.map, p)) })) : null;
-    if (this.townDressing) {
-      this.decor.add(this.townDressing.group);
-      for (const f of flamesIn(this.townDressing.group)) this.liveFlames.add(f);
-    }
-    // Trees on forest, the thickets and boulder heaps that cannot be walked through, and the boulders that
-    // bound the Harbor. POI hexes stay clear. Rocks on open hills, grass and waves come from the ambience.
-    const poiKeys = new Set(state.map.pois.map((p) => key(p.pos)));
-    const trees: TreeSpot[] = [];
-    const boulders: BoulderSpot[] = [];
-    const setOaks = this.tiles.filter((t) => t.blocker === "oak");
-    for (const t of this.tiles) {
-      // Nor where something stands on a zone's hex (a wall, a pillar: see zoneScenery.ts).
-      if (poiKeys.has(key(t)) || t.prop) continue;
-      const { x, z } = hexToWorld(t);
-      const top = tileTop(t);
-      const n = (salt: number) => noise(t.q, t.r, salt);
-      // What grows is the climate's own: rimed pines in the frost, dead wood in the dunes and the ashlands (and half the mire's).
-      const clime = t.clime;
-      const tree = (dx: number, dz: number, size: number, salt: number, pine = n(salt + 1) < 0.68) => {
-        const tint = tintOf(n(salt + 3), n(salt + 4));
-        if (clime && TREE_TINT[clime]) tint.multiply(TREE_TINT[clime]!);
-        const dead = clime === "dunes" || clime === "ash" || (clime === "mire" && n(salt + 5) < 0.45);
-        trees.push({
-          x: x + dx, y: top, z: z + dz, yaw: n(salt + 2) * Math.PI * 2, tint,
-          size: dead ? size * 1.2 : size,
-          kind: dead ? "snag" : pine || clime === "frost" ? "pine" : "broad",
-          ...(dead ? { shape: Math.floor(n(salt + 6) * OAK_SHAPES * 0.999) } : {}),
-        });
-      };
-      const rock = (dx: number, dz: number, size: number, tall: number, salt: number) => {
-        const tint = tintOf(n(salt + 3), n(salt + 4));
-        if (t.clime && ROCK_TINT[t.clime]) tint.multiply(ROCK_TINT[t.clime]!);
-        boulders.push({ x: x + dx, y: top, z: z + dz, size, tall, yaw: n(salt) * Math.PI * 2, tilt: (n(salt + 1) - 0.5) * 0.5, shape: Math.floor(n(salt + 2) * 3.99), tint });
-      };
-      if (state.far) {
-        // A small world: little trees in clumps, thick in the forest and one or two out on the grass, and
-        // a few stones where the map has heaped boulders. (Its hills' peaks are the ambience's.)
-        const clump = (count: number, least: number, more: number, salt: number) => {
-          const turn = n(salt) * Math.PI * 2;
-          for (let i = 0; i < count; i++) {
-            const a = turn + (i / count) * Math.PI * 2 + (n(salt + 10 + i) - 0.5) * 1.5;
-            const d = i === 0 ? n(salt + 20) * 0.2 : 0.3 + n(salt + 20 + i) * 0.46;
-            tree(Math.sin(a) * d, Math.cos(a) * d * 0.92, least + n(salt + 30 + i) * more, salt + 40 + i * 5);
-          }
-        };
-        const share = (clime && TREE_SHARE[clime]) || 1;
-        // Deep in the woods the trees stand taller and closer; out on the grass, one or two.
-        const deep = n(905) > 0.62;
-        if (t.biome === "forest") clump(Math.max(1, Math.round((5 + Math.floor(n(900) * 2.99) + (deep ? 2 : 0)) * share)), deep ? 0.34 : 0.26, 0.2, 901);
-        else if (t.biome === "plains" && n(960) < 0.16 * share) clump(1 + Math.floor(n(961) * 1.99), 0.22, 0.14, 962);
-        if (t.blocker === "boulders") for (let i = 0; i < 3; i++) rock((n(980 + i) - 0.5) * 0.9, (n(984 + i) - 0.5) * 0.8, 0.2 + n(988 + i) * 0.12, 0.3 + n(992 + i) * 0.25, 996 + i * 5);
-        // Here and there on open ground, a ring of standing stones: someone was here before the crew.
-        else if (t.biome === "plains" && n(1060) < 0.014) {
-          const turn = n(1061) * Math.PI * 2;
-          for (let i = 0; i < 6; i++) {
-            if (i === 4 && n(1062) < 0.5) continue;
-            const a = turn + (i / 6) * Math.PI * 2;
-            rock(Math.sin(a) * 0.5, Math.cos(a) * 0.46, 0.085, 0.34 + n(1064 + i) * 0.2, 1070 + i * 5);
-          }
-        }
-        // A stone or two lying about on open ground: more of them where little grows.
-        else if ((t.biome === "plains" || t.biome === "sand") && top > 0.45 && n(1020) < (clime === "dunes" || clime === "ash" ? 0.34 : 0.1)) {
-          for (let i = 0; i < 1 + Math.floor(n(1021) * 1.99); i++) rock((n(1024 + i) - 0.5) * 1.1, (n(1028 + i) - 0.5) * 1.0, 0.09 + n(1032 + i) * 0.1, 0.1 + n(1036 + i) * 0.14, 1040 + i * 5);
-        }
-        continue;
-      }
-      if (t.blocker === "trees") {
-        // A thicket: a ring of big old trees round one in the middle, and brush between their feet.
-        const ring = 5 + Math.floor(n(100) * 2.99);
-        const turn = n(101) * Math.PI * 2;
-        for (let i = 0; i < ring; i++) {
-          const a = turn + (i / ring) * Math.PI * 2 + (n(110 + i) - 0.5) * 0.6;
-          const d = 0.5 + n(120 + i) * 0.22;
-          tree(Math.sin(a) * d, Math.cos(a) * d * 0.95, 1.15 + n(130 + i) * 0.55, 140 + i * 5);
-        }
-        tree((n(102) - 0.5) * 0.2, (n(103) - 0.5) * 0.2, 1.6 + n(104) * 0.4, 190);
-        for (let i = 0; i < 3; i++) {
-          const a = turn + ((i + 0.5) / 3) * Math.PI * 2;
-          tree(Math.sin(a) * 0.3, Math.cos(a) * 0.3, 0.42 + n(200 + i) * 0.2, 210 + i * 5, false);
-        }
-      } else if (t.blocker === "oak") {
-        // One great old oak, set down by the map (the Harbor's, on its hill): in the middle of its hex, which
-        // nobody can walk onto, the broadest of the oaks and bigger than any that grows wild.
-        trees.push({ x, y: top, z, size: 3.7, kind: "oak", shape: 0, yaw: n(810) * Math.PI * 2, tint: tintOf(0.6, 0.55) });
-      } else if (t.blocker === "boulders") {
-        // A heap of boulders: one big one, a second leaning on it, and a few smaller round their feet.
-        const turn = n(300) * Math.PI * 2;
-        rock(Math.sin(turn) * 0.12, Math.cos(turn) * 0.12, 0.6 + n(301) * 0.15, 0.75 + n(302) * 0.35, 310);
-        rock(Math.sin(turn + 2.4) * 0.45, Math.cos(turn + 2.4) * 0.42, 0.4 + n(303) * 0.12, 0.5 + n(304) * 0.3, 320);
-        const small = 2 + Math.floor(n(305) * 2.99);
-        for (let i = 0; i < small; i++) {
-          const a = turn + 3.6 + i * 1.3 + n(330 + i) * 0.5;
-          const d = 0.55 + n(340 + i) * 0.2;
-          rock(Math.sin(a) * d, Math.cos(a) * d * 0.9, 0.16 + n(350 + i) * 0.14, 0.18 + n(360 + i) * 0.16, 370 + i * 5);
-        }
-      } else if (t.biome === "undergrowth") {
-        // Thick undergrowth: bushes and ferns crowded over the hex, nothing taller than a hero's waist.
-        const brush = (kind: "bush" | "fern", dx: number, dz: number, size: number, salt: number) => {
-          const tint = tintOf(n(salt + 3), n(salt + 4));
-          if (clime && TREE_TINT[clime]) tint.multiply(TREE_TINT[clime]!);
-          trees.push({ x: x + dx, y: top, z: z + dz, yaw: n(salt + 2) * Math.PI * 2, tint, size, kind });
-        };
-        const turn = n(420) * Math.PI * 2;
-        const bushes = 3 + Math.floor(n(421) * 1.99);
-        for (let i = 0; i < bushes; i++) {
-          const a = turn + (i / bushes) * Math.PI * 2 + (n(430 + i) - 0.5) * 0.7;
-          const d = 0.38 + n(440 + i) * 0.26;
-          brush("bush", Math.sin(a) * d, Math.cos(a) * d * 0.92, 0.42 + n(450 + i) * 0.2, 460 + i * 5);
-        }
-        const ferns = 4 + Math.floor(n(422) * 2.99);
-        for (let i = 0; i < ferns; i++) {
-          const a = turn + ((i + 0.5) / ferns) * Math.PI * 2 + (n(500 + i) - 0.5) * 0.8;
-          const d = i === 0 ? n(510) * 0.15 : 0.2 + n(510 + i) * 0.5;
-          brush("fern", Math.sin(a) * d, Math.cos(a) * d * 0.92, 0.48 + n(520 + i) * 0.22, 530 + i * 5);
-        }
-      } else if (t.biome === "forest") {
-        // Open woods: two trees, room to walk between.
-        for (let i = 0; i < 2; i++) tree((n(i + 3) - 0.5) * 0.9, (n(i + 7) - 0.5) * 0.8 - 0.1, 0.72 + n(i) * 0.45, 400 + i * 5);
-      } else if (t.biome === "rampart" && !t.built) {
-        // The Harbor's bounds: great boulders shoulder to shoulder along the rim, so the hexes join into one
-        // line round the island. They run across the way out from the island's middle; here and there the
-        // line has slumped, and those stones sit lower. Smaller ones have rolled down on the inland side.
-        // (The Harbor's wall curves round the middle of the town's own island, not the middle of all its land:
-        // the housing island lies off to one side.)
-        const heart = this.mapCode === "harbor" ? { x: SQRT3 * HARBOR_HEART_AT.col, z: 1.5 * HARBOR_HEART_AT.row } : this.land;
-        const ox = x - heart.x, oz = z - heart.z;
-        const out = Math.hypot(ox, oz) || 1;
-        const ax = -oz / out, az = ox / out;
-        const inx = -ox / out, inz = -oz / out;
-        const slumped = n(500) < 0.3 ? 0.72 : 1;
-        for (let i = 0; i < 3; i++) {
-          const along = (i - 1) * 0.56 + (n(510 + i) - 0.5) * 0.14;
-          const back = (n(520 + i) - 0.5) * 0.18;
-          const size = (0.42 + n(530 + i) * 0.14) * (i === 1 ? 1.08 : 1);
-          rock(ax * along + inx * back, az * along + inz * back, size, (0.9 + n(540 + i) * 0.45) * slumped, 550 + i * 5);
-        }
-        const small = 1 + Math.floor(n(580) * 2.99);
-        for (let i = 0; i < small; i++) {
-          const along = (n(590 + i) - 0.5) * 1.3;
-          const d = 0.42 + n(600 + i) * 0.2;
-          rock(ax * along + inx * d, az * along + inz * d, 0.14 + n(610 + i) * 0.12, 0.16 + n(620 + i) * 0.14, 630 + i * 5);
-        }
-      } else if (this.sodden && t.biome === "hills") {
-        // A gap in the Harbor's line of boulders: a few stones tumbled across it.
-        const turn = n(700) * Math.PI * 2;
-        const count = 2 + Math.floor(n(701) * 2.99);
-        for (let i = 0; i < count; i++) {
-          const a = turn + (i / count) * Math.PI * 2 + (n(710 + i) - 0.5) * 0.8;
-          const d = i === 0 ? 0.1 : 0.4 + n(720 + i) * 0.25;
-          rock(Math.sin(a) * d, Math.cos(a) * d * 0.9, (i === 0 ? 0.3 : 0.16) + n(730 + i) * 0.12, (i === 0 ? 0.4 : 0.2) + n(740 + i) * 0.16, 750 + i * 5);
-        }
-      } else if (t.biome === "plains" && !t.built && !t.path) {
-        // An old oak, here and there in the open grass; where the grass has died, more often, and dead: a snag.
-        // Too stout to walk through or push aside, it stands toward a corner of its hex, where three hexes meet
-        // and nobody stands, and only where that corner is open ground: nothing built or to be used on the three
-        // hexes that meet there, nor on any hex beside them.
-        // (No oak keeps its leaves in the dunes or the ashlands, and few stand in the frost: there it is a snag.)
-        const dry = dryPatch(t, x, z) >= 0 || clime === "dunes" || clime === "ash" || clime === "frost";
-        if (n(800) >= (dry ? 0.45 : 0.2) * (clime === "frost" || clime === "dunes" ? 0.4 : 1)) continue;
-        // Where the map has set an oak down, it stands alone: no wild one within a few hexes of it.
-        if (setOaks.some((o) => hexDistance(o, t) <= 5)) continue;
-        const corner = Math.floor(n(801) * 5.99);
-        const beside = [HEX_DIRS[corner], HEX_DIRS[(corner + 1) % 6]].map((d) => byKey.get(key({ q: t.q + d.q, r: t.r + d.r })));
-        if (beside.some((b) => !b || b.biome === "water" || b.biome === "dock" || b.path)) continue;
-        // (In the Harbor none stands at the edge of a paved lane either: the streets are kept clear.)
-        if (this.mapCode === "harbor" && beside.some((b) => b!.biome === "cobble")) continue;
-        const taken = (h: Tile | undefined) => !!h && (!!h.built || !!h.blocker || poiKeys.has(key(h)));
-        if ([t, ...beside].some((h) => taken(h) || HEX_DIRS.some((d) => taken(byKey.get(key({ q: h!.q + d.q, r: h!.r + d.r })))))) continue;
-        const a = ((-30 + 60 * corner) * Math.PI) / 180;
-        const ox = x + Math.cos(a) * 0.8, oz = z + Math.sin(a) * 0.8;
-        // Old trees keep their distance: none within a couple of hexes of another, so their crowns do not run together.
-        if (trees.some((o) => (o.kind === "oak" || o.kind === "snag") && Math.hypot(o.x - ox, o.z - oz) < 3.6)) continue;
-        // Nor does one grow up through a lamp post or a bench.
-        if (this.townDressing?.spots.some((s) => Math.hypot(s.x - ox, s.z - oz) < 1.5)) continue;
-        trees.push({
-          x: ox,
-          y: top,
-          z: oz,
-          size: dry ? 2.3 + n(802) * 0.6 : 2.7 + n(802) * 0.7,
-          kind: dry ? "snag" : "oak",
-          shape: Math.floor(n(803) * OAK_SHAPES * 0.999),
-          yaw: n(804) * Math.PI * 2,
-          tint: tintOf(n(805), n(806)),
-        });
-      }
-    }
-    // Where gulls may land: open ground nobody has built on or uses, low enough underfoot to see them on (no
-    // meadow or tall grass). The quay and the piers count three times over, being where a gull would rather be.
-    // None indoors or underground, on a map with no sea, for a backdrop, or for anyone who asked for less motion.
-    const landings: GullSpot[] = [];
-    if (!state.indoors && state.kind !== "caverns" && !this.roofed && !this.opts.backdrop && !this.still && this.tiles.some((t) => t.biome === "water")) {
-      for (const t of this.tiles) {
-        if (poiKeys.has(key(t)) || t.built || t.blocker) continue;
-        const { x, z } = hexToWorld(t);
-        const shore = t.biome === "mud" || t.biome === "dock";
-        const open = t.biome === "cobble" || (t.biome === "plains" && !t.path && !tallGrass(t, x, z) && !meadowAt(x, z));
-        if (!shore && !open) continue;
-        for (let i = 0; i < (shore ? 3 : 1); i++) landings.push({ x, y: tileTop(t), z });
-      }
-    }
-    this.gulls.setGround(landings, this.land, Math.min(6, 2 + Math.floor(landings.length / 70)), recentre);
-    this.ambience.build(
-      // (No wave breaks on a pool under a roof: the ambience is not told of the water there.)
-      this.tiles.filter((t) => !this.deep.has(key(t)) && !(this.roofed && t.biome === "water")),
-      // Nothing grows or lies about where a place stands, under a building, or in a thicket or a boulder heap.
-      // The Harbor's gaps of rubble have their boulders from the woods, not the ambience's hill rocks.
-      // (Grass does grow round the foot of a lone oak.)
-      (t) => poiKeys.has(key(t)) || !!t.built || !!t.prop || (!!t.blocker && t.blocker !== "oak" && !state.far) || (this.sodden && t.biome === "hills"),
-      (t) => ({ ...hexToWorld(t), y: tileTop(t) }),
-      !!state.far,
-    );
-    // Nor does any wind blow there: the ambience's drifting wisps (the one thing of its with that attribute) are put away.
-    if (this.roofed) for (const o of this.ambience.group.children) if (o instanceof THREE.Mesh && o.geometry.getAttribute("aSide")) o.visible = false;
-    // The trees bend in the wind (fancy graphics), and aside as anyone walks through them.
-    this.woods?.dispose();
-    // The caverns' entrance is cut into the rampart behind its hex (its model stands back into it): none of the
-    // rampart's rubble stands in the way in, or just in front of it, where it would block the arch from view.
-    const ways = state.map.pois.filter((p) => p.kind === "cave").map((p) => ({ ...hexToWorld(p.pos), back: placeOf(p, state.far).back }));
-    const clearOfWays = boulders.filter((b) => !ways.some((w) => Math.abs(b.x - w.x) < 1.4 && b.z - (w.z - w.back) > -0.9 && b.z - (w.z - w.back) < 1.3));
-    this.woods = new Woods(trees, clearOfWays, this.sodden, !fancyGrass.get());
-    this.decor.add(this.woods.group);
-    // The caverns: moss, puddles, loose rocks, stalagmites and stalactites (caveDressing.ts).
-    this.caveDressing?.traverse((o) => {
-      if (!(o instanceof THREE.Mesh)) return;
-      o.geometry.dispose();
-      (o.material as THREE.Material).dispose();
-    });
-    this.caveDressing = state.kind === "caverns" ? buildCaveDressing(this.tiles, (t) => ({ ...hexToWorld(t), y: tileTop(t) }), hexToWorld, (p) => poiKeys.has(key(p))) : null;
-    if (this.caveDressing) this.decor.add(this.caveDressing);
-    // What stands on a zone's hexes, its ladders and the rock of its cliffs (zoneScenery.ts); and, over a void, the rim of the slab.
-    this.scenery?.dispose();
-    this.scenery = sceneryOpts.floating || sceneryOpts.roofed || this.tiles.some((t) => t.prop || t.ladder) ? new ZoneScenery(this.tiles, (t) => ({ ...hexToWorld(t), y: tileTop(t) }), sceneryOpts) : null;
-    if (this.scenery) this.decor.add(this.scenery.group);
-
-    // Start centred on the map. Redrawing the ground of the same map leaves the camera where the player put it.
     if (!recentre) return;
-    const xs = this.tiles.map((t) => hexToWorld(t).x);
-    const zs = this.tiles.map((t) => hexToWorld(t).z);
-    this.middle.set((Math.min(...xs) + Math.max(...xs)) / 2, 0, (Math.min(...zs) + Math.max(...zs)) / 2);
-    this.target.copy(this.middle);
+    this.target.copy(this.ground.middle);
     this.targetGoal.copy(this.target);
   }
 
@@ -2301,63 +1906,6 @@ export class WorldRenderer {
   /** The walls and floor the room was last dressed in (dressingKey), to see when they change. */
   private wallsKey = "";
   private floorKey = "";
-
-  /** The hexes the places stand on, as keys. */
-  private placeKeys(): string[] {
-    return this.state?.map.pois.map((p) => key(p.pos)) ?? [];
-  }
-
-  /** The reach, as far as the paint depends on it: not at all where you roam freely, or with nothing in reach. */
-  private paintReach(): Map<string, unknown> | null {
-    return this.state?.freeRoam || this.reach.size === 0 ? null : this.reach;
-  }
-
-  /** Whether anything paintTiles reads has changed since it last painted (see paintedFrom). */
-  private paintStale(): boolean {
-    const was = this.paintedFrom;
-    return !was || was.terrain !== this.terrain || was.night !== this.paintedNight || was.far !== !!this.state?.far || was.roofed !== this.roofed || was.reach !== this.paintReach() || was.places !== this.placeKeys().join(";");
-  }
-
-  private paintTiles() {
-    if (!this.terrain) return;
-    const c = new THREE.Color();
-    const white = new THREE.Color("#ffffff");
-    // A place's hex keeps its green: the ambience lays no dry grass there, so it would be parched for nothing.
-    const placeKeys = this.placeKeys();
-    const places = new Set(placeKeys);
-    this.walls.repaint();
-    this.paintedFrom = { terrain: this.terrain, night: this.paintedNight, far: !!this.state?.far, roofed: this.roofed, places: placeKeys.join(";"), reach: this.paintReach() };
-    this.tiles.forEach((t, i) => {
-      c.set((t.clime && t.clime !== "greenwood" && CLIME_COLOR[t.clime][t.biome]) || (this.state?.far && FAR_COLOR[t.biome]) || BIOME_COLOR[t.biome]);
-      // Molten, in the ashlands: brighter and darker in slow patches, like a crust breaking up.
-      if (t.clime === "ash" && t.biome === "sand" && t.h < MOLTEN_BELOW) c.copy(MOLTEN_DEEP).lerp(MOLTEN, noise(t.q, t.r, 61));
-      // And so is whatever would be water there: a pool of it is a pit of lava.
-      const lava = t.clime === "ash" && t.biome === "water";
-      if (lava) c.copy(MOLTEN_DEEP).lerp(MOLTEN, noise(t.q, t.r, 61));
-      // In a wet, walled port the green is tired.
-      if (this.sodden && (t.biome === "plains" || t.biome === "forest" || t.biome === "undergrowth")) c.lerp(DRAB, 0.5);
-      // The Harbor's shore: damp sand and shingle, paler and warmer than mud, no two hexes quite one shade.
-      if (this.mapCode === "harbor" && t.biome === "mud") c.set("#8f7f62").offsetHSL(0, 0, (noise(t.q, t.r, 41) - 0.5) * 0.05);
-      // And its piers stand on piles (townDressing.ts): what shows under a deck, between them, is wet shadow, not a block of planks.
-      if (this.mapCode === "harbor" && t.biome === "dock") c.set("#2c231c");
-      if (t.biome === "plains" && !t.clime && !t.built && !places.has(key(t))) {
-        const { x, z } = hexToWorld(t);
-        const dry = dryPatch(t, x, z);
-        if (dry >= 0) c.lerp(dry === 2 ? DUSTY : PARCHED, dry === 2 ? 0.62 : 0.45);
-        // Under tall grass the ground is in its shade.
-        else if (tallGrass(t, x, z)) c.multiplyScalar(0.82);
-      }
-      if (this.roofed && t.biome === "water" && !lava) c.set(DARK_WATER);
-      if (this.roofed && t.biome === "cave") c.set(CAVE_FLOOR[t.clime ?? "greenwood"]);
-      if (this.sodden && t.biome === "water") c.lerp(GREY_SEA, 0.65);
-      if (t.biome === "water" && !lava) c.lerp(NIGHT_SEA, (Math.max(0, this.paintedNight) / 10) * 0.7);
-      c.offsetHSL(0, 0, (noise(t.q, t.r, 9) - 0.5) * (t.biome === "rampart" ? 0.1 : 0.06));
-      const r = this.reach.get(key(t));
-      if (r && r.cost > 0 && !this.state?.freeRoam) c.lerp(white, 0.3);
-      this.terrain!.setColorAt(i, c);
-    });
-    if (this.terrain.instanceColor) this.terrain.instanceColor.needsUpdate = true;
-  }
 
   /** World position for something standing on a hex: on whatever a view has decked over the water there, if it has. */
   private standAt(pos: HexPos): THREE.Vector3 {
@@ -2493,12 +2041,12 @@ export class WorldRenderer {
 
   /** At the town well: lower the bucket into the water and wind it back up. */
   wellDraw() {
-    this.townDressing?.drawWater();
+    this.ground.townDressing?.drawWater();
   }
 
   /** At the town well: a coin tossed in, and what the well gives back for it. */
   wellCoin(gift: "gem" | "xp" | null) {
-    this.townDressing?.tossCoin(gift);
+    this.ground.townDressing?.tossCoin(gift);
   }
 
   /** The pointer's look over the canvas, for a minigame: a hand over something to press, or the usual arrow (""). */
@@ -2713,7 +2261,7 @@ export class WorldRenderer {
       for (const mat of mats) mat.dispose();
     });
     for (const h of m.hidden) h.obj.visible = h.was;
-    if (m.felled) this.woods?.restore();
+    if (m.felled) this.ground.woods?.restore();
     // Any grass a game kept off the ground (a garden's) grows back.
     this.ambience.setClearing(null);
     const mine = this.state?.you ? this.units.get(this.state.you) : undefined;
@@ -2773,9 +2321,9 @@ export class WorldRenderer {
   /** For the minigame under way: take the forest's own trees out of a circle (world units) so its things stand clear. Put back when it ends. */
   clearTrees(x: number, z: number, radius: number) {
     const m = this.minigame;
-    if (!m || !this.woods) return;
+    if (!m || !this.ground.woods) return;
     m.felled = true;
-    this.woods.clear(x, z, radius);
+    this.ground.woods.clear(x, z, radius);
   }
 
   /** While a minigame runs you see through your hero's eyes: their figure, tag and ring are not drawn. So are the units a game draws itself (a table's players, who all stand on its one hex). */
@@ -2898,7 +2446,7 @@ export class WorldRenderer {
     if ("prop" in what) return this.propModels.get(what.prop) ?? null;
     if ("stand" in what) return this.standPicks.find((p) => p.id === what.stand)?.root ?? null;
     const at = hexToWorld(what);
-    for (const pick of this.scenery?.picks ?? []) {
+    for (const pick of this.ground.scenery?.picks ?? []) {
       const p = pick.getWorldPosition(this.glowAt);
       if ((p.x - at.x) ** 2 + (p.z - at.z) ** 2 < 0.8) return pick.parent;
     }
@@ -3138,7 +2686,7 @@ export class WorldRenderer {
       }
     }
     setOpenSea(this.sea.material as THREE.Material, open, this.seaNow, this.seaClock, this.seaRun.x, this.seaRun.z);
-    if (this.terrain) setOpenSea(this.terrain.material as THREE.Material, open, this.seaNow, this.seaClock, this.seaRun.x, this.seaRun.z);
+    if (this.ground.terrain) setOpenSea(this.ground.terrain.material as THREE.Material, open, this.seaNow, this.seaClock, this.seaRun.x, this.seaRun.z);
   }
 
   /**
@@ -3259,7 +2807,7 @@ export class WorldRenderer {
       // A hut is not set out with a surveyor's chain: each stands a few degrees askew of its lane, its own way
       // (the same for a plot staked out, its building site and the hut that goes up on it).
       // (In the Harbor the huts stand in a row along one lane, their fences in line: there it is hardly a degree or two.)
-      const askew = HUT_KINDS.has(poi.kind) ? (noise(poi.pos.q, poi.pos.r, 77) - 0.5) * (this.mapCode === "harbor" ? 0.05 : 0.3) : 0;
+      const askew = HUT_KINDS.has(poi.kind) ? (noise(poi.pos.q, poi.pos.r, 77) - 0.5) * (this.ground.mapCode === "harbor" ? 0.05 : 0.3) : 0;
       const yaw = yawOf((poi.facing ?? 0) + turn) + askew;
       const behind = new THREE.Vector3(0, 0, -back).applyAxisAngle(UP, yaw);
       g.position.set(at.x + behind.x, at.y, at.z + behind.z);
@@ -3295,7 +2843,7 @@ export class WorldRenderer {
     });
     for (const shape of oldShapes) shape.dispose();
     // The town's own lamps and fires (townDressing.ts) come up at dusk with the buildings'.
-    if (this.townDressing) glows.push(...this.townDressing.glows);
+    if (this.ground.townDressing) glows.push(...this.ground.townDressing.glows);
     this.ambience.setTableLamps(this.tableLamps.lights());
     this.ambience.setSmoke(stacks);
     this.ambience.setBeacon(beacon, beaconScale, shine);
@@ -3534,7 +3082,7 @@ export class WorldRenderer {
   /** Where the pointer would set the carried piece down, or null if it is off the room. */
   private aim(): PlaceTarget | null {
     const holding = this.state?.holding;
-    if (!holding || !this.terrain || !this.pointer.inside) return null;
+    if (!holding || !this.ground.terrain || !this.pointer.inside) return null;
     const rect = this.renderer.domElement.getBoundingClientRect();
     const ndc = new THREE.Vector2(((this.pointer.x - rect.left) / rect.width) * 2 - 1, -((this.pointer.y - rect.top) / rect.height) * 2 + 1);
     this.raycaster.setFromCamera(ndc, this.camera);
@@ -3555,9 +3103,9 @@ export class WorldRenderer {
     }
     // Over the half hex of floor a cut wall gave up: the piece is anchored on the floor hex beside it, pushed that way.
     const strip = this.walls.cutFloorUnder();
-    const hit = strip ? undefined : this.raycaster.intersectObject(this.terrain)[0];
+    const hit = strip ? undefined : this.raycaster.intersectObject(this.ground.terrain)[0];
     if (!strip && (!hit || hit.instanceId === undefined)) return null;
-    let pos = strip ? strip.pos : { q: this.tiles[hit!.instanceId!].q, r: this.tiles[hit!.instanceId!].r };
+    let pos = strip ? strip.pos : { q: this.ground.tiles[hit!.instanceId!].q, r: this.ground.tiles[hit!.instanceId!].r };
     let [px, pz] = strip ? [strip.x, strip.z] : [hit!.point.x, hit!.point.z];
     const fp = holding.footprint;
     if (!strip && !holding.small && fp && Math.hypot(fp.x ?? 0, fp.z ?? 0) > 0.3) {
@@ -3678,7 +3226,7 @@ export class WorldRenderer {
     const g = new THREE.Group();
     const kit = placeKit(g, {
       sceneKind: this.state?.kind,
-      mapCode: this.mapCode,
+      mapCode: this.ground.mapCode,
       map: this.state?.map,
       lidNow: (chest) => this.lidNow(chest),
       inModel: (place, x, z) => this.inModel(place, x, z),
@@ -3770,7 +3318,7 @@ export class WorldRenderer {
   /** Each frame: lids swinging, crates rocking, glints twinkling, the town chest's pennant flying. */
   private movePois() {
     for (const part of this.liveParts) part.update(this.clock, this.ambience.night);
-    this.townDressing?.update(this.clock, this.ambience.night);
+    this.ground.townDressing?.update(this.clock, this.ambience.night);
     const flag = this.poiObject("townchest")?.userData.flag as THREE.Mesh | undefined;
     if (flag) {
       // Streamed out downwind, the way the wisps go, however the chest is turned: the wind brought into the
@@ -4137,7 +3685,7 @@ export class WorldRenderer {
     this.pickedPlace = null;
     this.pickedOn = null;
     this.pickedGround = undefined;
-    if (!this.terrain) return null;
+    if (!this.ground.terrain) return null;
     const rect = this.renderer.domElement.getBoundingClientRect();
     const ndc = new THREE.Vector2(((this.pointer.x - rect.left) / rect.width) * 2 - 1, -((this.pointer.y - rect.top) / rect.height) * 2 + 1);
     this.raycaster.setFromCamera(ndc, this.camera);
@@ -4158,7 +3706,7 @@ export class WorldRenderer {
         this.pickedPoint = onFigure.object === unit.label ? null : onFigure.point.clone();
         let best: Tile | null = null;
         let bestD = Infinity;
-        for (const t of this.tiles) {
+        for (const t of this.ground.tiles) {
           const w = hexToWorld(t);
           const d = (w.x - unit.goal.x) ** 2 + (w.z - unit.goal.z) ** 2;
           if (d < bestD) [best, bestD] = [t, d];
@@ -4166,8 +3714,8 @@ export class WorldRenderer {
         if (best) return { q: best.q, r: best.r };
       }
     }
-    const hit = this.raycaster.intersectObject(this.terrain)[0];
-    this.pickedOn = this.terrain;
+    const hit = this.raycaster.intersectObject(this.ground.terrain)[0];
+    this.pickedOn = this.ground.terrain;
     this.pickedGround = hit;
     // Water decked over (a ship's hull past her deck's tiles): pointing at that deck means the hex under it.
     {
@@ -4201,13 +3749,13 @@ export class WorldRenderer {
     }
     // The landing on a map (the longboat, a mooring post) stands up off its hex: pointing anywhere on it means that hex, not the
     // ground seen through or behind it (zoneScenery.ts keeps an unseen column for each to be hit).
-    if (this.scenery && this.scenery.picks.length > 0) {
-      const onGate = this.raycaster.intersectObjects(this.scenery.picks, false)[0];
+    if (this.ground.scenery && this.ground.scenery.picks.length > 0) {
+      const onGate = this.raycaster.intersectObjects(this.ground.scenery.picks, false)[0];
       if (onGate && (!hit || onGate.distance < hit.distance)) {
         const at = onGate.object.getWorldPosition(new THREE.Vector3());
         let best: Tile | null = null;
         let bestD = Infinity;
-        for (const t of this.tiles) {
+        for (const t of this.ground.tiles) {
           const w = hexToWorld(t);
           const d = (w.x - at.x) ** 2 + (w.z - at.z) ** 2;
           if (d < bestD) [best, bestD] = [t, d];
@@ -4216,7 +3764,7 @@ export class WorldRenderer {
       }
     }
     if (!hit || hit.instanceId === undefined) return null;
-    const t = this.tiles[hit.instanceId];
+    const t = this.ground.tiles[hit.instanceId];
     return { q: t.q, r: t.r };
   }
 
@@ -4761,7 +4309,7 @@ export class WorldRenderer {
       return;
     }
     // A place's first frame is worked through but not drawn (see `warm`).
-    const dry = this.warming === "wait" && !!this.terrain;
+    const dry = this.warming === "wait" && !!this.ground.terrain;
     this.animateHover();
     const ease = 1 - Math.exp(-dt * 6);
 
@@ -4771,7 +4319,7 @@ export class WorldRenderer {
       this.setHoveredPlace(this.pickedPlace);
       // Where on the ground the pointer is, for your hero to look toward: what the pick found along the same ray,
       // if it got as far as trying the ground.
-      const ground = !this.terrain ? undefined : this.pickedOn === this.terrain ? this.pickedGround : this.raycaster.intersectObject(this.terrain)[0];
+      const ground = !this.ground.terrain ? undefined : this.pickedOn === this.ground.terrain ? this.pickedGround : this.raycaster.intersectObject(this.ground.terrain)[0];
       if (ground) this.gaze = (this.gaze ?? new THREE.Vector3()).copy(ground.point);
       this.tellSpot(ground);
       if (this.state?.holding) this.placeGhost();
@@ -4867,10 +4415,10 @@ export class WorldRenderer {
       // Nothing of the woods (a tree, a boulder off a heap) may stand between the game's eye and what it looks at.
       // Cleared again whenever the eye moves on (a window turned from wide to tall stands it further back).
       const m = this.minigame;
-      if (this.woods && (!m.sight || m.sight.distanceToSquared(v.eye) > 0.01)) {
+      if (this.ground.woods && (!m.sight || m.sight.distanceToSquared(v.eye) > 0.01)) {
         m.sight = v.eye.clone();
         m.felled = true;
-        this.woods.clearAlong(v.eye.x, v.eye.z, v.look.x, v.look.z, 0.35);
+        this.ground.woods.clearAlong(v.eye.x, v.eye.z, v.look.x, v.look.z, 0.35);
       }
       if (b > 0) {
         const rel0 = this.camera.position.clone().sub(v.look);
@@ -4919,7 +4467,7 @@ export class WorldRenderer {
     const walkers = this.walkerSpots;
     walkers.length = 0;
     for (const u of this.units.values()) if (u.root.visible) walkers.push(u.root.position);
-    this.woods?.update(dt, walkers);
+    this.ground.woods?.update(dt, walkers);
     if (!this.opts.backdrop) setFieldWalkers(walkers, this.target, dt);
     // Sounds are heard from where your hero stands, or from the middle of the view without one.
     const ear = (this.state?.you ? this.units.get(this.state.you)?.root.position : undefined) ?? this.target;
@@ -4931,7 +4479,7 @@ export class WorldRenderer {
     this.ear.sky(roofed ? ROOF_SKY : this.ambience.sky());
     // Where the sea lies changes slowly: work it out a few times a second.
     if (this.frames++ % 8 === 0) {
-      this.ear.sea(roofed ? null : nearWater(ear.x, ear.z, this.water));
+      this.ear.sea(roofed ? null : nearWater(ear.x, ear.z, this.ground.water));
       this.ear.ground(this.state ? (tileAt(this.state.map, worldToHex(ear.x, ear.z - 0.25))?.biome ?? null) : null);
     }
     // In the caverns the lights follow the heroes who carry a torch as they walk, and a torch thrown down lights
@@ -4966,7 +4514,7 @@ export class WorldRenderer {
     // Wind: a breeze on a clear day, stronger in rain, and a gale in a storm. None indoors or underground.
     updateWind(this.clock, fancy.get() && openSky ? 0.35 + 0.45 * raining + 0.6 * this.ambience.storming : 0);
     this.wet += (raining - this.wet) * Math.min(1, dt * (raining > this.wet ? 0.3 : 0.04));
-    if (this.terrain) setGroundWet(this.terrain.material as THREE.Material, this.wet);
+    if (this.ground.terrain) setGroundWet(this.ground.terrain.material as THREE.Material, this.wet);
     // And lightning, in a storm only: a downpour has none. The thunder is heard either way; the flash and
     // the bolt are fancy graphics.
     // Indoors the storm is still going on outside: the thunder comes through the walls and the flash
@@ -4988,8 +4536,8 @@ export class WorldRenderer {
     // The moon's reflection lies on the sea off the island's shore, on the side the moon is on.
     const moon = this.ambience.sunDir;
     const across = Math.hypot(moon.x, moon.z) || 1;
-    const offshore = this.land.reach + 4;
-    setWaterNight(clearSky, this.land.x + (moon.x / across) * offshore, this.land.z + (moon.z / across) * offshore, Math.max(0, (clearSky - 0.55) / 0.45));
+    const offshore = this.ground.land.reach + 4;
+    setWaterNight(clearSky, this.ground.land.x + (moon.x / across) * offshore, this.ground.land.z + (moon.z / across) * offshore, Math.max(0, (clearSky - 0.55) / 0.45));
     this.ambience.smoothSea = fancy.get() || !!this.state?.openSea;
     // The sea goes with the camera, so it has no edge to come to, and the distance is lost in mist the colour of the sky.
     this.sea.position.x = Math.round(this.target.x);
@@ -5017,17 +4565,14 @@ export class WorldRenderer {
     // A map floating over a void has that void's sky and haze in place of these, and its cast on the day's light.
     this.voidBackdrop?.frame(this.clock, this.target, this.camDist * CAMERA_REACH, night, this.scene.background as THREE.Color, mist, this.scene, openSky);
     // Fire shows by how dark it is: at night, underground, or in a place the void keeps dim.
-    this.scenery?.update(this.clock, dt, this.target, Math.max(night, underground ? 1 : 0, this.voidBackdrop && openSky ? this.voidBackdrop.gloom : 0));
+    this.ground.scenery?.update(this.clock, dt, this.target, Math.max(night, underground ? 1 : 0, this.voidBackdrop && openSky ? this.voidBackdrop.gloom : 0));
     // The HUD's trim and the health orb are lit by the same sun or moon, from wherever the camera stands.
     reportEnv(this.ambience.sunDir, this.yaw, this.ambience.sunGlint(this.litRim), this.scene.background as THREE.Color);
     this.wake.update(this.clock);
     this.stepOpenSea(dt);
     updateWater(fancy.get(), this.clock, this.ambience.sunDir, this.ambience.sunGlint(this.litRim), (this.sea.material as THREE.MeshLambertMaterial).color, this.scene.background as THREE.Color, this.ambience.raining);
     const step = Math.round(night * 10);
-    if (step !== this.paintedNight) {
-      this.paintedNight = step;
-      this.paintTiles();
-    }
+    this.ground.paintFor(step);
     if (this.state?.indoors) this.walls.lowerNearWalls();
 
     this.words.layOut();
@@ -5167,7 +4712,7 @@ export class WorldRenderer {
     // Under the water (a game played in a ship's hold), the surface is not seen from below: the sea and the ground
     // (whose water hexes would cross the room) are left out of this frame.
     const under = !!this.minigame?.game.underwater && this.camera.position.y < SEA_Y;
-    const surface = under ? [this.sea, this.seaGrid, this.terrain].filter((o): o is THREE.Mesh => !!o) : [];
+    const surface = under ? [this.sea, this.seaGrid, this.ground.terrain].filter((o): o is THREE.Mesh => !!o) : [];
     const shown = surface.map((o) => o.visible);
     for (const o of surface) o.visible = false;
     if (this.mirror.on && !under) this.mirror.render(this.renderer, this.scene, this.camera, this.clock, fancy.get());
@@ -5210,12 +4755,12 @@ export class WorldRenderer {
     const held = this.awaited
       ? !(this.state?.you && this.units.has(this.state.you)) && performance.now() - this.resumedAt < HOLD_MS
       : !!this.veil && !this.carried && !this.resting && placesLoading();
-    if (this.settling >= 0 && this.terrain && !held && ++this.settling >= REVEAL_FRAMES) {
+    if (this.settling >= 0 && this.ground.terrain && !held && ++this.settling >= REVEAL_FRAMES) {
       this.settling = -1;
       this.awaited = false;
       this.openedAt = this.clock;
       if (!this.opts.backdrop && !this.resting) {
-        loadShown(this.mapCode);
+        loadShown(this.ground.mapCode);
         // The first view of the game is ready: the page's own opening screen gives way to it.
         dismissBoot();
       }
@@ -5228,14 +4773,14 @@ export class WorldRenderer {
       }
     }
     // Too long with no place built (the room has not answered): the view fades in anyway, showing its veil.
-    if (this.carried && !this.terrain && performance.now() - this.carried.since > HOLD_MS) {
+    if (this.carried && !this.ground.terrain && performance.now() - this.carried.since > HOLD_MS) {
       this.carried.giveWay();
       this.carried = null;
     }
     // The ring sets out once the veil is half gone, so the growing is seen rather than done behind it.
     if (this.rise && this.settling < 0 && this.clock - this.openedAt > VEIL_CLEAR_S * 0.5) {
       // As far as the furthest of the land from where it began, and a hex or two of shore beyond.
-      this.rise.step(dt, Math.hypot(this.land.x - this.rise.centre.x, this.land.z - this.rise.centre.y) + this.land.reach + 4);
+      this.rise.step(dt, Math.hypot(this.ground.land.x - this.rise.centre.x, this.ground.land.z - this.rise.centre.y) + this.ground.land.reach + 4);
       if (!this.rise.active) {
         this.rise = null;
         for (const unit of this.units.values()) if (unit.label && unit.root.visible) unit.label.visible = true;
