@@ -78,6 +78,7 @@ import { nearWater, openEar, sounds } from "../audio/gameSounds";
 import type { AttackStyle, Fighter, Outcome } from "../audio/names";
 import { PUFFS, stepGround, worldToHex, type PuffLook } from "./footsteps";
 import { badgeTexture, badgesKey, bubbleTexture, markTexture, fxTexture, labelTexture, lookFor, plateFontsReady, plateKey, sleepZTexture, spriteKey, textTexture, type Badge, type FxKind, type PlateStats, type PlateTone } from "./sprites";
+import { PaintedTexture, penFor } from "./paintedTexture";
 
 /** What `setGlow` lights: a place by id, a map's landing by its hex, or a prop by id. */
 type GlowTarget = string | HexPos | { prop: string | number } | { stand: string } | null;
@@ -213,7 +214,7 @@ export interface RenderState {
 
 /** The ways a room's walls can be dressed inside (see RenderState.walls). */
 export type WallDressing = "pub" | "smithy" | "apothecary" | "galley" | "chartmaker";
-const WALL_DRESSINGS: Record<WallDressing, () => THREE.CanvasTexture> = { pub: panelTexture, smithy: smithyWallTexture, apothecary: apothecaryWallTexture, galley: galleyWallTexture, chartmaker: chartmakerWallTexture };
+const WALL_DRESSINGS: Record<WallDressing, () => PaintedTexture> = { pub: panelTexture, smithy: smithyWallTexture, apothecary: apothecaryWallTexture, galley: galleyWallTexture, chartmaker: chartmakerWallTexture };
 /** A hut's walls papered with one of Nell's finishes (packages/world/src/finishes.ts): its id, and how it is painted. */
 export interface FinishWalls {
   id: string;
@@ -571,14 +572,14 @@ const DECKED_STEPS = 48;
 const HOVER_BEAM = 1.5;
 
 /** A small square texture filled with a gradient: for soft light that fades away (the hover marker's glow, column and motes). */
-function gradientTexture(fill: (ctx: CanvasRenderingContext2D, size: number) => CanvasGradient): THREE.CanvasTexture {
+function gradientTexture(fill: (ctx: CanvasRenderingContext2D, size: number) => CanvasGradient): PaintedTexture {
   const size = 64;
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = size;
-  const ctx = canvas.getContext("2d")!;
+  const ctx = penFor(canvas);
   ctx.fillStyle = fill(ctx, size);
   ctx.fillRect(0, 0, size, size);
-  const tex = new THREE.CanvasTexture(canvas);
+  const tex = new PaintedTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }

@@ -2,6 +2,7 @@
 // the picture) and an arrow pointing up. Drawn white once, the first time one is wanted, so a particle's colour tints it.
 
 import * as THREE from "three";
+import { PaintedTexture, penFor } from "../paintedTexture";
 
 const made = new Map<string, THREE.Texture>();
 
@@ -11,10 +12,10 @@ function paint(key: string, draw: (c: CanvasRenderingContext2D, n: number) => vo
   const n = 64;
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = n;
-  const c = canvas.getContext("2d")!;
+  const c = penFor(canvas);
   c.fillStyle = c.strokeStyle = "#fff";
   draw(c, n);
-  const tex = new THREE.CanvasTexture(canvas);
+  const tex = new PaintedTexture(canvas);
   made.set(key, tex);
   return tex;
 }

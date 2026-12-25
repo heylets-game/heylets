@@ -26,6 +26,7 @@ import { OVERLAY_LAYER } from "./post";
 import type { WorldMinigame, WorldRenderer } from "./WorldRenderer";
 import { SEAT_LIGHT_Y } from "./tableLamps";
 import { TableShadows, type Caster } from "./tableShadows";
+import { PaintedTexture, canvasOf, penFor } from "./paintedTexture";
 
 export type TableKind = "dice" | "shoals" | "crew" | "tide";
 
@@ -280,12 +281,12 @@ const PIPS: Record<number, [number, number][]> = {
   6: [[0.28, 0.25], [0.72, 0.25], [0.28, 0.5], [0.72, 0.5], [0.28, 0.75], [0.72, 0.75]],
 };
 
-function canvasTexture(w: number, h: number, paint: (ctx: CanvasRenderingContext2D) => void, crisp = false): THREE.CanvasTexture {
+function canvasTexture(w: number, h: number, paint: (ctx: CanvasRenderingContext2D) => void, crisp = false): PaintedTexture {
   const canvas = document.createElement("canvas");
   canvas.width = w;
   canvas.height = h;
-  paint(canvas.getContext("2d")!);
-  const tex = new THREE.CanvasTexture(canvas);
+  paint(penFor(canvas));
+  const tex = new PaintedTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   if (crisp) {
     tex.magFilter = THREE.NearestFilter;
@@ -296,7 +297,7 @@ function canvasTexture(w: number, h: number, paint: (ctx: CanvasRenderingContext
 }
 
 /** One face of a die: ivory with its pips, or (0) the back of a die you cannot see: a walnut face with a gold mark. `icon`: a held ship, captain or crew, drawn as its picture in a gold rim. */
-function dieFace(value: number, lit = false, icon = false): THREE.CanvasTexture {
+function dieFace(value: number, lit = false, icon = false): PaintedTexture {
   if (icon && isCrewFace(value)) {
     return canvasTexture(64, 64, (ctx) => {
       ctx.fillStyle = crewRim(value);
@@ -332,15 +333,15 @@ function dieFace(value: number, lit = false, icon = false): THREE.CanvasTexture 
 }
 
 /** A marker's art as a texture. `peek`: it lies face down but is yours, so you see its face through a veil and a rope ring. */
-function markerTexture(face: MarkerFace, peek = false): THREE.CanvasTexture {
+function markerTexture(face: MarkerFace, peek = false): PaintedTexture {
   const S = 96;
   const tex = canvasTexture(S, S, () => undefined, true);
-  const canvas = tex.image as HTMLCanvasElement;
   const img = new Image();
   img.onload = () => {
-    const ctx = canvas.getContext("2d")!;
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = S;
+    const ctx = penFor(canvas);
     ctx.imageSmoothingEnabled = false;
-    ctx.clearRect(0, 0, S, S);
     ctx.drawImage(img, 0, 0, S, S);
     if (peek) {
       ctx.fillStyle = "rgba(60, 36, 16, 0.5)";
@@ -354,7 +355,7 @@ function markerTexture(face: MarkerFace, peek = false): THREE.CanvasTexture {
       ctx.arc(S / 2, S / 2, S * 0.38, 0, Math.PI * 2);
       ctx.stroke();
     }
-    tex.needsUpdate = true;
+    tex.repaint(canvas);
   };
   img.src = markerUrl(face);
   return tex;
@@ -374,7 +375,7 @@ function bigText(ctx: CanvasRenderingContext2D, text: string, x: number, y: numb
   const tmp = document.createElement("canvas");
   tmp.width = Math.max(1, w);
   tmp.height = PIXEL_LINE_ROWS;
-  drawPixelText(tmp.getContext("2d")!, text, 0, 0, ink);
+  drawPixelText(penFor(tmp), text, 0, 0, ink);
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(tmp, x, y, w * scale, PIXEL_LINE_ROWS * scale);
   return w * scale;
@@ -429,7 +430,7 @@ function wrapText(text: string, max: number, scale: number): string[] {
 }
 
 /** The card hung over the table (see TableCard). Drawn at the font's own size and shown unsmoothed, so it stays crisp. Returns its height in pixels. */
-function cardTexture(card: TableCard): { texture: THREE.CanvasTexture; height: number } {
+function cardTexture(card: TableCard): { texture: PaintedTexture; height: number } {
   const W = CARD_W;
   // Kept short: it hangs between your dice and the controls.
   const PAD = 5;
@@ -481,7 +482,7 @@ function cardTexture(card: TableCard): { texture: THREE.CanvasTexture; height: n
 }
 
 /** A row of pips (dice or markers left) and passage stars, small, under a name. */
-function tallyTexture(pips: SeatInfo["pips"], stars: SeatInfo["stars"]): THREE.CanvasTexture {
+function tallyTexture(pips: SeatInfo["pips"], stars: SeatInfo["stars"]): PaintedTexture {
   const STAR = ["..#..", ".###.", "#####", ".###.", "#...#"];
   const w = (pips?.of ?? 0) * 7 + (stars ? 3 + stars.of * 7 : 0);
   return canvasTexture(Math.max(8, w), 9, (ctx) => {
@@ -503,7 +504,7 @@ function tallyTexture(pips: SeatInfo["pips"], stars: SeatInfo["stars"]): THREE.C
 }
 
 /** A word over someone's head in the bitmap font, with a dark outline. */
-function chipTexture(text: string, ink: string): THREE.CanvasTexture {
+function chipTexture(text: string, ink: string): PaintedTexture {
   const w = textWidth(text, 1);
   return canvasTexture(w + 4, PIXEL_LINE_ROWS + 4, (ctx) => {
     for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, 1], [-1, 1], [1, -1]]) bigText(ctx, text, 2 + dx, 2 + dy, "#1b1830", 1);
@@ -515,8 +516,8 @@ function chipTexture(text: string, ink: string): THREE.CanvasTexture {
  * A name plate with a cargo crate after it: a little slatted wooden box, as tall as the plate, with the score
  * stencilled on it. Banded in gold for whoever leads the round.
  */
-function withCrate(plate: { texture: THREE.CanvasTexture; aspect: number }, crate: { score: number; lead: boolean }): { texture: THREE.CanvasTexture; aspect: number } {
-  const tag = plate.texture.image as HTMLCanvasElement;
+function withCrate(plate: { texture: PaintedTexture; aspect: number }, crate: { score: number; lead: boolean }): { texture: PaintedTexture; aspect: number } {
+  const tag = canvasOf(plate.texture.image);
   const h = tag.height;
   const text = String(crate.score);
   const cw = Math.max(h, pixelTextWidth(text) + 6);
@@ -1308,7 +1309,7 @@ export class TableStage implements WorldMinigame {
 
   // ---------- turn the tide ----------
 
-  private cardTex(face: TideFace): THREE.CanvasTexture {
+  private cardTex(face: TideFace): PaintedTexture {
     return this.tex(`tc:${face}`, () =>
       canvasTexture(TIDE_CARD_W * 4, TIDE_CARD_H * 4, (ctx) => {
         ctx.imageSmoothingEnabled = false;

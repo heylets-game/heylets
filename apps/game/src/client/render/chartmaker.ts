@@ -19,13 +19,14 @@
 import * as THREE from "three";
 import { pixelTexture, stamp, type BuildingGlow } from "./ambience";
 import { standProud } from "./apart";
+import { PaintedTexture } from "./paintedTexture";
 
 /** Window glass that warms with the dusk (`warmPane` in places/kit.ts). */
 type WarmPane = (unlit: string, lit: string) => THREE.MeshBasicMaterial;
 
 /** Charter & Trade's painted sign: a rolled charter with a red wax seal, and a stack of gold, on a navy board with a gold edge. Made once and shared. */
-let chartSignTexture: THREE.CanvasTexture | null = null;
-function chartSign(): THREE.CanvasTexture {
+let chartSignTexture: PaintedTexture | null = null;
+function chartSign(): PaintedTexture {
   chartSignTexture ??= pixelTexture(16, 14, (ctx) => {
     ctx.fillStyle = "#22364d";
     ctx.fillRect(0, 0, 16, 14);

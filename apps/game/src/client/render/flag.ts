@@ -4,13 +4,14 @@
 // streams out and snaps. A handful of vertices moved each frame, nothing more.
 
 import * as THREE from "three";
+import { PaintedTexture, penFor } from "./paintedTexture";
 
 /** The crew's pennant: red, with a gold stripe along it and a darker hem at the pole. Pixel art, as the rest is. */
-export function pennantTexture(): THREE.CanvasTexture {
+export function pennantTexture(): PaintedTexture {
   const canvas = document.createElement("canvas");
   canvas.width = 20;
   canvas.height = 10;
-  const ctx = canvas.getContext("2d")!;
+  const ctx = penFor(canvas);
   ctx.fillStyle = "#b23a2e";
   ctx.fillRect(0, 0, 20, 10);
   ctx.fillStyle = "#e9c85a";
@@ -18,7 +19,7 @@ export function pennantTexture(): THREE.CanvasTexture {
   // The hem, where it is sewn round the pole: the texture's right edge, as the cloth hangs off to the left.
   ctx.fillStyle = "#7d2720";
   ctx.fillRect(19, 0, 1, 10);
-  const tex = new THREE.CanvasTexture(canvas);
+  const tex = new PaintedTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.magFilter = THREE.NearestFilter;
   tex.minFilter = THREE.NearestFilter;

@@ -7,6 +7,7 @@
 
 import * as THREE from "three";
 import type { FloorLook, WallLook } from "@heylets/world";
+import { PaintedTexture, penFor, pixelsOf } from "./paintedTexture";
 
 /** Pixels across one sheet. */
 const SIZE = 256;
@@ -29,21 +30,22 @@ const mix = (a: number[], b: number[], t: number) => a.map((v, i) => v + (b[i] -
  * Each sheet is painted once for the page, and kept: a view that opens later (going into a building, coming back
  * out) is handed the same picture, as a texture of its own. Painting one takes up to a quarter of a second.
  */
-const painted = new Map<string, HTMLCanvasElement>();
-function paintedOnce(name: string, width: number, height: number, draw: (ctx: CanvasRenderingContext2D) => void): HTMLCanvasElement {
-  let canvas = painted.get(name);
-  if (!canvas) {
-    canvas = document.createElement("canvas");
+const painted = new Map<string, ImageData>();
+function paintedOnce(name: string, width: number, height: number, draw: (ctx: CanvasRenderingContext2D) => void): ImageData {
+  let pixels = painted.get(name);
+  if (!pixels) {
+    const canvas = document.createElement("canvas");
     canvas.width = width;
     canvas.height = height;
-    draw(canvas.getContext("2d")!);
-    painted.set(name, canvas);
+    draw(penFor(canvas));
+    pixels = pixelsOf(canvas);
+    painted.set(name, pixels);
   }
-  return canvas;
+  return pixels;
 }
 
-function sheet(name: string, draw: (ctx: CanvasRenderingContext2D) => void): THREE.CanvasTexture {
-  const tex = new THREE.CanvasTexture(paintedOnce(name, SIZE, SIZE, draw));
+function sheet(name: string, draw: (ctx: CanvasRenderingContext2D) => void): PaintedTexture {
+  const tex = new PaintedTexture(paintedOnce(name, SIZE, SIZE, draw));
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.anisotropy = 8;
@@ -56,7 +58,7 @@ function sheet(name: string, draw: (ctx: CanvasRenderingContext2D) => void): THR
  * Each pixel belongs to the nearest of a scatter of stone centres; its distance to the stone's edge is a smooth
  * minimum of its distances to the borders with every neighbour, which rounds the corners.
  */
-export function cobbleTexture(): THREE.CanvasTexture {
+export function cobbleTexture(): PaintedTexture {
   return sheet("cobble", (ctx) => {
     const CELLS = 5;
     const step = SIZE / CELLS;
@@ -226,7 +228,7 @@ function board(ctx: CanvasRenderingContext2D, wood: Wood, x: number, y: number, 
 }
 
 /** Floorboards for a hut: warm, honey-coloured boards running across the room. */
-export function floorTexture(): THREE.CanvasTexture {
+export function floorTexture(): PaintedTexture {
   return sheet("floor", (ctx) => planks(ctx, { boards: ["#b58d5e", "#ab8455", "#bd9566", "#b08a5c"], gap: "#7f5f3e", grain: "#9a7650", nail: "#6e5640" }, 300));
 }
 
@@ -234,7 +236,7 @@ export function floorTexture(): THREE.CanvasTexture {
  * Flagstones for the smithy: big, worn slabs of dark stone laid in rows of uneven lengths, each its own grey-brown,
  * with dark joints, a soft wear across the middle, a crack or two, and soot and scorch scuffed into them.
  */
-export function flagstoneTexture(): THREE.CanvasTexture {
+export function flagstoneTexture(): PaintedTexture {
   return sheet("flagstone", (ctx) => {
     ctx.fillStyle = "#2c2925";
     ctx.fillRect(0, 0, SIZE, SIZE);
@@ -310,7 +312,7 @@ export function flagstoneTexture(): THREE.CanvasTexture {
 }
 
 /** Planks for the piers: greyer, sea-weathered boards running out to sea. */
-export function pierTexture(): THREE.CanvasTexture {
+export function pierTexture(): PaintedTexture {
   return sheet("pier", (ctx) => {
     // Turned a quarter, so the boards run the other way from the floor's.
     ctx.translate(SIZE / 2, SIZE / 2);
@@ -325,7 +327,7 @@ export function pierTexture(): THREE.CanvasTexture {
  * a soft ink line and a gentle bevel, quieter than the cobbles. Laid on a fireplace from every side at once by
  * position (see triplanar in props.ts), so it needs no UVs and never stretches.
  */
-export function fieldstoneTexture(): THREE.CanvasTexture {
+export function fieldstoneTexture(): PaintedTexture {
   return sheet("fieldstone", (ctx) => {
     const CELLS = 4;
     const step = SIZE / CELLS;
@@ -399,13 +401,13 @@ export const PANEL = { skirting: 0.05, rail: 0.5, railTop: 0.535, beam: 0.93 };
  * their top, cream lime plaster above, and a dark timber beam along the top. One sheet is one unit of wall
  * across (four boards) and the wall's whole height; it repeats along the wall.
  */
-export function panelTexture(): THREE.CanvasTexture {
+export function panelTexture(): PaintedTexture {
   const W = 256;
   const H = 448;
   const canvas = document.createElement("canvas");
   canvas.width = W;
   canvas.height = H;
-  const ctx = canvas.getContext("2d")!;
+  const ctx = penFor(canvas);
   /** A share of the wall's height, from the floor, as a y on the sheet. */
   const at = (share: number) => H * (1 - share);
   const timber = "#4a2f22";
@@ -508,7 +510,7 @@ export function panelTexture(): THREE.CanvasTexture {
   ctx.fillStyle = lip;
   ctx.fillRect(0, top, W, 10);
 
-  const tex = new THREE.CanvasTexture(canvas);
+  const tex = new PaintedTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
   tex.anisotropy = 8;
@@ -528,10 +530,10 @@ function timberBand(ctx: CanvasRenderingContext2D, W: number, y0: number, y1: nu
   ctx.fillRect(0, y0, W, y1 - y0);
 }
 
-function wallSheet(name: string, draw: (ctx: CanvasRenderingContext2D, W: number, H: number, at: (share: number) => number) => void): THREE.CanvasTexture {
+function wallSheet(name: string, draw: (ctx: CanvasRenderingContext2D, W: number, H: number, at: (share: number) => number) => void): PaintedTexture {
   const W = 256;
   const H = 448;
-  const tex = new THREE.CanvasTexture(paintedOnce(name, W, H, (ctx) => draw(ctx, W, H, (share) => H * (1 - share))));
+  const tex = new PaintedTexture(paintedOnce(name, W, H, (ctx) => draw(ctx, W, H, (share) => H * (1 - share))));
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
   tex.anisotropy = 8;
@@ -544,7 +546,7 @@ function wallSheet(name: string, draw: (ctx: CanvasRenderingContext2D, W: number
  * timber frame of posts and a brace filled with limewash gone grey with soot, darkest toward the top; and a heavy
  * smoke-black beam along the top. One sheet is one unit of wall across; it repeats along the wall.
  */
-export function smithyWallTexture(): THREE.CanvasTexture {
+export function smithyWallTexture(): PaintedTexture {
   return wallSheet("smithyWall", (ctx, W, H, at) => {
     const stoneTop = at(0.56);
     const beam = at(0.93);
@@ -651,7 +653,7 @@ export function smithyWallTexture(): THREE.CanvasTexture {
  * dark olive, a little faded and stained; and a dark timber beam along the top. One sheet is one unit of wall
  * across (two panels); it repeats along the wall.
  */
-export function apothecaryWallTexture(): THREE.CanvasTexture {
+export function apothecaryWallTexture(): PaintedTexture {
   return wallSheet("apothecaryWall", (ctx, W, H, at) => {
     const railTop = at(0.53);
     const rail = at(0.5);
@@ -740,7 +742,7 @@ export function apothecaryWallTexture(): THREE.CanvasTexture {
  * cream, browned by years of steam and frying toward the top; and a dark timber beam along the top. One sheet is
  * one unit of wall across (eight boards, eight tiles); it repeats along the wall.
  */
-export function galleyWallTexture(): THREE.CanvasTexture {
+export function galleyWallTexture(): PaintedTexture {
   return wallSheet("galleyWall", (ctx, W, H, at) => {
     const beam = at(0.93);
     const tileTop = at(0.62);
@@ -829,7 +831,7 @@ export function galleyWallTexture(): THREE.CanvasTexture {
  * along the top. One sheet is one unit of wall across (six boards, four stones of the frieze); it repeats along
  * the wall.
  */
-export function chartmakerWallTexture(): THREE.CanvasTexture {
+export function chartmakerWallTexture(): PaintedTexture {
   return wallSheet("chartmakerWall", (ctx, W, H, at) => {
     const beam = at(0.93);
     const railTop = at(0.535);
@@ -1214,7 +1216,7 @@ function dadoBoards(ctx: CanvasRenderingContext2D, W: number, y0: number, y1: nu
  * a dado of painted boards (or, with no dado, down to the skirting), dark timber for the rail, skirting and beam.
  * One sheet is one unit of wall across; it repeats along the wall. Painted once a page for each finish.
  */
-export function wallpaperTexture(id: string, look: WallLook): THREE.CanvasTexture {
+export function wallpaperTexture(id: string, look: WallLook): PaintedTexture {
   return wallSheet(`finish:${id}`, (ctx, W, H, at) => {
     const timber = look.timber ?? "#3a2a1c";
     const beam = at(0.93);
@@ -1484,7 +1486,7 @@ function paintedDiamonds(ctx: CanvasRenderingContext2D, look: FloorLook, salt: n
 }
 
 /** A hut's floor, from one of Nell's finishes. Painted once a page for each finish; it tiles across the room. */
-export function finishFloorTexture(id: string, look: FloorLook): THREE.CanvasTexture {
+export function finishFloorTexture(id: string, look: FloorLook): PaintedTexture {
   return sheet(`finish:${id}`, (ctx) => {
     let salt = 0;
     for (const ch of id) salt = (salt * 31 + ch.charCodeAt(0)) % 997;
