@@ -60,7 +60,7 @@ import {
 } from "@heylets/world";
 import { consumablesOf, type Consumables } from "./consumables";
 import { prepareXp, xpOutcome, type XpResult } from "./harbor-xp";
-import { carryState, crewFor, getCharacter, getItem, packHasRoomSql, paidItemStatement, payStatements, rowToItem, type InventoryRow } from "./db";
+import { carryState, crewFor, getCharacter, getItem, giveStatements, IF_DONE, type InventoryRow, packHasRoomSql, payStatements, rowToItem } from "./db";
 import { builtProjectIds, projectStock } from "./projects";
 
 async function crewBuilt(db: D1Database, playerId: string, projectId: string): Promise<boolean> {
@@ -137,7 +137,7 @@ export async function brewFlask(db: D1Database, playerId: string, kind: string):
   const xp = await prepareXp(db, playerId, HARBOR_XP.brew);
   const res = await db.batch([
     ...spend,
-    db.prepare("INSERT INTO consumables (player_id, kind, qty) SELECT ?1, ?2, ?3 WHERE changes() > 0 ON CONFLICT(player_id, kind) DO UPDATE SET qty = qty + ?3").bind(playerId, k, made),
+    ...giveStatements(db, playerId, { items: { [k]: made } }, IF_DONE),
     ...(xp?.statements() ?? []),
   ]);
   return res[spend.length].meta.changes > 0 ? { xp: xpOutcome(xp, res) } : "You no longer have what that takes, or the room in your pack for it.";
@@ -262,7 +262,7 @@ export async function craftAtSmithy(db: D1Database, playerId: string, ref: unkno
   const full = carryProblem(carry, itemCells(item));
   if (full) return full;
   const spend = await payStatements(db, playerId, craftCost(ref, tier)!, packHasRoomSql(carry.limit, itemCells(item)));
-  const res = await db.batch([...spend, paidItemStatement(db, playerId, item)]);
+  const res = await db.batch([...spend, ...giveStatements(db, playerId, { gear: { item } }, IF_DONE)]);
   const last = res[res.length - 1].meta;
   const made = last.changes > 0 ? await getItem(db, playerId, last.last_row_id) : null;
   return made ? { made: item.name, item: made } : "You no longer have what that costs, or the room in your pack for it.";
@@ -348,9 +348,7 @@ export async function buyFromKeeper(db: D1Database, playerId: string, shop: Keep
   const res = await db.batch([
     ...spend,
     counted,
-    goods.kind === "flask"
-      ? db.prepare("INSERT INTO consumables (player_id, kind, qty) SELECT ?1, ?2, ?3 WHERE changes() > 0 ON CONFLICT(player_id, kind) DO UPDATE SET qty = qty + ?3").bind(playerId, goods.flask, goods.qty)
-      : paidItemStatement(db, playerId, goods.item),
+    ...giveStatements(db, playerId, goods.kind === "flask" ? { items: { [goods.flask]: goods.qty } } : { gear: { item: goods.item } }, IF_DONE),
   ]);
   if (res[res.length - 1].meta.changes === 0) return "You no longer have the gold for that, or the room in your pack, or it has gone.";
   return { got: goods.kind === "flask" ? `${THROWABLES[goods.flask].name}${goods.qty > 1 ? ` × ${goods.qty}` : ""}` : goods.item.name };

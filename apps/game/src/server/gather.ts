@@ -14,7 +14,6 @@ import {
   type RestPlace,
   GATHER_SPOTS,
   GATHER_SPOT_IDS,
-  RESOURCE_KINDS,
   gatherDay,
   gatherPayout,
   gatherResetAt,
@@ -51,7 +50,7 @@ import {
 } from "@heylets/world";
 import type { HexPos } from "@heylets/core";
 import { baitOf, ownedRod, spendBaitAfter } from "./bait";
-import { heroInitFor } from "./db";
+import { giveStatements, heroInitFor, sqlText } from "./db";
 import { closeSitting, type SittingPaid } from "./fishing";
 import { partyVessel } from "./fishmarket";
 import { prepareXp, readHarborXp, xpOutcome, type XpResult } from "./harbor-xp";
@@ -236,17 +235,8 @@ async function startSittingOuting(db: D1Database, playerId: string, pier: unknow
 }
 
 /** Statements that add a payout, each only if this request is the one that closed the outing. */
-function payoutStatements(db: D1Database, playerId: string, claim: string, paid: Resources): D1PreparedStatement[] {
-  return RESOURCE_KINDS.filter((kind) => paid[kind]).map((kind) =>
-    db
-      .prepare(
-        `INSERT INTO resources (player_id, kind, qty)
-         SELECT ?1, ?2, ?3 WHERE EXISTS (SELECT 1 FROM gathering WHERE player_id = ?1 AND claim = ?4)
-         ON CONFLICT(player_id, kind) DO UPDATE SET qty = qty + ?3`,
-      )
-      .bind(playerId, kind, paid[kind]!, claim),
-  );
-}
+const payoutStatements = (db: D1Database, playerId: string, claim: string, paid: Resources): D1PreparedStatement[] =>
+  giveStatements(db, playerId, { resources: paid }, `EXISTS (SELECT 1 FROM gathering WHERE player_id = ?1 AND claim = ${sqlText(claim)})`);
 
 /**
  * How far behind the server's own clock a reported stop may be. The client's

@@ -5,10 +5,11 @@
 import { STALL_BUYS, carryProblem, itemCells, sellMaterialProblem, sellPrice, shopStock, type ResourceKind, type ShopEntry } from "@heylets/world";
 import { getCharacter } from "./characters";
 import { carryState, keptAtHome, packHasRoomSql } from "./inventory";
-import { now, paidItemStatement, rowToItem, type InventoryRow } from "./rows";
+import { now, rowToItem, type InventoryRow } from "./rows";
 import { partyGold, purseHeroes, purseOf } from "../purse";
 import { inAFight } from "../zones";
 import { payStatements, sellFromParty } from "./spending";
+import { IF_DONE, giveStatements } from "./goods";
 
 /**
  * Sell an unequipped item to the market stall, out of the pack of any hero of the seller's party (purse.ts): the party
@@ -25,7 +26,7 @@ export async function sellItem(db: D1Database, playerId: string, itemId: number)
   const gold = sellPrice(rowToItem(row));
   const res = await db.batch([
     db.prepare("DELETE FROM inventory WHERE id = ? AND player_id = ? AND equipped = 0 AND stored_in IS NULL").bind(itemId, row.owner),
-    db.prepare("UPDATE characters SET gold = gold + ? WHERE player_id = ? AND changes() > 0").bind(gold, playerId),
+    ...giveStatements(db, playerId, { gold }, IF_DONE),
   ]);
   return res[0].meta.changes > 0 ? gold : "No such item.";
 }
@@ -86,7 +87,7 @@ export async function buyShopItem(db: D1Database, playerId: string, index: numbe
     const res = await db.batch([
       ...(await payStatements(db, playerId, { gold: entry.price }, packHasRoomSql(carry.limit, cells))),
       db.prepare("INSERT INTO shop_purchases (player_id, day, idx) SELECT ?1, ?2, ?3 WHERE changes() > 0").bind(playerId, day, index),
-      paidItemStatement(db, playerId, entry.item),
+      ...giveStatements(db, playerId, { gear: { item: entry.item } }, IF_DONE),
     ]);
     if (res[res.length - 1].meta.changes === 0) {
       // Gold or room went elsewhere between the check and the batch: nothing happened.

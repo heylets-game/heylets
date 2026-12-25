@@ -3,13 +3,13 @@
 
 import { addedSlots, applyXp, cleanCharter, itemCells, lootPlace, charterItem, type FurnishingGrant, type ItemDef, type LootPlace, type Progress, type Resources } from "@heylets/world";
 import { getCharacter } from "./characters";
-import { blueprintStatement, furnishingStatement, resourceStatements } from "./huts";
+import { giveStatements, type Goods } from "./goods";
 import { carryState, containersWithRoom } from "./inventory";
-import { insertItem, statsOf } from "./rows";
+import { statsOf } from "./rows";
 
 // ---------- rewards ----------
 
-/** What a hero is paid: XP, gold, materials and whatever else was found. */
+/** What a map pays one hero: XP, and whatever goods were found, as the map tells of them. */
 export interface HeroGrant {
   heroId: string;
   xp: number;
@@ -78,12 +78,13 @@ export async function grantStatements(db: D1Database, grants: readonly HeroGrant
 
     const { pack } = tally;
     let place: LootPlace | null = null;
+    let gear: Goods["gear"];
     if (grant.item) {
       const cells = itemCells(grant.item);
       place = pack && lootPlace(pack.carry, cells);
       // The best container with the squares for it, or the best there is.
       const box = place === "storage" ? (pack!.boxes.find((b) => b.free >= cells) ?? pack!.boxes.find((b) => b.free > 0)) : undefined;
-      statements.push(insertItem(db, id, grant.item, false, box?.id ?? null));
+      gear = { item: grant.item, storedIn: box?.id };
       if (box) {
         pack!.carry.room -= Math.min(cells, box.free);
         box.free = Math.max(0, box.free - cells);
@@ -97,17 +98,15 @@ export async function grantStatements(db: D1Database, grants: readonly HeroGrant
       pack.heaps.set(heap, had + qty);
     };
 
-    statements.push(...resourceStatements(db, id, grant.resources));
-    for (const [kind, qty] of Object.entries(grant.resources)) heaped(`material:${kind}`, qty ?? 0);
-    if (grant.blueprint) statements.push(blueprintStatement(db, id, grant.blueprint));
-    if (grant.furnishing) statements.push(furnishingStatement(db, id, grant.furnishing));
     // A charter found in a bounty goes in the pack with the rest: a kind of item of its own (see server/charters.ts).
     const stone = grant.stone === undefined ? null : cleanCharter(grant.stone);
-    for (const [kind, qty] of [...Object.entries(grant.items ?? {}), ...(stone ? [[charterItem(stone), 1] as const] : [])]) {
-      if (!qty || qty <= 0) continue;
-      statements.push(db.prepare("INSERT INTO consumables (player_id, kind, qty) VALUES (?1, ?2, ?3) ON CONFLICT(player_id, kind) DO UPDATE SET qty = qty + ?3").bind(id, kind, qty));
-      heaped(`item:${kind}`, qty);
-    }
+    const items = { ...grant.items };
+    if (stone) items[charterItem(stone)] = (items[charterItem(stone)] ?? 0) + 1;
+    // (Gold goes with the XP, below: it is the same row.)
+    const { resources, blueprint, furnishing } = grant;
+    statements.push(...giveStatements(db, id, { resources, items, gear, furnishing, blueprint }));
+    for (const [kind, qty] of Object.entries(resources)) heaped(`material:${kind}`, qty ?? 0);
+    for (const [kind, qty] of Object.entries(items)) heaped(`item:${kind}`, qty ?? 0);
     granted.push({ levelsGained, place });
   }
   for (const [id, tally] of tallies) {

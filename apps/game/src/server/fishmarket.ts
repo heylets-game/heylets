@@ -18,7 +18,7 @@ import {
   bestVessel,
   BOOK_TITLE,
 } from "@heylets/world";
-import { crewFor } from "./db";
+import { crewFor, giveStatements, IF_DONE } from "./db";
 import { partyGold } from "./purse";
 import { partyOf } from "./party";
 
@@ -139,7 +139,7 @@ export async function sellFish(db: D1Database, playerId: string, ids: unknown, t
   const results = await db.batch(
     priced.flatMap(({ f, gold }) => [
       db.prepare("UPDATE fish SET place = 'sold' WHERE id = ?1 AND player_id = ?2 AND place IN ('icebox', 'trophy')").bind(f.id, playerId),
-      db.prepare("UPDATE characters SET gold = gold + ?2 WHERE player_id = ?1 AND changes() > 0").bind(playerId, gold!),
+      ...giveStatements(db, playerId, { gold: gold! }, IF_DONE),
     ]),
   );
   const sold = priced.filter((_, i) => (results[i * 2].meta.changes ?? 0) > 0).map(({ f, gold }) => ({ id: f.id, gold: gold! }));

@@ -9,7 +9,6 @@ import {
   CREW_RECORD_XP,
   FISH,
   NEW_SPECIES_XP,
-  RESOURCE_KINDS,
   sittingGold,
   sittingItems,
   sittingMaterials,
@@ -17,7 +16,6 @@ import {
   stowCatch,
   bookRewards,
   BOOK_TITLE,
-  FURNISHINGS,
   PAGE_REWARD,
   PAGE_XP,
   type BookPage,
@@ -26,8 +24,7 @@ import {
   type GatherState,
   type Resources,
 } from "@heylets/world";
-import { crewFor } from "./db";
-import { newFurnishingCrewSql } from "./db/rows";
+import { crewFor, giveStatements, IF_DONE } from "./db";
 import { boardFor, iceboxGrams } from "./fishmarket";
 import { prepareXp, xpOutcome, type XpResult } from "./harbor-xp";
 
@@ -94,12 +91,7 @@ export async function closeSitting(db: D1Database, playerId: string, before: str
   const statements: D1PreparedStatement[] = [
     // The sitting ends. Fishing spends no stamina: the day's outings are left as they were.
     db.prepare("UPDATE gathering SET session_json = NULL, claim = ?1 WHERE player_id = ?2 AND session_json = ?3").bind(claim, playerId, before),
-    ...RESOURCE_KINDS.filter((kind) => paid[kind]).map((kind) =>
-      db
-        .prepare(`INSERT INTO resources (player_id, kind, qty) SELECT ?1, ?2, ?3 WHERE ${guard} ON CONFLICT(player_id, kind) DO UPDATE SET qty = qty + ?3`)
-        .bind(playerId, kind, paid[kind]!),
-    ),
-    ...(gold > 0 ? [db.prepare(`UPDATE characters SET gold = gold + ?2 WHERE player_id = ?1 AND ${guard}`).bind(playerId, gold)] : []),
+    ...giveStatements(db, playerId, { gold, resources: paid }, guard),
     ...items.map((f) =>
       db
         .prepare(`INSERT INTO fish (id, player_id, species, grams, mm, specimen, spot, caught_at, place) SELECT ?2, ?1, ?3, ?4, ?5, ?6, ?7, ?8, ?9 WHERE ${guard}`)
@@ -153,9 +145,7 @@ export async function closeSitting(db: D1Database, playerId: string, before: str
       db
         .prepare(`INSERT INTO book_rewards (player_id, page, claimed_at) SELECT ?1, ?2, ?3 WHERE ${guard} AND NOT EXISTS (SELECT 1 FROM book_rewards WHERE player_id = ?1 AND page = ?2)`)
         .bind(playerId, page, now),
-      db
-        .prepare(`INSERT INTO furnishings (player_id, def_id, label, meta_json, created_at, crew_id) SELECT ?1, ?2, ?3, '{}', ?4, ${newFurnishingCrewSql("?1", "?2")} WHERE changes() > 0`)
-        .bind(playerId, PAGE_REWARD[page], FURNISHINGS[PAGE_REWARD[page]].name, now),
+      ...giveStatements(db, playerId, { furnishing: { defId: PAGE_REWARD[page] } }, IF_DONE),
     ]),
     // The whole book: the title.
     ...(book.full

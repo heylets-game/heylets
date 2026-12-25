@@ -18,7 +18,7 @@ import {
   type WellGift,
 } from "@heylets/world";
 import { consumablesOf } from "./consumables";
-import { carryState, getCharacter, payStatements } from "./db";
+import { carryState, getCharacter, giveStatements, IF_DONE, payStatements } from "./db";
 import { canOf } from "./garden";
 import { prepareXp, xpOutcome, type XpResult } from "./harbor-xp";
 import { partyGold } from "./purse";
@@ -85,9 +85,7 @@ export async function tossCoin(db: D1Database, playerId: string): Promise<string
       )
       .bind(playerId, day, wishes.tossed, LUCK_MAX),
     ...pay,
-    ...(gift === "gem"
-      ? [db.prepare("INSERT INTO resources (player_id, kind, qty) SELECT ?1, 'gem', 1 WHERE changes() > 0 ON CONFLICT(player_id, kind) DO UPDATE SET qty = qty + 1").bind(playerId)]
-      : []),
+    ...giveStatements(db, playerId, { resources: gift === "gem" ? { gem: 1 } : {} }, IF_DONE),
     ...(xp?.statements() ?? []),
   ]);
   if (results[0].meta.changes === 0) return "The well took a coin from you just now. Try again.";

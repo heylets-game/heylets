@@ -22,7 +22,8 @@ import { partyGold, purseOf, shareCost, type Cost, type Share } from "../purse";
 import { getCharacter } from "./characters";
 import { getHut } from "./huts";
 import { usedSql } from "./inventory";
-import { homeCrewSql, inHomeSql, newFurnishingCrewSql, now } from "./rows";
+import { homeCrewSql, inHomeSql } from "./rows";
+import { giveStatements, IF_DONE, sqlText } from "./goods";
 
 // ---------- huts: spending gold and materials ----------
 
@@ -42,14 +43,13 @@ export function spendStatements(db: D1Database, all: readonly Share[], alsoIf = 
   const items = (s: Share) => Object.entries(s.items).filter(([, n]) => amount(n) > 0);
   // Only heroes who pay something are bound (one bound and never used is an error), but always the first: ?1.
   const shares = all.filter((s, i) => i === 0 || amount(s.gold) > 0 || kinds(s).length > 0 || items(s).length > 0);
-  const text = (kind: string) => `'${kind.replace(/'/g, "''")}'`;
   // Every hero is bound in the first statement, the hero acting as ?1; each statement after it binds only its own.
   const enough = shares.flatMap((s, i) => {
     const who = `?${i + 1}`;
     return [
       ...(i > 0 && amount(s.gold) > 0 ? [`COALESCE((SELECT gold FROM characters WHERE player_id = ${who} AND status = 'active'), 0) >= ${amount(s.gold)}`] : []),
       ...kinds(s).map((k) => `COALESCE((SELECT qty FROM resources WHERE player_id = ${who} AND kind = '${k}'), 0) >= ${amount(s.resources[k])}`),
-      ...items(s).map(([k, n]) => `COALESCE((SELECT qty FROM consumables WHERE player_id = ${who} AND kind = ${text(k)}), 0) >= ${amount(n)}`),
+      ...items(s).map(([k, n]) => `COALESCE((SELECT qty FROM consumables WHERE player_id = ${who} AND kind = ${sqlText(k)}), 0) >= ${amount(n)}`),
     ];
   });
   const [first, ...rest] = shares;
@@ -57,7 +57,7 @@ export function spendStatements(db: D1Database, all: readonly Share[], alsoIf = 
   const takes = (s: Share, gold: boolean) => [
     ...(gold && amount(s.gold) > 0 ? [db.prepare(`UPDATE characters SET gold = gold - ${amount(s.gold)} WHERE player_id = ? AND changes() > 0`).bind(s.id)] : []),
     ...kinds(s).map((k) => db.prepare(`UPDATE resources SET qty = qty - ${amount(s.resources[k])} WHERE player_id = ? AND kind = '${k}' AND changes() > 0`).bind(s.id)),
-    ...items(s).map(([k, n]) => db.prepare(`UPDATE consumables SET qty = qty - ${amount(n)} WHERE player_id = ? AND kind = ${text(k)} AND changes() > 0`).bind(s.id)),
+    ...items(s).map(([k, n]) => db.prepare(`UPDATE consumables SET qty = qty - ${amount(n)} WHERE player_id = ? AND kind = ${sqlText(k)} AND changes() > 0`).bind(s.id)),
   ];
   return [
     db
@@ -67,9 +67,6 @@ export function spendStatements(db: D1Database, all: readonly Share[], alsoIf = 
     ...rest.flatMap((s) => takes(s, true)),
   ];
 }
-
-/** A hero's id or a stack's kind, written into SQL as text. They are ours (ids from the database, kinds from the catalogue), never a request's. */
-const sqlText = (v: string) => `'${v.replace(/'/g, "''")}'`;
 
 /**
  * SQL that is true while every hero still holds their share of a price (ids written in as text): for a statement that
@@ -134,7 +131,7 @@ export async function goldRefusal(db: D1Database, playerId: string, gold: number
 export async function sellFromPartyStatements(db: D1Database, playerId: string, goods: Resources, gold: number, alsoIf = "1", items?: Cost["items"]): Promise<D1PreparedStatement[]> {
   return [
     ...(await payStatements(db, playerId, { resources: goods, items }, alsoIf)),
-    db.prepare("UPDATE characters SET gold = gold + ?2 WHERE player_id = ?1 AND status = 'active' AND changes() > 0").bind(playerId, gold),
+    ...giveStatements(db, playerId, { gold }, IF_DONE),
   ];
 }
 
@@ -177,9 +174,7 @@ function drawFromChests(db: D1Database, playerId: string, need: Resources, hut: 
       drawn[k] = (drawn[k] ?? 0) + take;
       out.push(
         db.prepare("UPDATE stash SET qty = qty - ?4 WHERE furnishing_id = ?1 AND player_id = ?2 AND kind = ?3 AND qty >= ?4").bind(stack.containerId, playerId, k, take),
-        db
-          .prepare("INSERT INTO resources (player_id, kind, qty) SELECT ?1, ?2, ?3 WHERE changes() > 0 ON CONFLICT(player_id, kind) DO UPDATE SET qty = qty + excluded.qty")
-          .bind(playerId, k, take),
+        ...giveStatements(db, playerId, { resources: { [k]: take } }, IF_DONE),
       );
     }
   }
@@ -193,13 +188,6 @@ async function payAtHome(db: D1Database, playerId: string, cost: Cost, hut: Pick
   return [...chests.statements, ...(await payStatements(db, playerId, cost, alsoIf, chests.drawn))];
 }
 
-/** A new furnishing into storage (the hut of the world they are in now; a boat, every world's), but only if the statement before it in the batch changed a row. */
-export function paidFurnishingStatement(db: D1Database, playerId: string, defId: string): D1PreparedStatement {
-  return db
-    .prepare(`INSERT INTO furnishings (player_id, def_id, label, meta_json, created_at, crew_id) SELECT ?1, ?2, ?3, '{}', ?4, ${newFurnishingCrewSql("?1", "?2")} WHERE changes() > 0`)
-    .bind(playerId, defId, FURNISHINGS[defId].name, now());
-}
-
 /** Craft a furnishing from materials. Returns an error message, or null once it is in storage. */
 export async function craftFurnishing(db: D1Database, playerId: string, defId: string): Promise<string | { xp?: XpResult }> {
   const [c, hut] = await Promise.all([getCharacter(db, playerId), getHut(db, playerId)]);
@@ -210,7 +198,7 @@ export async function craftFurnishing(db: D1Database, playerId: string, defId: s
   if (problem) return problem;
   const xp = await prepareXp(db, playerId, HARBOR_XP.craft);
   const recipe = FURNISHINGS[defId].recipe!;
-  const made = [...(await payAtHome(db, playerId, { resources: recipe }, hut)), paidFurnishingStatement(db, playerId, defId)];
+  const made = [...(await payAtHome(db, playerId, { resources: recipe }, hut)), ...giveStatements(db, playerId, { furnishing: { defId } }, IF_DONE)];
   const res = await db.batch([...made, ...(xp?.statements() ?? [])]);
   // The materials went elsewhere between the check and the batch: nothing was spent.
   return res[made.length - 1].meta.changes > 0 ? { xp: xpOutcome(xp, res) } : "You no longer have the materials for that.";
@@ -223,7 +211,7 @@ export async function buyFurniture(db: D1Database, playerId: string, defId: stri
   // The biggest pieces wait for a bigger hut (a player with no hut yet has a Shack's worth of room).
   const problem = buyFurnitureProblem(defId, await partyGold(db, playerId), hut?.tier ?? 1);
   if (problem) return problem;
-  const res = await db.batch([...(await payStatements(db, playerId, { gold: FURNISHINGS[defId].price! })), paidFurnishingStatement(db, playerId, defId)]);
+  const res = await db.batch([...(await payStatements(db, playerId, { gold: FURNISHINGS[defId].price! })), ...giveStatements(db, playerId, { furnishing: { defId } }, IF_DONE)]);
   return res[res.length - 1].meta.changes > 0 ? null : "Not enough gold.";
 }
 
@@ -259,7 +247,7 @@ export async function sellFurniture(db: D1Database, playerId: string, furnishing
            AND NOT EXISTS (SELECT 1 FROM fish WHERE furnishing_id = ?2 AND player_id = ?1)`,
       )
       .bind(playerId, id, row!.defId),
-    db.prepare("UPDATE characters SET gold = gold + ?2 WHERE player_id = ?1 AND status = 'active' AND changes() > 0").bind(playerId, gold),
+    ...giveStatements(db, playerId, { gold }, IF_DONE),
   ]);
   return gone.meta.changes > 0 ? gold : "That has already changed. Try again.";
 }

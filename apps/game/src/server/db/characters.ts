@@ -28,7 +28,7 @@ import {
 import { LOOKS } from "../../client/render/looks";
 import { kitStatements } from "../consumables";
 import { onAZone } from "../zones";
-import { insertItem, now, type CharacterRow } from "./rows";
+import { insertItemStatement, now, type CharacterRow } from "./rows";
 
 const STAT_COLUMNS: StatKey[] = STAT_KEYS;
 
@@ -104,8 +104,8 @@ export async function confirmCharacter(db: D1Database, playerId: string, picks: 
     db
       .prepare(`UPDATE characters SET status = 'active', ability_loadout = ?, ability_loadout_filled = 1, ${raise}, unspent_points = ? WHERE player_id = ? AND status = 'draft'`)
       .bind(JSON.stringify(filledLoadout(c.class_id, c.level, parseAbilityLoadout(c.ability_loadout))), Math.max(0, CREATION_FREE_POINTS - placed), playerId),
-    insertItem(db, playerId, weapon, true),
-    ...garb.map((item) => insertItem(db, playerId, item, true)),
+    insertItemStatement(db, playerId, weapon, { equipped: true }),
+    ...garb.map((item) => insertItemStatement(db, playerId, item, { equipped: true })),
     // And the potions and flasks every hero starts out with.
     ...kitStatements(db, playerId),
   ]);

@@ -29,7 +29,7 @@ import {
   type DealerKind,
   type Resources,
 } from "@heylets/world";
-import { carryState, crewFor, getCharacter, payStatements, sellFromPartyStatements } from "./db";
+import { carryState, crewFor, getCharacter, giveStatements, IF_DONE, payStatements, sellFromPartyStatements, sqlText } from "./db";
 import { partyGold, purseOf } from "./purse";
 import { prepareXp, xpOutcome, type XpResult } from "./harbor-xp";
 
@@ -116,7 +116,7 @@ async function endContract(db: D1Database, playerId: string, row: ContractRow, o
          WHERE player_id = ?1 AND offer_id = ?2 AND done_at IS NULL AND delivered_json = ?7`,
       )
       .bind(playerId, row.offer_id, at, outcome, paid, claim, row.delivered_json),
-    db.prepare("UPDATE characters SET gold = gold + ?2 WHERE player_id = ?1 AND changes() > 0").bind(playerId, paid),
+    ...giveStatements(db, playerId, { gold: paid }, IF_DONE),
   ]);
   return results[0].meta.changes > 0 ? paid : null;
 }
@@ -235,9 +235,7 @@ export async function buyFromDealer(db: D1Database, playerId: string, kindIn: un
   const results = await db.batch([
     ...pay,
     countTrade(db, playerId, day, kind, "sold", qty, DEALER_SELL_DAILY, "changes() > 0"),
-    db
-      .prepare("INSERT INTO resources (player_id, kind, qty) SELECT ?1, ?2, ?3 WHERE changes() > 0 ON CONFLICT(player_id, kind) DO UPDATE SET qty = qty + ?3")
-      .bind(playerId, kind, qty),
+    ...giveStatements(db, playerId, { resources: { [kind]: qty } }, IF_DONE),
     db.prepare("DELETE FROM dealer_trades WHERE player_id = ?1 AND day < ?2").bind(playerId, day),
   ]);
   if (results[pay.length].meta.changes === 0) return "Not enough gold, or he has sold you all he will of it today.";
@@ -297,8 +295,7 @@ export async function deliverContract(db: D1Database, playerId: string): Promise
   const claim = token();
   // The materials are taken (out of the party's purse) only if the contract is as it was read, and it is marked
   // delivered only if they were taken. What was read of it is written into the guard as text, quotes doubled.
-  const text = (v: string) => `'${v.replace(/'/g, "''")}'`;
-  const asRead = `EXISTS (SELECT 1 FROM dealer_contracts WHERE player_id = ?1 AND offer_id = ${text(row.offer_id)} AND done_at IS NULL AND delivered_json = ${text(row.delivered_json)} AND due_at > ${Math.floor(now)})`;
+  const asRead = `EXISTS (SELECT 1 FROM dealer_contracts WHERE player_id = ?1 AND offer_id = ${sqlText(row.offer_id)} AND done_at IS NULL AND delivered_json = ${sqlText(row.delivered_json)} AND due_at > ${Math.floor(now)})`;
   const take = await payStatements(db, playerId, { resources: gave as Resources }, asRead);
   const claimed = `EXISTS (SELECT 1 FROM dealer_contracts WHERE player_id = ?1 AND claim = '${claim}')`;
   const xp = pay ? await prepareXp(db, playerId, pay.xp, pay.early ? { bonus: CONTRACT_EARLY_XP, bonusFor: "filling it early" } : {}) : null;
@@ -310,7 +307,7 @@ export async function deliverContract(db: D1Database, playerId: string): Promise
          WHERE player_id = ?1 AND offer_id = ?2 AND done_at IS NULL AND due_at > ?5 AND changes() > 0`,
       )
       .bind(playerId, row.offer_id, JSON.stringify(next), claim, now, ...(done ? [pay?.gold ?? 0] : [])),
-    ...(pay ? [db.prepare(`UPDATE characters SET gold = gold + ?2 WHERE player_id = ?1 AND ${claimed}`).bind(playerId, pay.gold)] : []),
+    ...giveStatements(db, playerId, { gold: pay?.gold }, claimed),
     ...(xp?.statements(claimed) ?? []),
   ]);
   if (results[take.length].meta.changes === 0) return "Something changed just then. Try again.";

@@ -2,9 +2,8 @@
 // crew and the clock (packages/world/src/flotsam.ts); only who took what is kept here. A piece is taken from where
 // the hero really stands (the Harbor's room knows), never where their client says, and the first to take it has it.
 
-import { FLOTSAM_TIDE_MS, FURNISHINGS, RESOURCE_KINDS, flotsamAt, flotsamFind, flotsamName, flotsamReachProblem, type FlotsamFind } from "@heylets/world";
-import { crewFor } from "./db";
-import { newFurnishingCrewSql } from "./db/rows";
+import { FLOTSAM_TIDE_MS, flotsamAt, flotsamFind, flotsamName, flotsamReachProblem, type FlotsamFind } from "@heylets/world";
+import { crewFor, giveStatements, sqlText } from "./db";
 import type { Standing } from "./gather";
 
 
@@ -36,26 +35,9 @@ export async function takeFlotsam(db: D1Database, playerId: string, id: unknown,
   if (far) return far;
   const find = flotsamFind(where.crewId, piece);
   const claim = crypto.randomUUID();
-  const mine = "EXISTS (SELECT 1 FROM flotsam WHERE crew_id = ?2 AND piece_id = ?3 AND claim = ?4)";
-  const pay: D1PreparedStatement[] = [];
-  for (const kind of RESOURCE_KINDS) {
-    const qty = find.resources[kind];
-    if (!qty) continue;
-    pay.push(
-      db
-        .prepare(`INSERT INTO resources (player_id, kind, qty) SELECT ?1, ?5, ?6 WHERE ${mine} ON CONFLICT(player_id, kind) DO UPDATE SET qty = qty + excluded.qty`)
-        .bind(playerId, where.crewId, piece.id, claim, kind, qty),
-    );
-  }
-  if (find.gold) pay.push(db.prepare(`UPDATE characters SET gold = gold + ?5 WHERE player_id = ?1 AND ${mine}`).bind(playerId, where.crewId, piece.id, claim, find.gold));
-  if (find.furnishing) {
-    pay.push(
-      db
-        // Into storage in the hut of the world it was found in.
-        .prepare(`INSERT INTO furnishings (player_id, def_id, label, meta_json, created_at, crew_id) SELECT ?1, ?5, ?6, '{}', ?7, ${newFurnishingCrewSql("?1", "?5")} WHERE ${mine}`)
-        .bind(playerId, where.crewId, piece.id, claim, find.furnishing, FURNISHINGS[find.furnishing].name, now),
-    );
-  }
+  const mine = `EXISTS (SELECT 1 FROM flotsam WHERE crew_id = ${sqlText(where.crewId)} AND piece_id = ${sqlText(piece.id)} AND claim = ${sqlText(claim)})`;
+  // (A furnishing goes into storage in the hut of the world it was found in.)
+  const pay = giveStatements(db, playerId, { ...find, furnishing: find.furnishing ? { defId: find.furnishing } : undefined }, mine);
   const [, took] = await db.batch([
     // Tides long gone: nothing of theirs can be taken any more.
     db.prepare("DELETE FROM flotsam WHERE crew_id = ? AND taken_at < ?").bind(where.crewId, now - 2 * FLOTSAM_TIDE_MS),
