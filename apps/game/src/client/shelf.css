@@ -332,9 +332,10 @@
   .shelf-slot.gap { padding-top: 74px; }
   /* The name and its button stay put at the top, and the detail under them scrolls. What still does not fit (a long
      haggle on a short screen) scrolls the whole counter. Its rows keep their full height: left to shrink, they were
-     drawn over each other. */
-  .shelf-counter { flex: none; max-height: calc(40dvh / var(--ui-z, 1)); overflow-y: auto; overscroll-behavior: contain; }
-  .shelf-cabinet { min-height: 100px; }
+     drawn over each other. The shelves give up their room first, and then the counter, so it never runs off the
+     cabinet and under the way back to the conversation. */
+  .shelf-counter { flex: 0 1 auto; min-height: 0; max-height: calc(40dvh / var(--ui-z, 1)); overflow-y: auto; overscroll-behavior: contain; }
+  .shelf-cabinet { flex-shrink: 1000; min-height: 100px; }
   .shelf-counter { grid-template-columns: 50px minmax(0, 1fr) auto; grid-auto-rows: max-content; align-content: start; align-items: start; padding: 8px 10px 10px; gap: 6px 10px; }
   .sc-detail { max-height: calc(24dvh / var(--ui-z, 1)); }
   .sc-art { width: 50px; height: 50px; }
