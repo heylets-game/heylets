@@ -63,7 +63,7 @@ const AIM_GLOW: GlowColours = { line: [1, 0.42, 0.34], lamp: [0.95, 0.2, 0.12] }
 import { buildTownDressing, type TownDressing } from "./townDressing";
 import { WaterMirror } from "./mirror";
 import { SEA_TROUGH, waterSmooth } from "./water";
-import { GROUND_KIND, addFancyWater, addSeaLift, addWaterRipple, setGroundFine, setGroundWet, setOpenSea, setWaterNight, setWaterStanding, shoreSide, updateWater, waterAttribute, type Standing } from "./water";
+import { GROUND_KIND, addFancyWater, addSeaLift, setGroundFine, setGroundWet, setOpenSea, setWaterNight, setWaterStanding, shoreSide, updateWater, waterAttribute, type Standing } from "./water";
 import { easeSea, roughen, roughness, seaFromSky, seaState, type SeaState } from "./seaState";
 import { audio } from "../audio/engine";
 import { ghostModel, propModel, tintGhost, type LightKind } from "./props";
@@ -76,8 +76,9 @@ import { SQRT3, UP, hexToWorld, placeOf, yawOf } from "./places/placing";
 import { buildHexGrid, disposeHexGrid } from "./hexGrid";
 import { nearWater, openEar, sounds } from "../audio/gameSounds";
 import type { AttackStyle, Fighter, Outcome } from "../audio/names";
-import { PUFFS, stepGround, worldToHex, type PuffLook } from "./footsteps";
-import { badgeTexture, badgesKey, bubbleTexture, markTexture, fxTexture, labelTexture, lookFor, plateFontsReady, plateKey, sleepZTexture, spriteKey, textTexture, type Badge, type FxKind, type PlateStats, type PlateTone } from "./sprites";
+import { worldToHex } from "./footsteps";
+import { badgeTexture, badgesKey, bubbleTexture, markTexture, fxTexture, labelTexture, lookFor, plateFontsReady, plateKey, spriteKey, textTexture, type Badge, type FxKind, type PlateStats, type PlateTone } from "./sprites";
+import { type TrailingFigure, Effects } from "./world/effects";
 
 /** What `setGlow` lights: a place by id, a map's landing by its hex, or a prop by id. */
 type GlowTarget = string | HexPos | { prop: string | number } | { stand: string } | null;
@@ -434,8 +435,6 @@ const PAN_KEYS: Record<string, [number, number]> = {
 };
 /** Seconds between tellings of which way your own hero looks. */
 const LOOK_SEND_S = 0.15;
-/** How much larger than a unit its body glow's shell is (bodyGlow): a rim round it, not a coat over it. */
-const BODY_GLOW_GROW = 1.07;
 /** The mark (Want.mark) over a hero who is down: out of the fight until helped up, not merely knocked flat (Prone). */
 const DOWN_MARK: Badge = { kind: "downed", color: "#ff7a68", rounds: 0 };
 /** How tall a mark is drawn, against a badge's 0.3; and how far it bobs, and how fast it bobs and pulses. */
@@ -644,11 +643,7 @@ const noise = (q: number, r: number, salt: number) => {
 /** How many hexes an enemy of this kind stands on (ENEMIES `size`): it is drawn in the middle of them all. */
 const hexesOf = (kind: string): number => ENEMIES[kind.split("|")[0]]?.size ?? SUMMONS[kind]?.size ?? 1;
 
-interface Unit extends MovingFigure {
-  /** Wearing Phase Treads (shown): it leaves a faint afterimage trail as it walks. */
-  phase?: boolean;
-  /** When the render clock next lets a walker in Phase Treads leave an afterimage. */
-  nextGhost?: number;
+interface Unit extends MovingFigure, TrailingFigure {
   /** Its name tag goes once it is down and lying (see UnitWant.nameless). */
   nameless?: boolean;
   /** Afloat: the boat under them, which kind it is, and how far it sits them down. */
@@ -716,10 +711,6 @@ interface Unit extends MovingFigure {
   /** The XP bar glows until this time on the render clock; `glowing` is whether it is drawn so now. */
   glowUntil: number;
   glowing: boolean;
-  /** Lying down asleep; `nextZ` is when its next z rises, on the render clock. */
-  asleep: boolean;
-  nextZ: number;
-  zCount: number;
   /** Arrows that hit it and stayed in, until it goes down or the fight ends. */
   arrows?: StuckArrow[];
   /** Which of the heroes on its hex it is, so its speech clears every plate stacked there. */
@@ -822,85 +813,8 @@ interface Floater {
 /** How much of an Unseen hero is left to see. */
 const UNSEEN_FADE = 0.4;
 
-/** A walker in Phase Treads leaves an afterimage this often (seconds), in this colour. */
-const PHASE_TRAIL_EVERY = 0.22;
-const PHASE_TRAIL_COLOR = "#b98cff";
-/** The faint afterimages a hurried walk (walkUnit `gait`) leaves, a dusty brown, and how often. */
-const HURRY_TRAIL_COLOR = "#a89a82";
-const HURRY_TRAIL_EVERY = 0.07;
-
 /** XP motes: gold and pale blue, like the XP bar lighting up. */
 const XP_MOTES = ["#ffd23f", "#ffe98a", "#bfe6ff", "#8fd3ff"];
-
-/** A z rising from a sleeper: drifts up and sideways, grows, and fades. */
-interface SleepZ {
-  sprite: THREE.Sprite;
-  age: number;
-  x: number;
-  z: number;
-  y: number;
-  size: number;
-  sway: number;
-}
-
-const Z_LIFE = 2.6;
-
-/**
- * One piece of the puff a footfall kicks up: a little low-poly solid that is thrown out from the foot, tumbles,
- * and shrinks away to nothing (like the lumps of the chimneys' smoke, it is never see-through). Dust swells
- * first and floats; chips of grass and drops are thrown up and fall back. Pooled, so walking makes no garbage.
- */
-interface Puff {
-  mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>;
-  kind: "dust" | "fleck" | "splash";
-  age: number;
-  life: number;
-  /** The ground it was kicked up from: nothing falls below it. */
-  floor: number;
-  vx: number;
-  vy: number;
-  vz: number;
-  /** How fast it tumbles, about each axis. */
-  spin: THREE.Vector3;
-  size: number;
-}
-
-/** The pieces' shapes, made once: a squat lump of dust, a chip of a grass blade, a drop. Each about 1 across. */
-let puffShapes: Record<Puff["kind"], THREE.BufferGeometry> | null = null;
-function puffShape(kind: Puff["kind"]): THREE.BufferGeometry {
-  if (!puffShapes) {
-    const dust = new THREE.IcosahedronGeometry(1, 0);
-    dust.scale(1, 0.8, 1);
-    const fleck = new THREE.TetrahedronGeometry(1, 0);
-    fleck.scale(0.45, 1.5, 0.16);
-    const splash = new THREE.OctahedronGeometry(1, 0);
-    splash.scale(0.75, 1.15, 0.75);
-    puffShapes = { dust, fleck, splash };
-  }
-  return puffShapes[kind];
-}
-
-/** No more puffs than this are ever out at once; past it the oldest is reused. */
-const PUFF_POOL = 60;
-
-/** A short-lived effect sprite: a swipe, a projectile in flight, a burst. */
-interface Fx {
-  sprite: THREE.Sprite;
-  age: number;
-  life: number;
-  from: THREE.Vector3;
-  to: THREE.Vector3;
-  /** Start and end size, in world units. */
-  size: [number, number];
-  /** Total rotation over its life, in radians. */
-  spin: number;
-  /** Its rotation to begin with, in radians (the spin is added to it). */
-  turn?: number;
-  fade: boolean;
-  /** How high it rises over the middle of its flight, in world units: a lob. */
-  arc?: number;
-  onEnd?: () => void;
-}
 
 /**
  * A small game played in the world, seen through its own eyes (felling in the
@@ -1153,7 +1067,6 @@ export class WorldRenderer {
   private sea: THREE.Mesh;
   private seaGrid: THREE.Mesh;
   private unitGroup = new THREE.Group();
-  private fxGroup = new THREE.Group();
   /** The foam left behind boats on the water. */
   private wake = new BoatWake();
   /** Torches lying burning on the ground, and which hexes they are on. */
@@ -1209,17 +1122,10 @@ export class WorldRenderer {
   private torchSpots: THREE.Vector3[] = [];
   private plateSpot = new THREE.Vector3();
   private floaters: Floater[] = [];
-  private sleepZs: SleepZ[] = [];
-  /** Footfall puffs, made as needed up to PUFF_POOL and then reused; `nextPuff` is the one to reuse next. */
-  private puffs: Puff[] = [];
-  private nextPuff = 0;
   /** The player asked for less motion: footsteps are still heard, but kick up no puffs. */
   private still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-  private fx: Fx[] = [];
   /** When each attacker last shook the ground, on the render clock: a stomp hits everyone, but shakes the ground once. */
   private quakeAt = new Map<string, number>();
-  /** Waves spreading over the ground (signatureMoves.ts groundWave), each stepped every frame until it is over. */
-  private waves: ((dt: number) => boolean)[] = [];
   /** Speech over units' heads, by unit id; kept apart from the unit so a change of gear does not cut it short. */
   private bubbles = new Map<string, Bubble>();
   private pending: { at: number; run: () => void }[] = [];
@@ -1335,6 +1241,19 @@ export class WorldRenderer {
   /** Called every frame before drawing, after the camera is placed, by things a view has added to the scene (see addTicker). */
   private tickers = new Set<(dt: number, camera: THREE.PerspectiveCamera, clock: number) => void>();
 
+  /** Effect sprites, waves, puffs and afterimages (world/effects.ts). */
+  private readonly effects = new Effects({
+    unit: (id) => this.units.get(id),
+    units: () => this.units.values(),
+    now: () => this.clock,
+    state: () => this.state,
+    standAt: (pos) => this.standAt(pos),
+    still: this.still,
+    scene: this.scene,
+    camera: this.camera,
+    addTicker: (fn) => this.addTicker(fn),
+  });
+
   /** How figures get from place to place (world/motion.ts). */
   private readonly motion: Motion<Unit>;
   private motionHost(): MotionHost<Unit> {
@@ -1353,7 +1272,7 @@ export class WorldRenderer {
         this.clearArrows(unit);
         this.applyLabel(unit);
       },
-      spawnFx: (kind, color, flip, opts) => this.spawnFx(kind, color, flip, opts),
+      spawnFx: (kind, color, flip, opts) => this.effects.spawnFx(kind, color, flip, opts),
       camera: this.camera,
       fighter: (id) => this.fighter(id),
       spot: (id) => this.spot(id),
@@ -1436,7 +1355,7 @@ export class WorldRenderer {
     this.hoverRing = this.buildHoverMarker();
     this.hoverRing.visible = false;
 
-    this.scene.add(this.decor, this.poiGroup, this.propGroup, this.pathGroup, this.hoverRing, this.unitGroup, this.fxGroup, this.wake.group, this.groundTorches);
+    this.scene.add(this.decor, this.poiGroup, this.propGroup, this.pathGroup, this.hoverRing, this.unitGroup, this.effects.fxGroup, this.wake.group, this.groundTorches);
 
     canvas.addEventListener("pointerdown", this.onPointerDown);
     canvas.addEventListener("pointermove", this.onPointerMove);
@@ -2049,85 +1968,11 @@ export class WorldRenderer {
   hideUnit(id: string) {
     this.motion.hideUnit(id);
   }
-
-  /**
-   * A blink through Phase Treads leaves a trail: faint copies of the unit, as it stands now, strung out along the way
-   * to `to` in one flat glowing colour, each fading a beat after the one before it, the first where it set off. Call
-   * it before blinkUnit, while the unit is still where it was.
-   */
   afterimages(id: string, to: HexPos, color: string, count = 4) {
-    const unit = this.units.get(id);
-    if (!unit) return;
-    const from = unit.root.position.clone();
-    const end = this.standAt(to).add(new THREE.Vector3(0, 0, 0.25));
-    // The nearer it is to where they set off, the sooner it fades: the trail runs out toward where they land.
-    for (let i = 0; i < count; i++) this.ghostOf(unit, new THREE.Vector3().lerpVectors(from, end, i / count), color, 0.45, 0.7, i * 0.07);
+    this.effects.afterimages(id, to, color, count);
   }
-
-  /**
-   * A copy of a unit as it stands this moment, at `at`, in one flat glowing colour that shows through nothing: it
-   * comes up to `peak` after `delay` seconds and is gone `life` seconds after that. An afterimage.
-   */
-  private ghostOf(unit: Unit, at: THREE.Vector3, color: string, peak: number, life: number, delay = 0) {
-    const mats: THREE.MeshBasicMaterial[] = [];
-    const ghost = unit.root.clone(true);
-    ghost.traverse((o) => {
-      if ((o as THREE.Mesh).isMesh) {
-        // Written to depth, so only its outermost surface shows: a flat tinted shape, not its parts glowing through each other.
-        const m = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, depthWrite: true });
-        (o as THREE.Mesh).material = m;
-        mats.push(m);
-      } else if ((o as THREE.Light).isLight || (o as THREE.Sprite).isSprite) o.visible = false;
-    });
-    ghost.position.copy(at);
-    this.scene.add(ghost);
-    let age = -delay;
-    const stop = this.addTicker((dt) => {
-      age += dt;
-      const t = age / life;
-      const left = t < 0 || t >= 1 ? 0 : t < 0.15 ? (t / 0.15) * peak : peak * (1 - (t - 0.15) / 0.85);
-      for (const m of mats) m.opacity = left;
-      if (t < 1) return;
-      stop();
-      this.scene.remove(ghost);
-      for (const m of mats) m.dispose();
-    });
-  }
-
-  /**
-   * A glow round a unit's whole body, in one colour, pulsing up `pulses` times over `life` seconds and gone: a shell of
-   * its shape as it stands now, a little larger than it and drawn from the inside out, so only a rim of light shows
-   * round it, following it while it lasts. Something taking hold of it (a Frenzy).
-   */
   bodyGlow(id: string, color: string, life = 1.3, pulses = 2) {
-    const unit = this.units.get(id);
-    if (!unit) return;
-    const mats: THREE.MeshBasicMaterial[] = [];
-    const shell = unit.root.clone(true);
-    shell.traverse((o) => {
-      if ((o as THREE.Mesh).isMesh) {
-        const m = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, side: THREE.BackSide, depthWrite: false, blending: THREE.AdditiveBlending });
-        (o as THREE.Mesh).material = m;
-        mats.push(m);
-      } else if ((o as THREE.Light).isLight || (o as THREE.Sprite).isSprite) o.visible = false;
-    });
-    const grow = BODY_GLOW_GROW;
-    this.scene.add(shell);
-    let age = 0;
-    const stop = this.addTicker((dt) => {
-      age += dt;
-      const t = Math.min(1, age / life);
-      // Each pulse swells and falls away; the whole of it fades out toward the end.
-      const pulse = Math.sin(Math.PI * ((t * pulses) % 1));
-      for (const m of mats) m.opacity = 0.85 * pulse * (1 - t * 0.5);
-      shell.position.copy(unit.root.position);
-      shell.quaternion.copy(unit.root.quaternion);
-      shell.scale.copy(unit.root.scale).multiplyScalar(grow + 0.04 * pulse);
-      if (t < 1) return;
-      stop();
-      this.scene.remove(shell);
-      for (const m of mats) m.dispose();
-    });
+    this.effects.bodyGlow(id, color, life, pulses);
   }
 
   floor(id: string, seconds?: number, by?: string) {
@@ -2417,7 +2262,7 @@ export class WorldRenderer {
 
   /** A glint of light on a unit: healing, a guard going up. */
   glint(id: string, color: string) {
-    this.sparkle(id, color);
+    this.effects.sparkle(id, color);
   }
 
   /** Whether this unit plays `ability` as a move of its own (signatureMoves.ts), not as the usual cast or blow. */
@@ -2597,10 +2442,10 @@ export class WorldRenderer {
         ownQuake.play(this.moveStage(actorId, targetId, ability, t, dir, landed), { figure: a.figure, hitAt, dir, crit, onImpact, echo: !first });
         return;
       }
-      if (first) this.quakeRing(a);
+      if (first) this.effects.quakeRing(a);
       if (landed) {
         t.kick.set(dir * 0.12, 0.22, 0);
-        this.dustAt(t, crit);
+        this.effects.dustAt(t, crit);
       }
       onImpact();
       return;
@@ -2618,10 +2463,10 @@ export class WorldRenderer {
       // Lobbed high, tumbling, and it breaks into dust where it lands.
       const from = a.goal.clone().add(new THREE.Vector3(dir * 0.5, a.size * 0.7, 0.05));
       const hurl = () =>
-        this.spawnFx("rock", rock, flip, { from, to: hitAt, life: 0.4, size: [0.85, 1.0], spin: -dir * 9, fade: false, arc: 0.9, onEnd: () => {
-          this.spawnFx("burst", crit ? "#ffd23f" : "#c9c1aa", false, { from: hitAt, to: hitAt, life: 0.22, size: [0.7, 1.6], spin: 0.5, fade: true });
+        this.effects.spawnFx("rock", rock, flip, { from, to: hitAt, life: 0.4, size: [0.85, 1.0], spin: -dir * 9, fade: false, arc: 0.9, onEnd: () => {
+          this.effects.spawnFx("burst", crit ? "#ffd23f" : "#c9c1aa", false, { from: hitAt, to: hitAt, life: 0.22, size: [0.7, 1.6], spin: 0.5, fade: true });
           if (landed) {
-            this.dustAt(t, crit);
+            this.effects.dustAt(t, crit);
             t.kick.set(dir * 0.18, 0, 0);
           }
           onImpact();
@@ -2638,8 +2483,8 @@ export class WorldRenderer {
       const color = spell ?? "#e8dcc0";
       const from = a.goal.clone().add(new THREE.Vector3(dir * 0.5, a.size * 0.5, 0.05));
       const fly = () =>
-        this.spawnFx(kind, color, flip, { from, to: hitAt, life: 0.24, size: [1.0, 1.0], spin: 0, fade: false, onEnd: () => {
-          this.spawnFx("burst", crit ? "#ffd23f" : color, false, { from: hitAt, to: hitAt, life: 0.22, size: [0.7, 1.7], spin: 0.5, fade: true });
+        this.effects.spawnFx(kind, color, flip, { from, to: hitAt, life: 0.24, size: [1.0, 1.0], spin: 0, fade: false, onEnd: () => {
+          this.effects.spawnFx("burst", crit ? "#ffd23f" : color, false, { from: hitAt, to: hitAt, life: 0.22, size: [0.7, 1.7], spin: 0.5, fade: true });
           // An arrow that lands stays in: point first, the shaft toward whoever shot it.
           if (kind === "arrow" && landed) this.stickArrow(t, dir);
           onImpact();
@@ -2659,12 +2504,12 @@ export class WorldRenderer {
     const wait = a.figure.strike(HEAVY_SWINGS.has(ability) ? "heavy" : "light");
     const land = () => {
       // A heavy blow comes down from higher, wider, and knocks the target back with dust thrown up round its feet.
-      this.spawnFx("slash", crit ? "#ffd23f" : (tint ?? "#dfe9ff"), flip, { from: hitAt, to: hitAt, life: heavy ? 0.3 : 0.26, size: heavy ? [1.7, 3] : [1.3, 2.3], spin: -dir * (heavy ? 1.6 : 0.9), fade: true });
+      this.effects.spawnFx("slash", crit ? "#ffd23f" : (tint ?? "#dfe9ff"), flip, { from: hitAt, to: hitAt, life: heavy ? 0.3 : 0.26, size: heavy ? [1.7, 3] : [1.3, 2.3], spin: -dir * (heavy ? 1.6 : 0.9), fade: true });
       // An ability's blow throws a burst of its colour off the target as it lands.
-      if (tint && landed) this.spawnFx("burst", tint, flip, { from: hitAt, to: hitAt, life: 0.22, size: [0.7, 1.6], spin: 0.5, fade: true });
+      if (tint && landed) this.effects.spawnFx("burst", tint, flip, { from: hitAt, to: hitAt, life: 0.22, size: [0.7, 1.6], spin: 0.5, fade: true });
       if (heavy && landed) {
         t.kick.set(dir * 0.35, -0.08, 0);
-        this.dustAt(t, crit);
+        this.effects.dustAt(t, crit);
       }
       onImpact();
     };
@@ -2703,9 +2548,9 @@ export class WorldRenderer {
   /** The map lent to an enemy's own animation (signatureMoves.ts) of `ability`, from one unit at another (`t`). */
   private moveStage(actorId: string, targetId: string, ability: string, t: Unit, dir: number, landed: boolean): MoveStage {
     return {
-      wave: (opts) => this.waves.push(groundWave(this.fxGroup, opts)),
-      lay: (lay) => this.waves.push(lay(this.fxGroup)),
-      spawnFx: (kind, color, flipped, opts) => this.spawnFx(kind, color, flipped, opts),
+      wave: (opts) => this.effects.waves.push(groundWave(this.effects.fxGroup, opts)),
+      lay: (lay) => this.effects.waves.push(lay(this.effects.fxGroup)),
+      spawnFx: (kind, color, flipped, opts) => this.effects.spawnFx(kind, color, flipped, opts),
       later: (run, seconds) => this.later(run, seconds),
       sound: () => sounds.attack(ability, attackStyle(ability), this.fighter(actorId), this.spot(actorId)),
       lunge: () => this.lunge(actorId, targetId),
@@ -2715,24 +2560,6 @@ export class WorldRenderer {
         if (landed) t.kick.set(dir * 0.1 * by, 0, 0);
       },
     };
-  }
-
-  /** Dust thrown up either side of a unit's feet: a heavy landing, a rock breaking, the ground shaking under it. */
-  private dustAt(unit: Unit, crit = false) {
-    const feet = unit.goal.clone().add(new THREE.Vector3(0, 0.15, 0.1));
-    for (const side of [-1, 1]) {
-      this.spawnFx("dust", crit ? "#e8d27a" : "#c9b994", side > 0, { from: feet, to: feet.clone().add(new THREE.Vector3(side * 0.55, 0.3, 0)), life: 0.4, size: [0.6, 1.1], spin: 0, fade: true });
-    }
-  }
-
-  /** The ground shaken by a stomp: a ring of dust rolling out from the unit's feet. */
-  private quakeRing(unit: Unit) {
-    const feet = unit.goal.clone().add(new THREE.Vector3(0, 0.12, 0));
-    for (let i = 0; i < 10; i++) {
-      const a = (i / 10) * Math.PI * 2;
-      const out = new THREE.Vector3(Math.cos(a) * 1.9, 0.12, Math.sin(a) * 1.3);
-      this.spawnFx("dust", "#c9b994", Math.cos(a) > 0, { from: feet.clone().add(out.clone().multiplyScalar(0.2)), to: feet.clone().add(out), life: 0.5, size: [0.7, 1.3], spin: 0, fade: true });
-    }
   }
 
   /** Leave an arrow standing in `unit`, shot from the `dir` side (1: from the left). */
@@ -2752,36 +2579,18 @@ export class WorldRenderer {
     if (Math.abs(y - last) < h * 0.12) y = h * 0.25 + ((y - h * 0.25 + h * 0.2) % (h * 0.5));
     const off = new THREE.Vector3(-dir * (size * 0.3) + (Math.random() - 0.5) * w * 0.3, y, 0.06);
     const rot = dir * (-0.05 - Math.random() * 0.35);
-    this.fxGroup.add(sprite);
+    this.effects.fxGroup.add(sprite);
     arrows.push({ sprite, off, rot });
   }
 
   private dropArrow(a: StuckArrow) {
-    this.fxGroup.remove(a.sprite);
+    this.effects.fxGroup.remove(a.sprite);
     a.sprite.material.dispose();
   }
 
   private clearArrows(unit: Unit) {
     for (const a of unit.arrows ?? []) this.dropArrow(a);
     unit.arrows = [];
-  }
-
-  private sparkle(unitId: string, color: string) {
-    const unit = this.units.get(unitId);
-    if (!unit) return;
-    const from = unit.goal.clone().add(new THREE.Vector3(0, unit.size * 0.4, 0.05));
-    this.spawnFx("spark", color, false, { from, to: from.clone().add(new THREE.Vector3(0, 0.9, 0)), life: 0.6, size: [1.2, 1.5], spin: 0, fade: true });
-  }
-
-  private spawnFx(kind: FxKind, color: string, flip: boolean, opts: Omit<Fx, "sprite" | "age">) {
-    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: fxTexture(kind, color, flip), transparent: true, depthTest: false }));
-    sprite.renderOrder = 4;
-    sprite.position.copy(opts.from);
-    sprite.scale.set(opts.size[0], opts.size[0], 1);
-    sprite.material.rotation = opts.turn ?? 0;
-    sprite.renderOrder = 9;
-    this.fxGroup.add(sprite);
-    this.fx.push({ sprite, age: 0, ...opts });
   }
 
   private float(unitId: string, text: string, color: string, opts: { life?: number; rise?: number; height?: number; at?: THREE.Vector3 } = {}) {
@@ -2794,122 +2603,8 @@ export class WorldRenderer {
     sprite.scale.set((height * map.image.width) / 24, height, 1);
     sprite.position.copy(opts.at ?? unit.root.position.clone().add(new THREE.Vector3(0, unit.size + 0.5, 0)));
     sprite.renderOrder = 10;
-    this.fxGroup.add(sprite);
+    this.effects.fxGroup.add(sprite);
     this.floaters.push({ sprite, age: 0, life: opts.life, rise: opts.rise });
-  }
-
-  /**
-   * A walking hero's hop has just touched the ground: a step sounds, by what they stepped on, and a little
-   * puff is kicked up at their feet. Only heroes out of a fight, awake, and in view.
-   */
-  private footfall(id: string, unit: Unit) {
-    const state = this.state;
-    if (!state || unit.asleep) return;
-    const hero = state.heroes.find((h) => h.id === id);
-    if (!hero || hero.asleep) return;
-    const feet = unit.feet;
-    // Nothing off screen is heard or drawn.
-    const seen = feet.clone().project(this.camera);
-    if (seen.z > 1 || Math.abs(seen.x) > 1.05 || Math.abs(seen.y) > 1.05) return;
-    // Heroes stand a quarter hex toward the camera from the middle of their hex (see syncUnits).
-    const under = worldToHex(feet.x, feet.z - 0.25);
-    const biome = tileAt(state.map, under)?.biome;
-    // On the water a hero is in a boat: there is no foot to land, so no step is heard, and each stroke only sets
-    // a ring going on the sea.
-    if (biome === "water") {
-      if (fancy.get()) addWaterRipple(feet.x, feet.z);
-      return;
-    }
-    // At the water's edge the step sets a ring going on the sea beside it.
-    if (fancy.get() && biome) {
-      const here = hexToWorld(under);
-      let nearest: { x: number; z: number } | null = null;
-      let best = Infinity;
-      for (const dir of HEX_DIRS) {
-        const next = { q: under.q + dir.q, r: under.r + dir.r };
-        if (tileAt(state.map, next)?.biome !== "water") continue;
-        const there = hexToWorld(next);
-        const d = Math.hypot(there.x - feet.x, there.z - feet.z);
-        if (d < best) {
-          best = d;
-          nearest = there;
-        }
-      }
-      // Just over the shared edge, a little along it either way so the rings are not all in one spot.
-      if (nearest) {
-        const along = (Math.random() - 0.5) * 0.5;
-        const dx = nearest.x - here.x;
-        const dz = nearest.z - here.z;
-        addWaterRipple(here.x + dx * 0.6 - dz * along * 0.5, here.z + dz * 0.6 + dx * along * 0.5);
-      }
-    }
-    const ground = stepGround(biome, !!tileAt(state.map, under)?.path);
-    if (!ground || !biome) return;
-    // The audio engine plays it, placed where the foot lands and falling off with distance from you.
-    sounds.footstep(biome, { x: feet.x, z: feet.z }, id === state.you);
-    if (!this.still) this.puff(ground, feet);
-  }
-
-  /** A unit has come down from a jump (see leapUnit): what it landed on is thrown up round its feet, twice a step's worth. */
-  private touchdown(unit: Unit) {
-    const state = this.state;
-    if (!state || this.still) return;
-    const feet = unit.feet;
-    // Everyone stands a quarter hex toward the camera from the middle of their hex (see syncUnits).
-    const tile = tileAt(state.map, worldToHex(feet.x, feet.z - 0.25));
-    const ground = stepGround(tile?.biome, !!tile?.path);
-    if (!ground) return;
-    this.puff(ground, feet);
-    this.puff(ground, feet);
-  }
-
-  private puff(ground: keyof typeof PUFFS, at: THREE.Vector3) {
-    for (const look of PUFFS[ground]) this.kick(look, at);
-  }
-
-  /** Throw up the pieces of one kind of puff from a foot. */
-  private kick(look: PuffLook, at: THREE.Vector3) {
-    for (let i = 0; i < look.count; i++) {
-      let puff = this.puffs.find((p) => !p.mesh.visible);
-      if (!puff && this.puffs.length < PUFF_POOL) {
-        const mesh = new THREE.Mesh(puffShape(look.kind), new THREE.MeshLambertMaterial({ flatShading: true }));
-        mesh.castShadow = false;
-        mesh.receiveShadow = false;
-        this.fxGroup.add(mesh);
-        puff = { mesh, kind: look.kind, age: 0, life: 0, floor: 0, vx: 0, vy: 0, vz: 0, spin: new THREE.Vector3(), size: 0 };
-        this.puffs.push(puff);
-      }
-      if (!puff) puff = this.puffs[(this.nextPuff = (this.nextPuff + 1) % this.puffs.length)];
-      // Kicked out to either side of the foot and a little fore or aft, each piece its own way.
-      const side = (i % 2 ? 1 : -1) * (0.5 + Math.random() * 0.5);
-      const fore = (Math.random() - 0.5) * 0.9;
-      puff.kind = look.kind;
-      puff.mesh.geometry = puffShape(look.kind);
-      puff.mesh.material.color.set(look.colors[(Math.random() * look.colors.length) | 0]);
-      puff.mesh.visible = true;
-      puff.age = 0;
-      puff.floor = at.y;
-      puff.size = look.size * (0.8 + Math.random() * 0.45);
-      puff.mesh.position.set(at.x + side * 0.14, at.y + puff.size * 0.6, at.z + fore * 0.1);
-      puff.mesh.rotation.set(Math.random() * 6.3, Math.random() * 6.3, Math.random() * 6.3);
-      puff.mesh.scale.setScalar(1e-4);
-      if (look.kind === "dust") {
-        // Dust rolls out low and slow, and hangs.
-        puff.life = 0.42 + Math.random() * 0.2;
-        puff.vx = side * 0.75;
-        puff.vy = 0.22 + Math.random() * 0.14;
-        puff.vz = fore * 0.5;
-        puff.spin.set((Math.random() - 0.5) * 2.4, (Math.random() - 0.5) * 2.4, (Math.random() - 0.5) * 2.4);
-      } else {
-        // Chips of grass and drops are thrown up and come down again, turning over as they go.
-        const drop = look.kind === "splash";
-        puff.life = 0.34 + Math.random() * 0.16;
-        puff.vx = side * (drop ? 0.8 : 1.0);
-        puff.vy = (drop ? 1.7 : 1.35) + Math.random() * 0.5;
-        puff.vz = fore * 0.9;
-        puff.spin.set((Math.random() - 0.5) * 16, (Math.random() - 0.5) * 16, (Math.random() - 0.5) * 16);
-      }
-    }
   }
 
   /**
@@ -2959,13 +2654,13 @@ export class WorldRenderer {
       const size = 0.4 + Math.random() * 0.25;
       // Each mote starts a little late, so the burst ripples rather than pops.
       const delay = Math.random() * 0.18;
-      this.pending.push({ at: this.clock + delay, run: () => this.spawnFx("mote", XP_MOTES[i % XP_MOTES.length], false, { from, to, life, size: [size, size * 0.5], spin: 0, fade: true }) });
+      this.pending.push({ at: this.clock + delay, run: () => this.effects.spawnFx("mote", XP_MOTES[i % XP_MOTES.length], false, { from, to, life, size: [size, size * 0.5], spin: 0, fade: true }) });
     }
     if (amount > 0) this.float(unitId, `+${amount} XP`, "#ffe27a", { life: 1.1, rise: 0.6, height: 0.4, at: above(top + 0.3) });
     unit.glowUntil = this.clock + (levelUp ? 1.2 : 0.7);
     this.applyLabel(unit);
     if (levelUp) {
-      this.spawnFx("burst", "#ffd23f", false, { from: head, to: head, life: 0.45, size: [0.8, 2.4], spin: 0.6, fade: true });
+      this.effects.spawnFx("burst", "#ffd23f", false, { from: head, to: head, life: 0.45, size: [0.8, 2.4], spin: 0.6, fade: true });
       this.pending.push({ at: this.clock + 0.25, run: () => this.float(unitId, "LEVEL UP", "#ffd23f", { life: 1.6, rise: 0.5, height: 0.5, at: above(top + 0.8) }) });
     }
   }
@@ -5184,7 +4879,7 @@ export class WorldRenderer {
     const dir = at.clone().project(this.camera).x >= a.goal.clone().project(this.camera).x ? 1 : -1;
     const heavy = SMASHES.has(name);
     const land = () => {
-      this.spawnFx("slash", "#dfe9ff", dir < 0, { from: at, to: at, life: heavy ? 0.3 : 0.26, size: heavy ? [1.7, 3] : [1.3, 2.3], spin: -dir * (heavy ? 1.6 : 0.9), fade: true });
+      this.effects.spawnFx("slash", "#dfe9ff", dir < 0, { from: at, to: at, life: heavy ? 0.3 : 0.26, size: heavy ? [1.7, 3] : [1.3, 2.3], spin: -dir * (heavy ? 1.6 : 0.9), fade: true });
       onImpact();
     };
     const wait = a.figure.strike(HEAVY_SWINGS.has(name) ? "heavy" : "light");
@@ -5224,7 +4919,7 @@ export class WorldRenderer {
     sprite.scale.set((0.45 * map.image.width) / 24, 0.45, 1);
     sprite.position.set((box.min.x + box.max.x) / 2, box.max.y + 0.35, (box.min.z + box.max.z) / 2);
     sprite.renderOrder = 10;
-    this.fxGroup.add(sprite);
+    this.effects.fxGroup.add(sprite);
     this.floaters.push({ sprite, age: 0 });
   }
 
@@ -5492,7 +5187,7 @@ export class WorldRenderer {
         // Got up: the body is back where the orb was, in a flash.
         unit.orb.dispose();
         unit.orb = null;
-        this.waves.push(bodyBack(this.fxGroup, unit.feet));
+        this.effects.waves.push(bodyBack(this.effects.fxGroup, unit.feet));
       }
     }
   }
@@ -6730,8 +6425,8 @@ export class WorldRenderer {
       }
       const ground = p.y;
       unit.feet.set(p.x, ground, p.z);
-      if (landing === "jump") this.touchdown(unit);
-      else if (landing === "step") this.footfall(id, unit);
+      if (landing === "jump") this.effects.touchdown(unit);
+      else if (landing === "step") this.effects.footfall(id, unit);
       this.rideBoat(id, unit, p, dt);
       // On a stool: the figure's origin as far below the seat's top as a seated figure's is, with a small hop on the way up.
       let perch = 0;
@@ -6800,94 +6495,7 @@ export class WorldRenderer {
     // An XP glow on a plate has run its course: draw the bar plain again.
     for (const unit of this.units.values()) if (unit.glowing && this.clock >= unit.glowUntil) this.applyLabel(unit);
 
-    this.waves = this.waves.filter((step) => step(dt));
-
-    for (let i = this.fx.length - 1; i >= 0; i--) {
-      const f = this.fx[i];
-      f.age += dt;
-      const t = Math.min(1, f.age / f.life);
-      f.sprite.position.lerpVectors(f.from, f.to, t);
-      if (f.arc) f.sprite.position.y += f.arc * 4 * t * (1 - t);
-      const size = f.size[0] + (f.size[1] - f.size[0]) * t;
-      f.sprite.scale.set(size, size, 1);
-      f.sprite.material.rotation = (f.turn ?? 0) + f.spin * t;
-      if (f.fade) f.sprite.material.opacity = 1 - t * t;
-      if (t >= 1) {
-        this.fxGroup.remove(f.sprite);
-        f.sprite.material.dispose();
-        this.fx.splice(i, 1);
-        f.onEnd?.();
-      }
-    }
-
-    for (const puff of this.puffs) {
-      if (!puff.mesh.visible) continue;
-      puff.age += dt;
-      const t = puff.age / puff.life;
-      if (t >= 1) {
-        puff.mesh.visible = false;
-        continue;
-      }
-      const at = puff.mesh.position;
-      at.x += puff.vx * dt;
-      at.y += puff.vy * dt;
-      at.z += puff.vz * dt;
-      let s: number;
-      if (puff.kind === "dust") {
-        // Slowing as it spreads; swelling as it thins, then gone.
-        puff.vx *= Math.exp(-dt * 5);
-        puff.vz *= Math.exp(-dt * 5);
-        puff.vy *= Math.exp(-dt * 3);
-        s = puff.size * (0.55 + t * 1.1) * Math.min(1, t * 9) * (1 - t * t * t);
-      } else {
-        // Falling: thrown up, and down again to the ground it came from, where it stays.
-        puff.vy -= 9 * dt;
-        if (at.y < puff.floor + puff.size * 0.3) {
-          at.y = puff.floor + puff.size * 0.3;
-          puff.vx *= Math.exp(-dt * 14);
-          puff.vz *= Math.exp(-dt * 14);
-        }
-        s = puff.size * Math.min(1, t * 12) * (1 - t * t * t);
-      }
-      puff.mesh.rotation.x += puff.spin.x * dt;
-      puff.mesh.rotation.y += puff.spin.y * dt;
-      puff.mesh.rotation.z += puff.spin.z * dt;
-      puff.mesh.scale.setScalar(Math.max(s, 1e-4));
-    }
-
-    // Phase Treads leave a faint afterimage behind a walker every few strides, fading where they stepped.
-    for (const unit of this.units.values()) {
-      if (!(unit.phase || unit.hurry) || unit.path.length === 0 || unit.lying || !unit.root.visible || this.clock < (unit.nextGhost ?? 0)) continue;
-      unit.nextGhost = this.clock + (unit.hurry ? HURRY_TRAIL_EVERY : PHASE_TRAIL_EVERY);
-      this.ghostOf(unit, unit.root.position.clone(), unit.hurry ? HURRY_TRAIL_COLOR : PHASE_TRAIL_COLOR, 0.22, 0.4);
-    }
-
-    // Sleepers breathe out a z now and then: small, small, then a big one.
-    for (const unit of this.units.values()) {
-      if (!unit.asleep || this.clock < unit.nextZ) continue;
-      unit.nextZ = this.clock + 0.85;
-      unit.zCount += 1;
-      const big = unit.zCount % 3 === 0;
-      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: sleepZTexture(), transparent: true, depthTest: false }));
-      sprite.renderOrder = 10;
-      const p = unit.root.position;
-      this.fxGroup.add(sprite);
-      this.sleepZs.push({ sprite, age: 0, x: p.x - 0.35, z: p.z, y: p.y + 0.25, size: big ? 0.42 : 0.26, sway: unit.zCount * 1.7 });
-    }
-    for (let i = this.sleepZs.length - 1; i >= 0; i--) {
-      const z = this.sleepZs[i];
-      z.age += dt;
-      const t = z.age / Z_LIFE;
-      z.sprite.position.set(z.x + t * 0.5 + Math.sin(z.sway + z.age * 2.4) * 0.12, z.y + t * 1.3, z.z);
-      const s = z.size * (0.7 + t * 0.6);
-      z.sprite.scale.set(s, s, 1);
-      z.sprite.material.opacity = Math.min(1, z.age / 0.25) * (1 - Math.max(0, (t - 0.6) / 0.4));
-      if (t >= 1) {
-        this.fxGroup.remove(z.sprite);
-        z.sprite.material.dispose();
-        this.sleepZs.splice(i, 1);
-      }
-    }
+    this.effects.step(dt);
 
     for (let i = this.floaters.length - 1; i >= 0; i--) {
       const f = this.floaters[i];
@@ -6897,7 +6505,7 @@ export class WorldRenderer {
       // Holds solid for the first part of its life, then fades.
       f.sprite.material.opacity = Math.max(0, Math.min(1, (1 - f.age / life) * 1.6));
       if (f.age >= life) {
-        this.fxGroup.remove(f.sprite);
+        this.effects.fxGroup.remove(f.sprite);
         f.sprite.material.map?.dispose();
         f.sprite.material.dispose();
         this.floaters.splice(i, 1);
