@@ -50,6 +50,7 @@ import { fireLight, fireball } from "../render/fireball";
 import { Recoils, type RecoilRig, type RecoilSpec } from "../render/recoil";
 import { WIND_DIR } from "../render/wind";
 import { audio } from "../audio/engine";
+import { TOUCH_QUERY, useMedia } from "../useMedia";
 import { hexToWorld } from "../render/places/placing";
 import { sounds } from "../audio/gameSounds";
 
@@ -2109,6 +2110,7 @@ export function useVoyage(renderer: RefObject<WorldRenderer | null>, state: Zone
   const layer = useRef<VoyageLayer | null>(null);
   const [hint, setHint] = useState<string | null>(null);
   const [, beat] = useState(0);
+  const finger = useMedia(TOUCH_QUERY);
   const v = state?.options.voyage;
   const voyage = state?.voyage;
   // The place past this water, if the passage leads anywhere not yet cleared: where "Sail on" goes. Read off the
@@ -2270,10 +2272,10 @@ export function useVoyage(renderer: RefObject<WorldRenderer | null>, state: Zone
   const things = hauls.reduce((n, s) => n + (s.t === "res" ? s.n : 0), 0);
 
   const tip =
-    (below ? `In the hold: click a leak to patch it (${LEAKS.wood} wood from the hold). Click the ladder, or press Esc, to climb back on deck.`
+    (below ? `In the hold: ${finger ? "tap" : "click"} a leak to patch it (${LEAKS.wood} wood from the hold). ${finger ? "Tap the ladder" : "Click the ladder, or press Esc,"} to climb back on deck.`
     : !state.encounter && (voyage.leaks?.length ?? 0) > 0 && !near("hatch").length ? "She is leaking! Go below at the hatch amidships and patch her, or she will lose hull as she sails."
     : state.encounter ? (cannon && mark ? "At a cannon: fire on what is in the water (it takes an action, once a round)." : "Trouble aboard! Clear the deck, and fire on what is in the water from a cannon.")
-    : near("harpoon").some((g) => hexDistance(self!.pos, g.pos) === 0) ? "Point at the water on your gun's side, hold to draw the harpoon back, and let go to loose it: the longer you hold, the further it flies. Wreckage takes two harpoons: the first holds it, the next hauls it in. Rocks are no use: steer round them, and round any raft of raiders or dark shape under the water."
+    : near("harpoon").some((g) => hexDistance(self!.pos, g.pos) === 0) ? `${finger ? "Press on" : "Point at"} the water on your gun's side, hold to draw the harpoon back, and let go to loose it: the longer you hold, the further it flies. Wreckage takes two harpoons: the first holds it, the next hauls it in. Rocks are no use: steer round them, and round any raft of raiders or dark shape under the water.`
     : near("harpoon").length > 0 ? "Step up to the harpoon gun to man it."
     : cannon ? `At a cannon: fire on a raiders' raft before it reaches her (${SEA_THINGS.raft.cannon?.hits} hits sink it), on wreckage to blow it apart into driftwood to harpoon, or on whatever comes up out of the water.`
     : helm && hexDistance(self!.pos, helm.pos) === 0 ? "At the wheel: put her over to port or starboard to dodge rocks and raiders, or close on salvage."

@@ -185,6 +185,9 @@ describe("playing out updates with no screen", { timeout: 60_000 }, () => {
     // The server's fight is over, and on screen it is still being lost: the burning ground's tick waits.
     expect(waitsItsTurn({ next: calm, prev: calm }, { encounter: enc })).toBe(true);
     expect(waitsItsTurn({ next: calm, prev: calm }, { encounter: null })).toBe(false);
+    // A fight begun and won by the one blow still being shown: the same tick waits for that too.
+    expect(waitsItsTurn({ next: calm, prev: calm }, { encounter: null }, [{ t: "fight_start", units: [] }, { t: "fight_end", outcome: "victory" }])).toBe(true);
+    expect(waitsItsTurn({ next: calm, prev: calm }, { encounter: null }, [{ t: "changed" }])).toBe(false);
   });
 
   it("takes up a walk already shown ahead", async () => {

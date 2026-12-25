@@ -22,6 +22,7 @@ import { InventoryScreen } from "../InventoryScreen";
 import { Icon } from "../items";
 import { ThingIcon, resourceIcon } from "../thingIcons";
 import { CHARTER_ICON } from "../zone/actionIcons";
+import { TOUCH_QUERY, useMedia } from "../useMedia";
 import "./townchest.css";
 
 type Tab = ChestView["tabs"][number];
@@ -71,6 +72,7 @@ export function TownChest({ me, refresh, onClose }: { me: Me; refresh(): Promise
     }
   });
   const [error, setError] = useState<string | null>(null);
+  const touch = useMedia(TOUCH_QUERY);
   /** The tab being named again, there in the bar, and the name as typed so far. Its colours are offered meanwhile. */
   const [editing, setEditing] = useState<{ id: number; name: string } | null>(null);
   /** The name typed for a tab about to be bought; null when none is being bought. */
@@ -244,6 +246,7 @@ export function TownChest({ me, refresh, onClose }: { me: Me; refresh(): Promise
                 value={editing.name}
                 maxLength={TOWN_TAB_NAME}
                 aria-label="The tab's name"
+                enterKeyHint="done"
                 style={{ width: `${Math.max(5, editing.name.length + 2)}ch` }}
                 onFocus={(e) => e.target.select()}
                 onChange={(e) => setEditing({ id: t.id, name: e.target.value })}
@@ -292,7 +295,7 @@ export function TownChest({ me, refresh, onClose }: { me: Me; refresh(): Promise
             <button key={c} className={`town-swatch ${edited.color === c ? "on" : ""}`} style={{ "--tab": TAB_HEX[c] } as CSSProperties} title={c[0].toUpperCase() + c.slice(1)} aria-label={c} aria-pressed={edited.color === c} onClick={() => colour(edited.id, c)} />
           ))}
           <span className="spacer" />
-          <span className="muted town-keys">Enter keeps the name · Esc leaves it</span>
+          {!touch && <span className="muted town-keys">Enter keeps the name · Esc leaves it</span>}
         </div>
       )}
       {buying !== null && (

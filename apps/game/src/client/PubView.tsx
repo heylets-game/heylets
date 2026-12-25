@@ -6,6 +6,7 @@
 // (useConversation), and what they deal in opens from it.
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode, type RefObject, useLayoutEffect } from "react";
+import { TOUCH_QUERY, useMedia } from "./useMedia";
 import { useAudioScene } from "./audio/useAudioScene";
 import { hexDistance, hexNeighbors, type HexPos } from "@heylets/core";
 import { PUB_BARKEEP, PUB_BARKEEP_POS, PUB_COUNTER, PUB_FITTINGS, PUB_GRID, PUB_LEADERBOARD, PUB_SALESMAN_POS, PUB_SEATS, PUB_TRADER, dueIn, gatherDay, poiAt, pubMountSpots, pubPath, pubRoom, PUB_MOUNT_SLOTS, ROOM_WALL_HEIGHT, regularsOn, salesman, outfitOf, barkeepTalk, regularTalk, salesmanTalk, type PubClientMessage, type RegularId, type XpMessage } from "@heylets/world";
@@ -123,6 +124,7 @@ const onBoard = (pos: HexPos) => BOARD_HEXES.some((h) => same(h, pos));
  * of its panels up. It is made that way with the game (App's Buildings), so that walking in is at once.
  */
 export function PubView({ me, refresh, onLeave, resting = false }: { me: Me; refresh(): Promise<unknown>; onLeave(): void; resting?: boolean }) {
+  const finger = useMedia(TOUCH_QUERY);
   useAudioScene("pub", !resting);
   const born = useRef(resting);
   const mount = useRef<HTMLDivElement>(null);
@@ -269,6 +271,8 @@ export function PubView({ me, refresh, onLeave, resting = false }: { me: Me; ref
 
   const heroSheet = useHeroSheet(me.player.id);
 
+  /** The camera's rail, once the renderer is made: a phone's emote button goes in it (ChatInput). */
+  const [rail, setRail] = useState<HTMLElement | null>(null);
   useEffect(() => {
     const r = new WorldRenderer(mount.current!, { onPropClick: (id) => {
         if (pinned.current) return false;
@@ -318,6 +322,7 @@ export function PubView({ me, refresh, onLeave, resting = false }: { me: Me; ref
       onPropHover: (id) => renderer.current?.setGlow(!pinned.current && fishSlot(id) !== null ? { prop: id! } : null),
     }, { resting: born.current });
     renderer.current = r;
+    setRail(r.rail);
     if (latest.current) r.setState(latest.current);
     // With fancy graphics, the pub has windows onto the real Harbor outside: a second view of it, drawn off screen.
     let outlook: Outlook | null = null;
@@ -496,10 +501,12 @@ export function PubView({ me, refresh, onLeave, resting = false }: { me: Me; ref
 
   /** What to do where you stand (a word with whoever is beside you, the board), for the top bar: the button over your head says the same. */
   const here: TopBarItem | null = holdingDice ? null
-    : near ? { key: "here", label: `Talk to ${near.short}`, icon: TALK, primary: true, disabled: !!talking, run: () => chat(near.id) }
-    : atCounter ? { key: "here", label: `Talk to ${PUB_BARKEEP.name}`, icon: TALK, primary: true, disabled: barOpen, run: () => chat("barkeep") }
+    // (The bar, the salesman's table and the board come before a regular who has drifted up beside you there: the
+    // regular can still be clicked, and only one button hangs over your head.)
+    : atCounter ? { key: "here", label: `Talk to ${PUB_BARKEEP.name}`, icon: TALK, primary: true, disabled: barOpen || sellingFish || records, run: () => chat("barkeep") }
     : atTrader && seller ? { key: "here", label: `Talk to ${seller.name}`, icon: TALK, primary: true, disabled: trading, run: () => chat("trader") }
     : atBoard ? { key: "here", label: "Read the board", icon: BOARD, primary: true, disabled: reading, run: () => setReading(true) }
+    : near ? { key: "here", label: `Talk to ${near.short}`, icon: TALK, primary: true, disabled: !!talking, run: () => chat(near.id) }
     : null;
   /**
    * The pub's top bar: where you are, what to do here, and the door. The pub's own panels (the bar's menu, a
@@ -566,7 +573,7 @@ export function PubView({ me, refresh, onLeave, resting = false }: { me: Me; ref
           {pub.chat.map((l, i) => <div key={i} className="line hero"><strong>{l.name}: </strong>{l.text}</div>)}
           <div ref={chatEnd} />
         </div>
-        <ChatInput placeholder="Say something…" onSay={(text) => pub.send({ type: "say", text })} onEmote={(emote) => pub.send({ type: "emote", emote })} />
+        <ChatInput placeholder="Say something…" onSay={(text) => pub.send({ type: "say", text })} onEmote={(emote) => pub.send({ type: "emote", emote })} rail={rail} />
       </DragPanel>
 
       {!seatedAt && !talk.active && <TopBar title="The pub" subtitle={me.crew?.name} items={barItems} className="pub-top" />}
@@ -585,7 +592,7 @@ export function PubView({ me, refresh, onLeave, resting = false }: { me: Me; ref
               : near ? <span>Beside {near.name}, {near.trade}.</span>
               : atTrader ? (seller ? <span>At {seller.name}'s table.</span> : <span className="muted">The corner is empty.{due && ` ${due.name} is due ${dueIn(visitor.next!.startsAt - visitor.now)}.`}</span>)
               : seller ? <span className="pub-visitor">{seller.name}, {seller.trade}, is in the corner by the far wall.</span>
-              : <span className="muted">Click a hex to walk. Order at the menu board; the game tables are across the room, with their leaderboard on the back wall.</span>}
+              : <span className="muted">{finger ? "Tap" : "Click"} a hex to walk. Order at the menu board; the game tables are across the room, with their leaderboard on the back wall.</span>}
           </>
         }
         chips={pub.status !== "open" && !pub.error ? <span className="hud-chip bad">connecting…</span> : undefined}
@@ -610,10 +617,7 @@ export function PubView({ me, refresh, onLeave, resting = false }: { me: Me; ref
       {bag && me.character && <InventoryScreen key={me.player.id} me={me} refresh={refresh} onClose={() => setBag(false)} onLogbook={() => { setBag(false); setBook(true); }} />}
       {book && me.character && <Logbook key={me.player.id} me={me} refresh={refresh} onClose={() => setBook(false)} />}
       {atDoor && self && !holdingDice && <TileAction renderer={renderer} pos={self.pos} unitId={self.id} label="Leave" run={onLeave} />}
-      {near && self && !talking && !holdingDice && !atBoard && !talk.active && <TileAction renderer={renderer} pos={self.pos} unitId={self.id} label={`Talk to ${near.short}`} run={() => chat(near.id)} />}
-      {atCounter && self && !barOpen && !sellingFish && !records && !holdingDice && !talk.active && <TileAction renderer={renderer} pos={self.pos} unitId={self.id} label={`Talk to ${PUB_BARKEEP.name}`} run={() => chat("barkeep")} />}
-      {atTrader && seller && self && !trading && !holdingDice && !talk.active && <TileAction renderer={renderer} pos={self.pos} unitId={self.id} label={`Talk to ${seller.name.split(" ")[0]}`} run={() => chat("trader")} />}
-      {atBoard && self && !reading && !holdingDice && <TileAction renderer={renderer} pos={self.pos} unitId={self.id} label="Read the board" run={() => setReading(true)} />}
+      {here && !here.disabled && self && !atDoor && !talk.active && <TileAction renderer={renderer} pos={self.pos} unitId={self.id} label={here.label} run={here.run!} />}
       </>}
 
       {tip && <div className="tip">{tip}</div>}

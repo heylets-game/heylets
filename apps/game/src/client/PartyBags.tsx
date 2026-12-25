@@ -20,6 +20,7 @@ import { StackIcon, stackName, toStacks, type Stack } from "./ui/Slots";
 import { BrassCorners } from "./ui/BrassCorners";
 import type { PartyPack } from "../server/partybags";
 import { frozenClass, keepWheel } from "./ui/altFreeze";
+import { TOUCH_QUERY, useMedia } from "./useMedia";
 import "./partyBags.css";
 
 export type { PartyPack };
@@ -50,7 +51,7 @@ const CARD_ROOM = 330;
 /** A square of a box, in CSS pixels. */
 const CELL = 44;
 
-function Box({ pack, busy, onMove, onHover }: { pack: PartyPack; busy: boolean; onMove(from: string, to: string, thing: PartyThing): void; onHover(hover: { pack: PartyPack; stack: Stack } | null, at?: HTMLElement): void }) {
+function Box({ pack, busy, onMove, onHover, onTap }: { pack: PartyPack; busy: boolean; onMove(from: string, to: string, thing: PartyThing): void; onHover(hover: { pack: PartyPack; stack: Stack } | null, at?: HTMLElement): void; onTap(pack: PartyPack, stack: Stack): void }) {
   const stacks = toStacks((pack.inventory as unknown as InventoryItem[]).map(toOwned), pack.materials, pack.consumables, pack.charters);
   // A thing dragged out of another hero's box, let go here: it is this hero's now.
   const drop = useDropTarget(
@@ -85,6 +86,7 @@ function Box({ pack, busy, onMove, onHover }: { pack: PartyPack; busy: boolean; 
               aria-label={`${stackName(s)}${s.t === "gear" ? "" : ` × ${s.qty}`}`}
               onPointerEnter={(e) => onHover({ pack, stack: s }, e.currentTarget)}
               onPointerLeave={() => onHover(null)}
+              onClick={() => onTap(pack, s)}
               {...dragSource(busy ? null : thing, { onLift: () => onHover(null) })}
             >
               {s.t === "gear" ? <Icon name={s.item.icon} color={RARITY_COLOR[s.item.rarity]} size={CELL - 8} /> : <StackIcon stack={s} size={CELL - 10} />}
@@ -98,13 +100,15 @@ function Box({ pack, busy, onMove, onHover }: { pack: PartyPack; busy: boolean; 
 }
 
 /** The window: a box for each other hero of the party. `packs` null while they are being read. */
-export function PartyBags({ packs, busy, note, onMove, onHover, card, cardFrozen, onClose }: {
+export function PartyBags({ packs, busy, note, onMove, onHover, onTap, card, cardFrozen, onClose }: {
   packs: PartyPack[] | null;
   busy: boolean;
   note: string | null;
   onMove(from: string, to: string, thing: PartyThing): void;
   /** What is pointed at, for the bag to make its card. */
   onHover(hover: { pack: PartyPack; stack: Stack } | null): void;
+  /** A thing was pressed and let go of: a finger's way to its card, having no hover. */
+  onTap(pack: PartyPack, stack: Stack): void;
   /** The card of what is pointed at (the bag's own), shown outside the window's left edge, level with the thing. */
   card: ReactNode;
   /** The card is being kept up by Alt (altFreeze.ts): it can be scrolled. */
@@ -112,6 +116,7 @@ export function PartyBags({ packs, busy, note, onMove, onHover, card, cardFrozen
   onClose(): void;
 }) {
   const win = useRef<HTMLDivElement>(null);
+  const touch = useMedia(TOUCH_QUERY);
   /** How far down the window the thing pointed at is, in its own pixels: the card lines up with it. */
   const [top, setTop] = useState(0);
   /** No room for the card to the window's left on this screen: it lies over the window's top instead. */
@@ -136,10 +141,10 @@ export function PartyBags({ packs, busy, note, onMove, onHover, card, cardFrozen
       <span className="win-plate">Party</span>
       <BrassCorners />
       <button className="bag-close hud-btn" aria-label="Close the party's packs" title="Close" onClick={onClose}>×</button>
-      <p className="muted party-how">Drag things between your bag and these packs, or from one of them to another.</p>
+      <p className="muted party-how">{touch ? "Tap a thing in your pack, then a hero's box, to give it. Tap a thing here for its card, or hold it to drag it." : "Drag things between your bag and these packs, or from one of them to another."}</p>
       {note && <p className="party-note bad" role="status">{note}</p>}
       <div className="party-boxes">
-        {packs === null ? <p className="muted">Looking in their packs…</p> : packs.map((p) => <Box key={p.id} pack={p} busy={busy} onMove={onMove} onHover={hover} />)}
+        {packs === null ? <p className="muted">Looking in their packs…</p> : packs.map((p) => <Box key={p.id} pack={p} busy={busy} onMove={onMove} onHover={hover} onTap={onTap} />)}
       </div>
     </div>
   );

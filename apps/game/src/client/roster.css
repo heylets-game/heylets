@@ -4,7 +4,7 @@
 .crew-roster .roster-head { margin: 0 0 6px; font-size: 12px; }
 
 .roster {
-  max-height: min(420px, calc(100vh / var(--ui-z, 1) - 230px));
+  max-height: min(420px, calc(100dvh / var(--ui-z, 1) - 230px));
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
@@ -79,7 +79,7 @@ button.cm-main:hover:not(:disabled) { border-color: var(--line); background: rgb
 
 @media (max-width: 760px) {
   .crew.roster-panel:not(.folded) { width: min(190px, calc(100vw / var(--ui-z, 1) - 12px)); }
-  .roster { max-height: calc(100vh / var(--ui-z, 1) - 340px); }
+  .roster { max-height: calc(100dvh / var(--ui-z, 1) - 340px); }
   /* A phone: one short line each, a small portrait, the name and level. Tapping still opens their whole sheet. */
   .panel.crew-roster { padding: 6px 6px 4px; }
   .crew-roster .roster-head { margin: 0 0 2px; font-size: 10px; }
@@ -134,7 +134,10 @@ button.cm-main:hover:not(:disabled) { border-color: var(--line); background: rgb
 /* Health, where it is known (on a map): a thin bar under the ring. */
 .cm-av-hp { display: block; width: 36px; height: 5px; box-sizing: border-box; background: #2a1620; border: 1px solid #1c0d0e; border-radius: 2px; overflow: hidden; }
 .cm-av-hp i { display: block; height: 100%; background: linear-gradient(#e0525b, #a4313c); }
-.roster-avatars .roster-add { margin: 2px 0 0; }
+/* A finger's width of room round each: the portraits stand 10px apart, and the "+" has the foot of the column to itself. */
+.roster-avatars button.cm-av::after { content: ""; position: absolute; inset: -5px; border-radius: 50%; }
+.roster-avatars .roster-add { position: relative; width: 34px; height: 34px; margin: 2px 0 0; font-size: 20px; }
+.roster-avatars .roster-add::after { content: ""; position: absolute; inset: -5px; }
 
 /* The card a tap opens: beside the portrait, in the new UI's timber. */
 .cm-card { position: fixed; z-index: 60; width: min(230px, calc(100vw / var(--ui-z, 1) - 80px)); box-sizing: border-box; padding: 8px; display: flex; flex-direction: column; gap: 6px; animation: cm-card-in 0.1s ease-out; }
@@ -144,7 +147,7 @@ button.cm-main:hover:not(:disabled) { border-color: var(--line); background: rgb
 .cm-card .cm-face { background: #1b110f; border: 1px solid #1c0d0e; box-shadow: 0 0 0 1px #6b3524; }
 .cm-card .cm-name { font-size: 14px; }
 .cm-card-tags { font-size: 11px; color: #c9ad8c; }
-.cm-card .cm-menu-item { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; width: 100%; min-height: 34px; padding: 5px 9px; text-align: left; }
+.cm-card .cm-menu-item { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; width: 100%; min-height: 40px; padding: 5px 9px; justify-content: center; text-align: left; }
 .cm-card .cm-menu-item .muted { font-size: 11px; }
 /* The phone's one-line rows (above) are not for the card: its words stack, the class and tags shown. */
 .cm-card .cm-text { flex-direction: column; align-items: flex-start; gap: 2px; }

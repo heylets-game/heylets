@@ -53,6 +53,11 @@ interface Options {
   /** Told when the thing comes up off its place, and when it is let go or put back (dropped or not). */
   onLift?: () => void;
   onEnd?: () => void;
+  /** By finger: held still, the thing stays put (something else is shown meanwhile: a slot's card), and only comes up
+   *  once the finger moves on. Let go without moving, the press is still a press. */
+  still?: boolean;
+  /** By finger: told when it was carried and let go over nothing that takes it, and what lies there. */
+  onMiss?: (over: Element | null) => void;
 }
 
 /** The press now down on a source, if any: only one thing is dragged at a time. */
@@ -66,6 +71,8 @@ let active: {
   y: number;
   timer: number;
   lifted: boolean;
+  /** Held long enough to come up, and waiting for the finger to move (Options.still). */
+  ready: boolean;
   /** Moved since it was picked up: a finger resting still that long may instead be asking for a menu. */
   moved: boolean;
   ghost: HTMLElement | null;
@@ -76,7 +83,7 @@ let active: {
 
 /** A finger holding a thing must not also scroll what it is in. */
 function stopScroll(e: TouchEvent) {
-  if (active?.lifted && e.cancelable) e.preventDefault();
+  if ((active?.lifted || active?.ready) && e.cancelable) e.preventDefault();
 }
 /** Added once to each source: a touch is told to the element it began on, so only touches that start there pay for it. */
 function sourceRef(el: HTMLElement | null) {
@@ -102,10 +109,13 @@ export function dragSource(thing: Dragged | null, opts: Options = {}): SourcePro
 function press(e: ReactPointerEvent<HTMLElement>, thing: Dragged, opts: Options) {
   if (active || (e.pointerType === "mouse" && (e.button !== 0 || e.shiftKey || e.ctrlKey || e.metaKey))) return;
   const touch = e.pointerType === "touch";
-  active = { thing, opts, source: e.currentTarget, touch, id: e.pointerId, x: e.clientX, y: e.clientY, timer: 0, lifted: false, moved: false, ghost: null, over: null, rise: 0 };
+  active = { thing, opts, source: e.currentTarget, touch, id: e.pointerId, x: e.clientX, y: e.clientY, timer: 0, lifted: false, ready: false, moved: false, ghost: null, over: null, rise: 0 };
   if (touch) {
     const at = { clientX: e.clientX, clientY: e.clientY };
-    active.timer = window.setTimeout(() => lift(at), HOLD_MS);
+    active.timer = window.setTimeout(() => {
+      if (active && opts.still) active.ready = true;
+      else lift(at);
+    }, HOLD_MS);
   }
   addEventListener("pointermove", move);
   addEventListener("pointerup", up);
@@ -180,7 +190,7 @@ function move(e: PointerEvent) {
   if (!a.lifted) {
     if (!far) return;
     // A finger that moves before it has rested is scrolling, or tapping clumsily: not a drag.
-    if (a.touch) return end();
+    if (a.touch && !a.ready) return end();
     lift(e);
     return;
   }
@@ -202,7 +212,8 @@ function up(e: PointerEvent) {
     addEventListener("click", swallow, { capture: true, once: true });
     setTimeout(() => removeEventListener("click", swallow, { capture: true }), 0);
     end();
-    hit?.target.drop(a.thing, hit.el);
+    if (hit) hit.target.drop(a.thing, hit.el);
+    else if (a.touch) a.opts.onMiss?.(document.elementFromPoint(x, y));
     return;
   }
   end();
@@ -223,7 +234,7 @@ function key(e: KeyboardEvent) {
 function menu(e: MouseEvent) {
   const a = active;
   if (!a) return;
-  if (a.lifted && a.moved) {
+  if ((a.lifted && a.moved) || (a.touch && a.opts.still)) {
     e.preventDefault();
     e.stopPropagation();
     return;

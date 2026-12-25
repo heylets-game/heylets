@@ -4,7 +4,8 @@ Status (2026-12-04): **built.** Phases 1 to 6 are done on the `progression-and-i
 (combat.ts `useAbility`) carries out every ability, either side's, and the differences between the sides converged on
 one rule each, apart from R2, which stays a setting (see [Decisions](#decisions)). To add something an ability can do,
 see [How to add an effect](#how-to-add-an-effect). The sections below are kept as the record of what was planned and why;
-the "Why" describes the code as it was before the merge.
+the "Why" describes the code as it was before the merge. The "golden recordings" they mention were a before-and-after
+check of every fight, used for this work and since removed (2026-12-25): there is nothing to record or replay now.
 
 ## Why
 
@@ -137,19 +138,11 @@ longer exists.
 ## Phases
 
 Each phase is one or more commits on a branch off `progression-and-item-reworks`, merged back after each commit as
-usual. Each commit marked "no change" must replay the golden recordings exactly.
+usual. Each commit marked "no change" had to replay the golden recordings exactly.
 
 **The golden recordings** (zone/golden.test.ts, 213 cases: every enemy ability, every hero ability, enemy turns with
-the AI on, terrain and forced moves, the parts of the moment) are recorded locally and are never committed:
-
-```bash
-cd packages/world
-GOLDEN=1 npx vitest run src/zone/golden.test.ts -u   # record, on the commit a phase starts from
-GOLDEN=1 npx vitest run src/zone/golden.test.ts      # after each change: any difference is a rule that moved
-```
-
-The first recording was made on f553c3fe. **Whenever newer work from `progression-and-item-reworks` is merged in,
-record again on the merge before going on**: that branch still changes combat, and its changes are not ours to explain.
+the AI on, terrain and forced moves, the parts of the moment) were recorded on the commit a phase started from and
+compared after each change, so any difference was a rule that moved. The test and its recordings are gone.
 
 ### Phase 1: shared pieces under both engines (done)
 
@@ -289,15 +282,13 @@ Something new an ability can do, for either side, is one effect:
    aimed at, or done by its user wherever it is aimed), add its kind to `LAID_ON_HEXES` or `DONE_BY_USER` in spec.ts.
 6. **Show it**: the fight log and the picture read events, which name the ability by id (`what`); a new kind of event
    needs the client (ZoneView.tsx) and the metrics (metrics.ts) in the same change.
-7. **Test it** for both sides if both can have it, and replay the golden recordings locally (`GOLDEN=1`) to show
-   nothing else moved.
+7. **Test it** for both sides if both can have it.
 
 ## Risks
 
 - **The order of dice is part of the rules.** Moving a roll moves every roll after it, so a "no change" step that
-  reorders anything shows up in the recordings. That is the point of them: fix the step, don't re-record.
-- **`progression-and-item-reworks` keeps changing combat.** Merge it in often, in small pieces, and record again after
-  each merge.
+  reorders anything changes fights.
+- **`progression-and-item-reworks` keeps changing combat.** Merge it in often, in small pieces.
 - **The events are what the client draws and what the metrics count.** C1 and C2 change them, so they come with the
   client and metrics changes in the same commit.
 - **Hero summons fight with hero abilities** (kit.ts SUMMONS: the Sea Turtle's Bite uses `wading`). They move with

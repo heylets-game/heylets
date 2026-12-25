@@ -91,7 +91,8 @@ export const turns = {
     // A band is in the fight: why it came in the log (zone/joinCause.ts), and a word over each of its heads.
     const words = JOIN_WORDS[ev.why.kind];
     const band = bandName(ev.units.map(name));
-    if (words.line) say(words.line(band, ev.units.length > 1, name(joinCauseUnit(ev.why)), next.options.biome === "caves"), "bad");
+    // (None of it named: the blow that opened the fight felled them all.)
+    if (words.line && ev.units.length > 0) say(words.line(band, ev.units.length > 1, name(joinCauseUnit(ev.why)), next.options.biome === "caves"), "bad");
     later(() => {
       for (const id of ev.units) view?.floatOver(id, words.float, "#ffb070");
     });

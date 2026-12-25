@@ -67,7 +67,7 @@ export interface PlayCtx {
   /** The moves still waiting to give way to what they leave on the ground (render/fx/handOver.ts). */
   handOvers: MutableRefObject<Set<HandOver>>;
   settled: MutableRefObject<Shown | null>;
-  replaying: MutableRefObject<boolean>;
+  replaying: MutableRefObject<false | readonly ZoneEvent[]>;
   backlog: MutableRefObject<Queued[]>;
   owed: MutableRefObject<Set<string>>;
   unwalked: MutableRefObject<Set<() => void>>;
