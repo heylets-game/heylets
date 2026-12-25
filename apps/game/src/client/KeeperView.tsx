@@ -14,7 +14,7 @@
 // packages/world/src/keepers.ts). Everything that costs anything goes
 // through the server, as before.
 
-import { useCallback, useEffect, useMemo, useRef, useState, useLayoutEffect } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { type HexPos } from "@heylets/core";
 import { TOUCH_QUERY, useMedia } from "./useMedia";
@@ -22,17 +22,17 @@ import { useOwnLook } from "./ownLook";
 import { KEEPER_PLACES, dealerTalk, fittingHexes, keeperPath, keeperRoom, keeperTalk, keeperWallPieces, outfitOf, type Conversation, type KeeperHouse, type KeeperPartner } from "@heylets/world";
 import { api, type ApothecaryView, type GalleyView, type Me, type SmithyView } from "./api";
 import { useAudioScene } from "./audio/useAudioScene";
-import { InventoryScreen } from "./InventoryScreen";
 import { toOwned } from "./items";
-import { Logbook } from "./Logbook";
 import { OptionsMenu } from "./OptionsMenu";
 import { DOOR, LEAVE, TALK } from "./ui/menuIcons";
 import { TopBar } from "./ui/TopBar";
 import { audio } from "./audio/engine";
 import { SpellFx } from "./render/SpellFx";
-import { WorldRenderer, hexToWorld, type RenderState } from "./render/WorldRenderer";
+import { hexToWorld, type RenderState, type WorldRenderer } from "./render/WorldRenderer";
 import { withLook } from "./render/sprites";
 import { TileAction } from "./TileAction";
+import { HeroPanelsUp, useHeroPanels } from "./town/heroPanels";
+import { PlaceRefused, PlaceShell, useStage } from "./town/stage";
 import { HudBar } from "./ui/Hud";
 import { ApothecaryKeeperPanel, GalleyKeeperPanel } from "./works/KeeperPanels";
 import { SmithyKeeperPanel } from "./works/SmithyPanel";
@@ -57,7 +57,6 @@ const partnerTalk = (p: KeeperPartner) => PARTNER_DEALS[p.deals].talk();
 export function KeeperView({ shop, me, refresh, onLeave, resting = false }: { shop: KeeperHouse; me: Me; refresh(): Promise<unknown>; onLeave(): void; resting?: boolean }) {
   const finger = useMedia(TOUCH_QUERY);
   useAudioScene("hut", !resting);
-  const born = useRef(resting);
   const away = useRef(resting);
   away.current = resting;
   const place = KEEPER_PLACES[shop];
@@ -68,13 +67,10 @@ export function KeeperView({ shop, me, refresh, onLeave, resting = false }: { sh
   const c = me.character!;
   const you = me.player.id;
 
-  const mount = useRef<HTMLDivElement>(null);
   const renderer = useRef<WorldRenderer | null>(null);
   const [hover, setHover] = useState<HexPos | null>(null);
   /** Where you stand. You come in at the door. */
   const [pos, setPos] = useState<HexPos>(door);
-  const posRef = useRef(pos);
-  posRef.current = pos;
 
   /**
    * The shop as the server has it: what is for sale, what your gear would cost to work, and what you hold. The
@@ -130,32 +126,19 @@ export function KeeperView({ shop, me, refresh, onLeave, resting = false }: { sh
     }),
     [shop, you, room, c.class_id, c.name, c.level, c.xp, pos, outfit, keeper, place, partners],
   );
-  const latest = useRef(scene);
-  latest.current = scene;
 
   /** Walk to a hex, if there is a way there. The renderer plays the walk once React has moved you. */
-  const walk = useRef((_to: HexPos) => {});
-  walk.current = (to) => {
-    const path = keeperPath(shop, room, posRef.current, to);
+  const walk = (to: HexPos) => {
+    const path = keeperPath(shop, room, pos, to);
     if (!path) return;
     setPos(path[path.length - 1]);
     queueMicrotask(() => renderer.current?.playEvents([{ t: "moved", heroId: you, path }]));
   };
 
-  useEffect(() => {
-    const r = new WorldRenderer(mount.current!, {
-      // Clicking the keeper (or a partner) walks you up to stand in front of them.
-      onHexClick: (to) => {
-        const partner = partnerOn.current(to);
-        if (partner) return talkTo.current(partner);
-        return same(to, place.keeperPos) ? talkTo.current() : walk.current(to);
-      },
-      onHover: setHover,
-    }, { resting: born.current });
-    renderer.current = r;
+  /** Set going on the view as it is made: the keeper at their work. */
+  const working = (r: WorldRenderer) => {
     // (Before the room is built: its lights are part of what the room's shaders are compiled for.)
     const sparks = new SpellFx(r);
-    r.setState(latest.current);
     // The keeper at their work the whole time, you there or not: Greta's hammer rings on the anvil about once a
     // second, with a spray of sparks off the work as it lands; Ansel goes round and round his cauldron; Gorm's
     // cleaver comes down on his block, the same blow as the hammer's with an edge on it, and a thump for a ring.
@@ -194,44 +177,46 @@ export function KeeperView({ shop, me, refresh, onLeave, resting = false }: { sh
     return () => {
       for (const t of timers) clearTimeout(t);
       sparks.dispose();
-      r.dispose();
-      renderer.current = null;
     };
-  }, [place, keeper]);
-  useEffect(() => {
-    renderer.current?.setState(scene);
-  }, [scene]);
-  // Put away as the player leaves (a layout effect: before the next place's view is made, in the same pass), back
-  // at the door for next time, with the bag and the book shut.
-  useLayoutEffect(() => {
-    if (!resting) return;
-    renderer.current?.setResting(true);
-    setHover(null);
+  };
+  /** Stood at the door, not walked there: an empty walk stops whatever walk was under way. */
+  const standAtDoor = () => {
     setPos(door);
-    // Stood there, not walked there: an empty walk stops whatever walk was under way.
     queueMicrotask(() => renderer.current?.playEvents([{ t: "moved", heroId: you, path: [] }]));
-    setBag(false);
-    setBook(false);
-    talk.close();
-    setShopOpen(false);
-    setPartnerDeal(null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [resting, door, you]);
-  // And brought back as they walk in, fading in over where they came from (render/handover.ts), with the shop
-  // read again: what it sells and what your gear would cost to work may have changed.
-  useEffect(() => {
-    if (resting) return;
-    renderer.current?.setResting(false);
-    void reload();
-  }, [resting, reload]);
+  };
+  const { mount } = useStage({
+    view: renderer,
+    scene,
+    resting,
+    handlers: {
+      // Clicking the keeper (or a partner) walks you up to stand in front of them.
+      onHexClick: (to) => {
+        const partner = partnerOn(to);
+        if (partner) return talkTo(partner);
+        return same(to, place.keeperPos) ? talkTo() : walk(to);
+      },
+      onHover: setHover,
+    },
+    onMade: working,
+    // Back at the door for next time, with the bag and the book shut.
+    putAway: () => {
+      setHover(null);
+      standAtDoor();
+      panels.shutAll();
+      talk.close();
+      setShopOpen(false);
+      setPartnerDeal(null);
+    },
+    // The shop is read again: what it sells and what your gear would cost to work may have changed.
+    bringBack: () => void reload(),
+  });
 
   const atDoor = same(pos, door);
   const atKeeper = same(pos, place.stand);
   /** The partner whose spot you stand in front of, if any. */
   const atPartner = partners.find((p) => same(pos, p.stand)) ?? null;
   /** The partner on a hex (their own, or the one in front of them), for a click. */
-  const partnerOn = useRef((_at: HexPos): KeeperPartner | undefined => undefined);
-  partnerOn.current = (at) => partners.find((p) => same(at, p.pos) || same(at, p.stand));
+  const partnerOn = (at: HexPos) => partners.find((p) => same(at, p.pos) || same(at, p.stand));
   const open = shop === "chartmaker" || !!view?.built;
   /** Their panel was asked for (from the conversation); stepping away puts it away. */
   const [shopOpen, setShopOpen] = useState(false);
@@ -255,10 +240,9 @@ export function KeeperView({ shop, me, refresh, onLeave, resting = false }: { sh
   const chatting = useRef(false);
   chatting.current = !!talk.active;
   /** Walk up to the keeper (or a partner), or, there already, talk. */
-  const talkTo = useRef((_p?: KeeperPartner) => {});
-  talkTo.current = (p) => {
+  const talkTo = (p?: KeeperPartner) => {
     const stand = p ? p.stand : place.stand;
-    if (!same(posRef.current, stand)) return walk.current(stand);
+    if (!same(pos, stand)) return walk(stand);
     talk.begin(p ? partnerTalk(p) : keeperTalk(shop));
   };
   // Walking up to the keeper: they turn to talk (or, with the shop not built, only a word of greeting). Walking away puts the panel away.
@@ -294,11 +278,10 @@ export function KeeperView({ shop, me, refresh, onLeave, resting = false }: { sh
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dealing, partnerDealing, atPartner, place, !!talk.active]);
 
-  const [bag, setBag] = useState(false);
-  const [book, setBook] = useState(false);
+  const panels = useHeroPanels(you);
   // The bag can change what is carried (and so what the smith can work on): read the shop again when it shuts.
   const closeBag = () => {
-    setBag(false);
+    panels.setBag(false);
     void reload();
   };
 
@@ -311,13 +294,10 @@ export function KeeperView({ shop, me, refresh, onLeave, resting = false }: { sh
     : null;
   const refused = loadError ?? (view && !view.built ? `The crew has not built ${place.title.toLowerCase()} yet. It is a crew project at the works.` : null);
 
-  // Put away: only the stage is kept, with the view built on it. (The stage is keyed, here and below, so it is the
-  // same element either way and keeps its canvas.)
-  if (resting) return <div className={`run hut-view keeper-view keeper-view-${shop}`} style={{ display: "none" }}><div key="stage" className="stage" ref={mount} /></div>;
+  const className = `hut-view keeper-view keeper-view-${shop}`;
+  if (resting) return <PlaceShell className={className} mount={mount} resting />;
   return (
-    <div className={`run hut-view keeper-view keeper-view-${shop}`}>
-      <div key="stage" className="stage" ref={mount} />
-
+    <PlaceShell className={className} mount={mount}>
       {dealing && (shop === "chartmaker"
         ? <ChartmakerKeeperPanel me={me} refresh={refresh} onSay={say} onDone={panel.onDone} />
         : shop === "apothecary" ? <ApothecaryKeeperPanel view={view as ApothecaryView} setView={setView} {...panel} />
@@ -338,8 +318,8 @@ export function KeeperView({ shop, me, refresh, onLeave, resting = false }: { sh
           help={<>{finger ? "Tap" : "Click"} {keeper.short} to walk up: {shop === "chartmaker" ? "have charters drawn up and worked, or sell gems." : shop === "galley" ? "he has nothing to sell." : shop === "smithy" ? "have gear raised, or a new piece made." : "buy, brew, or haggle."}{partners.map((p) => ` ${p.keeper.short}, at the counter, ${PARTNER_DEALS[p.deals].does}.`).join("")}</>}
           items={[
             ...(refused ? [] : [
-              { key: "keeper", label: `Talk to ${keeper.short}`, icon: TALK, title: `Walk up to ${keeper.name}, ${keeper.trade}`, primary: !atPartner && !atDoor, run: () => talkTo.current() },
-              ...partners.map((p) => ({ key: p.keeper.id, label: `Talk to ${p.keeper.short}`, icon: TALK, title: `Walk up to ${p.keeper.name}, ${p.keeper.trade}`, primary: atPartner === p, run: () => talkTo.current(p) })),
+              { key: "keeper", label: `Talk to ${keeper.short}`, icon: TALK, title: `Walk up to ${keeper.name}, ${keeper.trade}`, primary: !atPartner && !atDoor, run: () => talkTo() },
+              ...partners.map((p) => ({ key: p.keeper.id, label: `Talk to ${p.keeper.short}`, icon: TALK, title: `Walk up to ${p.keeper.name}, ${p.keeper.trade}`, primary: atPartner === p, run: () => talkTo(p) })),
             ]),
             { key: "leave", label: "Leave", icon: DOOR, title: "Leave: back to the Harbor", primary: atDoor, run: onLeave, end: true },
           ]}
@@ -348,8 +328,8 @@ export function KeeperView({ shop, me, refresh, onLeave, resting = false }: { sh
       )}
       {!dealing && !partnerDealing && !talk.active && <HudBar
         me={me}
-        onBag={() => (bag ? closeBag() : setBag(true))}
-        onBook={() => setBook(true)}
+        onBag={() => (panels.bag ? closeBag() : panels.setBag(true))}
+        onBook={() => panels.setBook(true)}
         menu={
           <OptionsMenu
             title={place.title}
@@ -358,25 +338,18 @@ export function KeeperView({ shop, me, refresh, onLeave, resting = false }: { sh
             reset={{
               to: "the door",
               run: () => {
-                setPos(door);
-                queueMicrotask(() => renderer.current?.playEvents([{ t: "moved", heroId: you, path: [] }]));
+                standAtDoor();
                 renderer.current?.lookAt(door);
               },
             }}
           />
         }
       />}
-      {bag && <InventoryScreen key={me.player.id} me={me} refresh={refresh} onClose={closeBag} onLogbook={() => { closeBag(); setBook(true); }} />}
-      {book && <Logbook key={me.player.id} me={me} refresh={refresh} onClose={() => setBook(false)} />}
+      <HeroPanelsUp me={me} refresh={refresh} panels={panels} onBagShut={closeBag} />
       {atDoor && !refused && <TileAction renderer={renderer} pos={pos} unitId={you} label="Leave" run={onLeave} />}
 
       {tip && <div className="tip">{tip}</div>}
-      {refused && (
-        <div className="hut-refused panel">
-          <p>{refused}</p>
-          <button className="primary" onClick={onLeave}>Back to the Harbor</button>
-        </div>
-      )}
-    </div>
+      {refused && <PlaceRefused why={refused} onLeave={onLeave} />}
+    </PlaceShell>
   );
 }
