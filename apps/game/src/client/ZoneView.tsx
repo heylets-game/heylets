@@ -25,11 +25,11 @@
 // against it: a walk the server cut short or refused is cut back, and what
 // was already shown is not played twice. Nothing with dice in it is guessed.
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { holdTap, type FingerPress } from "./holdTap";
 import { posKey, type HexPos } from "@heylets/core";
-import { FALLEN_INIT, ABILITIES, COMMON_ACTIONS, CONDITION_INFO, stationsOn, ENEMY_ABILITIES, effectOf, unitTier, FLEE_RANGE, FREE_WALK, siteInside, SURFACE_INFO, THROWABLES, itemsHeld, abilityArea, courseFor, courseMarks, CHART, checkAbility, checkCommon, commonCost, commonCostFor, isBlink, AP_MAX, AP_TURN, SUMMON_AP_TURN, ITEM_AP, moveLeft, crateBlow, shieldOf, tacticFor, tacticOf, tileAt, unopened, sharedLoot, zoneReach, shownOf, type Shown, type Roll, type Budget, type Unit, type ZoneEvent, type ZoneView as ZoneViewState, type Lean } from "@heylets/world";
+import { ABILITIES, stationsOn, unitTier, FREE_WALK, siteInside, itemsHeld, courseFor, courseMarks, CHART, checkCommon, commonCost, commonCostFor, isBlink, AP_MAX, AP_TURN, SUMMON_AP_TURN, ITEM_AP, moveLeft, crateBlow, shieldOf, tacticFor, tacticOf, tileAt, unopened, sharedLoot, zoneReach, shownOf, type Shown, type Roll, type Budget, type Unit, type ZoneEvent, type ZoneView as ZoneViewState, type Lean } from "@heylets/world";
 import "./zone/zone.css";
 import "./zone/fight.css";
 import { api, type Me } from "./api";
@@ -43,17 +43,13 @@ import { sounds } from "./audio/gameSounds";
 import { OptionsMenu } from "./OptionsMenu";
 import { COMPASS, LEAVE } from "./ui/menuIcons";
 import * as THREE from "three";
-import { SpellFx } from "./render/SpellFx";
 import { keepLasting } from "./zone/lasting";
-import { TacticsLayer, type Overlay } from "./render/TacticsLayer";
 import { useVoyage, type VoyageHooks } from "./zone/Voyage";
-import { spriteDataUrl } from "./render/sprites";
 import { cameraStill } from "./render/cameraFollow";
-import { WorldRenderer, hexToWorld, tileTop } from "./render/WorldRenderer";
+import { hexToWorld, tileTop } from "./render/WorldRenderer";
 import { HudBar } from "./ui/Hud";
 import { PixelIcon } from "./PixelIcon";
 import { PHONE_QUERY, TOUCH_QUERY, useMedia } from "./useMedia";
-import { uiZoom } from "./uiScale";
 import { onScreenFoot } from "./ui/useScreenFoot";
 import { EmoteWheel } from "./EmoteWheel";
 import { useZone } from "./useZone";
@@ -63,9 +59,6 @@ import { BAR_SLOTS, loadBar, moveSlot, saveBar } from "./zone/hotbar";
 import type { HandOver } from "./render/fx/handOver";
 import { believe, believeShown } from "./zone/ahead";
 import { asides, type Playback } from "./zone/playback";
-import { ParticleFx } from "./render/fx/particles";
-import { MovePlayer } from "./render/fx/movePlayer";
-import { ConditionLooks } from "./render/fx/lookFx";
 import { NO_FLAGS, setZoneDev, useZoneDev } from "./zone/zoneDev";
 import { SandboxEnemy, SandboxTier, sandboxFoe, sandboxSlots } from "./zone/SandboxEnemy";
 import { CombatLog, RollToast, type LogEntry } from "./zone/CombatLog";
@@ -75,11 +68,11 @@ import { InitiativeStrip } from "./zone/InitiativeStrip";
 import { BACKLOG_MAX, heldBack, paceBehind, waitsItsTurn, walksAlong, type Queued } from "./zone/playHelpers";
 import { playOut, type PlayCtx } from "./zone/playOut";
 import { looksOf, sceneOf } from "./zone/scene";
-import { aimHintFor, aimOverlays, aimedArc, laidAim, makeAimer, moveTipFor, type Pick } from "./zone/aiming";
+import { aimHintFor, laidAim, makeAimer, type Pick } from "./zone/aiming";
 import { asState, ownHero } from "./zone/viewShared";
 import { LootPanel } from "./zone/LootPanel";
 import { rollStrip } from "./zone/rollStrip";
-import { besideHero, chestGuarded, chestName, isCave, keysText, mouthOf } from "./zone/beside";
+import { besideHero, isCave, keysText, mouthOf } from "./zone/beside";
 import { AimKeys } from "./zone/AimKeys";
 import { barEntries } from "./zone/barEntries";
 import { BarMenu } from "./zone/BarMenu";
@@ -88,41 +81,33 @@ import { QuickButtons } from "./zone/QuickButtons";
 import { songsToJoin } from "./zone/songs";
 import { useLeaving, type CrewPlaces } from "./zone/useLeaving";
 import { useLooting } from "./zone/useLooting";
+import { WhichOneMenu } from "./zone/WhichOneMenu";
+import { useStepCard } from "./zone/useStepCard";
+import { placeLine } from "./zone/placeLine";
+import { orderShown } from "./zone/orderShown";
+import { useAimShown } from "./zone/useAimShown";
+import { useMapLayers } from "./zone/useMapLayers";
 import { actOn } from "./zone/actOn";
 import { clickOnMap, type WhichOne } from "./zone/clickOnMap";
 import { useShownAhead, useUnanswered } from "./zone/useShownAhead";
 import { useFxDev } from "./zone/useFxDev";
 import { MAGNIFIER, PointerCard } from "./zone/PointerCard";
 import type { BackdropKind } from "./render/backdrop";
+import { type RendererCallbacks } from "./render/WorldRenderer";
 import { AbandonVote } from "./zone/AbandonVote";
 import { joinOk } from "./joinWarning";
 import { useHeldKey } from "./heldKey";
-
 
 /** How long a turn of yours lasts with the dev switch "heroes take no turns" on, once all before it has been shown. */
 const IDLE_TURN_MS = 1000;
 /** A scroll, rolled at both ends, with lines written on it: the combat log's button in the camera's rail on a phone. */
 const SCROLL = [".#########.", "#.........#", ".#########.", "..#.....#..", "..#.###.#..", "..#.....#..", "..#.###.#..", "..#.....#..", ".#########.", "#.........#", ".#########."];
 
-
-
-
 /** How much of the top of a phone the turn order takes, in pixels (zone/fight.css `.fight-order`). */
 const ORDER_TALL = 64;
 
-
-
-
-
 export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me; refresh(): Promise<unknown>; onLeave(): void }) {
   const mount = useRef<HTMLDivElement>(null);
-  const renderer = useRef<WorldRenderer | null>(null);
-  const layer = useRef<TacticsLayer | null>(null);
-  const spells = useRef<SpellFx | null>(null);
-  /** The particle system, the player of each ability's own move (render/moves), and the condition looks (render/conditions): all drawn beside the spells. */
-  const particles = useRef<ParticleFx | null>(null);
-  const movers = useRef<MovePlayer | null>(null);
-  const looks = useRef<ConditionLooks | null>(null);
   /** The map as the effects need it: the middle of a hex's top, `lift` above it. */
   const mapNow = useRef<ZoneViewState["map"] | null>(null);
   /** Your own hero's id, as the map last said: your lines of chat are marked as yours in the log. */
@@ -145,8 +130,6 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   const phone = useMedia(PHONE_QUERY);
   /** Played by finger: nothing hovers, and there is no right button and no Esc. */
   const finger = useMedia(TOUCH_QUERY);
-  /** The camera column's places for the view's own buttons (WorldRenderer `rail`, and `pinned`: out when it is folded), once the renderer is made. */
-  const [rail, setRail] = useState<{ rail: HTMLElement; pinned: HTMLElement } | null>(null);
   /** On a phone the panel on what is under the finger (the magnifier's) is put away until its button asks for it. */
   const [looking, setLooking] = useState(false);
   // The same function every time, so the log is drawn again only when it has something new to show.
@@ -183,8 +166,6 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
    */
   const [pointerSpot, setPointerSpot] = useState<Lean | null>(null);
   const spotSeen = useRef<(at: Lean | null) => void>(() => {});
-  /** What the spot taken last covers, for spotSeen: kept while nothing it depends on changes. */
-  const lastCover = useRef<{ key: string; z: unknown; cover: string } | null>(null);
   /** Where in the hex `at` the pointer is, for a shape that turns with it. */
   const leanIn = (at: HexPos | undefined): Lean | undefined => (at && pointerSpot ? { q: pointerSpot.q - at.q, r: pointerSpot.r - at.r } : undefined);
   // Alt (Option) held: the card for whoever is under the pointer says what each effect on them does, in full.
@@ -210,8 +191,6 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   const [spot, setSpot] = useState<string | null>(null);
   /** The enemy's turn is still being shown, though the server may already be waiting on you: not yours to play yet. */
   const [watching, setWatching] = useState(false);
-  /** The label that rides beside the pointer: moved by hand, so the whole view is not drawn again for every pixel. */
-  const cursor = useRef<HTMLDivElement>(null);
   /** Where the pointer last went down, on the screen: a menu opened by the click it began is put there. */
   const pointerAt = useRef({ x: 0, y: 0 });
   /** More than one there to aim at on the hex clicked: which of them is meant, asked in a little menu at the pointer. */
@@ -266,6 +245,18 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
    * where it ended with no walk to get there is seen to jump across the map.
    */
   const unwalked = useRef(new Set<() => void>());
+  // (Before the layers: what is playing is stopped while they are still there to stop it on.)
+  useEffect(
+    () => () => {
+      beside.current.drop(true);
+      playing.current?.stop();
+      backlog.current = [];
+    },
+    [],
+  );
+  /** What the pointer does on the map, told by the renderer. */
+  const onMap = useRef<RendererCallbacks>({ onHexClick: () => {}, onHover: () => {} });
+  const { renderer, layer, spells, movers, looks, rail } = useMapLayers(mount, onMap);
   /** What has been done and shown but not yet answered (zone/useShownAhead.ts). */
   const shownAhead = useShownAhead(renderer);
   const { ahead } = shownAhead;
@@ -315,16 +306,6 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       while (backlog.current.length > 0) playOut(backlog.current.shift()!, play);
     } else playing.current?.rate(paceBehind(backlog.current.length));
   } });
-
-
-  useEffect(
-    () => () => {
-      beside.current.drop(true);
-      playing.current?.stop();
-      backlog.current = [];
-    },
-    [],
-  );
 
   useUnanswered(shownAhead, zone.status);
 
@@ -461,46 +442,18 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   const click = useRef<(pos: HexPos, unit?: string, chosen?: boolean) => void>(() => {});
   /** Take back the last hex laid, or, with none, let go of what is being aimed. */
   const unlay = useCallback(() => setPick((p) => (p?.kind === "ability" && p.placed?.length ? { ...p, placed: p.placed.slice(0, -1), leans: p.leans?.slice(0, -1), targets: p.targets?.slice(0, -1) } : null)), []);
-  useEffect(() => {
-    const view = new WorldRenderer(
-      mount.current!,
-      {
-        onHexClick: (pos, _place, unit) => click.current(pos, unit),
-        onHover: (p) => {
-          hoverNow.current = p;
-          if (p) lastHover.current = p;
-          setHover(p);
-        },
-        onHoverSpot: (at) => spotSeen.current(at),
-        // A right-click on the map lets go of the pick; a right-drag only turns the view and keeps it.
-        // Laying hexes one at a time, it takes back the last one laid instead, and lets go once none are left.
-        onRightClick: unlay,
-      },
-      { grow: true },
-    );
-    renderer.current = view;
-    setRail({ rail: view.rail, pinned: view.pinned });
-    layer.current = new TacticsLayer(view);
-    spells.current = new SpellFx(view);
-    particles.current = new ParticleFx(view);
-    movers.current = new MovePlayer(view, spells.current, particles.current);
-    looks.current = new ConditionLooks(view, spells.current, particles.current, (kind) => CONDITION_INFO[kind as keyof typeof CONDITION_INFO]?.color ?? "#ffffff");
-    return () => {
-      looks.current?.dispose();
-      looks.current = null;
-      movers.current?.dispose();
-      movers.current = null;
-      particles.current?.dispose();
-      particles.current = null;
-      layer.current?.dispose();
-      layer.current = null;
-      spells.current?.dispose();
-      spells.current = null;
-      renderer.current = null;
-      setRail(null);
-      view.dispose();
-    };
-  }, []);
+  onMap.current = {
+    onHexClick: (pos, _place, unit) => click.current(pos, unit),
+    onHover: (p) => {
+      hoverNow.current = p;
+      if (p) lastHover.current = p;
+      setHover(p);
+    },
+    onHoverSpot: (at) => spotSeen.current(at),
+    // A right-click on the map lets go of the pick; a right-drag only turns the view and keeps it.
+    // Laying hexes one at a time, it takes back the last one laid instead, and lets go once none are left.
+    onRightClick: unlay,
+  };
   // The setting for a camera that never moves of itself (Settings, Interface).
   const cameraHeld = useSyncExternalStore(cameraStill.subscribe, cameraStill.get);
   useEffect(() => renderer.current?.setStill(cameraHeld), [cameraHeld]);
@@ -611,69 +564,16 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   const aimer = makeAimer({ state, z, act, selfId });
   const { unitOn, crateOn, within, inArm, unitFor, carriable, aimsAt, bodyOn, lootOn } = aimer;
 
-  const overlays = useMemo<Overlay[]>(() => aimOverlays({ state, shown: shown!, z, act, pick, hover, dev, foe, courseOnly, mover, reach, picking, selfId, tacticNow, leanIn, aimer }), [state, shown, z, act, pick, hover, pointerSpot, dev.tool, foe, dev.anywhere, courseOnly, mover, reach, picking]);
-  // The pointer moved on the ground: taken (setPointerSpot) only when it would change what an ability being aimed covers.
-  spotSeen.current = (at) => {
-    const over = hoverNow.current;
-    if (!at || !over || !z || !act || pick?.kind !== "ability") return;
-    const cover = (s: Lean | null) => (s ? abilityArea(z, act, pick.id, over, undefined, { q: s.q - over.q, r: s.r - over.r }) : []).map(posKey).sort().join(" ");
-    // What the spot taken now covers is the same until the hex, the ability, the lean or the zone changes: kept, so each move of the pointer works out only its own.
-    const key = `${over.q},${over.r}|${pick.id}|${act.id}|${pointerSpot ? `${pointerSpot.q},${pointerSpot.r}` : ""}`;
-    let was = lastCover.current;
-    if (!was || was.key !== key || was.z !== z) was = lastCover.current = { key, z, cover: cover(pointerSpot) };
-    if (cover(at) !== was.cover) {
-      lastCover.current = null;
-      setPointerSpot(at);
-    }
-  };
-  useEffect(() => layer.current?.setOverlays(overlays), [overlays]);
+  useAimShown({ state, shown, z, act, pick, hover, dev, foe, courseOnly, mover, reach, picking, selfId, tacticNow, leanIn, aimer, pointerSpot, setPointerSpot, spotSeen, hoverNow, mapNow, point, renderer, layer });
 
   // ---------- what a move would cost, at the pointer ----------
 
-  // Further than this turn's movement reaches: how far it would be, so the way can be shown in red.
-  // It is the same from every hex out there, so it is worked out when the pointer leaves the reach, not for each hex it then crosses.
-  const hoverBeyond = !!hover && !reach.has(posKey(hover));
-  const far = useMemo(() => {
-    if (!z || !mover || !moverBudget || !moverTurn || picking || !hoverBeyond) return null;
-    return zoneReach(z, mover, moveLeft(moverBudget) + 18, undefined, courseFor(z, mover, moverBudget));
-  }, [z, mover, moverBudget, moverTurn, picking, hoverBeyond, reach]);
-  /**
-   * The card by the pointer (what a step there costs, what to pick) goes where the pointer is over the map itself, and
-   * only there: a finger's hex stays shown after it lifts, and the card with it, by that hex, not wherever the next
-   * press lands (a slot on the bar). A finger has no move before it, so its press places the card.
-   */
-  const placeCursor = (e: { clientX: number; clientY: number; target: EventTarget; pointerType: string }) => {
-    if (!mount.current?.contains(e.target as Node) || (e.target as Element).tagName !== "CANVAS") return;
-    cursorAt.current = { x: e.clientX, y: e.clientY, finger: e.pointerType === "touch" };
-    layCursor();
-  };
-  /** Where the card goes: under a mouse's pointer, over a finger (which would cover it), and always on the screen whole. */
-  const cursorAt = useRef<{ x: number; y: number; finger: boolean } | null>(null);
-  const layCursor = () => {
-    const el = cursor.current;
-    const at = cursorAt.current;
-    if (!el) return;
-    el.style.visibility = at ? "" : "hidden";
-    if (!at) return;
-    const box = el.getBoundingClientRect();
-    const x = at.finger ? at.x - box.width / 2 : at.x + 18;
-    const y = at.finger ? at.y - box.height - 44 : at.y + 14;
-    // The view is zoomed by the UI scale: screen pixels are turned back into its own.
-    const zoom = uiZoom();
-    el.style.transform = `translate(${Math.max(6, Math.min(innerWidth - box.width - 6, x)) / zoom}px, ${Math.max(6, Math.min(innerHeight - box.height - 6, y)) / zoom}px)`;
-  };
-  const moveTip = useMemo(() => moveTipFor({ state, enc, mover, moverBudget, moverTurn, picking, hover, reach, far }), [state, enc, mover, moverBudget, moverTurn, picking, hover, reach, far]);
-  // What it says has changed, and its size with it.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useLayoutEffect(layCursor, [moveTip, pick, hover]);
-  useEffect(() => layer.current?.setPath(moveTip && !moveTip.none ? moveTip.steps : []), [moveTip]);
   /** What to click next, for an ability aimed in two clicks (a blink). */
   const aimHint = aimHintFor(pick, tacticNow, state, finger);
+  const { moveTip, card: stepCard, place: placeCursor, unplace: unplaceCursor } = useStepCard({ mount, state, z, enc, mover, moverBudget, moverTurn, picking, pick, hover, reach, hint: finger ? null : aimHint });
+  useEffect(() => layer.current?.setPath(moveTip && !moveTip.none ? moveTip.steps : []), [moveTip]);
   /** How a thing on the map is pressed, in words. */
   const tap = finger ? "tap" : "click";
-  /** How tall a row of the which-one menu is, for placing it whole on the screen (zone.css `.zone-which button`). */
-  const whichRow = finger ? 43 : 30;
-
   // A marker over whoever's turn it is: gold for yours, pale for a crewmate's, red for the enemy's.
   useEffect(() => {
     const marks: { id: string; color: string }[] = [];
@@ -692,28 +592,6 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   // A big red arrow over the enemy running for the alarm bell, while the bell is still there to ring.
   const bellGoer = shownFight?.bell?.goer && shown?.pois.some((p) => p.kind === "bell" && !p.cleared) && shown.units.some((u) => u.id === shownFight.bell!.goer && !u.down) ? shownFight.bell.goer : null;
   useEffect(() => layer.current?.setBellGoer(bellGoer), [bellGoer]);
-
-  // The line of a shot, a spell or a throw to where the pointer is: pale when it can be made, red when it cannot.
-  useEffect(() => {
-    const aimed = aimedArc({ z, act, pick, hover, mapNow, point, tacticNow, aimer });
-    layer.current?.setArc(aimed);
-    // Charting a course: a compass rose glowing over the hex the mark would go on.
-    const charting = !!z && !!act && pick?.kind === "ability" && !!effectOf(tacticNow(pick.id), "chart") && !!hover;
-    layer.current?.setCompass(charting ? { from: act!.pos, at: hover!, wrong: !!checkAbility(z!, act!, pick!.id, { at: hover! }) } : null);
-  }, [z, act, pick, hover]);
-
-  // Who the picked ability would land on, if clicked where the pointer is: outlined whole, so a blow that reaches
-  // further than its hex shows (a Kraken's arm over the deck, struck from beside the friend it holds).
-  useEffect(() => {
-    const view = renderer.current;
-    if (!view) return;
-    const ability = pick?.kind === "ability" ? pick.id : null;
-    const there = z && act && ability && hover ? unitOn(hover) : undefined;
-    const tactic = ability ? tacticOf(ability) : undefined;
-    const aimsAt = !!z && !!act && !!ability && !!there && !!tactic && tactic.shape !== "blast" && tactic.shape !== "self" && there.id !== act.id && !there.down;
-    view.setAimGlow(aimsAt && !checkAbility(z, act, ability, { target: there.id }) ? there.id : null);
-  }, [z, act, pick, hover]);
-  useEffect(() => () => renderer.current?.setAimGlow(null), []);
 
   // ---------- acting ----------
 
@@ -837,26 +715,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   const keys = state.keys ?? 0;
   const caves = isCave(state);
   const mouthAt = mouthOf(state);
-  const place: ReactNode = pick
-    ? <>{pick.kind === "ability" ? ABILITIES[pick.id].name : pick.kind === "item" ? THROWABLES[pick.item].name : COMMON_ACTIONS[pick.what].name} <span className="muted">· {pick.kind === "item" && THROWABLES[pick.item].drink ? `${tap} where to throw it, or yourself to drink it` : pick.kind === "item" && THROWABLES[pick.item].light && !act?.torch ? `${tap} where to throw it, or yourself to light it to hold` : `${tap} a target on the map`}{finger ? "" : ", or Esc to put it back"}</span></>
-    : dev.tool
-      ? <>Dev tool <span className="muted">· {dev.tool.tool === "spawn" ? "click a hex to place the group" : dev.tool.tool === "place" ? `click a hex to put ${foe?.name ?? act?.name ?? "them"} there` : dev.tool.tool === "strike" ? `click to aim ${foe?.name ?? "its"}'s ${ENEMY_ABILITIES[dev.tool.ability]?.name ?? "ability"}, or Esc` : "click hexes to paint"}</span></>
-      // In a fight already, but not yet seen to be: nothing here can be walked to or used till it is.
-      : fighting && !shownFighting
-        ? <>Hold on <span className="muted">· something is happening</span></>
-      : (!shownFight || !shownFighting) && doorBeside
-        ? <>A locked door <span className="muted">· {keys > 0 ? `${keysText(keys)} on the ring: one opens it` : "no key: it can be forced, but not quietly"}</span></>
-      : (!shownFight || !shownFighting) && chestBeside
-        ? <>{chestName(chestBeside, true)} <span className="muted">· {chestGuarded(state, chestBeside) ? "its guards still stand over it" : "right beside you"}</span></>
-        : (!shownFight || !shownFighting) && atMouth
-          ? <>The way out <span className="muted">· the cave mouth, back up to the Harbor</span></>
-          : shownFight && !shownFighting && shownFight.fled?.includes(act.id)
-            ? <>Got away <span className="muted">· the fight goes on; an enemy in it coming within {FLEE_RANGE} hexes brings you back</span></>
-          : !shownFight || !shownFighting
-        ? <>Exploring <span className="muted">· {tap} a hex to walk{shownFight ? ". A fight is on nearby: walk in to join it" : ""}</span></>
-        : myTurn
-          ? <>{mine.length > 1 ? `${act.name}'s turn` : "Your turn"} <span className="muted">· round {shownFight.round}</span></>
-          : <>Round {shownFight.round} <span className="muted">· waiting for {waitingFor}</span></>;
+  const place = placeLine({ state, act, party: mine.length > 1, pick, dev, foe, tap, finger, atHand, fighting, shownFight, shownFighting, myTurn, waitingFor });
 
   // ---------- what is under the pointer ----------
 
@@ -880,7 +739,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
         e.preventDefault();
         if (!mount.current?.contains(e.target as Node)) setPick(null);
       }}
-      onPointerMove={(e) => placeCursor(e)}
+      onPointerMove={placeCursor}
       onPointerDownCapture={(e) => {
         placeCursor(e);
         pointerAt.current = { x: e.clientX, y: e.clientY };
@@ -894,80 +753,25 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       <div className="zone-frame" aria-hidden />
 
       {/* More than one there to aim at on the hex clicked: which of them is meant. */}
-      {whichOne && (
-        <div
-          className="zone-which panel"
-          role="menu"
-          aria-label="Which one?"
-          style={whichOne.over
-            // Centred over the heads, its foot just above the highest, and kept on screen.
-            ? { left: Math.max(8, Math.min(whichOne.x - 95, innerWidth - 198)), top: Math.max(8, Math.min(whichOne.y - (34 + whichOne.ids.length * whichRow), innerHeight - 30 - whichOne.ids.length * whichRow)) }
-            : { left: Math.min(whichOne.x + 8, innerWidth - 190), top: Math.min(whichOne.y + 8, innerHeight - 30 - whichOne.ids.length * whichRow) }}
-          onPointerLeave={() => renderer.current?.setUnitGlow(null)}
-        >
-          <div className="zone-which-head">Which one?</div>
-          {whichOne.ids.map((id) => {
-            const u = state.units.find((x) => x.id === id);
-            if (!u) return null;
-            return (
-              <button
-                key={id}
-                role="menuitem"
-                className={`small zone-which-${u.side}`}
-                onClick={() => click.current(whichOne.pos, id, true)}
-                onPointerEnter={() => renderer.current?.setUnitGlow(id)}
-                onFocus={() => renderer.current?.setUnitGlow(id)}
-              >
-                <span className="zone-which-name">{u.name}{u.id === act.id ? " (you)" : ""}</span>
-                <span className="zone-which-hp">{seen(u).down ? "down" : `${seen(u).hp}/${u.maxHp}`}</span>
-              </button>
-            );
-          })}
-        </div>
-      )}
+      {whichOne && <WhichOneMenu menu={whichOne} units={state.units} you={act.id} seen={seen} finger={finger} glow={(id) => renderer.current?.setUnitGlow(id)} onChoose={(id) => click.current(whichOne.pos, id, true)} />}
 
       <TurnBanner show={bannerShow} />
 
-      <div ref={cursor} className={`zone-cursor ${moveTip || (aimHint && !finger) ? "" : "off"} ${moveTip && (moveTip.none || moveTip.beyond || moveTip.taken) ? "bad" : ""}`} aria-hidden>
-        {moveTip && (moveTip.none ? (
-          <><strong>{moveTip.chained ? "Fettered" : "No way there"}</strong>{moveTip.why && <span className="zone-cursor-note">{moveTip.why}</span>}</>
-        ) : (
-          <>
-            {/* Your own movement, and beside it (a course charted) the course's: what of each the way takes. */}
-            <span className="zone-cursor-cost">
-              {moveTip.ap !== null ? <><strong>{moveTip.ap} AP</strong> · {moveTip.cost} hex{moveTip.cost === 1 ? "" : "es"}</> : <><strong>{moveTip.cost}</strong> / {moveTip.left}</>}
-              {moveTip.courseLeft > 0 && <span className="course" title="Charted course: movement for steps toward the red X"> · <strong>{moveTip.courseUsed}</strong> / {moveTip.courseLeft}</span>}
-            </span>
-            <span className="zone-cursor-note">{moveTip.beyond || moveTip.ap === null ? `${moveTip.cost - moveTip.left} too far` : moveTip.taken ? "someone is standing there" : `${moveTip.apLeft} AP left after`}</span>
-            {moveTip.drawn > 0 && <span className="zone-cursor-warn">Draws {moveTip.drawn === 1 ? "an attack" : `${moveTip.drawn} attacks`} as you leave</span>}
-            {moveTip.ground.map((k) => <span key={k} className="zone-cursor-warn" style={{ color: SURFACE_INFO[k].color }}>Through {SURFACE_INFO[k].name.toLowerCase()}</span>)}
-          </>
-        ))}
-        {/* (By finger it is with the aim's buttons, in reach and always in sight.) */}
-        {!moveTip && aimHint && !finger && <span className="zone-cursor-note">{aimHint}</span>}
-      </div>
+      {stepCard}
 
       {/* The order of turns along the top: one fighter to a turn, whoever's it is hung out below the rest. */}
       {shownFight && (
         <InitiativeStrip
           round={shownFight.round}
           quiet={phone && looking}
-          units={shownFight.order.flatMap((id) => {
-            const u = shown.units.find((x) => x.id === id);
-            if (!u || u.lost) return [];
-            const hidden = shown.dark.includes(id);
-            return [{
-              id, name: u.name, side: u.side, portrait: hidden ? "" : spriteDataUrl(u.kind, u.outfit, false, u.side === "hero" ? undefined : u.id), hp: u.hp, maxHp: u.maxHp, shield: shieldOf(u), init: shownFight.init[id] === FALLEN_INIT ? undefined : (shownFight.init[id] ?? 0), ...(shownFight.tie?.[id] !== undefined && Number.isInteger(shownFight.tie[id]) ? { tie: shownFight.tie[id] } : {}),
-              turn: spot ? id === spot : shownFight.acting.includes(id) && !shownFight.done.includes(id), spent: !spot && shownFight.acting.includes(id) && shownFight.done.includes(id), down: u.down, mine: mine.some((m) => m.id === id), ...(hidden ? { hidden } : {}),
-            }];
-          })}
+          units={orderShown(shown, shownFight, spot, (id) => mine.some((m) => m.id === id))}
           onPick={(id) => {
             const u = state.units.find((x) => x.id === id);
             if (!u) return;
             renderer.current?.lookAt(u.pos);
             // By finger there is no pointing at someone without walking up to them: a face tapped is that, for the magnifier's panel.
             if (finger) {
-              cursorAt.current = null;
+              unplaceCursor();
               renderer.current?.pointAt(u.pos);
             }
             // In the combat sandbox: their turn, now, and theirs to play.
