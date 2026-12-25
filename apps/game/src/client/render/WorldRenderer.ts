@@ -457,8 +457,10 @@ export interface WorldMinigame {
 }
 
 export interface RendererCallbacks {
-  /** `place` is the id of the point of interest whose model was clicked, when the click landed on one (and so means its door). */
-  /** `unit`: the figure that was clicked, if the click landed on one (a hex may hold two). */
+  /**
+   * `place` is the id of the point of interest whose model was clicked, when the click landed on one (and so means its
+   * door); `unit`, the figure that was clicked, if the click landed on one (a hex may hold two).
+   */
   onHexClick(pos: HexPos, place?: string, unit?: string): void;
   onHover(pos: HexPos | null): void;
   /**
@@ -518,7 +520,6 @@ export class WorldRenderer {
   private unwatchGrass: () => void;
   /** How many of the view's pixels make one of the plates' chunky pixels. */
   private fine = PIXEL;
-  /** A game being played in the world, the group its things stand in, and how your own hero looked before it hid them. */
   /** Units a minigame is drawing for itself. */
   private stageHidden: string[] = [];
   /** Units whose tag, ring and speech bubbles are not drawn for now (two in a conversation: the box has their words). */
@@ -527,6 +528,7 @@ export class WorldRenderer {
   private talking = new Set<string>();
   /** Units turned to face someone (turnUnit), with the way they faced before. */
   private turnedFrom = new Map<string, number>();
+  /** A game being played in the world, the group its things stand in, and how your own hero looked before it hid them. */
   private minigame: { game: WorldMinigame; group: THREE.Group; hidden: { obj: THREE.Object3D; was: boolean }[]; felled: boolean; sight?: THREE.Vector3 } | null = null;
   private lentFlash = 0;
   /** Fireflies and moths, out at night with "Fancy graphics". */
@@ -1327,15 +1329,15 @@ export class WorldRenderer {
     this.motion.faceOnArrival(id, at);
   }
 
-  /**
-   * A unit holding someone (a Kraken's arm with a hero in its coils), turned to them and kept reached out to them; or,
-   * with null, let go.
-   */
   /** How far this unit has reached out to what it holds (Figure.holdReached): 1, all the way; 0 for nobody there. */
   holdReached(id: string): number {
     return this.units.get(id)?.figure.holdReached() ?? 0;
   }
 
+  /**
+   * A unit holding someone (a Kraken's arm with a hero in its coils), turned to them and kept reached out to them; or,
+   * with null, let go.
+   */
   setHolding(id: string, toward: { x: number; y: number; z: number } | null, from?: { x: number; y: number; z: number }) {
     const unit = this.units.get(id);
     if (!unit) return;
@@ -1639,11 +1641,6 @@ export class WorldRenderer {
   }
 
   /**
-   * Where a point above a hex sits on screen, in CSS pixels from the container's top left corner.
-   * `lift` is how far above the ground to aim; the default is where a hero's name label hangs.
-   * Null when the point is behind the camera or outside the view.
-   */
-  /**
    * Just above the top of a prop, in container pixels, wherever it stands
    * (on the floor or on another piece's top). Null when it is not drawn or not on screen.
    */
@@ -1716,6 +1713,11 @@ export class WorldRenderer {
     return { x: ((v.x + 1) / 2) * this.container.clientWidth, y: ((1 - v.y) / 2) * this.container.clientHeight, on: Math.abs(v.x) <= 1 && Math.abs(v.y) <= 1 };
   }
 
+  /**
+   * Where a point above a hex sits on screen, in CSS pixels from the container's top left corner.
+   * `lift` is how far above the ground to aim; the default is where a hero's name label hangs.
+   * Null when the point is behind the camera or outside the view.
+   */
   screenAbove(pos: HexPos, lift = 1.8): { x: number; y: number } | null {
     if (!this.state) return null;
     const v = this.standAt(pos);
@@ -1741,7 +1743,6 @@ export class WorldRenderer {
     return { x: ((v.x + 1) / 2) * this.container.clientWidth, y: ((1 - v.y) / 2) * this.container.clientHeight };
   }
 
-  /** Ease the camera over to a hex. Following your hero pauses there until they next walk. */
   /** Have your hero turn to face the camera and stay so (while the bag is open), or go back to looking toward the pointer. */
   setFacingFront(on: boolean) {
     this.faceFront = on;
@@ -1780,13 +1781,6 @@ export class WorldRenderer {
     this.rig.setFollow(on);
   }
 
-  /**
-   * Hand the view to a game played on a hex: `make` gets a group standing on
-   * that hex to build in, and the camera and input until `endMinigame`. Your hero
-   * is hidden meanwhile (you are seeing through their eyes), as are the
-   * point of interest on the hex (the game brings its own) and the camera
-   * buttons.
-   */
   /** Where the fish are on the water: the crew's fishing holes as they are now (an empty list for none). */
   setFishingHoles(marks: HoleMark[]): void {
     this.holes.set(marks);
@@ -1797,7 +1791,14 @@ export class WorldRenderer {
     this.flotsam.set(marks);
   }
 
-    startMinigame<T extends WorldMinigame>(make: (group: THREE.Group) => T, at: HexPos, hidePoi?: string): T {
+  /**
+   * Hand the view to a game played on a hex: `make` gets a group standing on
+   * that hex to build in, and the camera and input until `endMinigame`. Your hero
+   * is hidden meanwhile (you are seeing through their eyes), as are the
+   * point of interest on the hex (the game brings its own) and the camera
+   * buttons.
+   */
+  startMinigame<T extends WorldMinigame>(make: (group: THREE.Group) => T, at: HexPos, hidePoi?: string): T {
     this.endMinigame();
     const group = new THREE.Group();
     group.position.copy(this.standAt(at));
@@ -1855,11 +1856,6 @@ export class WorldRenderer {
   }
 
   /**
-   * What is under a point of the map, in world units: the ground there, how
-   * high its top stands, and whether a point of interest (a building, a spot)
-   * is on that hex. Null off the map.
-   */
-  /**
    * Which way a hero standing at (x, z) on land faces to look out over the water: toward the water hexes beside
    * them, all together. Null afloat (water all round) or with no water beside them. Kept on the unit for its spot.
    */
@@ -1883,6 +1879,11 @@ export class WorldRenderer {
     return yaw;
   }
 
+  /**
+   * What is under a point of the map, in world units: the ground there, how
+   * high its top stands, and whether a point of interest (a building, a spot)
+   * is on that hex. Null off the map.
+   */
   groundAt(x: number, z: number): { biome: string; top: number; poi: boolean } | null {
     if (!this.state) return null;
     const pos = worldToHex(x, z);
