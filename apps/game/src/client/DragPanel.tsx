@@ -6,7 +6,8 @@
 // scrolls it. Double-click (or double-tap) the grip to put the panel back.
 // Each panel remembers where it was left, per browser.
 //
-// Every panel also has a minimize button that folds it down to its title.
+// Every panel also has a minimize button that folds it down to its title, or,
+// given `onClose`, an × that closes it instead (every shop).
 // The larger ones start folded on a phone so they do not cover the map.
 //
 // A `movable` one (the place chats) can be dragged about but not resized: by
@@ -273,8 +274,8 @@ interface Props extends HTMLAttributes<HTMLDivElement> {
   expandable?: boolean;
   /** Start folded everywhere, until the player unfolds it once. */
   startFolded?: boolean;
-  /** Folding it is for now only: it always opens whole, and is not remembered folded (a shop, put away and come back to). */
-  foldForNow?: boolean;
+  /** The panel is closed rather than folded (a shop): an × in its corner, in place of the minimize button, and it always opens whole. */
+  onClose?(): void;
   /** Change this number to unfold the panel from outside (it does not change the remembered choice). */
   unfold?: number;
   children: ReactNode;
@@ -293,15 +294,17 @@ function loadFolded(id: string, foldOnPhone: boolean, startFolded = false): bool
   return startFolded || (foldOnPhone && isPhone());
 }
 
-export function DragPanel({ id, title, compact = false, resizable = false, movable = false, expandable = false, foldOnPhone = false, startFolded = false, foldForNow = false, unfold = 0, className = "", children, style, ...rest }: Props) {
+export function DragPanel({ id, title, compact = false, resizable = false, movable = false, expandable = false, foldOnPhone = false, startFolded = false, onClose, unfold = 0, className = "", children, style, ...rest }: Props) {
   const [size, setSize] = useState<Size | null>(() => (resizable ? loadSize(id) : null));
   /** While a corner is being dragged: where the opposite corner must stay. */
   const pin = useRef<{ sx: number; sy: number; x: number; y: number } | null>(null);
-  const [folded, setFolded] = useState(() => !foldForNow && loadFolded(id, foldOnPhone, startFolded));
+  const [foldedNow, setFolded] = useState(() => loadFolded(id, foldOnPhone, startFolded));
+  /** (One that closes never folds, whatever was remembered of it from before.) */
+  const folded = foldedNow && !onClose;
   const toggle = () => {
     setFolded((f) => {
       try {
-        if (!foldForNow) localStorage.setItem(`${storageKey(id)}.folded`, f ? "0" : "1");
+        localStorage.setItem(`${storageKey(id)}.folded`, f ? "0" : "1");
       } catch {
         // Not remembered, but still toggles.
       }
@@ -499,16 +502,21 @@ export function DragPanel({ id, title, compact = false, resizable = false, movab
     >
       {expandable && !folded && <span className="tall-handle" title="Drag to make it taller or shorter. Double-click for the usual height." onPointerDown={startTall} onDoubleClick={() => saveTall(null)} aria-hidden />}
       <span className="panel-tools">
-        <button className="min-btn" aria-expanded={!folded} aria-label={folded ? `Show ${title}` : `Minimize ${title}`} title={folded ? "Show" : "Minimize"} onClick={toggle}>
-          {folded ? "+" : "–"}
-        </button>
+        {onClose ? (
+          <button className="min-btn close-btn" aria-label={`Close ${title}`} title="Close" onClick={onClose}>×</button>
+        ) : (
+          <button className="min-btn" aria-expanded={!folded} aria-label={folded ? `Show ${title}` : `Minimize ${title}`} title={folded ? "Show" : "Minimize"} onClick={toggle}>
+            {folded ? "+" : "–"}
+          </button>
+        )}
         {moves && (
           <span className="grip" title="Drag to move. Double-click to put it back." onDoubleClick={reset} aria-hidden>
             ⠿
           </span>
         )}
       </span>
-      {(folded || !compact) && (
+      {onClose && !compact && <span className="panel-title">{title}</span>}
+      {!onClose && (folded || !compact) && (
         <button className="panel-title" tabIndex={-1} onClick={toggle}>
           {title}
         </button>

@@ -112,7 +112,7 @@ body.fishing .draggable:not(.gather), body.fishing .tip { display: none !importa
   .overlay:has(> .catch-panel) { padding-block: 6px; }
   body.talking-panel .run:has(.overlay > .catch-panel) .talk-back { display: none; }
 }
-@media (pointer: coarse) { .catch-panel button.small { min-height: 38px; } }
+@media (pointer: coarse) { .catch-panel button.small, .catch-panel .gather-head { min-height: 38px; } }
 .catch-panel h3 { margin: 12px 0 4px; font-size: 14px; }
 .catch-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; max-height: 34vh; overflow-y: auto; }
 .catch-row { display: flex; align-items: center; gap: 8px; padding: 3px 6px; background: rgba(255, 255, 255, 0.03); border: 1px solid #2a2750; }

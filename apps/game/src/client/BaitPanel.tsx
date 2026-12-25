@@ -150,7 +150,6 @@ export function BaitPanel({ gold, onClose, onGold, onBoat }: {
       says="Bait doesn't make fish. It makes the right fish bite. Put it on before you cast."
       said={said}
       onDone={onClose}
-      doneLabel="Close"
       purse={<span className="cost"><ThingIcon icon={GOLD_ICON} size={18} /> {purse}g</span>}
       loading={!bait && !said ? "He rummages under the counter…" : null}
       shelves={bait ? [

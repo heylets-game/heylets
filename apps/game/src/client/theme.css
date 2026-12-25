@@ -188,6 +188,15 @@ input[type="checkbox"]:checked {
 .chat.panel.folded > .panel-tools { top: 3px; }
 .grip, .min-btn { color: var(--brass); text-shadow: none; box-shadow: none; border: none; }
 .grip:hover, .min-btn:hover:not(:disabled) { color: var(--brass-hi); background: rgba(255, 236, 190, 0.08); }
+span.panel-title { min-height: 28px; }
+span.panel-title:hover { color: var(--brass-hi); }
+/* A panel that closes rather than folds (every shop): a raised brass-lettered ×, plain to see. */
+.panel-tools > .close-btn {
+  width: 30px; height: 30px; padding: 0; font-size: 20px; font-weight: bold; line-height: 1; color: #f6e2a1; text-shadow: 0 1px 0 #000;
+  background: linear-gradient(180deg, #5a3227, #3a1f19); border: 2px solid #1c0d0e; box-shadow: inset 0 1px 0 rgba(255, 214, 170, 0.35), 0 0 0 1px #6f5222;
+}
+.panel-tools > .close-btn:hover:not(:disabled) { color: #fff6cf; background: linear-gradient(180deg, #6e4032, #4a2820); border: 2px solid #1c0d0e; }
+@media (pointer: coarse) { .panel-tools > .close-btn { width: 38px; height: 38px; font-size: 24px; } span.panel-title { min-height: 38px; } }
 .panel-title { color: var(--brass-hi); text-shadow: none; box-shadow: none; }
 .panel-title:hover { color: #fff0c4; background: none; }
 .crew > .panel-title { border-image: var(--frame-thin) 16 / 8px / 3px stretch; background: var(--panel); }

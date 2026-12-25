@@ -91,7 +91,6 @@ export function FinishesPanel({ onClose, refresh }: { onClose(): void; refresh()
       says="Buy it once and it's yours for good. I put out different patterns every day, so look again tomorrow."
       said={said}
       onDone={onClose}
-      doneLabel="Close"
       purse={view && <span className="cost"><ThingIcon icon={GOLD_ICON} size={18} /> {view.gold}g</span>}
       loading={!view && !said ? "Unrolling the samples…" : null}
       shelves={shelves}

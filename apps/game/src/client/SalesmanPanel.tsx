@@ -107,7 +107,6 @@ export function SalesmanPanel({ me, refresh, onClose }: { me: Me; refresh(): Pro
       says={who?.greeting ?? "The corner is empty. The visitor has packed up and gone."}
       said={said}
       onDone={onClose}
-      doneLabel="Close"
       purse={<span className="cost"><ThingIcon icon={GOLD_ICON} size={18} /> {c.gold}g</span>}
       loading={!view && !said ? "Laying out the wares…" : view && !here ? "The corner is empty. The visitor has packed up and gone." : null}
       shelves={shelves}

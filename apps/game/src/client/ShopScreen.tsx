@@ -202,7 +202,6 @@ export function ShopScreen({ me, refresh, onClose }: { me: Me; refresh(): Promis
         says={`New stock in about ${hours} hour${hours === 1 ? "" : "s"}.`}
         said={said ?? (full ? { text: `${full} (Pack size: ${CARRY_FORMULA}.)`, tone: "bad" } : null)}
         onDone={onClose}
-        doneLabel="Close"
         purse={<span className="cost"><ThingIcon icon={GOLD_ICON} size={18} /> {c.gold}g</span>}
         loading={!shop && !said ? "Laying out the wares…" : null}
         shelves={shelves}
