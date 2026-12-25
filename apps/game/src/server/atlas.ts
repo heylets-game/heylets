@@ -8,29 +8,50 @@
 // the seed a node's map and its dice are made from is rolled afresh and never
 // leaves the server.
 
-import { renameOldIds, FERRY, MAX_PARTY, PASSAGES, atlasNodeById, atlasOpen, atlasPassageById, atlasPassages, passageOpen, atlasView, sailProblem, ferryFare, ferryProblem, atlasWay, cleanCharter, needsCharter, nodeOptions, nodePlace, charterKey, charterName, charterOn, zoneOptions, type AtlasNode, type AtlasNodeView, type AtlasPassage, type AtlasPassageView, type CrewShip, type Charter, type ZoneMod, type ZoneOptions, type ZoneState } from "@heylets/world";
+import { renameOldIds, FERRY, MAX_PARTY, PASSAGES, atlasNodeById, atlasOpen, atlasPassageById, atlasPassages, passageOpen, atlasView, sailProblem, ferryFare, ferryProblem, atlasWay, cleanCharter, needsCharter, nodeOptions, nodePlace, charterItem, charterKey, charterName, charterOn, zoneOptions, type AtlasNode, type AtlasNodeView, type AtlasPassage, type AtlasPassageView, type CrewShip, type Charter, type ZoneMod, type ZoneOptions, type ZoneState } from "@heylets/world";
 import { crewShipState, shipOf, wearShip } from "./db/ships";
 import { payStatements } from "./db/spending";
-import { spendCharter } from "./charters";
 import { partyOf } from "./party";
-import { partyGold } from "./purse";
+import { partyGold, purseOf } from "./purse";
 import { CAVE_IDLE_MS, createZoneRow, crewPlaces, getZoneRow, letGoZone, type ZoneRow } from "./zones";
 
 /** The seed of a crew's chart. */
 export const atlasSeed = (crewId: string): string => crewId;
 
-/** What a hero's party has in gold between them (purse.ts). */
-const goldOf = (db: D1Database, playerId: string): Promise<number> => partyGold(db, playerId);
-
-/** Take `amount` gold out of a hero's party's purse (purse.ts), all of it or none: false if they have not got it. */
-async function spendGold(db: D1Database, playerId: string, amount: number): Promise<boolean> {
-  const [paid] = await db.batch(await payStatements(db, playerId, { gold: amount }));
-  return paid.meta.changes > 0;
-}
-
 /** What the ferry says when the gold is not there: a fare is a fixed price a hero. */
 const fareRefusal = (fare: number, heroes: number, gold: number | null): string =>
   `The ferry takes ${FERRY.fare} gold a hero${heroes > 1 ? `: ${fare} for a party of ${heroes}` : ""}, and you have ${gold ?? 0}.`;
+
+/** Said when the charter set for a place is not in anyone's pack. */
+const noCharter = (stone: Charter): { error: string; status: 409 } => ({ error: `You have no ${charterName(stone).toLowerCase()} like that in your pack.`, status: 409 });
+
+/**
+ * Make the map for a place on a crew's chart, and put it on the chart, for what it costs: gold, and the charter spent
+ * on it. All of it is one batch, so nothing is ever spent for a map that was not made, and asking again after a failure
+ * is safe. Its code, or null if the price was not there to take (nothing is written then).
+ */
+async function makeMap(
+  db: D1Database,
+  map: { crewId: string; playerId: string; node: string; options: ZoneOptions; attempt: number; charter: Charter | null },
+  price: { gold?: number; charter: Charter | null },
+): Promise<string | null> {
+  const owes = !!price.gold || !!price.charter;
+  const pay = owes ? await payStatements(db, map.playerId, { gold: price.gold ?? 0, ...(price.charter ? { items: { [charterItem(price.charter)]: 1 } } : {}) }) : [];
+  return createZoneRow(db, map.playerId, map.options, crypto.randomUUID().slice(0, 12), {
+    kind: "atlas",
+    crewId: map.crewId,
+    node: map.node,
+    pay,
+    after: (code) => [
+      db
+        .prepare(
+          `INSERT INTO atlas_nodes (crew_id, node, status, zone_code, attempts, opened_by, opened_at, charter) SELECT ?1, ?2, 'open', ?3, ?4, ?5, ?6, ?7 WHERE changes() > 0
+           ON CONFLICT(crew_id, node) DO UPDATE SET zone_code = ?3, attempts = ?4, opened_by = ?5, opened_at = ?6, charter = ?7 WHERE atlas_nodes.status != 'cleared'`,
+        )
+        .bind(map.crewId, map.node, code, map.attempt, map.playerId, Date.now(), map.charter ? charterKey(map.charter) : null),
+    ],
+  });
+}
 
 /** Said of a ferry asked to sail open water: it is fought on the ship's deck. */
 const FERRY_NO_PASSAGE = "The ferry does not cross open water that nobody has cleared: that wants the ship.";
@@ -151,21 +172,14 @@ async function passageWay(db: D1Database, crewId: string, passage: AtlasPassage)
  * Set out for a sea passage: the voyage the crew is already on there, or a fresh one for a party of this many.
  * It needs no charter and spends none. Beaten (its map cleared), it is cleared on the chart as a node is.
  */
-async function openPassage(db: D1Database, crewId: string, playerId: string, passage: AtlasPassage, party: number, bound?: { node: string; name: string; stone?: string }): Promise<{ code: string; fresh: boolean } | { error: string; status: 400 | 409 }> {
+async function openPassage(db: D1Database, crewId: string, playerId: string, passage: AtlasPassage, party: number, bound?: { node: string; name: string; stone?: string }, stake: Charter | null = null): Promise<{ code: string; fresh: boolean } | { error: string; status: 400 | 409 }> {
   const found = await passageWay(db, crewId, passage);
   if ("error" in found) return found;
   if (found.live) return { code: found.live, fresh: false };
   const { ship, voyage } = await passageShip(db, crewId);
   const options = zoneOptions({ party: Math.min(MAX_PARTY, ship.heroes, Math.max(1, Math.round(party))), tier: passage.tier, name: bound ? `${passageName(passage)}, bound for ${bound.name}` : passageName(passage), voyage: { ...voyage, ...(bound ? { bound } : {}) } });
-  const code = await createZoneRow(db, playerId, options, crypto.randomUUID().slice(0, 12), "atlas", crewId, passage.id);
-  await db
-    .prepare(
-      `INSERT INTO atlas_nodes (crew_id, node, status, zone_code, attempts, opened_by, opened_at, charter) VALUES (?1, ?2, 'open', ?3, ?4, ?5, ?6, NULL)
-       ON CONFLICT(crew_id, node) DO UPDATE SET zone_code = ?3, attempts = ?4, opened_by = ?5, opened_at = ?6, charter = NULL WHERE atlas_nodes.status != 'cleared'`,
-    )
-    .bind(crewId, passage.id, code, found.attempts + 1, playerId, Date.now())
-    .run();
-  return { code, fresh: true };
+  const code = await makeMap(db, { crewId, playerId, node: passage.id, options, attempt: found.attempts + 1, charter: null }, { charter: stake });
+  return code ? { code, fresh: true } : noCharter(stake!);
 }
 
 /**
@@ -236,32 +250,26 @@ export async function openNode(db: D1Database, crewId: string, playerId: string,
     const found = await passageWay(db, crewId, first);
     if ("error" in found) return found;
     if (found.live) return { code: found.live, fresh: false };
-    if (set && !paid && !(await spendCharter(db, playerId, set))) return { error: `You have no ${charterName(set).toLowerCase()} like that in your pack.`, status: 409 };
-    return openPassage(db, crewId, playerId, first, party, { node: node.id, name: node.name, ...(set ? { stone: charterKey(set) } : {}) });
+    return openPassage(db, crewId, playerId, first, party, { node: node.id, name: node.name, ...(set ? { stone: charterKey(set) } : {}) }, set && !paid ? set : null);
   }
-  // The fare, from whoever sets out, before anything else is spent: a hero a ferry takes pays for themselves and each of the party.
+  // The fare, from whoever sets out: a hero a ferry takes pays for themselves and each of the party.
   const going = Math.min(MAX_PARTY, carries, Math.max(1, Math.round(party)));
   const fare = ferry ? ferryFare(going) : 0;
-  if (fare && !(await spendGold(db, playerId, fare))) return { error: fareRefusal(fare, going, await goldOf(db, playerId)), status: 409 };
-  // Out of the pack before the map is made: a stone is never used twice (one carried on a voyage was spent already).
-  if (set && !paid && !(await spendCharter(db, playerId, set))) {
-    // (No stone, no trip: the fare is given back.)
-    if (fare) await db.prepare("UPDATE characters SET gold = gold + ?2 WHERE player_id = ?1 AND status = 'active'").bind(playerId, fare).run();
-    return { error: `You have no ${charterName(set).toLowerCase()} like that in your pack.`, status: 409 };
-  }
   // A fresh map, and a different one each time: the last was cleared out by time, not by the crew. Its seed is
   // rolled here and kept here (the chart's own is the crew's id, which anyone in the crew can read).
   const attempt = (mine?.attempts ?? 0) + 1;
   // How much the stone carried goes with the map: the charters in its spoils are reckoned from it.
   const options = nodeOptions(seed, node, going, set ? charterOn(node, set).added : [], set ? set.length : undefined);
-  const code = await createZoneRow(db, playerId, options, crypto.randomUUID().slice(0, 12), "atlas", crewId, node.id);
-  await db
-    .prepare(
-      `INSERT INTO atlas_nodes (crew_id, node, status, zone_code, attempts, opened_by, opened_at, charter) VALUES (?1, ?2, 'open', ?3, ?4, ?5, ?6, ?7)
-       ON CONFLICT(crew_id, node) DO UPDATE SET zone_code = ?3, attempts = ?4, opened_by = ?5, opened_at = ?6, charter = ?7 WHERE atlas_nodes.status != 'cleared'`,
-    )
-    .bind(crewId, node.id, code, attempt, playerId, Date.now(), set ? charterKey(set) : null)
-    .run();
+  // (A stone carried on a voyage was spent already.)
+  const stake = set && !paid ? set : null;
+  const code = await makeMap(db, { crewId, playerId, node: node.id, options, attempt, charter: set }, { gold: fare, charter: stake });
+  if (!code) {
+    const have = await purseOf(db, playerId, "all");
+    if (have.gold < fare) return { error: fareRefusal(fare, going, have.gold), status: 409 };
+    if (stake && !have.items[charterItem(stake)]) return noCharter(stake);
+    // Both are there now, so what was split between the party's packs moved about in the very moment it was taken.
+    return { error: "What it costs changed hands just then. Try again.", status: 409 };
+  }
   return { code, fresh: true, ...(ferry ? {} : runsSilent(seed, rows, node, set)) };
 }
 
@@ -298,7 +306,7 @@ export async function scoutNode(db: D1Database, crewId: string, nodeId: unknown,
   if (ferry && first) return { error: FERRY_NO_PASSAGE, status: 409 };
   // The caller must at least have the fare for themselves: found out here, not once a muster has waited on them.
   if (ferry) {
-    const gold = await goldOf(db, ferry.by);
+    const gold = await partyGold(db, ferry.by);
     if ((gold ?? 0) < ferryFare(1)) return { error: fareRefusal(ferryFare(1), 1, gold), status: 409 };
   }
   if (!set && needsCharter(node)) return { error: `${node.name} needs a charter in its slot before anyone can set out for it.`, status: 409 };
@@ -329,16 +337,19 @@ export async function makeLandfall(db: D1Database, crewId: string, playerId: str
   return openNode(db, crewId, playerId, bound.node, options!.party, bound.stone, true);
 }
 
-/** A node's map has been cleared: the node is cleared for the crew. True if this is what cleared it. */
-export async function clearNode(db: D1Database, crewId: string, nodeId: string): Promise<boolean> {
-  const res = await db
+/** A node's map has been cleared: the node is cleared for the crew. Changes a row only if this is what cleared it. */
+export function clearNodeStatement(db: D1Database, crewId: string, nodeId: string): D1PreparedStatement {
+  return db
     .prepare(
       `INSERT INTO atlas_nodes (crew_id, node, status, attempts, opened_at, cleared_at) VALUES (?1, ?2, 'cleared', 0, ?3, ?3)
        ON CONFLICT(crew_id, node) DO UPDATE SET status = 'cleared', cleared_at = ?3 WHERE atlas_nodes.status != 'cleared'`,
     )
-    .bind(crewId, nodeId, Date.now())
-    .run();
-  return res.meta.changes > 0;
+    .bind(crewId, nodeId, Date.now());
+}
+
+/** Clear a node now (clearNodeStatement), on its own. True if this is what cleared it. */
+export async function clearNode(db: D1Database, crewId: string, nodeId: string): Promise<boolean> {
+  return (await clearNodeStatement(db, crewId, nodeId).run()).meta.changes > 0;
 }
 
 /** Why someone of crew `crewId` (null: in no crew) may not walk onto this zone, or null if they may. A landfall is its crew's own. */
@@ -377,8 +388,13 @@ export async function abandonMap(db: D1Database, crewId: string, playerId: strin
 
 /** What a voyage's hull lost before it was let go is taken off the yard's, as it is when a voyage ends (zone-room.ts): nothing for a map that is no voyage. */
 export async function wearForLetGo(db: D1Database, crewId: string, state: Pick<ZoneState, "options" | "voyage">): Promise<void> {
-  const v = state.options.voyage;
-  if (v && state.voyage) await wearShip(db, crewId, v.ship ?? "sloop", Math.min(v.hull, v.sound ?? v.hull) - state.voyage.hull);
+  const worn = voyageWear(state);
+  if (worn) await wearShip(db, crewId, worn.ship, worn.damage);
+}
+
+/** What a voyage has taken off the hull its ship set out with, or null for a map that is no voyage. */
+export function voyageWear({ options: { voyage: v }, voyage }: Pick<ZoneState, "options" | "voyage">): { ship: string; damage: number } | null {
+  return v && voyage ? { ship: v.ship ?? "sloop", damage: Math.min(v.hull, v.sound ?? v.hull) - voyage.hull } : null;
 }
 
 /** What a map made for a place on this crew's chart is called (a cave has no place on it). */

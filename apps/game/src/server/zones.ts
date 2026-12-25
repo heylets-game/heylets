@@ -26,21 +26,38 @@ export type ZoneKind = "dev" | "caves" | "atlas";
 /** A crew's cave left alone this long is let go: going down again makes a fresh one. */
 export const CAVE_IDLE_MS = 12 * 60 * 60_000;
 
-/** Make a zone's row and return its code: four letters, no vowels, so codes never spell anything. */
-export async function createZoneRow(db: D1Database, playerId: string, options: ZoneOptions, seed: string, kind: ZoneKind = "dev", crewId: string | null = null, node: string | null = null): Promise<string> {
+/** What a zone is made for, and what is written in the same batch as it. */
+export interface ZoneMaking {
+  kind?: ZoneKind;
+  crewId?: string | null;
+  node?: string | null;
+  /** Its price, as payStatements has it: the zone is made only if it was taken. */
+  pay?: readonly D1PreparedStatement[];
+  /** What else to write once it is made, given its code; each guarded with `changes() > 0`, as the zone itself is. */
+  after?: (code: string) => D1PreparedStatement[];
+}
+
+/** Make a zone's row and return its code: four letters, no vowels, so codes never spell anything. Null, with nothing written, if its price could not be paid. */
+export async function createZoneRow(db: D1Database, playerId: string, options: ZoneOptions, seed: string, making: ZoneMaking & { pay: readonly D1PreparedStatement[] }): Promise<string | null>;
+export async function createZoneRow(db: D1Database, playerId: string, options: ZoneOptions, seed: string, making?: ZoneMaking & { pay?: undefined }): Promise<string>;
+export async function createZoneRow(db: D1Database, playerId: string, options: ZoneOptions, seed: string, { kind = "dev", crewId = null, node = null, pay = [], after }: ZoneMaking = {}): Promise<string | null> {
   const alphabet = "BCDFGHJKLMNPQRSTVWXZ";
   const now = Date.now();
   for (let attempt = 0; attempt < 5; attempt++) {
     const bytes = crypto.getRandomValues(new Uint8Array(4));
     const code = [...bytes].map((b) => alphabet[b % alphabet.length]).join("");
     try {
-      await db
-        .prepare("INSERT INTO zones (code, seed, options_json, status, created_by, created_at, updated_at, kind, crew_id, node) VALUES (?, ?, ?, 'open', ?, ?, ?, ?, ?, ?)")
-        .bind(code, seed, JSON.stringify(options), playerId, now, now, kind, crewId, node)
-        .run();
-      return code;
-    } catch {
-      // Code collision; try another.
+      const res = await db.batch([
+        ...pay,
+        db
+          .prepare(`INSERT INTO zones (code, seed, options_json, status, created_by, created_at, updated_at, kind, crew_id, node) SELECT ?, ?, ?, 'open', ?, ?, ?, ?, ?, ? WHERE ${pay.length > 0 ? "changes() > 0" : "1"}`)
+          .bind(code, seed, JSON.stringify(options), playerId, now, now, kind, crewId, node),
+        ...(after?.(code) ?? []),
+      ]);
+      return res[pay.length].meta.changes > 0 ? code : null;
+    } catch (err) {
+      // The code is taken, and nothing was written: try another. Anything else is not for trying again here.
+      if (!/UNIQUE constraint failed: zones\.code/i.test(err instanceof Error ? err.message : String(err))) throw err;
     }
   }
   throw new Error("could not allocate a zone code");

@@ -340,6 +340,23 @@ describe("the ferry, while her hull is holed through", () => {
     expect(zones()).toBe(0);
   });
 
+  it("says to try again when the fare changes hands in the moment it is taken, and takes nothing", async () => {
+    wear("sloop", 0);
+    setGold("ann", 100);
+    // The batch finds the fare gone, and by the time anyone looks it is back.
+    const batch = db.batch.bind(db);
+    db.batch = (async (stmts: D1PreparedStatement[]) => {
+      if (!stmts.some((s) => (s as unknown as { text: string }).text.startsWith("INSERT INTO zones"))) return batch(stmts);
+      setGold("ann", 0);
+      const res = await batch(stmts);
+      setGold("ann", 100);
+      return res;
+    }) as typeof db.batch;
+    expect(await byFerry("ann", beside.id, 1)).toMatchObject({ status: 409, error: expect.stringMatching(/Try again/) });
+    db.batch = batch;
+    expect([gold("ann"), zones()]).toEqual([100, 0]);
+  });
+
   it("takes a holed ship's crew to an island for a fare a hero, as many as a Sloop carries", async () => {
     wear("sloop", 0);
     setGold("ann", 200);
