@@ -26,13 +26,6 @@ import { FlotsamMarks, type FlotsamMark } from "./flotsam";
 import { OVERLAY_LAYER, PostFx, type Air } from "./post";
 import { fishMount } from "./catchArt";
 import { SITTING_DROP, makeFigure, swingLands } from "./figures";
-import { BOAT_SCALE, OARLOCKS, ROWER_SEAT, aimOar, rowboatModel, shipOar } from "./rowboat";
-import { BoatWake, WAKE_STEP } from "./wake";
-
-/** How much bigger the floating barrel is drawn than its model is built: a barrel a hero can sit down in. */
-const BARREL_SCALE = 1.6;
-/** How far a hero sinks into it, sat down: to the chest, the rim about their middle. */
-const BARREL_SIT = 0.3;
 import { Rise } from "./rise";
 import { gaze } from "../gaze";
 import { emotes } from "../emotes";
@@ -71,6 +64,7 @@ import { HexMarker } from "./world/marker";
 import { Picker } from "./world/picker";
 import { Input } from "./world/input";
 import { Sea, SEA_Y } from "./world/sea";
+import { type BoatedFigure, Boats } from "./world/boats";
 
 /** What `setGlow` lights: a place by id, a map's landing by its hex, or a prop by id. */
 type GlowTarget = string | HexPos | { prop: string | number } | { stand: string } | null;
@@ -370,26 +364,15 @@ const ROOF_GLOW = 0.8;
 /** How many frames a view is drawn under its veil once its place is built, before the veil opens: time for shadows and lights to settle. */
 const REVEAL_FRAMES = 4;
 
-interface Unit extends MovingFigure, TrailingFigure, BlowFigure, WordedFigure {
-  /** Afloat: the boat under them, which kind it is, and how far it sits them down. */
-  boat?: THREE.Group | null;
-  boatKind?: "barrel" | "rowboat";
-  sunk?: number;
+interface Unit extends MovingFigure, TrailingFigure, BlowFigure, WordedFigure, BoatedFigure {
   /** On a stool's hex (`seated`): how high its seat is off the floor, and how far onto it they are, 0 (standing) to 1. */
   seatTop?: number;
   sit?: number;
   /** Sat on the floor (the sit emote) until it walks: `floorSat` is whether it is, and `floor` how far down it is, 0 (standing) to 1. */
   floorSat?: boolean;
   floor?: number;
-  /** Holding a fishing rod: in a rowboat, the oars are shipped and the hands left for the rod. */
-  rod?: boolean;
   /** Fishing from the shore: which way the water is from where they stand (worked out once per spot), or null for none beside them. */
   waterward?: { x: number; z: number; yaw: number | null };
-  /** At the oars: how far round the stroke is (radians), and where it has the hands, 0 (forward) to 1 (pulled in). */
-  oarPhase?: number;
-  oarPull?: number;
-  /** Afloat: where its boat last left foam behind it (see BoatWake). */
-  wakeAt?: { x: number; z: number };
   /** Where, which way round and how big its shadow was last drawn: a change asks the lights near it to redraw. */
   shadowAt: THREE.Vector3;
   shadowTurn: number;
@@ -632,8 +615,6 @@ export class WorldRenderer {
   private aimGlow = new HoverGlow(AIM_GLOW);
   private aimGlowId: string | null = null;
   private unitGroup = new THREE.Group();
-  /** The foam left behind boats on the water. */
-  private wake = new BoatWake();
   /** Torches lying burning on the ground, and which hexes they are on. */
   private groundTorches = new THREE.Group();
   private groundTorchKey = "";
@@ -679,6 +660,13 @@ export class WorldRenderer {
 
   /** The sea round the map (world/sea.ts). */
   private readonly water: Sea;
+
+  /** The boats under those afloat, and their wakes (world/boats.ts). */
+  private readonly boats = new Boats({
+    clock: () => this.clock,
+    groundAt: (x, z) => this.groundAt(x, z),
+    group: this.unitGroup,
+  });
 
   /** Effect sprites, waves, puffs and afterimages (world/effects.ts). */
   private readonly effects = new Effects({
@@ -880,7 +868,7 @@ export class WorldRenderer {
       reach: () => this.reach,
     });
 
-    this.scene.add(this.ground.decor, this.places.group, this.propGroup, this.marker.path, this.marker.ring, this.unitGroup, this.effects.fxGroup, this.wake.group, this.groundTorches);
+    this.scene.add(this.ground.decor, this.places.group, this.propGroup, this.marker.path, this.marker.ring, this.unitGroup, this.effects.fxGroup, this.boats.wake.group, this.groundTorches);
 
     this.input = new Input({
       canvas,
@@ -1079,6 +1067,7 @@ export class WorldRenderer {
     this.nightLife.dispose();
     this.gulls.dispose();
     this.water.dispose();
+    this.boats.wake.clear();
     this.holes.dispose();
     this.flotsam.dispose();
     this.storm.dispose();
@@ -1575,7 +1564,7 @@ export class WorldRenderer {
     this.ground.build(state, recentre);
     this.places.stale();
     this.water.fresh(!!state.far);
-    this.wake.clear();
+    this.boats.wake.clear();
     if (!recentre) return;
     this.rig.centre(this.ground.middle);
   }
@@ -2014,143 +2003,6 @@ export class WorldRenderer {
       if ((p.x - at.x) ** 2 + (p.z - at.z) ** 2 < 0.8) return pick.parent;
     }
     return null;
-  }
-
-  /** Give a unit its boat (made once), or take it away. */
-  private syncBoat(unit: Unit, kind: "barrel" | "rowboat" | undefined) {
-    if (unit.boatKind === kind) return;
-    if (unit.boat) {
-      this.unitGroup.remove(unit.boat);
-      unit.boat.traverse((o) => {
-        if (o instanceof THREE.Mesh) {
-          o.geometry.dispose();
-          (o.material as THREE.Material).dispose();
-        }
-      });
-      unit.boat = null;
-    }
-    unit.boatKind = kind;
-    if (!kind) return;
-    const g = new THREE.Group();
-    if (kind === "barrel") {
-      const wood = new THREE.MeshLambertMaterial({ color: "#7a5a3a" });
-      const dark = new THREE.MeshLambertMaterial({ color: "#4a3322" });
-      const iron = new THREE.MeshLambertMaterial({ color: "#5a5e66" });
-      // Built at the size it was first drawn, then grown (BARREL_SCALE): big enough to sit down in.
-      const barrel = new THREE.Group();
-      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.21, 0.34, 12), wood);
-      body.position.y = 0.05;
-      const top = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.01, 12), dark);
-      top.position.y = 0.215;
-      barrel.add(body, top);
-      for (const y of [-0.04, 0.16]) {
-        const hoop = new THREE.Mesh(new THREE.TorusGeometry(0.235, 0.012, 4, 16), iron);
-        hoop.rotation.x = Math.PI / 2;
-        hoop.position.y = y;
-        barrel.add(hoop);
-      }
-      barrel.scale.setScalar(BARREL_SCALE);
-      g.add(barrel);
-    } else {
-      // A proper little rowboat (see rowboat.ts): its oars are put in the rower's hands by rideBoat.
-      const boat = rowboatModel();
-      g.add(boat.group);
-      g.userData.oars = boat.oars;
-    }
-    g.visible = false;
-    this.unitGroup.add(g);
-    unit.boat = g;
-  }
-
-  /**
-   * Whether a unit is sat at the oars of a rowboat afloat (a person, without a rod in hand), and so is to be
-   * posed rowing: where its stroke is, 0 (reached forward) to 1 (pulled back), or undefined if not.
-   */
-  private rowingPose(unit: Unit, p: THREE.Vector3, dt: number): number | undefined {
-    if (unit.boatKind !== "rowboat" || unit.rod || unit.lying || this.groundAt(p.x, p.z)?.biome !== "water") return undefined;
-    const moving = unit.path.length > 0;
-    // Rowing, the stroke goes round steadily; at rest, the hands settle about half way and the oars lie still.
-    if (moving) unit.oarPhase = ((unit.oarPhase ?? 0) + dt * 6.2) % (Math.PI * 2);
-    const want = moving ? 0.5 - 0.5 * Math.cos(unit.oarPhase ?? 0) : 0.55;
-    unit.oarPull = moving ? want : (unit.oarPull ?? want) + (want - (unit.oarPull ?? want)) * Math.min(1, dt * 4);
-    return unit.oarPull;
-  }
-
-  /**
-   * Afloat on a water hex: the boat bobs under the unit, sitting it down in it. A rowboat is turned the way its
-   * rower faces, whichever way that is (walking, or looking toward the pointer), with its rowing seat under them;
-   * each oar's handle is put in their fist and laid through its oarlock.
-   */
-  private rideBoat(id: string, unit: Unit, p: THREE.Vector3, dt: number) {
-    const boat = unit.boat;
-    if (!boat) return;
-    const ground = this.groundAt(p.x, p.z);
-    const afloat = ground?.biome === "water";
-    boat.visible = afloat && unit.root.visible;
-    if (!afloat) {
-      unit.wakeAt = undefined;
-      return;
-    }
-    const swell = Math.sin(this.clock * 1.4 + p.x) * 0.025;
-    if (unit.boatKind === "barrel") {
-      boat.position.set(p.x, ground!.top + swell, p.z - 0.1);
-      const moving = unit.path.length > 0;
-      if (moving) {
-        const to = unit.path[0];
-        boat.rotation.y = Math.atan2(to.x - p.x, to.z - p.z);
-      }
-      boat.rotation.z = Math.sin(this.clock * 1.1 + p.z) * 0.06;
-      this.churnWake(id, unit, p.x, ground!.top, p.z, boat.rotation.y, 0.3 * BARREL_SCALE, 0.55 * BARREL_SCALE);
-      // Sat down in it, to the chest.
-      unit.sunk = BARREL_SIT - swell;
-      p.y -= unit.sunk;
-      return;
-    }
-    // A rowboat: turned with its rower, its seat under them.
-    const turn = unit.turn;
-    const sin = Math.sin(turn), cos = Math.cos(turn);
-    const seatZ = ROWER_SEAT.z * BOAT_SCALE;
-    boat.position.set(p.x - sin * seatZ, ground!.top + swell, p.z - cos * seatZ);
-    boat.rotation.set(0, turn, Math.sin(this.clock * 1.1 + p.z) * 0.05);
-    this.churnWake(id, unit, boat.position.x, ground!.top, boat.position.z, turn, 0.62 * BOAT_SCALE, 1);
-    // Seated on the thwart: the figure's origin as far below the seat as a seated figure's is.
-    unit.sunk = SITTING_DROP * unit.size - ROWER_SEAT.y * BOAT_SCALE - swell;
-    p.y -= unit.sunk;
-    // No hop in a boat.
-    unit.bob = 0;
-    const oars = boat.userData.oars as [THREE.Group, THREE.Group] | undefined;
-    if (!oars) return;
-    const hands = unit.oarPull !== undefined && !unit.rod && !unit.lying ? unit.figure.hands() : null;
-    if (!hands) {
-      oars.forEach((oar, i) => shipOar(oar, OARLOCKS[i]));
-      return;
-    }
-    // Where the fists are now, in the boat model's own units: the figure and the boat brought up to date first.
-    unit.root.updateMatrixWorld(true);
-    boat.updateMatrixWorld(true);
-    const fist = new THREE.Vector3();
-    // The left hand takes the left oar (hands are right then left; the oarlocks left then right).
-    [hands[1], hands[0]].forEach((hand, i) => {
-      hand.getWorldPosition(fist);
-      oars[i].parent!.worldToLocal(fist);
-      aimOar(oars[i], fist, OARLOCKS[i]);
-    });
-  }
-
-  /**
-   * A boat moving on the water lays its wake at its stern, `back` behind the point `x, z` it turns about, each
-   * time it has gone another WAKE_STEP. A boat sitting still lays none, and what it left behind narrows away.
-   */
-  private churnWake(id: string, unit: Unit, x: number, top: number, z: number, yaw: number, back: number, size: number) {
-    const last = unit.wakeAt;
-    if (!last) {
-      unit.wakeAt = { x, z };
-      return;
-    }
-    if (Math.hypot(x - last.x, z - last.z) < WAKE_STEP * size) return;
-    unit.wakeAt = { x, z };
-    if (!unit.root.visible) return;
-    this.wake.lay(id, x - Math.sin(yaw) * back, top, z - Math.cos(yaw) * back, yaw, size, this.clock);
   }
 
   isWalking(id: string): boolean {
@@ -2659,7 +2511,7 @@ export class WorldRenderer {
       this.unitGroup.remove(unit.root);
       unit.figure.dispose();
       this.ambience.stir(unit.shadowAt);
-      this.syncBoat(unit, undefined);
+      this.boats.sync(unit, undefined);
       if (unit.ring) {
         this.unitGroup.remove(unit.ring);
         // Its shape was made for it alone. (Its material is left to be collected, as SpellFx's are.)
@@ -2699,7 +2551,7 @@ export class WorldRenderer {
       if (w.seat !== undefined) unit.seatTop = w.seat;
       if (w.asleep && !unit.asleep) unit.nextZ = this.clock + 0.4;
       unit.asleep = !!w.asleep;
-      this.syncBoat(unit, w.boat);
+      this.boats.sync(unit, w.boat);
       unit.rod = !!w.rod;
       this.motion.setState(id, unit, w, seen);
       const fell = !!w.down && unit.dying === undefined;
@@ -2959,7 +2811,7 @@ export class WorldRenderer {
     this.gulls.update(dt, walkers, openSky ? (1 - night) * (1 - this.ambience.storming) : 0);
     this.holes.update(dt, this.clock, night, this.ambience.storming, fancy.get());
     this.flotsam.update(dt, this.clock, fancy.get());
-    this.wake.setNight(openSky ? night : 0);
+    this.boats.wake.setNight(openSky ? night : 0);
     const clearSky = lively * (1 - this.ambience.overcast);
     // The moon's reflection lies on the sea off the island's shore, on the side the moon is on.
     const moon = this.ambience.sunDir;
@@ -2986,7 +2838,7 @@ export class WorldRenderer {
     this.ground.scenery?.update(this.clock, dt, this.rig.target, Math.max(night, underground ? 1 : 0, this.voidBackdrop && openSky ? this.voidBackdrop.gloom : 0));
     // The HUD's trim and the health orb are lit by the same sun or moon, from wherever the camera stands.
     reportEnv(this.ambience.sunDir, this.rig.yaw, this.ambience.sunGlint(this.litRim), this.scene.background as THREE.Color);
-    this.wake.update(this.clock);
+    this.boats.wake.update(this.clock);
     this.water.step(dt);
     updateWater(fancy.get(), this.clock, this.ambience.sunDir, this.ambience.sunGlint(this.litRim), this.water.color, this.scene.background as THREE.Color, this.ambience.raining);
     const step = Math.round(night * 10);
@@ -3051,7 +2903,7 @@ export class WorldRenderer {
       if (!flat || unit.asleep) unit.turn += turnBy(unit.turn, unit.turnGoal) * (1 - Math.exp(-dt * 12));
       unit.root.rotation.y = unit.turn;
       this.motion.stepFall(id, unit);
-      const rowing = this.rowingPose(unit, p, dt);
+      const rowing = this.boats.rowing(unit, p, dt);
       if (rowing === undefined) unit.oarPull = undefined;
       unit.figure.update({ time: this.clock, stride: unit.stride, walking: unit.path.length > 0 && !unit.rush && !unit.leap, backing: !!unit.hauling, lean: unit.lean, lying: flat, rowing, sitting: unit.boatKind === "rowboat" && unit.boat?.visible ? 1 : unit.sit || undefined, floor: unit.floor || undefined, talking: this.talking.has(id), afloat: this.afloat(unit.root.position), grip: !!unit.manning && unit.path.length === 0 });
       const bodyless = this.motion.bodyless(unit, !!unit.orb);
@@ -3068,7 +2920,7 @@ export class WorldRenderer {
       unit.feet.set(p.x, ground, p.z);
       if (landing === "jump") this.effects.touchdown(unit);
       else if (landing === "step") this.effects.footfall(id, unit);
-      this.rideBoat(id, unit, p, dt);
+      this.boats.ride(id, unit, p, dt);
       // On a stool: the figure's origin as far below the seat's top as a seated figure's is, with a small hop on the way up.
       let perch = 0;
       if (unit.sit) {
