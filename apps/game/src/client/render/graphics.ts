@@ -41,6 +41,68 @@ export function makeRenderer(params?: THREE.WebGLRendererParameters): THREE.WebG
   return renderer;
 }
 
+/** How long after the browser refused a renderer for pictures to ask again (it may only have been a bad moment). */
+const RETRY_MS = 5000;
+
+/** A renderer kept for drawing still pictures (item icons, catches), made when first needed. */
+export interface PictureRenderer {
+  /**
+   * Draw with the renderer and read the picture off its canvas, or null when the browser will not draw one just now:
+   * not a picture to keep. `shoot` may be called twice, so it must leave its scene as it found it; it gives null
+   * for a picture that came out empty (see isEmptyPicture).
+   */
+  draw<T>(shoot: (renderer: THREE.WebGLRenderer) => T | null): T | null;
+  /** Give the WebGL context back. */
+  release(): void;
+}
+
+/**
+ * The browser drops a page's oldest WebGL context when it holds too many, and a phone drops them when it is short of
+ * memory or the game has been in the background. Drawing on a lost one fails in silence and leaves the picture empty.
+ * So a renderer found lost, before or after drawing, is let go, and the picture is drawn once more on a new one.
+ */
+export function pictureRenderer(make: () => THREE.WebGLRenderer): PictureRenderer {
+  let renderer: THREE.WebGLRenderer | null = null;
+  let retryAt = -Infinity;
+  const lost = () => !!renderer && renderer.getContext().isContextLost();
+  const drop = () => {
+    renderer?.dispose();
+    renderer = null;
+  };
+  return {
+    draw(shoot) {
+      for (let tries = 0; tries < 2; tries++) {
+        if (lost()) drop();
+        if (!renderer) {
+          if (performance.now() < retryAt) return null;
+          try {
+            renderer = make();
+          } catch {
+            retryAt = performance.now() + RETRY_MS;
+            return null;
+          }
+        }
+        const picture = shoot(renderer);
+        if (!lost()) return picture;
+      }
+      return null;
+    },
+    release() {
+      if (renderer && !lost()) renderer.forceContextLoss();
+      drop();
+    },
+  };
+}
+
+/**
+ * Whether nothing at all is drawn in a picture's pixels. For up to a second after the browser's graphics process dies,
+ * a context that is gone still says it is not, so a picture about to be kept is looked at as well.
+ */
+export function isEmptyPicture({ data }: Pick<ImageData, "data">): boolean {
+  for (let i = 3; i < data.length; i += 4) if (data[i] > 0) return false;
+  return true;
+}
+
 /**
  * Done when every shader program the renderer has asked for is compiled and linked. Asking a program whether it is
  * ready costs nothing; asking it for anything else makes the browser finish it there and then.
