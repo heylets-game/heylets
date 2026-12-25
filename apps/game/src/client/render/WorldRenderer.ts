@@ -14,13 +14,12 @@ import { buildCaveDressing } from "./caveDressing";
 import { reportEnv } from "../ui/env";
 import { makeRenderer } from "./graphics";
 import { nearFor } from "./apart";
-import { apothecaryWallTexture, galleyWallTexture, chartmakerWallTexture, panelTexture, smithyWallTexture, wallpaperTexture } from "./groundArt";
-import { Ambience, type RoomLight, TILE_FILLET, TILE_RADIUS, TORCH_LIFT, dryPatch, hexTop, meadowAt, tallGrass, type BuildingGlow } from "./ambience";
+import { Ambience, type RoomLight, TILE_RADIUS, TORCH_LIFT, dryPatch, meadowAt, tallGrass, type BuildingGlow } from "./ambience";
 import "./camera.css";
 import { MORE_ICON, PINCH_PAN_SLACK, followIconSvg, pixelGlyphSvg, readFollow, writeFollow } from "./cameraFollow";
 import type { HexPos } from "@heylets/core";
 import { hexDistance } from "@heylets/core";
-import { lookStep, lookYaw, BASE_HEIGHT, HARBOR_HEART_AT, BIG_REACH, ENEMIES, SUMMONS, HEX_DIRS, SEATS, onFloorPart, spanAt, squaredWalls, tileCost, WALL_FACE_HALF, WALL_ITEM_BOTTOM, WALL_ITEM_TOP, hexAt, reachable, tileAt, wallFace, wallFaces, wallOutline, wallSheets, type WallSheet, type Biome, type Clime, type Emote, type Outfit, type Pit, type Poi, type Tile, type WorldMap, type FloorLook, type WallCut, type WallLook } from "@heylets/world";
+import { lookStep, lookYaw, HARBOR_HEART_AT, BIG_REACH, ENEMIES, HEX_DIRS, SEATS, spanAt, tileCost, hexAt, reachable, tileAt, wallSheets, type WallSheet, type Biome, type Clime, type Emote, type Outfit, type Pit, type Poi, type Tile, type WorldMap, type FloorLook, type WallLook } from "@heylets/world";
 import { fancy, fancyGrass, inkLine } from "./fancy";
 import { NightLife } from "./nightlife";
 import { Storm } from "./storm";
@@ -33,7 +32,6 @@ import { FlotsamMarks, type FlotsamMark } from "./flotsam";
 import { OVERLAY_LAYER, PostFx, type Air } from "./post";
 import { fishMount } from "./catchArt";
 import { FRAME, OUTLINE, SITTING_DROP, inflate, makeFigure, swingLands } from "./figures";
-import { HIDES, hidingMaterial } from "./silhouette";
 import { BOAT_SCALE, OARLOCKS, ROWER_SEAT, aimOar, rowboatModel, shipOar } from "./rowboat";
 import { BoatWake, WAKE_STEP } from "./wake";
 
@@ -81,6 +79,8 @@ import { type BlowFigure, Blows } from "./world/blows";
 import type { EnemyMove } from "./moves/enemies";
 import type { MoveCtx } from "./moves/types";
 import { type WordedFigure, type UnitWords, Words } from "./world/words";
+import { key, tileTop, FLOOR_TOP, hexColumn, GROUND_FLOOR, noise, hexesOf, round } from "./world/hexes";
+import { Walls, type Outlook, dressingKey } from "./world/walls";
 
 /** What `setGlow` lights: a place by id, a map's landing by its hex, or a prop by id. */
 type GlowTarget = string | HexPos | { prop: string | number } | { stand: string } | null;
@@ -172,7 +172,6 @@ export interface RenderState {
 
 /** The ways a room's walls can be dressed inside (see RenderState.walls). */
 export type WallDressing = "pub" | "smithy" | "apothecary" | "galley" | "chartmaker";
-const WALL_DRESSINGS: Record<WallDressing, () => THREE.CanvasTexture> = { pub: panelTexture, smithy: smithyWallTexture, apothecary: apothecaryWallTexture, galley: galleyWallTexture, chartmaker: chartmakerWallTexture };
 /** A hut's walls papered with one of Nell's finishes (packages/world/src/finishes.ts): its id, and how it is painted. */
 export interface FinishWalls {
   id: string;
@@ -180,8 +179,6 @@ export interface FinishWalls {
 }
 /** A room's floor: the stock boards or flagstones, or one of Nell's finishes. */
 export type FloorDressing = "planks" | "flags" | { id: string; look: FloorLook };
-/** A name for a way of dressing walls or floor, to tell when it has changed (and to keep one material for each). */
-const dressingKey = (d: WallDressing | FinishWalls | FloorDressing | null | undefined) => (d == null ? "" : typeof d === "string" ? d : `finish:${d.id}`);
 
 /** An enemy standing on a hex of its own. */
 export interface RenderUnit {
@@ -339,11 +336,9 @@ export interface Holding {
 
 /** Furthest a free-roaming walk may be previewed; matches the Harbor's server-side limit. */
 const FREE_ROAM_REACH = 60;
-/** Seconds to get up onto a stool, and to get off one. */
-/** The hexes that stand up as walls: whoever is behind one is shown through it (see silhouette.ts). */
-const WALLS: ReadonlySet<string> = new Set(["wall", "rock", "rampart"]);
 /** An enemy in a fight: its ring, and its shape seen through what hides it. */
 const ENEMY_RED = "#e23b3b";
+/** Seconds to get up onto a stool, and to get off one. */
 const SIT_S = 0.45;
 const STAND_S = 0.2;
 
@@ -374,10 +369,6 @@ function nearestTurn(from: number, to: number): number {
 /** Keys that slide the view, as [right, forward]. */
 /** A backdrop's place in the sound: none. It hears nothing and is not heard. */
 const DEAF: ReturnType<typeof openEar> = { listener() {}, sky() {}, lights() {}, ground() {}, sea() {}, close() {} };
-/** How many windows wide the view through a room's windows is: they show one picture between them, side by side. */
-const OUTLOOK_PANES = 4;
-/** A window's size on the wall, and how far up the wall its middle is. */
-const PANE = { w: 0.78, h: 0.62, y: 1.12 };
 
 const PAN_KEYS: Record<string, [number, number]> = {
   w: [0, 1], s: [0, -1], a: [-1, 0], d: [1, 0],
@@ -498,12 +489,9 @@ const GREY_SEA = new THREE.Color("#2f4a5f");
 
 // Where a hex is in the world: kept with how places are stood (places/placing.ts), and still given out from here.
 export { hexToWorld };
+export { tileTop } from "./world/hexes";
 // What a fight waits out (playOut.tsx), kept with the moves they time.
 export { DIVE, pitTime } from "./world/motion";
-
-export const tileTop = (t: Tile | undefined) => (!t ? 0.2 : t.biome === "water" ? 0.14 : 0.35 + t.h * 1.1);
-/** A room's floor, which wall pieces' heights are measured from. */
-const FLOOR_TOP = tileTop({ q: 0, r: 0, biome: "floor", h: BASE_HEIGHT.floor });
 /** Where the sea's surface lies; and the fine sheet of it laid round the view on the open sea (world units across, cells each way). */
 const SEA_Y = 0.1;
 const SEA_GRID = { size: 96, cells: 192 };
@@ -528,10 +516,6 @@ function gradientTexture(fill: (ctx: CanvasRenderingContext2D, size: number) => 
 
 /** A crew member's plot in the Harbor, at each stage: for sale, a building site, a hut. */
 const HUT_KINDS = new Set<Poi["kind"]>(["lot", "site", "plot"]);
-const key = (p: HexPos) => `${p.q},${p.r}`;
-
-/** To the nearest thousandth, so offsets sent to the server stay short. */
-const round = (n: number) => Math.round(n * 1000) / 1000;
 /** The hour the ambience is held at under a roof (the `dark` backdrop): it is not seen, and nothing of the night comes out by it. */
 const ROOF_TIME = 0.5;
 /** What is heard of the sky there: nothing. And how far toward the night's glow the picture is finished (see post.ts). */
@@ -547,45 +531,8 @@ const SEA_SWELLS = [
 const ROOF_GLOW = 0.8;
 /** Still water under a roof or under ground, where there is no sky in it. */
 const DARK_WATER = "#16303f";
-/** Nothing of the ground is drawn below this: y = 0. */
-const GROUND_FLOOR = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 /** How many frames a view is drawn under its veil once its place is built, before the veil opens: time for shadows and lights to settle. */
 const REVEAL_FRAMES = 4;
-/** A hex of ground reaches this far down from its top: further than the tallest rock stands, so its foot is always under the sea. */
-const TILE_DEPTH = 3;
-/**
- * One hex of ground: a column with its top at y = 0, the rim of the top rounded over into the wall (see hexTop).
- * A point toward +z, like the cylinder it replaces. Its height is never scaled (an instance is placed with its
- * top where it belongs), so the rounding is the same on a low hex as on a high one.
- */
-function hexColumn(): THREE.BufferGeometry {
-  const positions: number[] = [];
-  const normals: number[] = [];
-  const vertex = (x: number, y: number, z: number, nx: number, ny: number, nz: number) => {
-    positions.push(x, y, z);
-    normals.push(nx, ny, nz);
-  };
-  hexTop(vertex);
-  for (let i = 0; i < 6; i++) {
-    const [ax, az] = [Math.sin((i * Math.PI) / 3) * TILE_RADIUS, Math.cos((i * Math.PI) / 3) * TILE_RADIUS];
-    const [bx, bz] = [Math.sin(((i + 1) * Math.PI) / 3) * TILE_RADIUS, Math.cos(((i + 1) * Math.PI) / 3) * TILE_RADIUS];
-    const [ox, oz] = [Math.sin(((i + 0.5) * Math.PI) / 3), Math.cos(((i + 0.5) * Math.PI) / 3)];
-    for (const [x, y, z] of [[ax, -TILE_FILLET, az], [ax, -TILE_DEPTH, az], [bx, -TILE_DEPTH, bz], [ax, -TILE_FILLET, az], [bx, -TILE_DEPTH, bz], [bx, -TILE_FILLET, bz]]) vertex(x, y, z, ox, 0, oz);
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
-  geo.setAttribute("normal", new THREE.Float32BufferAttribute(normals, 3));
-  return geo;
-}
-
-/** Small deterministic hash for per-tile variation. */
-const noise = (q: number, r: number, salt: number) => {
-  const n = Math.sin(q * 127.1 + r * 311.7 + salt * 74.7) * 43758.5453;
-  return n - Math.floor(n);
-};
-
-/** How many hexes an enemy of this kind stands on (ENEMIES `size`): it is drawn in the middle of them all. */
-const hexesOf = (kind: string): number => ENEMIES[kind.split("|")[0]]?.size ?? SUMMONS[kind]?.size ?? 1;
 
 interface Unit extends MovingFigure, TrailingFigure, BlowFigure, WordedFigure {
   /** Afloat: the boat under them, which kind it is, and how far it sits them down. */
@@ -793,12 +740,6 @@ export class WorldRenderer {
   private riseNow = 0;
   private riseGoal = 0;
   private lentFlash = 0;
-  /** A room's windows: the backdrop seen through them, its picture as a texture, and the panes on the wall. */
-  private outlook: WorldRenderer | null = null;
-  private outlookMap: THREE.CanvasTexture | null = null;
-  private panes = new THREE.Group();
-  /** The pub's walls inside: oak boards to waist height, plaster above (see buildWallPanels). One mesh per wall hex. */
-  private wallPanels = new THREE.Group();
   /** Fireflies and moths, out at night with "Fancy graphics". */
   private nightLife = new NightLife();
   /** The gulls that come and go by day on any map with the sea round it. */
@@ -820,12 +761,6 @@ export class WorldRenderer {
   private clock = 0;
 
   private terrain: THREE.InstancedMesh | null = null;
-  /**
-   * The hexes that stand up as walls (WALLS), once more: depth and no colour, drawn first, so a figure behind
-   * one can be shown through it (see silhouette.ts). `wallTiles` is which of `tiles` each one is.
-   */
-  private wallMarks: THREE.InstancedMesh | null = null;
-  private wallTiles: number[] = [];
   /** Whether the canvas has a stencil buffer to do that with: without one, nobody is shown through anything. */
   private seeThrough = false;
   private tiles: Tile[] = [];
@@ -1017,16 +952,8 @@ export class WorldRenderer {
   private hexCount = -1;
   /** Water hexes far enough from land that they are not drawn: the open sea shows instead. */
   private deep = new Set<string>();
-  /** The camera turn the indoor walls were last cut for. */
-  private wallTurn = NaN;
   /** The middle of the map's ground. Indoors the walls are cut about it, wherever the camera has gone (following a hero, or panned). */
   private middle = new THREE.Vector3();
-  /** Indoors, the walls cut down to a kerb so the camera can see in, by hex key. Things hung on them are hidden. */
-  private lowered = new Set<string>();
-  /** Indoors, the wall sides things can hang on, by hex key: which sides of that hex. */
-  private hangable = new Map<string, number[]>();
-  /** How high the last wall piece was aimed, for when the pointer is on top of a wall. */
-  private wallY = 1.1;
   private rotateButtons: HTMLDivElement;
   /**
    * A place in the camera column for a view's own buttons (a map's combat log and emotes, on a phone), opened and
@@ -1092,6 +1019,20 @@ export class WorldRenderer {
     scene: this.scene,
     camera: this.camera,
     addTicker: (fn) => this.addTicker(fn),
+  });
+
+  /** A room's walls and windows (world/walls.ts). */
+  private readonly walls = new Walls({
+    state: () => this.state,
+    terrain: () => this.terrain,
+    tiles: () => this.tiles,
+    middle: () => this.middle,
+    yaw: () => this.yaw,
+    furniture: () => this.propModels.values(),
+    seeThrough: () => this.seeThrough,
+    ambience: () => this.ambience,
+    raycaster: this.raycaster,
+    scene: this.scene,
   });
 
   /** Plates, badges, bubbles and what rises off a figure (world/words.ts). */
@@ -1211,7 +1152,7 @@ export class WorldRenderer {
 
     // Sky, sun and moon, shadows, and the moving decoration.
     this.ambience = new Ambience(this.scene, this.renderer);
-    this.scene.add(this.nightLife.group, this.gulls.group, this.holes.group, this.flotsam.group, this.storm.bolt, this.panes, this.wallPanels);
+    this.scene.add(this.nightLife.group, this.gulls.group, this.holes.group, this.flotsam.group, this.storm.bolt, this.walls.panes, this.walls.wallPanels);
 
     // Far bigger than anything the camera can see the end of: it is kept under the camera (see frame), and its far
     // reaches are lost in the mist.
@@ -1485,7 +1426,7 @@ export class WorldRenderer {
     this.holes.dispose();
     this.flotsam.dispose();
     this.storm.dispose();
-    this.outlookMap?.dispose();
+    this.walls.dispose();
     this.scenery?.dispose();
     this.voidBackdrop?.dispose();
     this.ambience.dispose();
@@ -1582,8 +1523,8 @@ export class WorldRenderer {
       if (this.voidBackdrop) this.scene.add(this.voidBackdrop.group);
       if (!first) this.sea.visible = !this.voidBackdrop && state.kind !== "caverns";
     }
-    if (first) this.buildPanes(state);
-    if (first || repapered) this.buildWallPanels(state);
+    if (first) this.walls.buildPanes(state);
+    if (first || repapered) this.walls.buildWallPanels(state);
     this.hexCount = hexCount;
     this.state = state;
     this.ambience.setGloom(!!state.gloom);
@@ -2001,21 +1942,11 @@ export class WorldRenderer {
     if (state.far) this.seaBase.copy(FAR_FLOOR);
     else this.seaBase.set(this.sodden ? "#2b4558" : "#3577cf");
     (this.sea.material as THREE.MeshLambertMaterial).color.copy(this.seaBase);
-    this.wallTurn = NaN;
-    this.lowered.clear();
-    this.hangable.clear();
-    if (state.indoors) for (const f of wallFaces(state.map)) this.hangable.set(key(f.pos), [...(this.hangable.get(key(f.pos)) ?? []), f.side]);
     this.tiles = state.map.tiles;
     this.water = state.map.tiles.filter((t) => t.biome === "water").map(hexToWorld);
     if (this.terrain) {
       this.scene.remove(this.terrain);
       this.terrain.geometry.dispose();
-    }
-    if (this.wallMarks) {
-      this.scene.remove(this.wallMarks);
-      (this.wallMarks.material as THREE.Material).dispose();
-      this.wallMarks.dispose();
-      this.wallMarks = null;
     }
     this.decor.clear();
     this.poiSig = "";
@@ -2096,16 +2027,7 @@ export class WorldRenderer {
     terrain.receiveShadow = true;
     this.terrain = terrain;
     this.scene.add(terrain);
-    this.wallTiles = this.tiles.flatMap((t, i) => (WALLS.has(t.biome) ? [i] : []));
-    this.squareWalls(state);
-    if (this.seeThrough && this.wallTiles.length > 0) {
-      this.wallMarks = new THREE.InstancedMesh(geo, hidingMaterial([GROUND_FLOOR]), this.wallTiles.length);
-      this.wallMarks.renderOrder = HIDES;
-      // Like the trees, never worth culling: its hexes are all over the map.
-      this.wallMarks.frustumCulled = false;
-      this.scene.add(this.wallMarks);
-      this.markWalls();
-    }
+    this.walls.raise(state, geo);
 
     // The Harbor's dressing (townDressing.ts): the fountain's court, the lamps, the quay, the caverns' forecourt.
     this.townDressing?.dispose();
@@ -2353,183 +2275,6 @@ export class WorldRenderer {
     this.targetGoal.copy(this.target);
   }
 
-  /**
-   * Stand the walls' copies (see wallMarks) where the walls are now. One cut down to a kerb for the camera hides
-   * nobody, and has no copy.
-   */
-  /**
-   * Indoors, the wall hexes that stand in the notches of a room's floor (ambience.ts `sideNotches`, `endNotches`),
-   * by key: down its sides (`side`), or along its back or front (`end`), and which way the room lies from each
-   * (`room`: 1 is toward +x for a side, toward +z for an end). Each is drawn cut straight where it faces the room
-   * (`cutWalls`): a side wall as half a column, an end wall with its point taken off. The floor is laid under what
-   * it gave up, so a room's walls run straight. The rules know nothing of it: a thing hung on such a wall is
-   * still on one of its hex's sides, and is only shown on the straight face (`wallSide`).
-   */
-  private squared = new Map<string, WallCut>();
-  private halfWalls = new THREE.Group();
-  private halfWallMeshes = new Map<string, THREE.Mesh>();
-  private static readonly HALF_WALL = new THREE.MeshLambertMaterial({ color: "#3a2b20", side: THREE.DoubleSide });
-
-  /** A cut wall column, its top at y = 0: what is left of the hex on the far side of its straight face. */
-  private static cutColumn(cut: WallCut): THREE.BufferGeometry {
-    // The top's outline: the part of the hex away from the room (roomedges.ts `wallOutline`), listed so the fan
-    // below fills it though a corner's bends at its first point.
-    const top = wallOutline(cut).map(([x, z]) => [x * TILE_RADIUS, z * TILE_RADIUS] as [number, number]);
-    const v: number[] = [];
-    const tri = (...pts: [number, number, number][]) => pts.forEach((p) => v.push(...p));
-    for (let i = 1; i + 1 < top.length; i++) tri([top[0][0], 0, top[0][1]], [top[i][0], 0, top[i][1]], [top[i + 1][0], 0, top[i + 1][1]]);
-    for (let i = 0; i < top.length; i++) {
-      const [p, q] = [top[i], top[(i + 1) % top.length]];
-      tri([p[0], 0, p[1]], [q[0], 0, q[1]], [q[0], -TILE_DEPTH, q[1]]);
-      tri([p[0], 0, p[1]], [q[0], -TILE_DEPTH, q[1]], [p[0], -TILE_DEPTH, p[1]]);
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute("position", new THREE.Float32BufferAttribute(v, 3));
-    geo.computeVertexNormals();
-    return geo;
-  }
-
-  /** Find the room's notch walls and stand a cut column for each. Called when the ground is built. */
-  private squareWalls(state: RenderState) {
-    for (const mesh of this.halfWallMeshes.values()) {
-      mesh.geometry.dispose();
-      (mesh.material as THREE.Material).dispose();
-    }
-    this.halfWalls.clear();
-    this.halfWallMeshes.clear();
-    this.squared.clear();
-    if (!state.indoors || !this.ambience.squareEdges) return;
-    // Which walls are cut, and how, is the rules' to say (roomedges.ts): furniture is let onto the same halves.
-    for (const [k, cut] of squaredWalls({ tiles: this.tiles })) this.squared.set(k, cut);
-    for (const [k, cut] of this.squared) {
-      const [q, r] = k.split(",").map(Number);
-      const mesh = new THREE.Mesh(WorldRenderer.cutColumn(cut), WorldRenderer.HALF_WALL.clone());
-      const { x, z } = hexToWorld({ q, r });
-      mesh.position.set(x, tileTop(this.tiles.find((t) => t.q === q && t.r === r)), z);
-      mesh.castShadow = mesh.receiveShadow = true;
-      mesh.userData.wallKey = k;
-      this.halfWallMeshes.set(k, mesh);
-      this.halfWalls.add(mesh);
-    }
-    if (!this.halfWalls.parent) this.scene.add(this.halfWalls);
-    // The whole columns are put away, and the cut ones stood at the right height, the next time the walls are cut for the camera.
-    this.wallTurn = NaN;
-  }
-
-  /**
-   * Side `side` of wall hex `pos` as it is drawn (hutroom.ts `wallFace` says where the rules have it). On a
-   * squared wall the sides that faced the room are one straight face, and each is given its share of it in
-   * order (a third each of a side wall's, half each of an end wall's), so what hangs on them keeps its place
-   * along the wall.
-   */
-  private wallSide(pos: HexPos, side: number): ReturnType<typeof wallFace> {
-    const sq = this.squared.get(key(pos));
-    if (!sq) return wallFace(pos, side);
-    const dir = HEX_DIRS[side];
-    const mid = hexToWorld(pos);
-    const half = Math.sqrt(3) / 2;
-    if (sq.cut === "side") {
-      const { room } = sq;
-      // The sides toward the room: the one straight across, and the two beside it.
-      const toward = room > 0 ? (dir.q === 1 && dir.r <= 0) || (dir.q === 0 && dir.r === 1) : (dir.q === -1 && dir.r >= 0) || (dir.q === 0 && dir.r === -1);
-      if (!toward) return wallFace(pos, side);
-      const third = 2 / 3;
-      return { x: mid.x, z: mid.z + dir.r * third, nx: room, nz: 0, tx: 0, tz: -room * third };
-    }
-    // An end wall: the two sides either side of the point it lost, on the face across its middle. A corner has
-    // only one side toward the floor, and the half of that face the room keeps: the stretch along the back wall.
-    const room = sq.cut === "end" ? sq.room : sq.rz;
-    if (dir.r !== room) return wallFace(pos, side);
-    const east = dir.q + dir.r / 2 > 0 ? 1 : -1;
-    if (sq.cut === "corner" && east !== sq.rx) return wallFace(pos, side);
-    return { x: mid.x + (east * half) / 2, z: mid.z, nx: 0, nz: room, tx: room * half, tz: 0 };
-  }
-
-  /**
-   * Where the pointer is on the floor a cut wall gave up (the half hex on the room's side of it), and the floor
-   * hex beside it that a piece set down there is anchored on; or null if the pointer is not over such floor.
-   */
-  private cutFloorUnder(): { pos: HexPos; x: number; z: number } | null {
-    if (this.squared.size === 0) return null;
-    const ray = this.raycaster.ray;
-    if (Math.abs(ray.direction.y) < 1e-6) return null;
-    const far = (FLOOR_TOP - ray.origin.y) / ray.direction.y;
-    if (far <= 0) return null;
-    const [x, z] = [ray.origin.x + ray.direction.x * far, ray.origin.z + ray.direction.z * far];
-    const hex = hexAt(x, z);
-    const cut = this.squared.get(key(hex));
-    if (!cut || this.lowered.has(key(hex))) return null;
-    const mid = hexToWorld(hex);
-    if (!onFloorPart(cut, x - mid.x, z - mid.z, 1e-6)) return null;
-    // Beside a side wall, the floor hex straight across; beside an end wall, whichever of its two the pointer is
-    // nearer; in a corner, the one floor hex it has.
-    const diagonal = (east: boolean, room: 1 | -1) => (room > 0 ? (east ? { q: hex.q, r: hex.r + 1 } : { q: hex.q - 1, r: hex.r + 1 }) : east ? { q: hex.q + 1, r: hex.r - 1 } : { q: hex.q, r: hex.r - 1 });
-    const isFloor = (p: HexPos) => (this.tiles.find((t) => t.q === p.q && t.r === p.r)?.biome as string) === "floor";
-    // (By a corner where the row below stops short, one of an end wall's two is itself a cut wall: then the other.)
-    const tries = cut.cut === "side" ? [{ q: hex.q + cut.room, r: hex.r }] : cut.cut === "end" ? [diagonal(x >= mid.x, cut.room), diagonal(x < mid.x, cut.room)] : [diagonal(cut.rx > 0, cut.rz)];
-    const pos = tries.find(isFloor);
-    return pos ? { pos, x, z } : null;
-  }
-
-  private markWalls() {
-    if (!this.terrain || !this.wallMarks) return;
-    const m = new THREE.Matrix4();
-    this.wallTiles.forEach((tile, i) => {
-      if (this.lowered.has(key(this.tiles[tile]))) m.makeScale(0, 0, 0);
-      else this.terrain!.getMatrixAt(tile, m);
-      this.wallMarks!.setMatrixAt(i, m);
-    });
-    this.wallMarks.instanceMatrix.needsUpdate = true;
-  }
-
-  /**
-   * Indoors, the walls between the camera and the room are cut down to a
-   * kerb, like a doll's house, so the room can be seen from any side.
-   */
-  private lowerNearWalls() {
-    const turn = Math.round(this.yaw * 20);
-    if (!this.terrain || turn === this.wallTurn) return;
-    this.wallTurn = turn;
-    const m = new THREE.Matrix4();
-    const upright = new THREE.Quaternion();
-    const kerb = tileTop({ q: 0, r: 0, biome: "wall", h: 0.22 } as Tile);
-    // A wall away from the camera stands its full height; the low front wall, seen from behind, comes up a little.
-    const raised = tileTop({ q: 0, r: 0, biome: "wall", h: 0.9 } as Tile);
-    const was = [...this.lowered].join("|");
-    this.lowered.clear();
-    this.tiles.forEach((t, i) => {
-      if ((t.biome as string) !== "wall") return;
-      const { x, z } = hexToWorld(t);
-      const toward = (x - this.middle.x) * Math.sin(this.yaw) + (z - this.middle.z) * Math.cos(this.yaw);
-      if (toward > 0.6) this.lowered.add(key(t));
-      const top = toward > 0.6 ? kerb : Math.max(raised, tileTop(t));
-      // A squared wall's whole column is put away: its half stands in its place, at the same height.
-      const half = this.halfWallMeshes.get(key(t));
-      if (half) {
-        half.position.y = top;
-        // In the colour its whole column was painted, so it stands among the others as one of them.
-        if (this.terrain!.instanceColor) this.terrain!.getColorAt(i, (half.material as THREE.MeshLambertMaterial).color);
-      }
-      m.compose(new THREE.Vector3(x, top, z), upright, half ? new THREE.Vector3(0, 0, 0) : new THREE.Vector3(1, 1, 1));
-      this.terrain!.setMatrixAt(i, m);
-    });
-    this.terrain.instanceMatrix.needsUpdate = true;
-    this.markWalls();
-    this.hideLoweredWallProps();
-    // A wall cut down (or stood back up) and the pieces hung on it change every light's shadows.
-    if ([...this.lowered].join("|") !== was) this.ambience.stirAll();
-  }
-
-  /** Things hung on a wall that has been cut down for the camera would float in the air: hide them until it stands again. */
-  private hideLoweredWallProps() {
-    for (const g of this.propModels.values()) {
-      const wall = g.userData.wallKey as string | undefined;
-      if (wall) g.visible = !this.lowered.has(wall);
-    }
-    for (const pane of this.panes.children) pane.visible = !this.lowered.has(pane.userData.wallKey as string);
-    for (const panel of this.wallPanels.children) panel.visible = !this.lowered.has(panel.userData.wallKey as string);
-  }
-
   // ---------- windows ----------
 
   /** The picture this view is drawn into, for another view to show. */
@@ -2550,145 +2295,12 @@ export class WorldRenderer {
     this.lentFlash = flash;
     this.frame(now);
   }
-
-  /**
-   * Gives a room windows onto another view: `outside` is a backdrop (the Harbor), drawn off screen and
-   * shown through panes set into the back wall. Null takes them away.
-   */
-  setOutlook(outside: WorldRenderer | null) {
-    this.outlook = outside;
-    this.outlookMap?.dispose();
-    this.outlookMap = null;
-    if (outside) {
-      const map = new THREE.CanvasTexture(outside.canvas);
-      map.magFilter = THREE.NearestFilter;
-      map.minFilter = THREE.NearestFilter;
-      map.generateMipmaps = false;
-      map.colorSpace = THREE.SRGBColorSpace;
-      this.outlookMap = map;
-    }
-    this.buildPanes(this.state);
+  setOutlook(outside: Outlook | null) {
+    this.walls.setOutlook(outside);
   }
-
-  /** The windows themselves: a few panes along the back wall, each showing its own slice of the one picture. */
-  /**
-   * The pub's walls dressed inside to go with the inn outside: on every side of a tall wall that faces the floor,
-   * a sheet of oak boards to waist height under a rail, cream plaster above, and a timber beam along the top
-   * (panelTexture), from the floor up to where the wall's top starts to round over. Each wall hex's sheets are
-   * one mesh, hidden with the wall when it is cut down for the camera.
-   */
-  private buildWallPanels(state: RenderState) {
-    for (const panel of this.wallPanels.children) (panel as THREE.Mesh).geometry.dispose();
-    this.wallPanels.clear();
-    const dressing = state.walls ?? (state.kind === "pub" ? "pub" : null);
-    if (!dressing) return;
-    let material = this.panelMaterials.get(dressingKey(dressing));
-    if (!material) {
-      material = new THREE.MeshLambertMaterial({ map: typeof dressing === "string" ? WALL_DRESSINGS[dressing]() : wallpaperTexture(dressing.id, dressing.look) });
-      this.panelMaterials.set(dressingKey(dressing), material);
-    }
-    const byWall = new Map<string, number[][]>();
-    // Along the wall as it is drawn (hutroom.ts `wallSheets`), straight runs and corners and all. The sheet's
-    // pattern is laid by distance along the wall, one sheet to a unit, so it runs on unbroken from hex to hex.
-    const repeat = 2 * WALL_FACE_HALF;
-    for (const s of wallSheets(state.map, this.squared)) {
-      const tile = tileAt(state.map, s.pos);
-      if (!tile) continue;
-      const top = tileTop(tile) - TILE_FILLET;
-      const lift = 0.006;
-      const [tx, tz] = [s.nz, -s.nx];
-      const corner = (x: number, z: number, y: number, v: number) => [x + s.nx * lift, y, z + s.nz * lift, s.nx, 0, s.nz, (x * tx + z * tz) / repeat, v];
-      // Two triangles, left to right as seen from the room, the sheet's foot on the floor.
-      const a = corner(s.x0, s.z0, FLOOR_TOP, 0);
-      const b = corner(s.x1, s.z1, FLOOR_TOP, 0);
-      const c = corner(s.x1, s.z1, top, 1);
-      const d = corner(s.x0, s.z0, top, 1);
-      const list = byWall.get(key(s.pos)) ?? [];
-      list.push(a, b, c, a, c, d);
-      byWall.set(key(s.pos), list);
-    }
-    for (const [wall, verts] of byWall) {
-      const geometry = new THREE.BufferGeometry();
-      geometry.setAttribute("position", new THREE.Float32BufferAttribute(verts.flatMap((v) => v.slice(0, 3)), 3));
-      geometry.setAttribute("normal", new THREE.Float32BufferAttribute(verts.flatMap((v) => v.slice(3, 6)), 3));
-      geometry.setAttribute("uv", new THREE.Float32BufferAttribute(verts.flatMap((v) => v.slice(6, 8)), 2));
-      const mesh = new THREE.Mesh(geometry, material);
-      mesh.receiveShadow = true;
-      mesh.userData.wallKey = wall;
-      mesh.visible = !this.lowered.has(wall);
-      this.wallPanels.add(mesh);
-    }
-  }
-  /** One material for each way of dressing walls, made the first time it is wanted. */
-  private panelMaterials = new Map<string, THREE.MeshLambertMaterial>();
   /** The walls and floor the room was last dressed in (dressingKey), to see when they change. */
   private wallsKey = "";
   private floorKey = "";
-
-  private buildPanes(state: RenderState | null) {
-    for (const pane of this.panes.children) {
-      pane.traverse((o) => {
-        if (o instanceof THREE.Mesh) {
-          o.geometry.dispose();
-          (o.material as THREE.Material).dispose();
-        }
-      });
-    }
-    this.panes.clear();
-    if (!this.outlookMap || !state?.indoors) return;
-    // The back wall is the row furthest from the door. Its faces, left to right as seen from the room.
-    const back = wallFaces(state.map)
-      .filter((f) => f.pos.r === 0)
-      .map((f) => ({ ...f, at: this.wallSide(f.pos, f.side) }))
-      .sort((a, b) => a.at.x - b.at.x);
-    if (back.length === 0) return;
-    const count = Math.min(OUTLOOK_PANES, back.length);
-    const frame = new THREE.MeshLambertMaterial({ color: "#4a3520", flatShading: true });
-    for (let i = 0; i < count; i++) {
-      // Spread evenly along the wall, leaving its ends clear.
-      const face = back[Math.round(((i + 0.5) / count) * (back.length - 1))];
-      const spot = this.wallSpot(face.pos, face.side, 0, PANE.y);
-      const pane = new THREE.Group();
-      pane.position.copy(spot.at).addScaledVector(new THREE.Vector3(face.at.nx, 0, face.at.nz), 0.03);
-      pane.rotation.y = spot.yaw;
-      pane.userData.wallKey = key(face.pos);
-      // The glass: this pane's slice of the picture, lit from outside and not by the room.
-      const glass = new THREE.PlaneGeometry(PANE.w, PANE.h);
-      const uv = glass.getAttribute("uv") as THREE.BufferAttribute;
-      for (let v = 0; v < uv.count; v++) uv.setX(v, (i + uv.getX(v)) / count);
-      const view = new THREE.Mesh(glass, new THREE.MeshBasicMaterial({ map: this.outlookMap, toneMapped: false }));
-      view.userData.glow = true;
-      pane.add(view);
-      // A wooden frame round it, and a bar down and across the middle.
-      const bar = (w: number, h: number, x: number, y: number) => {
-        const piece = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.05), frame);
-        piece.position.set(x, y, 0.01);
-        pane.add(piece);
-      };
-      bar(PANE.w + 0.1, 0.06, 0, PANE.h / 2 + 0.02);
-      bar(PANE.w + 0.1, 0.06, 0, -PANE.h / 2 - 0.02);
-      bar(0.06, PANE.h + 0.1, -PANE.w / 2 - 0.02, 0);
-      bar(0.06, PANE.h + 0.1, PANE.w / 2 + 0.02, 0);
-      bar(0.03, PANE.h, 0, 0);
-      bar(PANE.w, 0.03, 0, 0);
-      this.panes.add(pane);
-    }
-    this.hideLoweredWallProps();
-  }
-
-  /** Once a frame: has the backdrop draw itself, every other frame, and takes its new picture. */
-  private showOutlook() {
-    if (!this.outlook || !this.outlookMap || this.panes.children.length === 0) return;
-    if (this.frames % 2 !== 0) return;
-    this.outlook.step(this.last, this.storm.flash);
-    this.outlookMap.needsUpdate = true;
-  }
-
-  /** Where a wall piece hangs: on side `side` of wall hex `pos`, `x` along it and `y` up from the floor; and which way it faces. */
-  private wallSpot(pos: HexPos, side: number, x: number, y: number): { at: THREE.Vector3; yaw: number } {
-    const f = this.wallSide(pos, side);
-    return { at: new THREE.Vector3(f.x + f.tx * x, FLOOR_TOP + y, f.z + f.tz * x), yaw: Math.atan2(f.nx, f.nz) };
-  }
 
   /** The hexes the places stand on, as keys. */
   private placeKeys(): string[] {
@@ -2713,8 +2325,7 @@ export class WorldRenderer {
     // A place's hex keeps its green: the ambience lays no dry grass there, so it would be parched for nothing.
     const placeKeys = this.placeKeys();
     const places = new Set(placeKeys);
-    // The cut walls take their colour from this paint the next time the walls are gone over.
-    if (this.halfWallMeshes.size > 0) this.wallTurn = NaN;
+    this.walls.repaint();
     this.paintedFrom = { terrain: this.terrain, night: this.paintedNight, far: !!this.state?.far, roofed: this.roofed, places: placeKeys.join(";"), reach: this.paintReach() };
     this.tiles.forEach((t, i) => {
       c.set((t.clime && t.clime !== "greenwood" && CLIME_COLOR[t.clime][t.biome]) || (this.state?.far && FAR_COLOR[t.biome]) || BIOME_COLOR[t.biome]);
@@ -3760,7 +3371,7 @@ export class WorldRenderer {
         g.rotation.y = -(prop.angle ?? 0);
         base.add(g);
       } else if (prop.mount) {
-        const { at, yaw } = this.wallSpot(prop.pos, prop.facing, prop.x ?? 0, prop.y ?? 0);
+        const { at, yaw } = this.walls.wallSpot(prop.pos, prop.facing, prop.x ?? 0, prop.y ?? 0);
         g.position.copy(at);
         g.rotation.y = yaw;
         g.userData.wallKey = key(prop.pos);
@@ -3770,7 +3381,7 @@ export class WorldRenderer {
         g.position.set(at.x + (prop.x ?? 0), at.y, at.z + (prop.z ?? 0));
         g.rotation.y = yawOf(prop.facing, prop.angle);
         this.propGroup.add(g);
-        if (prop.flush) this.pushFlush(g, (sheets ??= state.indoors ? wallSheets(state.map, this.squared) : []));
+        if (prop.flush) this.pushFlush(g, (sheets ??= state.indoors ? wallSheets(state.map, this.walls.squared) : []));
       }
       g.userData.surface = prop.surface;
       this.propModels.set(prop.id, g);
@@ -3832,7 +3443,7 @@ export class WorldRenderer {
         ring.renderOrder = 2;
       }
     }
-    this.hideLoweredWallProps();
+    this.walls.hideLoweredWallProps();
     // A lit prop was just rebuilt: light the new model.
     if (this.glowWhat !== null && typeof this.glowWhat === "object" && "prop" in this.glowWhat) this.hoverGlow.set(this.glowRoot());
     this.ambience.setLights(lights, flames);
@@ -3927,7 +3538,7 @@ export class WorldRenderer {
     const rect = this.renderer.domElement.getBoundingClientRect();
     const ndc = new THREE.Vector2(((this.pointer.x - rect.left) / rect.width) * 2 - 1, -((this.pointer.y - rect.top) / rect.height) * 2 + 1);
     this.raycaster.setFromCamera(ndc, this.camera);
-    if (holding.mount) return this.aimAtWall(holding.mount);
+    if (holding.mount) return this.walls.aimAtWall(holding.mount);
     if (holding.small) {
       // A top first: aimed at, the thing stands on it, kept inside its edges. Not one hidden with its wall.
       const top = this.raycaster.intersectObjects(this.surfaces, false).find((h) => this.propModels.get(h.object.userData.sheetOf as string | number)?.visible !== false);
@@ -3943,7 +3554,7 @@ export class WorldRenderer {
       }
     }
     // Over the half hex of floor a cut wall gave up: the piece is anchored on the floor hex beside it, pushed that way.
-    const strip = this.cutFloorUnder();
+    const strip = this.walls.cutFloorUnder();
     const hit = strip ? undefined : this.raycaster.intersectObject(this.terrain)[0];
     if (!strip && (!hit || hit.instanceId === undefined)) return null;
     let pos = strip ? strip.pos : { q: this.tiles[hit!.instanceId!].q, r: this.tiles[hit!.instanceId!].r };
@@ -3968,66 +3579,6 @@ export class WorldRenderer {
   }
 
   /**
-   * Where the pointer would hang a wall piece `mount` big: on the side of a
-   * back or side wall it is over (or, over the floor, the nearest such side
-   * beside it), as far along and as high as it points, kept on that side.
-   */
-  private aimAtWall(mount: { w: number; h: number }): PlaceTarget | null {
-    const ground = this.raycaster.intersectObject(this.terrain!)[0];
-    // A squared wall is its half column, not a hex of the ground: the pointer is on it if that is what it meets first.
-    const half = this.raycaster.intersectObjects(this.halfWalls.children)[0];
-    const hit = half && (!ground || half.distance <= ground.distance) ? half : ground;
-    if (!hit) return null;
-    const t = hit === half ? this.tiles.find((tile) => key(tile) === (half.object.userData.wallKey as string)) : hit.instanceId === undefined ? undefined : this.tiles[hit.instanceId];
-    if (!t) return null;
-    const point = hit.point;
-    let pos: HexPos;
-    let side: number;
-    let y = this.wallY;
-    if (t.biome === "wall") {
-      if (this.lowered.has(key(t))) return null;
-      pos = { q: t.q, r: t.r };
-      const mid = hexToWorld(pos);
-      const sides = this.hangable.get(key(t));
-      if (!sides?.length) return null;
-      // The side the pointer is nearest, of those that face the room.
-      const score = (s: number) => {
-        const f = this.wallSide(pos, s);
-        return f.nx * (point.x - mid.x) + f.nz * (point.z - mid.z);
-      };
-      // (On a squared wall the sides that face the room lie along one straight face: the one whose stretch of it the pointer is nearest.)
-      const near = (s: number) => {
-        const f = this.wallSide(pos, s);
-        return Math.hypot(point.x - f.x, point.z - f.z);
-      };
-      side = this.squared.has(key(t)) ? sides.reduce((a, b) => (near(b) < near(a) ? b : a)) : sides.reduce((a, b) => (score(b) > score(a) ? b : a));
-      // On the face of the wall (not its top), the height is where the pointer is.
-      if (hit.face && Math.abs(hit.face.normal.y) < 0.5) y = point.y - FLOOR_TOP;
-    } else if (t.biome === "floor") {
-      // Over the floor beside a wall: the nearest side facing it, at the last height used.
-      let best: { pos: HexPos; side: number; d: number } | null = null;
-      HEX_DIRS.forEach((dir) => {
-        const w = { q: t.q + dir.q, r: t.r + dir.r };
-        if (this.lowered.has(key(w))) return;
-        const back = HEX_DIRS.findIndex((o) => o.q === -dir.q && o.r === -dir.r);
-        if (!this.hangable.get(key(w))?.includes(back)) return;
-        const f = this.wallSide(w, back);
-        const d = Math.hypot(point.x - f.x, point.z - f.z);
-        if (d < 0.6 && (!best || d < best.d)) best = { pos: w, side: back, d };
-      });
-      if (!best) return null;
-      ({ pos, side } = best);
-    } else return null;
-    const f = this.wallSide(pos, side);
-    const along = Math.max(0, WALL_FACE_HALF - mount.w / 2);
-    // (A squared wall's sides are each a third of its straight face: `tx,tz` is that much shorter than a unit.)
-    const x = Math.max(-along, Math.min(along, ((point.x - f.x) * f.tx + (point.z - f.z) * f.tz) / (f.tx * f.tx + f.tz * f.tz)));
-    y = Math.max(WALL_ITEM_BOTTOM + mount.h / 2, Math.min(WALL_ITEM_TOP - mount.h / 2, y));
-    this.wallY = y;
-    return { pos, x: round(x), z: 0, wall: { side, y: round(y) } };
-  }
-
-  /**
    * Where the carried piece was last aimed while the pointer was over the room. With the pointer off the canvas (on
    * the buttons that turn it, say), the ghost stays there rather than vanishing, so a turn can be seen as it is made.
    */
@@ -4043,7 +3594,7 @@ export class WorldRenderer {
     if (!target) return;
     const base = target.on !== undefined ? this.propModels.get(target.on) : undefined;
     if (target.wall) {
-      const { at, yaw } = this.wallSpot(target.pos, target.wall.side, target.x, target.wall.y);
+      const { at, yaw } = this.walls.wallSpot(target.pos, target.wall.side, target.x, target.wall.y);
       ghost.position.copy(at);
       ghost.rotation.y = yaw;
     } else if (base) {
@@ -5423,7 +4974,7 @@ export class WorldRenderer {
     const inRoom = !openSky && !underground;
     // A backdrop has no storm of its own (the thunder would be heard twice): it is lent the flash of the view showing it.
     if (!this.opts.backdrop) this.storm.update(dt, underground ? 0 : this.ambience.sky().storm, this.camera, this.target, inRoom);
-    this.showOutlook();
+    this.walls.showOutlook(this.frames, this.last, this.storm.flash);
     this.storm.bolt.visible &&= fancy.get();
     const lively = fancy.get() && openSky ? night : 0;
     this.nightLife.setLamps(this.ambience.lampSpots());
@@ -5477,7 +5028,7 @@ export class WorldRenderer {
       this.paintedNight = step;
       this.paintTiles();
     }
-    if (this.state?.indoors) this.lowerNearWalls();
+    if (this.state?.indoors) this.walls.lowerNearWalls();
 
     this.words.layOut();
     for (const [id, unit] of this.units) {
