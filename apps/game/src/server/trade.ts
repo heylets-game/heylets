@@ -28,8 +28,8 @@
 // from the request that accepts it.
 
 import { RESOURCE_KINDS, TRADE_TTL_MS, emptySide, itemCells, readTradeSide, sideIsEmpty, sideProblem, tradeRoomProblem, type Resources, type Slot, type TradeHoldings, type TradeLoad, type TradeSide } from "@heylets/world";
-import { CELLS_SQL, carriedSql, carryState, type Env, type InventoryRow } from "./db";
-import { purseOf, shareCost, wholeCost, type Share } from "./purse";
+import { carriedSql, carryState, CELLS_SQL, type Env, giveStatements, type InventoryRow, sharesHeldSql, sqlText, takeSharesStatements } from "./db";
+import { purseOf, shareCost, sumShares, wholeCost, type Share } from "./purse";
 import { currentCrewSql } from "./db/rows";
 
 /** How long a settled or cancelled trade stays in the list, so both sides hear how it ended. */
@@ -301,7 +301,7 @@ export function settleStatements(
   need("(SELECT COUNT(*) FROM characters WHERE status = 'active' AND player_id IN (?, ?)) = 2", from, to);
   // [who gives, who takes, what, the taker's pack limit]
   const ways = [[from, to, sides.give, limits.to, sides.ask, paid.give], [to, from, sides.ask, limits.from, sides.give, paid.ask]] as const;
-  for (const [giver, taker, goods, limit, back, payers] of ways) {
+  for (const [giver, taker, goods, limit, back] of ways) {
     const { items } = goods;
     if (items.length > 0) {
       need(`(SELECT COUNT(*) FROM inventory WHERE player_id = ? AND equipped = 0 AND stored_in IS NULL AND id IN (${marks(items)})) = ?`, giver, ...items, items.length);
@@ -312,16 +312,12 @@ export function settleStatements(
       const moreBinds = [...items, ...back.items];
       need(`(${more} <= 0 OR ${carriedSql("?")} + ${more} <= ?)`, ...moreBinds, taker, taker, taker, ...moreBinds, limit);
     }
-    for (const payer of payers) {
-      if (payer.gold > 0) need("(SELECT gold FROM characters WHERE player_id = ?) >= ?", payer.id, payer.gold);
-      for (const kind of RESOURCE_KINDS) {
-        const qty = payer.resources[kind] ?? 0;
-        if (qty > 0) need("COALESCE((SELECT qty FROM resources WHERE player_id = ? AND kind = ?), 0) >= ?", payer.id, kind, qty);
-      }
-    }
   }
+  // Every payer must hold all they pay, on both sides together: in a trade between two of one party, one hero may pay
+  // for either. (So each take below always goes through, and nothing is ever given that was not taken.)
+  need(sharesHeldSql(sumShares([...paid.give, ...paid.ask])));
 
-  const settled = "EXISTS (SELECT 1 FROM trades WHERE id = ? AND settle_token = ?)";
+  const settled = `EXISTS (SELECT 1 FROM trades WHERE id = ${Math.floor(row.id)} AND settle_token = ${sqlText(token)})`;
   const stmts: D1PreparedStatement[] = [
     db
       .prepare(`UPDATE trades SET status = 'accepted', settle_token = ?, closed_at = ? WHERE id = ? AND status = 'open' AND from_ok = 1 AND to_ok = 1 AND rev = ? AND created_at > ? AND ${conditions.join(" AND ")}`)
@@ -334,28 +330,10 @@ export function settleStatements(
       stmts.push(
         db
           .prepare(`UPDATE inventory SET player_id = ? WHERE player_id = ? AND equipped = 0 AND stored_in IS NULL AND id IN (${marks(items)}) AND ${settled}`)
-          .bind(taker, giver, ...items, row.id, token),
+          .bind(taker, giver, ...items),
       );
     }
-    if (goods.gold > 0) {
-      for (const payer of payers) {
-        if (payer.gold > 0) stmts.push(db.prepare(`UPDATE characters SET gold = gold - ? WHERE player_id = ? AND ${settled}`).bind(payer.gold, payer.id, row.id, token));
-      }
-      stmts.push(db.prepare(`UPDATE characters SET gold = gold + ? WHERE player_id = ? AND ${settled}`).bind(goods.gold, taker, row.id, token));
-    }
-    for (const kind of RESOURCE_KINDS) {
-      const qty = goods.resources[kind] ?? 0;
-      if (qty <= 0) continue;
-      for (const payer of payers) {
-        const part = payer.resources[kind] ?? 0;
-        if (part > 0) stmts.push(db.prepare(`UPDATE resources SET qty = qty - ? WHERE player_id = ? AND kind = ? AND ${settled}`).bind(part, payer.id, kind, row.id, token));
-      }
-      stmts.push(
-        db
-          .prepare(`INSERT INTO resources (player_id, kind, qty) SELECT ?, ?, ? WHERE ${settled} ON CONFLICT(player_id, kind) DO UPDATE SET qty = qty + excluded.qty`)
-          .bind(taker, kind, qty, row.id, token),
-      );
-    }
+    stmts.push(...takeSharesStatements(db, giver, payers, settled), ...giveStatements(db, taker, { gold: goods.gold, resources: goods.resources }, settled));
   }
   return stmts;
 }

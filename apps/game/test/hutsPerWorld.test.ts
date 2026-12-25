@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from "vitest";
 import { buyBoat } from "../src/server/bait";
-import { getHut, homeOf, resourceStatements, furnishingStatement, stashMaterial, storeItem, upgradeHut } from "../src/server/db";
+import { getHut, homeOf, giveStatements, stashMaterial, storeItem, upgradeHut } from "../src/server/db";
 import { createCrew, joinCrew } from "../src/server/db/crews";
 import { buyPlot } from "../src/server/db/plots";
 import { ownedVessel } from "../src/server/fishmarket";
@@ -25,9 +25,9 @@ async function twoWorlds() {
   await shack(home.id, 1);
   // Furnished in Home: a chair and a chest, wood in the chest, a ring kept in it.
   await db.batch([
-    furnishingStatement(db, "ann", { defId: "chair", label: "Chair" }),
-    furnishingStatement(db, "ann", { defId: "storage_chest", label: "Storage Chest" }),
-    ...resourceStatements(db, "ann", { wood: 5 }),
+    ...giveStatements(db, "ann", { furnishing: { defId: "chair", label: "Chair" } }),
+    ...giveStatements(db, "ann", { furnishing: { defId: "storage_chest", label: "Storage Chest" } }),
+    ...giveStatements(db, "ann", { resources: { wood: 5 } }),
   ]);
   const chest = (sql.prepare("SELECT id FROM furnishings WHERE player_id = 'ann' AND def_id = 'storage_chest'").get() as { id: number }).id;
   expect(await stashMaterial(db, "ann", chest, "wood", 3)).toBeNull();
@@ -65,7 +65,7 @@ describe("a home in each world", () => {
     // A hut built here starts bare and small, and growing it leaves Home's as it was.
     await shack(away.id, 1);
     expect((await getHut(db, "ann")).furnishings).toEqual([]);
-    await db.batch(resourceStatements(db, "ann", { wood: 500, stone: 500, iron: 500, copper: 500, fur: 500, bone: 500 }));
+    await db.batch(giveStatements(db, "ann", { resources: { wood: 500, stone: 500, iron: 500, copper: 500, fur: 500, bone: 500 } }));
     expect(await upgradeHut(db, "ann")).toEqual({ tier: 2 });
     expect((await getHut(db, "ann")).tier).toBe(2);
     expect((await getHut(db, "ann", home.id)).tier).toBe(1);
@@ -126,7 +126,7 @@ describe("a home in each world", () => {
     expect(await walkIn("cy")).toBe("That hut is not in your crew's Harbor.");
 
     // Her garden in Home has a bed growing; Bo, in Away, is shown the bare one by her hut there.
-    await db.batch(resourceStatements(db, "ann", { seeds: 1 }));
+    await db.batch(giveStatements(db, "ann", { resources: { seeds: 1 } }));
     expect(await plantBed(db, "ann", 0, "seeds")).toBeNull();
     expect(await gardenView(db, "ann", "ann")).toMatchObject({ growing: [{ bed: 0 }] });
     expect(await gardenView(db, "bo", "ann")).toMatchObject({ growing: [] });

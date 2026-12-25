@@ -9,7 +9,7 @@
 // Each returns what it did, or a sentence saying why it did not.
 
 import { MAX_LEVEL, RARITIES, RESOURCE_KINDS, RESOURCE_LABEL, addedSlots, carryProblem, itemCells, itemOfRef, makeRng, toLevel, type ItemDef, type Rarity, type ResourceKind } from "@heylets/world";
-import { carryState, getCharacter, insertItem, resourceStatements, type Env } from "./db";
+import { carryState, type Env, getCharacter, giveStatements } from "./db";
 import { statsOf } from "./db/rows";
 
 /** Whether this deployment hands out the dev toolbox and answers its routes. */
@@ -47,7 +47,7 @@ export async function seedGear(db: D1Database, playerId: string, want: { ref?: u
   if (!item) return "No such piece of gear.";
   const full = carryProblem(carry, itemCells(item));
   if (full) return full;
-  await insertItem(db, playerId, item, false).run();
+  await db.batch(giveStatements(db, playerId, { gear: { item } }));
   return { item };
 }
 
@@ -62,7 +62,8 @@ export async function seedMaterial(db: D1Database, playerId: string, kind: unkno
   if (qty < 0 && !had?.qty) return `You have no ${RESOURCE_LABEL[k].toLowerCase()} to take.`;
   const full = qty > 0 ? carryProblem(carry, addedSlots(had?.qty ?? 0, qty)) : null;
   if (full) return full;
-  await db.batch(resourceStatements(db, playerId, { [k]: qty }));
+  if (qty > 0) await db.batch(giveStatements(db, playerId, { resources: { [k]: qty } }));
+  else await db.prepare("UPDATE resources SET qty = MAX(0, qty + ?3) WHERE player_id = ?1 AND kind = ?2").bind(playerId, k, qty).run();
   return { kind: k, qty: (await held())?.qty ?? 0 };
 }
 

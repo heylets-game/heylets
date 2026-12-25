@@ -62,6 +62,7 @@ import { partyGold, shareCost, type Share } from "./purse";
 import { prepareXp, relayXp, xpMessage, xpOutcome } from "./harbor-xp";
 import { scoreStatements, type PubGame } from "./pub-scores";
 import { attended, sendTo } from "./walk-room";
+import { giveStatements } from "./db";
 
 /** What every table game's state has in common. */
 interface StakeGame {
@@ -318,7 +319,7 @@ export class StakeTable<G extends StakeGame, R extends { type: string }> impleme
     // The scores go first: the XP's statements read the one just before them (the prize) and are read back from the end.
     const results = await this.env.DB.batch([
       ...scores,
-      this.env.DB.prepare("UPDATE characters SET gold = gold + ? WHERE player_id = ?").bind(prize, game.winner),
+      ...giveStatements(this.env.DB, game.winner, { gold: prize }),
       ...(xp?.statements() ?? []),
     ]);
     const earned = xpOutcome(xp, results);

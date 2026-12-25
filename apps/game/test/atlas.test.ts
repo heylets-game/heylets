@@ -5,10 +5,10 @@ import type { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
 import { ATLAS_HOME, GEM_PRICE, PLAIN_CHARTER_COST, STACK_MAX, TOWN_TABS_MAX, TOWN_TAB_CELLS, atlasNodeById, attuneCost, modsOf, nodePlace, townTabCost, needsCharter, rerollCost, charterItem, temperCost, type ZoneMod, type ZoneOptions, atlasPassage, atlasWay, createZone } from "@heylets/world";
 import { abandonMap, atlasSeed, chartFor, clearNode, devClearNode, devResetChart, enterProblem, makeLandfall, openNode, scoutNode } from "../src/server/atlas";
-import { carryState, sellMaterial } from "../src/server/db";
+import { carryState, giveStatements, sellMaterial } from "../src/server/db";
 import { applyZoneGrant } from "./grants";
 import { sellGems } from "../src/server/chartmaker";
-import { attuneCharter, cutCharter, fuseCharters, gainCharter, chartersOf, rerollCharter, temperCharter } from "../src/server/charters";
+import { attuneCharter, cutCharter, fuseCharters, chartersOf, rerollCharter, temperCharter } from "../src/server/charters";
 import { chestBuyTab, chestColorTab, chestFor, chestMoveTab, chestPutGear, chestPutStack, chestRenameTab, chestTakeGear, chestTakeStack } from "../src/server/townchest";
 import { CAVE_IDLE_MS, getZoneRow, saveZoneStatement, setPresence } from "../src/server/zones";
 import { addHero, openDb } from "./d1";
@@ -310,7 +310,7 @@ describe("charters", () => {
     give("ann", ["hardy"]);
     give("ann");
     give("ann", ["tangled", "savage"]);
-    await gainCharter(db, "bo", ["swift"]).run();
+    await db.batch(giveStatements(db, "bo", { items: { [charterItem(["swift"])]: 1 } }));
     // Something else in the pack is no charter.
     sql.prepare("INSERT INTO consumables (player_id, kind, qty) VALUES ('ann', 'healing', 3)").run();
     expect(await chartersOf(db, "ann")).toEqual([{ stone: ["tangled", "savage"], qty: 1 }, { stone: ["hardy"], qty: 2 }, { stone: [], qty: 1 }]);

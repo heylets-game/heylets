@@ -127,7 +127,8 @@ A tab left open on an older build is told when a newer one is out (`src/client/N
 - **The reducer is the authority.** Clients send intents; the Durable Object runs `stepZone`. The acting hero is taken from the socket, never from the message.
 - **Everything random goes through a seeded RNG.** No `Math.random` in `packages/world`: a map is laid from its seed and options, and a zone's dice come from the RNG state it carries.
 - **D1 is the system of record.** A Durable Object caches state and reloads it after hibernation. Persist before broadcast. Timers are DO Alarms.
-- **Rewards are written as they are earned**, so a dropped connection never loses loot.
+- **A map step is written whole.** Everything one step writes (its price, the pack, what was won, the map, the crew's chart, the ship's hull) goes in one D1 batch (`zone-room.ts` `stepWrites`), and the room moves on only once it is in. So what is won is paid as it is earned, and exactly once.
+- **Goods are given one way.** Anything that reaches a hero's purse, pack or hut goes through `giveStatements` (`src/server/db/goods.ts`), and a price comes out of the party's purse through `payStatements` (`src/server/db/spending.ts`), in one batch, each thing given only if the price was paid (`IF_DONE`).
 - **Hut furniture is in one catalogue.** `FURNISHINGS` (`packages/world/src/hut.ts`) says what each piece is: `size: "small"` for things that go anywhere in a hex or on a top, `surface` for a top small things can stand on, `light` for a candle, lamp or fire, and `storage` for how many slots a container has. The server checks placement with `placeProblem` and `smallPlaceProblem`, and the client uses the same rules to tint the ghost of the piece being carried. A model in `render/props.ts` must match its catalogue `surface`. Indoors there is one shadow-casting fire light and four plain lights, shared by whichever lit pieces are nearest the camera, so the light count never changes.
 
 ## Tests

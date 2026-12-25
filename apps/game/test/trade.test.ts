@@ -224,6 +224,25 @@ describe("the settling batch on its own", () => {
     return res.map((r) => r.meta.changes);
   };
 
+  it("never makes gold or materials when one hero of a party is to pay for both sides", async () => {
+    sql.prepare("UPDATE players SET user_id = 'acct', party = 1 WHERE id IN ('ann', 'bo')").run();
+    sql.prepare("UPDATE characters SET gold = 0 WHERE player_id = 'bo'").run();
+    const total = () => ({ gold: gold("ann") + gold("bo"), wood: qty("ann", "wood") + qty("bo", "wood") });
+    const before = total();
+    const id = await open("ann", "bo");
+    await lay("ann", id, { gold: 100, resources: { wood: 10 } });
+    await lay("bo", id, { gold: 100, resources: { wood: 10 } });
+    // Each side can be paid alone, and not both.
+    expect(await shake(id)).not.toMatchObject({ settled: true });
+    expect(total()).toEqual(before);
+    // Half of it each way can be.
+    await lay("ann", id, { gold: 50, resources: { wood: 5 } });
+    await lay("bo", id, { gold: 50, resources: { wood: 5 } });
+    expect(await shake(id)).toMatchObject({ settled: true });
+    expect(total()).toEqual(before);
+    expect(gold("bo")).toBe(50);
+  });
+
   it("moves everything when every condition holds, and nothing the second time", async () => {
     const id = await agreed();
     expect((await settle(id)).every((n) => n === 1 || n === 2)).toBe(true);

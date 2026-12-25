@@ -12,7 +12,6 @@
 import {
   ERRANDS_PER_DAY,
   NO_FACTS,
-  RESOURCE_KINDS,
   acceptProblem,
   dayStart,
   errandFor,
@@ -30,7 +29,7 @@ import {
   type RegularId,
   type Resources,
 } from "@heylets/world";
-import { crewFor, getCharacter, sharesHeldSql, takeSharesStatements } from "./db";
+import { crewFor, getCharacter, giveStatements, sharesHeldSql, takeSharesStatements } from "./db";
 import { purseOf, shareCost, type Share } from "./purse";
 import { prepareXp, xpOutcome, type XpResult } from "./harbor-xp";
 
@@ -209,20 +208,7 @@ export async function dropErrand(db: D1Database, playerId: string, regularId: un
  * `reward` (gold and materials) to player ?1, each only if `claimed` holds.
  */
 function swapStatements(db: D1Database, playerId: string, claimed: string, take: readonly Share[], reward: ErrandReward): D1PreparedStatement[] {
-  const out: D1PreparedStatement[] = takeSharesStatements(db, playerId, take, claimed);
-  const gold = Math.max(0, Math.floor(reward.gold));
-  if (gold > 0) out.push(db.prepare(`UPDATE characters SET gold = gold + ${gold} WHERE player_id = ?1 AND status = 'active' AND ${claimed}`).bind(playerId));
-  for (const k of RESOURCE_KINDS) {
-    const n = Math.floor(reward.resources?.[k] ?? 0);
-    if (n > 0) {
-      out.push(
-        db
-          .prepare(`INSERT INTO resources (player_id, kind, qty) SELECT ?1, '${k}', ${n} WHERE ${claimed} ON CONFLICT(player_id, kind) DO UPDATE SET qty = qty + ${n}`)
-          .bind(playerId),
-      );
-    }
-  }
-  return out;
+  return [...takeSharesStatements(db, playerId, take, claimed), ...giveStatements(db, playerId, { gold: reward.gold, resources: reward.resources }, claimed)];
 }
 
 export interface ErrandPaid {

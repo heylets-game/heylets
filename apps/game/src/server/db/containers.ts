@@ -4,6 +4,7 @@
 import { FURNISHINGS, RESOURCE_KINDS, RESOURCE_LABEL, addedSlots, carryProblem, itemCells, storageFree } from "@heylets/world";
 import { CARRIED_SQL, CELLS_SQL, STACKS_SQL, carryState, keepStatement } from "./inventory";
 import { getItem, homeCrewSql, homeFurnishingIdsSql, inHomeSql, type InventoryRow } from "./rows";
+import { IF_DONE, giveStatements } from "./goods";
 
 // ---------- containers: what a chest, crate or cupboard holds ----------
 
@@ -65,9 +66,7 @@ export async function stashMaterial(db: D1Database, playerId: string, containerI
   if (full) return full;
   const res = await db.batch([
     db.prepare("UPDATE stash SET qty = qty - ?4 WHERE furnishing_id = ?1 AND player_id = ?2 AND kind = ?3 AND qty >= ?4").bind(containerId, playerId, k, n),
-    db
-      .prepare("INSERT INTO resources (player_id, kind, qty) SELECT ?1, ?2, ?3 WHERE changes() > 0 ON CONFLICT(player_id, kind) DO UPDATE SET qty = qty + excluded.qty")
-      .bind(playerId, k, n),
+    ...giveStatements(db, playerId, { resources: { [k]: n } }, IF_DONE),
     db.prepare("DELETE FROM stash WHERE furnishing_id = ? AND qty <= 0").bind(containerId),
   ]);
   return res[0].meta.changes > 0 ? null : `There are not ${n} ${RESOURCE_LABEL[k].toLowerCase()} in there.`;

@@ -30,7 +30,7 @@ import {
   type ZoneMod,
   type ZoneModId,
 } from "@heylets/world";
-import { carryState, packHasRoomSql, payStatements, spendStatements } from "./db";
+import { carryState, giveStatements, IF_DONE, packHasRoomSql, payStatements, spendStatements } from "./db";
 import { holdingsOf, shareCost, type Cost } from "./purse";
 
 export interface HeldCharter {
@@ -50,11 +50,6 @@ export async function chartersOf(db: D1Database, playerId: string): Promise<Held
       return stone ? [{ stone, qty: r.qty }] : [];
     })
     .sort((a, b) => b.stone.length - a.stone.length || charterKey(a.stone).localeCompare(charterKey(b.stone)));
-}
-
-/** A statement that puts a charter in a hero's pack: one found in a bounty. */
-export function gainCharter(db: D1Database, playerId: string, stone: Charter): D1PreparedStatement {
-  return db.prepare("INSERT INTO consumables (player_id, kind, qty) VALUES (?1, ?2, 1) ON CONFLICT(player_id, kind) DO UPDATE SET qty = qty + 1").bind(playerId, charterItem(stone));
 }
 
 /** The charters in every pack of `playerId`'s party between them (purse.ts): what they can lay in a slot or work at the bench. */
@@ -81,7 +76,7 @@ export async function cutCharter(db: D1Database, playerId: string): Promise<stri
   const spend = await payStatements(db, playerId, { resources: PLAIN_CHARTER_COST }, squares > 0 && carry ? packHasRoomSql(carry.limit, squares) : "1");
   const res = await db.batch([
     ...spend,
-    db.prepare("INSERT INTO consumables (player_id, kind, qty) SELECT ?1, ?2, 1 WHERE changes() > 0 ON CONFLICT(player_id, kind) DO UPDATE SET qty = qty + 1").bind(playerId, CHARTER_ITEM),
+    ...giveStatements(db, playerId, { items: { [CHARTER_ITEM]: 1 } }, IF_DONE),
   ]);
   return res[spend.length].meta.changes > 0 ? null : "You have not the pelts and wood for it, or the room in your pack.";
 }
@@ -106,7 +101,7 @@ async function benchStatements(db: D1Database, playerId: string, used: Map<strin
   const squares = addedSlots(have(charterItem(made)) - (mine[charterItem(made)] ?? 0), 1) - freed;
   return [
     ...spendStatements(db, shares, squares > 0 && carry ? packHasRoomSql(carry.limit, squares) : "1"),
-    db.prepare("INSERT INTO consumables (player_id, kind, qty) SELECT ?1, ?2, 1 WHERE changes() > 0 ON CONFLICT(player_id, kind) DO UPDATE SET qty = qty + 1").bind(playerId, charterItem(made)),
+    ...giveStatements(db, playerId, { items: { [charterItem(made)]: 1 } }, IF_DONE),
   ];
 }
 

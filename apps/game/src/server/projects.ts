@@ -20,6 +20,7 @@ import {
 } from "@heylets/world";
 import { prepareXp, xpOutcome, type XpResult } from "./harbor-xp";
 import { purseOf, shareCost } from "./purse";
+import { takeSharesStatements } from "./db";
 
 const GIFTS_SHOWN = 12;
 const isKind = (k: string): k is ProjectCostKind => (PROJECT_COST_KINDS as readonly string[]).includes(k);
@@ -111,9 +112,7 @@ export async function contribute(db: D1Database, crewId: string, playerId: strin
                ?6)`,
           )
           .bind(...key, share.id, kind, part, at),
-        kind === "gold"
-          ? db.prepare("UPDATE characters SET gold = gold - ? WHERE player_id = ?").bind(part, share.id)
-          : db.prepare("UPDATE resources SET qty = qty - ? WHERE player_id = ? AND kind = ?").bind(part, share.id, kind),
+        ...takeSharesStatements(db, playerId, [{ id: share.id, gold: kind === "gold" ? part : 0, resources: kind === "gold" ? {} : { [kind]: part }, items: {} }], "1"),
       );
     }
     stmts.push(
