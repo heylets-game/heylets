@@ -21,6 +21,7 @@
 import * as THREE from "three";
 import { type HexPos } from "@heylets/core";
 import { flickerFlame, torchFlame } from "./torchFlame";
+import { PaintedTexture, penFor } from "./paintedTexture";
 
 const GOO_VERTEX = /* glsl */ `
   varying vec3 vWorld;
@@ -240,14 +241,14 @@ function puff(): THREE.Texture {
   if (puffTex) return puffTex;
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 64;
-  const ctx = canvas.getContext("2d")!;
+  const ctx = penFor(canvas);
   const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
   g.addColorStop(0, "rgba(255,255,255,1)");
   g.addColorStop(0.4, "rgba(255,255,255,0.55)");
   g.addColorStop(1, "rgba(255,255,255,0)");
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 64, 64);
-  puffTex = new THREE.CanvasTexture(canvas);
+  puffTex = new PaintedTexture(canvas);
   return puffTex;
 }
 

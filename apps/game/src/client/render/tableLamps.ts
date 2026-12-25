@@ -9,6 +9,7 @@
 
 import * as THREE from "three";
 import type { HexPos } from "@heylets/core";
+import { PaintedTexture, penFor } from "./paintedTexture";
 
 /** The pub's game tables, by the id of their point of interest. */
 export const LAMP_TABLES = new Set(["dice", "shoals", "crew", "tide"]);
@@ -70,14 +71,14 @@ function halo(): THREE.Texture {
   if (haloMap) return haloMap;
   const c = document.createElement("canvas");
   c.width = c.height = 64;
-  const ctx = c.getContext("2d")!;
+  const ctx = penFor(c);
   const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
   g.addColorStop(0, "rgba(255,255,255,1)");
   g.addColorStop(0.25, "rgba(255,255,255,0.45)");
   g.addColorStop(1, "rgba(255,255,255,0)");
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 64, 64);
-  haloMap = new THREE.CanvasTexture(c);
+  haloMap = new PaintedTexture(c);
   haloMap.colorSpace = THREE.SRGBColorSpace;
   return haloMap;
 }

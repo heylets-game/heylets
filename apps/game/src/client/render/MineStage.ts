@@ -25,6 +25,7 @@ import { soundName } from "../audio/names";
 import { OVERLAY_LAYER } from "./post";
 import { textTexture } from "./sprites";
 import type { WorldMinigame, WorldRenderer } from "./WorldRenderer";
+import { PaintedTexture, penFor } from "./paintedTexture";
 
 /** World units per rock in the face. */
 const CELL = 0.2;
@@ -203,13 +204,13 @@ function rockGeometry(seed: number, sx: number, sy: number, sz: number, detail =
 }
 
 /** A four-pointed star with a soft glow, for sparkles. */
-let starTex: THREE.CanvasTexture | null = null;
-function starTexture(): THREE.CanvasTexture {
+let starTex: PaintedTexture | null = null;
+function starTexture(): PaintedTexture {
   if (starTex) return starTex;
   const N = 64;
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = N;
-  const ctx = canvas.getContext("2d")!;
+  const ctx = penFor(canvas);
   const glow = ctx.createRadialGradient(N / 2, N / 2, 0, N / 2, N / 2, N / 2);
   glow.addColorStop(0, "rgba(255,255,255,1)");
   glow.addColorStop(0.18, "rgba(255,255,255,0.55)");
@@ -225,25 +226,25 @@ function starTexture(): THREE.CanvasTexture {
   ctx.quadraticCurveTo(c, c, 0, c);
   ctx.quadraticCurveTo(c, c, c, 0);
   ctx.fill();
-  starTex = new THREE.CanvasTexture(canvas);
+  starTex = new PaintedTexture(canvas);
   starTex.colorSpace = THREE.SRGBColorSpace;
   return starTex;
 }
 
 /** A soft round puff, for dust. */
-let puffTex: THREE.CanvasTexture | null = null;
-function puffTexture(): THREE.CanvasTexture {
+let puffTex: PaintedTexture | null = null;
+function puffTexture(): PaintedTexture {
   if (puffTex) return puffTex;
   const N = 32;
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = N;
-  const ctx = canvas.getContext("2d")!;
+  const ctx = penFor(canvas);
   const g = ctx.createRadialGradient(N / 2, N / 2, 0, N / 2, N / 2, N / 2);
   g.addColorStop(0, "rgba(255,255,255,0.9)");
   g.addColorStop(1, "rgba(255,255,255,0)");
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, N, N);
-  puffTex = new THREE.CanvasTexture(canvas);
+  puffTex = new PaintedTexture(canvas);
   return puffTex;
 }
 
@@ -790,7 +791,7 @@ export class MineStage implements WorldMinigame {
     const precious = text !== "Smashed" && text !== "Crushed";
     const tex = textTexture(text, precious ? "#ff5a4a" : "#a89f94");
     const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
-    const img = tex.image as HTMLCanvasElement;
+    const img = tex.image;
     const h = precious ? 0.08 : 0.05;
     label.scale.set((h * img.width) / img.height, h, 1);
     label.renderOrder = 20;
@@ -822,7 +823,7 @@ export class MineStage implements WorldMinigame {
       const color = rarity?.color ?? RES_COLOR[kind] ?? "#ffffff";
       const tex = textTexture(`+${n} ${kind === "gem" ? (n === 1 ? "Gem" : "Gems") : kind[0].toUpperCase() + kind.slice(1)}`, color);
       const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
-      const img = tex.image as HTMLCanvasElement;
+      const img = tex.image;
       label.scale.set((0.08 * img.width) / img.height, 0.08, 1);
       label.renderOrder = 20;
       label.position.copy(at).add(new THREE.Vector3(0, 0.08 + i * 0.09, 0));

@@ -2,6 +2,7 @@
 // the backdrop outside, and where on them a thing hangs. A part of WorldRenderer (see "The renderer's parts" in the
 // README): it is given what it needs of the renderer as a WallsHost, and the renderer keeps the public methods.
 import * as THREE from "three";
+import type { PaintedTexture } from "../paintedTexture";
 import type { RenderState, PlaceTarget } from "../WorldRenderer";
 import { type Tile, type WallCut, wallOutline, wallFaces, squaredWalls, wallFace, HEX_DIRS, hexAt, onFloorPart, WALL_FACE_HALF, wallSheets, tileAt, WALL_ITEM_BOTTOM, WALL_ITEM_TOP } from "@heylets/world";
 import { Ambience, TILE_RADIUS, TILE_FILLET } from "../ambience";
@@ -18,7 +19,7 @@ const WALLS: ReadonlySet<string> = new Set(["wall", "rock", "rampart"]);
 const OUTLOOK_PANES = 4;
 /** A window's size on the wall, and how far up the wall its middle is. */
 const PANE = { w: 0.78, h: 0.62, y: 1.12 };
-const WALL_DRESSINGS: Record<WallDressing, () => THREE.CanvasTexture> = { pub: panelTexture, smithy: smithyWallTexture, apothecary: apothecaryWallTexture, galley: galleyWallTexture, chartmaker: chartmakerWallTexture };
+const WALL_DRESSINGS: Record<WallDressing, () => PaintedTexture> = { pub: panelTexture, smithy: smithyWallTexture, apothecary: apothecaryWallTexture, galley: galleyWallTexture, chartmaker: chartmakerWallTexture };
 /** A name for a way of dressing walls or floor, to tell when it has changed (and to keep one material for each). */
 export const dressingKey = (d: WallDressing | FinishWalls | FloorDressing | null | undefined) => (d == null ? "" : typeof d === "string" ? d : `finish:${d.id}`);
 

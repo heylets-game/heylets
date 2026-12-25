@@ -8,6 +8,7 @@
 import { tideCard, type Tide } from "@heylets/world";
 import { paintCrewFace } from "./crewArt";
 import { drawPixelText, drawSmallDigits, pixelTextWidth } from "./render/pixelFont";
+import { canvasOf, penFor, pixelsOf } from "./render/paintedTexture";
 
 export const TIDE_CARD_W = 48;
 export const TIDE_CARD_H = 62;
@@ -291,28 +292,30 @@ function paintFront(ctx: CanvasRenderingContext2D, rank: number) {
   drawPixelText(ctx, name, Math.round((W - pixelTextWidth(name)) / 2), 52, INK);
 }
 
-const canvases = new Map<string, HTMLCanvasElement>();
+/** Kept as pixels, not as canvases, which a browser may blank (render/paintedTexture.ts). */
+const pictures = new Map<string, ImageData>();
 const urls = new Map<string, string>();
 
 function canvasFor(key: string, w: number, h: number, paint: (ctx: CanvasRenderingContext2D) => void): HTMLCanvasElement {
-  let canvas = canvases.get(key);
-  if (!canvas) {
-    canvas = document.createElement("canvas");
+  let pixels = pictures.get(key);
+  if (!pixels) {
+    const canvas = document.createElement("canvas");
     canvas.width = w;
     canvas.height = h;
-    paint(canvas.getContext("2d")!);
-    canvases.set(key, canvas);
+    paint(penFor(canvas));
+    pixels = pixelsOf(canvas);
+    pictures.set(key, pixels);
   }
-  return canvas;
+  return canvasOf(pixels);
 }
 
-const urlFor = (key: string, canvas: HTMLCanvasElement): string => urls.get(key) ?? urls.set(key, canvas.toDataURL()).get(key)!;
+const urlFor = (key: string, canvas: () => HTMLCanvasElement): string => urls.get(key) ?? urls.set(key, canvas().toDataURL()).get(key)!;
 
 /** A card at its own size, face up or (`"back"`) face down. Drawn once and kept. */
 export function tideCardCanvas(face: TideFace): HTMLCanvasElement {
   return canvasFor(`card:${face}`, TIDE_CARD_W, TIDE_CARD_H, (ctx) => (face === "back" ? paintBack(ctx) : paintFront(ctx, face)));
 }
-export const tideCardUrl = (face: TideFace): string => urlFor(`card:${face}`, tideCardCanvas(face));
+export const tideCardUrl = (face: TideFace): string => urlFor(`card:${face}`, () => tideCardCanvas(face));
 
 /** The tide token, 16 pixels across: the sea up to the brim at high tide, and at low a strip of it under bare sand. */
 export function tideTokenCanvas(tide: Tide): HTMLCanvasElement {
@@ -331,4 +334,4 @@ export function tideTokenCanvas(tide: Tide): HTMLCanvasElement {
     }
   });
 }
-export const tideTokenUrl = (tide: Tide): string => urlFor(`tide:${tide}`, tideTokenCanvas(tide));
+export const tideTokenUrl = (tide: Tide): string => urlFor(`tide:${tide}`, () => tideTokenCanvas(tide));

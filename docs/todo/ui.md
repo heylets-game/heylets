@@ -17,3 +17,5 @@ See [TODO.md](../../TODO.md) for how these lists are kept.
 - With a dev kit on (Maps tab), the hero bar's level badge still shows the sheet's level while the name plate shows
   the kit's.
 - Talking to a townsperson who stands behind a tree can put the camera inside its leaves.
+- A 2D canvas shown on the page itself and drawn only when something changes (`ui/DollChart.tsx`, `InkEditor.tsx`) stays blank after the browser
+  drops the page's graphics memory, until it is next drawn: draw it again on the canvas's `contextrestored`.

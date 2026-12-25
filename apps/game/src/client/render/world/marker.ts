@@ -1,6 +1,7 @@
 // The mark on the hex under the pointer, and the small lights along the way to it. A part of WorldRenderer (see "The
 // renderer's parts" in the README): it is given what it needs of the renderer as a MarkerHost.
 import * as THREE from "three";
+import { PaintedTexture, penFor } from "../paintedTexture";
 import type { RenderState } from "../WorldRenderer";
 import type { HexPos } from "@heylets/core";
 import { key } from "./hexes";
@@ -9,14 +10,14 @@ import { key } from "./hexes";
 const HOVER_BEAM = 1.5;
 
 /** A small square texture filled with a gradient: for soft light that fades away (the hover marker's glow, column and motes). */
-function gradientTexture(fill: (ctx: CanvasRenderingContext2D, size: number) => CanvasGradient): THREE.CanvasTexture {
+function gradientTexture(fill: (ctx: CanvasRenderingContext2D, size: number) => CanvasGradient): PaintedTexture {
   const size = 64;
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = size;
-  const ctx = canvas.getContext("2d")!;
+  const ctx = penFor(canvas);
   ctx.fillStyle = fill(ctx, size);
   ctx.fillRect(0, 0, size, size);
-  const tex = new THREE.CanvasTexture(canvas);
+  const tex = new PaintedTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }

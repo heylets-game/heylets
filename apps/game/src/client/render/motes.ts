@@ -8,6 +8,7 @@
 // so the air is full of them wherever the camera goes.
 
 import * as THREE from "three";
+import { PaintedTexture, penFor } from "./paintedTexture";
 
 export interface Mote {
   x: number;
@@ -33,21 +34,21 @@ export interface MoteField {
   dispose(): void;
 }
 
-let dot: THREE.CanvasTexture | null = null;
+let dot: PaintedTexture | null = null;
 /** A soft round dot, bright in the middle. Made once and shared. */
-function softDot(): THREE.CanvasTexture {
+function softDot(): PaintedTexture {
   if (dot) return dot;
   const size = 32;
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = size;
-  const ctx = canvas.getContext("2d")!;
+  const ctx = penFor(canvas);
   const g = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
   g.addColorStop(0, "rgba(255,255,255,1)");
   g.addColorStop(0.35, "rgba(255,255,255,0.55)");
   g.addColorStop(1, "rgba(255,255,255,0)");
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, size, size);
-  dot = new THREE.CanvasTexture(canvas);
+  dot = new PaintedTexture(canvas);
   dot.colorSpace = THREE.SRGBColorSpace;
   return dot;
 }

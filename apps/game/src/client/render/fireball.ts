@@ -8,6 +8,7 @@
 // on its own, and are freed when it is done.
 
 import * as THREE from "three";
+import { PaintedTexture, penFor } from "./paintedTexture";
 
 /**
  * How a fireball goes, at scale 1. TUNING VALUES.
@@ -37,7 +38,7 @@ function glowMap(): THREE.Texture {
   if (glowTexture) return glowTexture;
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 64;
-  const g = canvas.getContext("2d")!;
+  const g = penFor(canvas);
   const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
   grad.addColorStop(0, "rgba(255,252,235,1)");
   grad.addColorStop(0.3, "rgba(255,200,110,0.9)");
@@ -45,7 +46,7 @@ function glowMap(): THREE.Texture {
   grad.addColorStop(1, "rgba(255,60,10,0)");
   g.fillStyle = grad;
   g.fillRect(0, 0, 64, 64);
-  glowTexture = new THREE.CanvasTexture(canvas);
+  glowTexture = new PaintedTexture(canvas);
   return glowTexture;
 }
 

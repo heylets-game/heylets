@@ -6,6 +6,7 @@
 
 import * as THREE from "three";
 import { fxTexture } from "../sprites";
+import { PaintedTexture, penFor } from "../paintedTexture";
 
 /** Every shape a particle can take. */
 export type ParticleTextureName =
@@ -45,8 +46,8 @@ const made = new Map<ParticleTextureName, THREE.Texture>();
 const paint = (size: number, draw: (ctx: CanvasRenderingContext2D, n: number) => void): THREE.Texture => {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = size;
-  draw(canvas.getContext("2d")!, size);
-  const tex = new THREE.CanvasTexture(canvas);
+  draw(penFor(canvas), size);
+  const tex = new PaintedTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 };
