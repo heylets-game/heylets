@@ -29,7 +29,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, use
 import { createPortal } from "react-dom";
 import { holdTap, type FingerPress } from "./holdTap";
 import { hexDistance, posKey, type HexPos } from "@heylets/core";
-import { FALLEN_INIT, ABILITIES, onlyWalked, COMMON_ACTIONS, CONDITION_INFO, conditionText, CRATE_HP, ENEMIES, enemyTraits, stationsOn, mastSteps, boardingHexes, ENEMY_ABILITIES, effectOf, SUMMON_CALLS, summonSpots, weatherRule, clusterHexes, retortDamage, unitTier, modsOf, strikeAim, unitStrike, FLEE_RANGE, FREE_WALK, pathIn, HARBOR_CAVE, HARBOR_SHIP, siteInside, zoneCleared, SURFACE_INFO, groundBonusText, WEATHER_INFO, THROWABLES, itemsHeld, abilityArea, damageRoll, healShown, abilityBreakdown, summonBreakdown, extraSources, joinable, courseFor, courseMarks, CHART, checkAbility, goldPrice, FIGHTS_ONLY, onlyInFights, checkCommon, checkThrow, commonCost, commonCostFor, isBlink, AP_MAX, AP_TURN, SUMMON_AP_TURN, ITEM_AP, moveLeft, crateBlow, crateHp, defenceOf, shieldOf, rangeText, previewAttack, WEAK_SHARE, sameHex, lineThrough, HEX_DIRS, tacticFor, tacticOf, tileAt, FORCE_DC, BELL_AP, covers, nearOf, span, big, unopened, lootIn, lootGroup, sharedLoot, checkLoot, shoveStep, heldAgainst, edgeDc, strikes, pitAt, propOf, unitsAt, type LootSpot, zoneBlast, zoneReach, watchedHexes, shownOf, type Shown, type CommonAction, type Roll, type Throwable, type Budget, type Unit, type ZoneEvent, type ShantyKind, type ZoneState, type ZoneView as ZoneViewState, type Lean, GUARDED_CUT_PCT } from "@heylets/world";
+import { FALLEN_INIT, ABILITIES, onlyWalked, COMMON_ACTIONS, CONDITION_INFO, ENEMIES, stationsOn, mastSteps, boardingHexes, ENEMY_ABILITIES, effectOf, SUMMON_CALLS, summonSpots, unitTier, strikeAim, unitStrike, FLEE_RANGE, FREE_WALK, pathIn, HARBOR_CAVE, HARBOR_SHIP, siteInside, zoneCleared, SURFACE_INFO, THROWABLES, itemsHeld, abilityArea, damageRoll, healShown, abilityBreakdown, summonBreakdown, extraSources, joinable, courseFor, courseMarks, CHART, checkAbility, goldPrice, FIGHTS_ONLY, onlyInFights, checkCommon, checkThrow, commonCost, commonCostFor, isBlink, AP_MAX, AP_TURN, SUMMON_AP_TURN, ITEM_AP, moveLeft, crateBlow, shieldOf, rangeText, sameHex, lineThrough, HEX_DIRS, tacticFor, tacticOf, tileAt, FORCE_DC, covers, span, unopened, lootIn, lootGroup, sharedLoot, checkLoot, unitsAt, type LootSpot, zoneBlast, zoneReach, watchedHexes, shownOf, type Shown, type CommonAction, type Roll, type Throwable, type Budget, type Unit, type ZoneEvent, type ShantyKind, type ZoneView as ZoneViewState, type Lean, GUARDED_CUT_PCT } from "@heylets/world";
 import "./zone/zone.css";
 import "./zone/fight.css";
 import { api, type Me } from "./api";
@@ -60,14 +60,13 @@ import { EmoteWheel } from "./EmoteWheel";
 import { useZone, type ZoneSend } from "./useZone";
 import { Icon, toOwned } from "./items";
 import { BreakdownList, SummonList } from "./ui/AltMore";
-import { label } from "./labels";
 import { fxFor } from "./zone/abilityFx";
 import { SEA_STATES } from "./render/seaState";
 import { COMMON_ICON, ITEM_ICON, abilityIcon } from "./zone/actionIcons";
 import { BAR_SLOTS, assignSlot, barChoices, loadBar, moveSlot, saveBar } from "./zone/hotbar";
 import type { HandOver } from "./render/fx/handOver";
-import { believe, believeShown, foreseeWalk, giveUp, settle, type Ahead, type Settled } from "./zone/ahead";
-import { asides, playback, type Playback } from "./zone/playback";
+import { believe, believeShown, foreseeWalk, giveUp, settle, type Ahead } from "./zone/ahead";
+import { asides, type Playback } from "./zone/playback";
 import { ParticleFx } from "./render/fx/particles";
 import { MovePlayer } from "./render/fx/movePlayer";
 import { ConditionLooks } from "./render/fx/lookFx";
@@ -84,23 +83,23 @@ import { InitiativeStrip } from "./zone/InitiativeStrip";
 import { ABOARD_BODY, ABOARD_RAIL, BACKLOG_MAX, HOLD_REACHED, heldBack, paceBehind, waitsItsTurn, walksAlong, type Queued } from "./zone/playHelpers";
 import { playOut, type PlayCtx } from "./zone/playOut";
 import { looksOf, sceneOf } from "./zone/scene";
-import { aimHintFor, aimOverlays, aimedArc, laidAim, makeAimer, moveTipFor, reachLabel, cooldownText, shoveOutcome, type Pick } from "./zone/aiming";
-import { asState, badgesOf, condLabel, ownHero, shownConditions } from "./zone/viewShared";
+import { aimHintFor, aimOverlays, aimedArc, laidAim, makeAimer, moveTipFor, reachLabel, cooldownText, type Pick } from "./zone/aiming";
+import { asState, ownHero } from "./zone/viewShared";
 import { LootPanel } from "./zone/LootPanel";
 import { rollStrip } from "./zone/rollStrip";
+import { besideHero, chestGuarded, chestName, isCave, keysText, mouthOf } from "./zone/beside";
+import { MAGNIFIER, PointerCard } from "./zone/PointerCard";
 import type { BackdropKind } from "./render/backdrop";
 import { confirmAbandon } from "./abandonMap";
 import { AbandonVote } from "./zone/AbandonVote";
 import { joinOk } from "./joinWarning";
-import { altName, useHeldKey } from "./heldKey";
+import { useHeldKey } from "./heldKey";
 
 
 /** How long a turn of yours lasts with the dev switch "heroes take no turns" on, once all before it has been shown. */
 const IDLE_TURN_MS = 1000;
 /** A scroll, rolled at both ends, with lines written on it: the combat log's button in the camera's rail on a phone. */
 const SCROLL = [".#########.", "#.........#", ".#########.", "..#.....#..", "..#.###.#..", "..#.....#..", "..#.###.#..", "..#.....#..", ".#########.", "#.........#", ".#########."];
-/** A magnifying glass, for the card saying what is under the pointer. */
-const MAGNIFIER = ["..####.....", ".#....#....", "#..##..#...", "#.#....#...", "#......#...", "#......#...", ".#....#....", "..####.#...", ".......##..", "........##.", ".........##"];
 
 
 
@@ -932,7 +931,6 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   const aimHint = aimHintFor(pick, tacticNow, state, finger);
   /** How a thing on the map is pressed, in words. */
   const tap = finger ? "tap" : "click";
-  const Tap = finger ? "Tap" : "Click";
   /** How tall a row of the which-one menu is, for placing it whole on the screen (zone.css `.zone-which button`). */
   const whichRow = finger ? 43 : 30;
 
@@ -1595,28 +1593,13 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   const handFree = canPay(ITEM_AP.light);
   const handWhy = fighting && !myTurn ? "Wait for your turn." : !handFree ? short(ITEM_AP.light) : undefined;
   const stowTorch = act && act.torch && !act.down && canPay(ITEM_AP.stow) ? () => reachFor({ type: "stow", unit: act.id }, ITEM_AP.stow, null) : undefined;
-  // A torch burning on the ground within reach, to pick up.
-  const torchBeside = act && state.lights ? Object.keys(state.lights).map((k) => { const [q, r] = k.split(",").map(Number); return { q, r }; }).find((p) => hexDistance(p, act.pos) <= 1) : undefined;
-  // A locked door within reach, and the keys on the party's ring.
-  const doorBeside = act ? state.map.pois.find((p) => p.kind === "gate" && !p.cleared && hexDistance(p.pos, act.pos) <= 1) : undefined;
-  const keys = state.keys ?? 0;
-  const keysText = keys === 1 ? "1 key" : `${keys} keys`;
-  // A cave's chests, and its way out.
-  const caves = state.options.biome === "caves";
-  const chestBeside = act ? state.map.pois.find((p) => p.kind === "cache" && !p.cleared && hexDistance(p.pos, act.pos) <= 1) : undefined;
-  const chestName = (p: { loot?: string }, cap = false) => {
-    const n = p.loot === "hoard" ? "the hoard" : p.loot === "vault" ? "the strongbox" : "the chest";
-    return cap ? n.charAt(0).toUpperCase() + n.slice(1) : n;
-  };
-  const chestGuarded = (p: { guard?: string }) => !!p.guard && state.units.some((u) => u.group === p.guard && !u.down);
-  // A crate beside you, and what of yours would break at it.
-  const crateBeside = act ? state.map.pois.find((p) => p.kind === "crate" && !p.cleared && hexDistance(p.pos, act.pos) <= 1) : undefined;
+  // What is within reach: a torch burning on the ground, a locked door, a chest, a crate, mushrooms, a cave's way out.
+  const { torch: torchBeside, door: doorBeside, chest: chestBeside, crate: crateBeside, glow: glowBeside, atMouth } = besideHero(state, act);
+  // What of yours would break at the crate.
   const crateHit = crateBeside ? crateBlow(asState(state), act, crateBeside.id) : null;
-  // Glowing mushrooms within reach, to pick.
-  const glowBeside = act ? state.map.pois.find((p) => p.kind === "glowcap" && !p.cleared && hexDistance(p.pos, act.pos) <= 1) : undefined;
-  // The way out: the cave's mouth, or (should a cave ever come without one) where heroes arrive.
-  const mouthAt = state.map.pois.find((p) => p.kind === "landing")?.pos ?? state.start;
-  const atMouth = caves && !!act && hexDistance(mouthAt, act.pos) <= 1;
+  const keys = state.keys ?? 0;
+  const caves = isCave(state);
+  const mouthAt = mouthOf(state);
   const place: ReactNode = pick
     ? <>{pick.kind === "ability" ? ABILITIES[pick.id].name : pick.kind === "item" ? THROWABLES[pick.item].name : COMMON_ACTIONS[pick.what].name} <span className="muted">· {pick.kind === "item" && THROWABLES[pick.item].drink ? `${tap} where to throw it, or yourself to drink it` : pick.kind === "item" && THROWABLES[pick.item].light && !act?.torch ? `${tap} where to throw it, or yourself to light it to hold` : `${tap} a target on the map`}{finger ? "" : ", or Esc to put it back"}</span></>
     : dev.tool
@@ -1625,9 +1608,9 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       : fighting && !shownFighting
         ? <>Hold on <span className="muted">· something is happening</span></>
       : (!shownFight || !shownFighting) && doorBeside
-        ? <>A locked door <span className="muted">· {keys > 0 ? `${keysText} on the ring: one opens it` : "no key: it can be forced, but not quietly"}</span></>
+        ? <>A locked door <span className="muted">· {keys > 0 ? `${keysText(keys)} on the ring: one opens it` : "no key: it can be forced, but not quietly"}</span></>
       : (!shownFight || !shownFighting) && chestBeside
-        ? <>{chestName(chestBeside, true)} <span className="muted">· {chestGuarded(chestBeside) ? "its guards still stand over it" : "right beside you"}</span></>
+        ? <>{chestName(chestBeside, true)} <span className="muted">· {chestGuarded(state, chestBeside) ? "its guards still stand over it" : "right beside you"}</span></>
         : (!shownFight || !shownFighting) && atMouth
           ? <>The way out <span className="muted">· the cave mouth, back up to the Harbor</span></>
           : shownFight && !shownFighting && shownFight.fled?.includes(act.id)
@@ -1640,72 +1623,6 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
 
   // ---------- what is under the pointer ----------
 
-  const under = unitOn(hover);
-  // The card is drawn from the picture: who is seen on the hex, and what is searched there (`under` is for what a pick would do).
-  const seenView = { ...state, units: shown.units, loot: shown.loot };
-  const seenZone = asState(seenView);
-  const seenAimer = makeAimer({ state: seenView, z: seenZone, act, selfId });
-  const seenUnder = seenAimer.unitOn(hover);
-  // Whoever else is on the same hex (two of a side can share one; the two sides never do).
-  const alsoHere = hover && seenUnder ? unitsAt(seenZone, hover).filter((u) => !u.lost && u.id !== seenUnder.id) : [];
-  // The "hold Alt" hint goes on the first card with effects only, not on each.
-  const hintFor = seenUnder ? [seenUnder, ...alsoHere].find((u) => shownConditions(u).length > 0)?.id : undefined;
-  // One creature's part of the hover card: name and numbers, its effects (each in full while Alt is held),
-  // an enemy's moves and its passive. Used for the one under the pointer and for anyone sharing its hex.
-  const unitCard = (u: NonNullable<typeof under>) => u.down && u.side === "enemy" ? (
-    // A fallen enemy is out of it: nothing about it matters now but that it is down.
-    <><strong>{u.name}</strong> <span className="muted">· down</span></>
-  ) : (
-    <>
-      <strong>{u.name}</strong> <span className="muted">{u.side === "enemy" ? ` · Tier ${unitTier(u)}` : ""} · {u.hp}/{u.maxHp} HP{shieldOf(u) > 0 ? ` + ${shieldOf(u)} shield` : ""} · Defence {defenceOf(u, state)}{u.down ? " · down" : ""}</span>
-      {shownConditions(u).length > 0 && (closer ? (
-        // Held Alt: each effect on its own line, with what it does to them, in their numbers.
-        <div className="zone-conds-full">
-          {shownConditions(u).map((c) => (
-            <div key={c.kind} className="zone-cond-full">
-              <span className="zone-cond" style={{ color: CONDITION_INFO[c.kind].color }}>{condLabel(c)}</span>
-              <span className="muted">{conditionText(c, (id) => names.current.get(id))}</span>
-            </div>
-          ))}
-        </div>
-      ) : (
-        <div>
-          {shownConditions(u).map((c) => <span key={c.kind} className="zone-cond" style={{ color: CONDITION_INFO[c.kind].color }} title={conditionText(c, (id) => names.current.get(id))}>{condLabel(c)}</span>)}
-          {u.id === hintFor && <span className="zone-cond-hint muted">hold {altName} for more</span>}
-        </div>
-      ))}
-      {u.side === "enemy" && <div className="muted">{u.abilities.map((id) => ENEMY_ABILITIES[id]?.name ?? id).join(", ")}</div>}
-      {/* What it is weak to and how it mends (EnemyDef weakTo, regen), as the bestiary says it. */}
-      {u.side === "enemy" && ENEMIES[u.kind.split("|")[0]] && enemyTraits(ENEMIES[u.kind.split("|")[0]], unitTier(u)).map((t) => (
-        <div key={t.id} className="zone-tip-trait" title={t.text}>
-          <strong>{t.name}</strong> <span className="muted">· {t.text}</span>
-        </div>
-      ))}
-      {/* Its passive that bites back (EnemyDef retort), with what it hurts for at its level. */}
-      {u.side === "enemy" && ENEMIES[u.kind]?.retort && (() => {
-        const retort = ENEMIES[u.kind]!.retort!;
-        return <div className="muted"><strong>{retort.name}</strong>: {retort.blurb} ({rangeText(retortDamage(retort, unitTier(u), modsOf(asState(state).options).edge))})</div>;
-      })()}
-      {/* Ground that does nothing to it (EnemyDef groundImmune). */}
-      {u.side === "enemy" && ENEMIES[u.kind]?.groundImmune?.length ? (
-        <div className="muted"><strong>Unharmed by</strong>: {ENEMIES[u.kind]!.groundImmune!.map((k) => SURFACE_INFO[k].name.toLowerCase()).join(", ")} on the ground</div>
-      ) : null}
-    </>
-  );
-  const ground = hover ? tileAt(state.map, hover) : undefined;
-  // What a shove would do to whoever is under the pointer, while Shove is picked and they are in arm's length.
-  const { shoveInto, shoveBlocked } = shoveOutcome(state, act, pick, under);
-  // What stands on the hex, whether it is a pit, and what there is to search on it.
-  const hoverProp = propOf(ground);
-  const hoverPit = hover && ground ? pitAt(state.map, hover) : null;
-  const hoverLoot = seenAimer.lootOn(hover);
-  /** How far down the biggest drop beside a hex is, when it is one someone could be shoved over (two levels or more): 0 otherwise. */
-  const edgeBelow = (pos: HexPos): number => {
-    const here = tileAt(state.map, pos)?.elev ?? 0;
-    const drops = [[1, -1], [1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1]].map(([q, r]) => tileAt(state.map, { q: pos.q + q, r: pos.r + r })).filter((t) => !!t && t.biome !== "water" && !propOf(t)?.blocks).map((t) => here - (t!.elev ?? 0));
-    const most = Math.max(0, ...drops);
-    return most >= 2 ? most : 0;
-  };
   // What is open to be searched, and why nothing can be taken from it just now (if so).
   const lootSpot = looting ? state.loot?.find((s) => s.id === looting) : undefined;
   const lootBlocked = lootSpot && self ? checkLoot(asState(state), self, lootSpot) : null;
@@ -1731,22 +1648,6 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   })();
   // The crew who are online (on a map, this one or another, or in the Harbor) and not among your own here. Nobody offline.
   const crewOnline = crew.filter((m) => !mine.some((u) => u.id === m.id) && (m.zone || m.town));
-  const hoverTorch = hover ? shown.lights[posKey(hover)] : undefined;
-  const hoverDoor = hover ? shown.pois.find((p) => p.kind === "gate" && p.pos.q === hover.q && p.pos.r === hover.r) : undefined;
-  const hoverChest = hover ? shown.pois.find((p) => p.kind === "cache" && p.pos.q === hover.q && p.pos.r === hover.r) : undefined;
-  const hoverCrate = hover ? shown.pois.find((p) => p.kind === "crate" && p.pos.q === hover.q && p.pos.r === hover.r) : undefined;
-  const hoverMouth = !!hover && caves && state.map.pois.some((p) => p.kind === "landing" && p.pos.q === hover.q && p.pos.r === hover.r);
-  const hoverGlow = hover ? shown.pois.find((p) => p.kind === "glowcap" && p.pos.q === hover.q && p.pos.r === hover.r) : undefined;
-  const hoverBell = hover ? shown.pois.find((p) => p.kind === "bell" && p.pos.q === hover.q && p.pos.r === hover.r) : undefined;
-  const preview = under && z && pick?.kind === "ability" && under.side !== act.side ? previewAttack(z, act, pick.id, under) : null;
-  const surface = hover ? shown.surfaces[posKey(hover)] : undefined;
-  const weather = hover ? shown.weather.filter((w) => w.hexes.some((p) => p.q === hover.q && p.r === hover.r)) : [];
-  // Weather and a surface on the hovered hex, in one shape for the hover card (rounds left, unless it lasts).
-  const hexEffects: { key: string; name: string; color: string; rounds?: number; blurb: string }[] = [
-    ...weather.map((w, i) => ({ key: `w${i}`, name: WEATHER_INFO[w.kind].name, color: WEATHER_INFO[w.kind].color, rounds: weatherRule(w.kind).lasts ? undefined : w.rounds, blurb: WEATHER_INFO[w.kind].blurb })),
-    // A surface's own line, and what whoever laid it grew it by (shown with it while Alt is held).
-    ...(surface ? [{ key: "s", name: SURFACE_INFO[surface.kind].name, color: SURFACE_INFO[surface.kind].color, rounds: surface.lasting ? undefined : surface.rounds, blurb: [SURFACE_INFO[surface.kind].blurb, groundBonusText(surface)].filter(Boolean).join(" ") }] : []),
-  ];
 
   // The shanties an ally is singing that the hero stands in and has not joined: each a call of its own over the turn bar.
   const joinCost = commonCost("join");
@@ -1807,7 +1708,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
           </button>
         )}
         {chestBeside && (!fighting || myTurn) && (
-          <button className="small primary" disabled={chestGuarded(chestBeside) || !canPay(ITEM_AP.open)} title={chestGuarded(chestBeside) ? "Its guards still stand over it" : fighting ? costName(ITEM_AP.open) : undefined} onClick={() => reachFor({ type: "open", unit: act.id, poi: chestBeside.id }, ITEM_AP.open, chestBeside.pos)}>
+          <button className="small primary" disabled={chestGuarded(state, chestBeside) || !canPay(ITEM_AP.open)} title={chestGuarded(state, chestBeside) ? "Its guards still stand over it" : fighting ? costName(ITEM_AP.open) : undefined} onClick={() => reachFor({ type: "open", unit: act.id, poi: chestBeside.id }, ITEM_AP.open, chestBeside.pos)}>
             Open {chestName(chestBeside)}
           </button>
         )}
@@ -1991,106 +1892,8 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       {/* The roll that has just decided something, large, as it lands: the die, the sum and how it came out. */}
       <RollToast roll={roll} who={roll ? names.current.get(roll.id) : undefined} off={!rolls} />
 
-      {hover && ground && (!phone || looking) && (
-        <div className={`zone-tip panel ${finger ? "touch" : ""}`}>
-          {/* A magnifying glass on its corner: this is what the pointer is over, looked at closely. */}
-          <span className="zone-tip-glass" aria-hidden><PixelIcon rows={MAGNIFIER} size={13} /></span>
-          {seenUnder ? (
-            <>
-              {unitCard(seenUnder)}
-              {/* Everyone else on the hex gets the same card: stats, effects (in full on Alt), moves and passive. */}
-              {alsoHere.map((u) => <div key={u.id} className="zone-tip-also">{unitCard(u)}</div>)}
-              {/* Where a shove would send them: over an edge, into a pit, or only back a hex. */}
-              {/* One that stands on more than one hex: nothing moves it. */}
-              {under && span(under).length > 1 && (shoveInto || shoveBlocked) && <div className="muted">Too heavy to shove, pull or knock back.</div>}
-              {under && shoveInto && span(under).length === 1 && <div style={{ color: shoveInto.how === "open" ? undefined : "#ffb070" }} className={shoveInto.how === "open" ? "muted" : ""}>{shoveInto.how === "pit" ? `Shoved from here they go ${shoveInto.pit === "lava" ? "into the lava" : shoveInto.pit === "water" ? "into deep water" : "off the edge of the land"}, and are lost, unless they catch the edge (they roll ${edgeDc(act)} or better).` : shoveInto.how === "drop" ? `Shoved from here they go over a drop of ${shoveInto.levels} levels (${shoveInto.levels - 1}d4 and Prone), unless they catch the edge (they roll ${edgeDc(act)} or better).` : (act.extras?.shove ?? 0) > 0 ? `Shoved from here they go back up to ${1 + act.extras!.shove!} hexes.` : "Shoved from here they go back a hex."}</div>}
-              {under && shoveBlocked && span(under).length === 1 && <div className="muted">Shoved from here they have nowhere to go{heldAgainst(asState(state), shoveStep(nearOf(act, under.pos), under.pos), under.side) ? " (one of yours is in the way)" : ""}: a knock, and Prone.</div>}
-              {preview && (
-                <div className="zone-chance">
-                  <strong>{Math.round(preview.chance * 100)}% to hit</strong> <span className="muted">· d20 {preview.bonus >= 0 ? "+" : "−"} {Math.abs(preview.bonus)} against {preview.vs}</span>
-                  {pick?.kind === "ability" && !!ABILITIES[pick.id]?.damage && <div className="muted">Short of that, a weak hit: {WEAK_SHARE * 100}% damage (nothing on a natural 1)</div>}
-                  {preview.notes.map((n) => <div key={n} className="muted">{n}</div>)}
-                </div>
-              )}
-            </>
-          ) : hoverTorch ? (
-            <>
-              <strong>A burning torch</strong>{" "}
-              <span className="muted">· {hoverTorch.rounds} round{hoverTorch.rounds === 1 ? "" : "s"} of light left{act && hexDistance(hover!, act.pos) <= 1 ? ` · ${tap} to pick it up` : ""}</span>
-            </>
-          ) : hoverDoor ? (
-            <>
-              <strong>A locked door</strong>{" "}
-              <span className="muted">· {hoverDoor.cleared ? "standing open" : keys > 0 ? `${keysText} on the ring` : "no key: force it (loud)"}{!hoverDoor.cleared && act && hexDistance(hoverDoor.pos, act.pos) <= 1 ? ` · ${tap} to open it` : ""}</span>
-            </>
-          ) : hoverCrate ? (
-            <>
-              <strong>{hoverCrate.cleared ? "A broken crate" : "Crate"}</strong>{" "}
-              <span className="muted">
-                {hoverCrate.cleared
-                  ? "· splinters, nothing left in it"
-                  : `· ${crateHp(hoverCrate)}/${hoverCrate.maxHp ?? CRATE_HP} HP · ${pick?.kind === "ability" ? "every blow at it lands" : crateBlow(asState(state), act, hoverCrate.id) ? `${tap} to break it open` : `${tap} to walk up to it`}`}
-              </span>
-              {!hoverCrate.cleared && <div className="muted">Old boards: wood inside, and maybe a few coins, a potion or a torch.</div>}
-            </>
-          ) : hoverGlow ? (
-            <>
-              <strong>{hoverGlow.cleared ? "Picked mushrooms" : "Glowing mushrooms"}</strong>{" "}
-              <span className="muted">· {hoverGlow.cleared ? "only the stalks are left" : `pick them for mushrooms · ${hexDistance(hoverGlow.pos, act.pos) <= 1 ? `${tap} to pick them` : `${tap} to walk up to them`}`}</span>
-              {!hoverGlow.cleared && <div className="muted">They light the rock round them until they are picked.</div>}
-            </>
-          ) : hoverChest ? (
-            <>
-              <strong>{chestName(hoverChest, true)}</strong>{" "}
-              <span className="muted">· {hoverChest.cleared ? "emptied" : chestGuarded(hoverChest) ? "guarded: its band still stands" : hexDistance(hoverChest.pos, act.pos) <= 1 ? `${tap} to open it` : `${tap} to walk up to it`}</span>
-            </>
-          ) : hoverBell ? (
-            <>
-              <strong>Alarm bell</strong>{" "}
-              <span className="muted">· {hoverBell.cleared ? "rung: it rings no more" : `an enemy beside it can ring it, for ${BELL_AP} AP`}</span>
-              {!hoverBell.cleared && <div className="muted">Rung, it calls every band in the place that hasn't noticed you into the fight.</div>}
-            </>
-          ) : hoverMouth ? (
-            <>
-              <strong>The cave mouth</strong> <span className="muted">· the way out, back up to the Harbor</span>
-            </>
-          ) : (
-            <>
-              <strong>{hoverProp ? hoverProp.name : hoverPit === "lava" ? "Lava" : ground.biome === "plains" ? "Open ground" : ground.biome === "forest" ? "Trees" : ground.biome === "undergrowth" ? "Thick undergrowth" : ground.biome === "cave" ? "Cave floor" : ground.biome === "rock" ? "Rock" : ground.biome === "water" ? "Deep water" : ground.biome === "paved" ? "Paved stone" : ground.biome === "dock" ? "Planking" : ground.biome === "sand" ? "Sand" : "Ground"}</strong>
-              <span className="muted">
-                {(ground.elev ?? 0) > 0 ? ` · ${ground.elev} up` : ""}
-                {hoverProp ? `${hoverProp.blocks ? " · bars the way" : ""}${hoverProp.hides ? " · blocks the view" : ""}` : ground.biome === "undergrowth" ? " · 2 to cross" : ground.biome === "rock" ? " · blocks the way and the view" : ""}
-                {hoverPit ? " · nobody walks in: whoever is knocked in is lost, unless they catch the edge" : ""}
-              </span>
-              {hoverProp && <div className="muted">{hoverProp.blurb}</div>}
-              {overGate && <div style={{ color: "#ffd23f" }}>{hexDistance(hover, act.pos) <= 1 ? `${Tap} to step through` : `${Tap} to walk up to it and step through`}</div>}
-              {ground.ladder ? <div className="muted">A ladder stands here: the way up the cliff beside it (a step more for each level climbed).</div> : null}
-              {hoverLoot && <div style={{ color: "#ffd23f" }}>{hoverLoot.name} <span className="muted">· {(lootIn(hoverLoot, selfId)?.length ?? 1) > 0 ? (shownFighting ? "to be searched once the fight is over" : hexDistance(hoverLoot.pos, act.pos) <= 1 ? `${tap} to search` : `${tap} to walk up and search`) : sharedLoot(hoverLoot) ? "nothing left in it" : "you have emptied it"}</span></div>}
-              {hover && act && !seenUnder && edgeBelow(hover) > 0 && <div className="muted">An edge: {edgeBelow(hover)} levels down on one side. Whoever is shoved off it falls.</div>}
-            </>
-          )}
-          {/* What lies on the hex itself (weather, a surface), under its own divider: shown like a creature's effects,
-              names and rounds left, and what each does only while Alt is held. */}
-          {hexEffects.length > 0 && (
-            <div className="zone-tip-also">
-              {closer ? (
-                <div className="zone-conds-full">
-                  {hexEffects.map((e) => (
-                    <div key={e.key} className="zone-cond-full">
-                      <span className="zone-cond" style={{ color: e.color }}>{e.name}{e.rounds !== undefined && <> <span className="zone-cond-time">⌛{e.rounds}</span></>}</span>
-                      <span className="muted">{e.blurb}</span>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div>
-                  {hexEffects.map((e) => <span key={e.key} className="zone-cond" style={{ color: e.color }} title={e.blurb}>{e.name}{e.rounds !== undefined && <> <span className="zone-cond-time">⌛{e.rounds}</span></>}</span>)}
-                  {hintFor === undefined && <span className="zone-cond-hint muted">hold {altName} for more</span>}
-                </div>
-              )}
-            </div>
-          )}
-        </div>
+      {hover && (!phone || looking) && (
+        <PointerCard state={state} shown={shown} act={act} selfId={selfId} hover={hover} pick={pick} under={unitOn(hover)} fighting={shownFighting} throughGate={overGate} closer={closer} finger={finger} nameOf={(id) => names.current.get(id)} />
       )}
 
       {zone.vote && selfId && <AbandonVote vote={zone.vote} you={state?.you ?? selfId} place={state?.options.name ?? `Map ${code}`} ballot={zone.ballot} />}
@@ -2221,7 +2024,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
         place={(shownFight && shownFighting) || aimKeys ? undefined : place}
         hp={foe ? { now: seen(foe).hp, max: foe.maxHp, shield: shieldOf(seen(foe)) } : { now: seen(act).hp, max: act.maxHp, shield: shieldOf(seen(act)) }}
         // The keys the party has found, on its one ring.
-        chips={keys > 0 ? <span className="hud-chip" title="Keys to locked doors: any key opens any door">{keysText}</span> : undefined}
+        chips={keys > 0 ? <span className="hud-chip" title="Keys to locked doors: any key opens any door">{keysText(keys)}</span> : undefined}
         slots={slots}
         // The combat sandbox's enemy being played: who it is, in the bottom row (its abilities are the top).
         slotsBelow={foe ? <SandboxEnemy foe={foe} /> : undefined}
