@@ -19,7 +19,5 @@ See [TODO.md](../../TODO.md) for how these lists are kept.
 - Roll cards fall 2 to 3 s behind in a run of enemy blows, and still roll after "Your turn" (`zone/CombatLog.tsx`).
 - A summoned sea turtle's, seagull's and sea monster's blow lands (number, flinch) as it begins, up to 0.3 s before the figure gets there. The
   sea snake's waits for its fangs (`Rig.strikeLands`, `render/figures/`): give the others theirs, reaching out to `Anim.aim`.
-- A band killed to the last by the blow that would have opened the fight pays no XP and never counts as a fight: `engage` (`zone.ts`) finds
-  nobody of it standing and returns before there is an encounter to `settle`.
 - A hero who gains a level on a map fights on at their old level (max HP, abilities) until their bag or logbook changes something or they come
   back onto the map: nothing reads their sheet again when a won fight's XP is paid (`resheet`, `server/zone-room.ts`).
