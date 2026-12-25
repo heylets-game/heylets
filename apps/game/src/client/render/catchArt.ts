@@ -13,6 +13,7 @@
 import * as THREE from "three";
 import { FISH, type CaughtFish } from "@heylets/world";
 import { fishModel } from "./fishModels";
+import { isEmptyPicture, makeRenderer, pictureRenderer } from "./graphics";
 import { DARK, ball, box, cone, cyl, part, ring } from "./meshKit";
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
@@ -254,14 +255,8 @@ export function catchModel(fish: Pick<CaughtFish, "species" | "mm">): THREE.Grou
 /** Which way a picture of a catch looks at it: the sprite's angle (a fish side-on, a haul from three-quarters), or straight side-on or from three-quarters. */
 export type CatchView = "sprite" | "side" | "three";
 
-/** Draw a catch's model, `px` square, framed to fit, onto the shared offscreen renderer's canvas, and return it. */
-function renderCatch(species: string, px: number, view: CatchView): HTMLCanvasElement {
-  if (!iconRenderer) {
-    iconRenderer = new THREE.WebGLRenderer({ alpha: true, antialias: false, preserveDrawingBuffer: true });
-    iconRenderer.setPixelRatio(1);
-    iconRenderer.setClearColor(0x000000, 0);
-  }
-  iconRenderer.setSize(px, px, false);
+/** Draw a catch's model, `px` square, framed to fit, and `read` the picture off the canvas; null when the browser will not draw it just now. */
+function renderCatch<T>(species: string, px: number, view: CatchView, read: (canvas: HTMLCanvasElement) => T | null): T | null {
   const scene = new THREE.Scene();
   const model = catchMesh(species, "side");
   // A crab is seen from above, shell up, as it would lie on the deck.
@@ -276,31 +271,40 @@ function renderCatch(species: string, px: number, view: CatchView): HTMLCanvasEl
   const dir = view === "side" ? new THREE.Vector3(0, 0.08, 1) : view === "three" || !fish ? new THREE.Vector3(0.55, 0.45, 1) : new THREE.Vector3(0.12, 0.3, 1);
   cam.position.copy(centre).add(dir.normalize().multiplyScalar(radius * 4));
   cam.lookAt(centre);
-  iconRenderer.render(scene, cam);
+  const picture = pictures.draw((renderer) => {
+    renderer.setSize(px, px, false);
+    renderer.render(scene, cam);
+    return read(renderer.domElement);
+  });
   model.traverse((o) => {
     if (o instanceof THREE.Mesh) {
       o.geometry.dispose();
       (o.material as THREE.Material).dispose();
     }
   });
-  return iconRenderer.domElement;
+  return picture;
 }
 
 /** A larger, plain picture of a catch's model (no pixelling or outline), for the admin gallery. */
 export function catchPicture(species: string, px: number, view: CatchView): string {
-  return renderCatch(species, px, view).toDataURL();
+  return renderCatch(species, px, view, (canvas) => canvas.toDataURL()) ?? BLANK;
 }
 
 /** The sprite's size in pixels, before it is scaled up (pixelated) wherever it is shown. */
 export const ICON_PX = 40;
 const OUTLINE = [27, 24, 48];
 const icons = new Map<string, string>();
-let iconRenderer: THREE.WebGLRenderer | null = null;
+/** An empty picture, for when the browser will not draw one: not kept, so the next ask tries again. */
+const BLANK = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
+const pictures = pictureRenderer(() => {
+  const renderer = makeRenderer({ alpha: true, antialias: false, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(1);
+  renderer.setClearColor(0x000000, 0);
+  return renderer;
+});
 // Changed while developing, this file is run afresh and makes a renderer of its own: give this one's WebGL context
 // back now, or every change holds one more, and the browser drops the oldest to make room.
-import.meta.hot?.dispose(() => {
-  if (iconRenderer && !iconRenderer.getContext().isContextLost()) iconRenderer.forceContextLoss();
-});
+import.meta.hot?.dispose(() => pictures.release());
 
 /**
  * A catch's pixel sprite, rendered from its own model at a three-quarter
@@ -310,15 +314,18 @@ import.meta.hot?.dispose(() => {
 export function catchIcon(species: string): string {
   const hit = icons.get(species);
   if (hit) return hit;
-  const shot = renderCatch(species, ICON_PX, "sprite");
-
   // Pixel it up: copy, then outline every empty pixel that touches a filled one.
   const canvas = document.createElement("canvas");
   canvas.width = ICON_PX;
   canvas.height = ICON_PX;
   const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
-  ctx.drawImage(shot, 0, 0);
-  const img = ctx.getImageData(0, 0, ICON_PX, ICON_PX);
+  const img = renderCatch(species, ICON_PX, "sprite", (shot) => {
+    ctx.clearRect(0, 0, ICON_PX, ICON_PX);
+    ctx.drawImage(shot, 0, 0);
+    const pixels = ctx.getImageData(0, 0, ICON_PX, ICON_PX);
+    return isEmptyPicture(pixels) ? null : pixels;
+  });
+  if (!img) return BLANK;
   const solid = (x: number, y: number) => x >= 0 && y >= 0 && x < ICON_PX && y < ICON_PX && img.data[(y * ICON_PX + x) * 4 + 3] > 96;
   const out = ctx.createImageData(ICON_PX, ICON_PX);
   for (let y = 0; y < ICON_PX; y++) {
