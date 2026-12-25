@@ -29,7 +29,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { createPortal } from "react-dom";
 import { holdTap, type FingerPress } from "./holdTap";
 import { posKey, type HexPos } from "@heylets/core";
-import { ABILITIES, stationsOn, unitTier, FREE_WALK, siteInside, itemsHeld, courseFor, courseMarks, CHART, checkCommon, commonCost, commonCostFor, isBlink, AP_MAX, AP_TURN, SUMMON_AP_TURN, ITEM_AP, moveLeft, crateBlow, shieldOf, tacticFor, tacticOf, tileAt, unopened, sharedLoot, zoneReach, shownOf, type Shown, type Roll, type Budget, type Unit, type ZoneEvent, type ZoneView as ZoneViewState, type Lean } from "@heylets/world";
+import { ABILITIES, stationsOn, unitTier, FREE_WALK, siteInside, itemsHeld, courseFor, courseMarks, CHART, checkCommon, commonCost, commonCostFor, isBlink, AP_MAX, AP_TURN, SUMMON_AP_TURN, ITEM_AP, moveLeft, crateBlow, shieldOf, tacticFor, tacticOf, tileAt, unopened, sharedLoot, zoneReach, shownOf, type Shown, type Roll, type Budget, type Unit, type ZoneView as ZoneViewState, type Lean } from "@heylets/world";
 import "./zone/zone.css";
 import "./zone/fight.css";
 import { api, type Me } from "./api";
@@ -56,17 +56,15 @@ import { useZone } from "./useZone";
 import { toOwned } from "./items";
 import { SEA_STATES } from "./render/seaState";
 import { BAR_SLOTS, loadBar, moveSlot, saveBar } from "./zone/hotbar";
-import type { HandOver } from "./render/fx/handOver";
 import { believe, believeShown } from "./zone/ahead";
-import { asides, type Playback } from "./zone/playback";
 import { NO_FLAGS, setZoneDev, useZoneDev } from "./zone/zoneDev";
 import { SandboxEnemy, SandboxTier, sandboxFoe, sandboxSlots } from "./zone/SandboxEnemy";
 import { CombatLog, RollToast, type LogEntry } from "./zone/CombatLog";
 import { TimedTurnBar } from "./zone/TurnBar";
 import { TurnBanner, type TurnBannerShow } from "./zone/TurnBanner";
 import { InitiativeStrip } from "./zone/InitiativeStrip";
-import { BACKLOG_MAX, heldBack, paceBehind, waitsItsTurn, walksAlong, type Queued } from "./zone/playHelpers";
-import { playOut, type PlayCtx } from "./zone/playOut";
+import { heldBack, walksAlong } from "./zone/playHelpers";
+import { type PlayCtx } from "./zone/playOut";
 import { looksOf, sceneOf } from "./zone/scene";
 import { aimHintFor, laidAim, makeAimer, type Pick } from "./zone/aiming";
 import { asState, ownHero } from "./zone/viewShared";
@@ -87,6 +85,7 @@ import { placeLine } from "./zone/placeLine";
 import { orderShown } from "./zone/orderShown";
 import { useAimShown } from "./zone/useAimShown";
 import { useMapLayers } from "./zone/useMapLayers";
+import { usePlayedOut } from "./zone/usePlayedOut";
 import { actOn } from "./zone/actOn";
 import { clickOnMap, type WhichOne } from "./zone/clickOnMap";
 import { useShownAhead, useUnanswered } from "./zone/useShownAhead";
@@ -225,35 +224,10 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       location.hash = `zone/${to}`;
     }, (e: Error) => setNote(e.message));
   };
-  const names = useRef(new Map<string, string>());
-  /** What goes on beside it, in time with the figures (zone/playback.ts). */
-  const beside = useRef(asides());
-  /** The update being played out (zone/playback.ts): its clock stops while a blow is on its way. */
-  const playing = useRef<Playback | null>(null);
-  /** Moves waiting to give way to what they leave on the ground (zone/playOut.tsx). */
-  const handOvers = useRef(new Set<HandOver>());
-  const settled = useRef<Shown | null>(null);
-  /** The events of the update being played out, its last step (the picture it ends on) still to come; false: none is. */
-  const replaying = useRef<false | readonly ZoneEvent[]>(false);
-  /** Updates that came while another was being played out, in the order they came: each is played out in turn (playNext). */
-  const backlog = useRef<Queued[]>([]);
-  /** Units with a move still to be shown from the update being played out: nothing is shown ahead for them until it has been. */
-  const owed = useRef(new Set<string>());
-  /**
-   * The walks and leaps of the update being played out that the renderer has not been given yet, in order. If the
-   * playback is cut short (another update arrives), they are given to it then: a unit whose picture is moved to
-   * where it ended with no walk to get there is seen to jump across the map.
-   */
-  const unwalked = useRef(new Set<() => void>());
   // (Before the layers: what is playing is stopped while they are still there to stop it on.)
-  useEffect(
-    () => () => {
-      beside.current.drop(true);
-      playing.current?.stop();
-      backlog.current = [];
-    },
-    [],
-  );
+  /** What of the updates is still to be shown, and who is who in it (zone/usePlayedOut.ts). */
+  const played = usePlayedOut(shownNow);
+  const { names, owed } = played;
   /** What the pointer does on the map, told by the renderer. */
   const onMap = useRef<RendererCallbacks>({ onHexClick: () => {}, onHover: () => {} });
   const { renderer, layer, spells, movers, looks, rail } = useMapLayers(mount, onMap);
@@ -266,7 +240,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
 
   /** What playing out an update reaches for (zone/playOut.ts). */
   const play: PlayCtx = {
-    renderer, layer, spells, movers, looks, voyageNow, shownNow, names, asides: beside, playing, handOvers, settled, replaying, backlog, owed, unwalked, lootingNow,
+    renderer, layer, spells, movers, looks, voyageNow, shownNow, lootingNow, ...played.queue,
     point, logAdd, announce, ringOut: (poiId) => ringOut(poiId), refresh,
     setPicture, setSpot, setWatching, setRoll, setNote, setClearedAsk, setLooting,
   };
@@ -290,21 +264,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
     // Settled as it comes, even if it is played out later: the state believed (believe) is the newest the server
     // has sent with what is still unanswered on top, and an answered thing left on top would be counted twice.
     const told = ack !== undefined ? shownAhead.answered(ack, events) : null;
-    // An update with nothing to show (a pack sent again, someone away or back) does not wait its turn: it is where
-    // the picture ends up once the one being shown has played out (its last step takes settled.current).
-    if (events.length === 0 && !told && replaying.current && backlog.current.length === 0) {
-      settled.current = shownOf(next);
-      return;
-    }
-    // In a fight, one that comes while another is being shown waits for it to finish (playNext), and the one being
-    // shown goes a little faster for each waiting: turns are seen one after another. Out of one, nothing waits its
-    // turn (a group walking together is a walk each, and all set off at once): each cuts short the one before, as
-    // does each when too many are behind, or in a hidden tab that draws nothing; only the last is played out in full.
-    const waits = waitsItsTurn({ next, prev }, shownNow.current, replaying.current);
-    backlog.current.push({ next, events, prev, told });
-    if (!replaying.current || !waits || document.hidden || backlog.current.length > BACKLOG_MAX) {
-      while (backlog.current.length > 0) playOut(backlog.current.shift()!, play);
-    } else playing.current?.rate(paceBehind(backlog.current.length));
+    played.take({ next, events, prev, told }, play);
   } });
 
   useUnanswered(shownAhead, zone.status);
