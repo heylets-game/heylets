@@ -11,6 +11,7 @@ import { LOOKS, mergeLook, type Look, type LookPalette } from "./looks";
 import { PIXEL_LINE_ROWS, canDrawPixelText, drawPixelText, pixelTextWidth } from "./pixelFont";
 import { hasOwnFace } from "./figures";
 import { isBlankPortrait, portraitUrl } from "./portraits";
+import { PaintedTexture, penFor } from "./paintedTexture";
 
 const OUTLINE = "#1b1830";
 
@@ -72,15 +73,15 @@ export function spriteDataUrl(kind: string, outfit?: Outfit, large = false, face
   return url;
 }
 
-let zTexture: THREE.CanvasTexture | null = null;
+let zTexture: PaintedTexture | null = null;
 
 /** A pixel-art "Z" for someone asleep: pale blue with a dark outline. Shared by every sleeper. */
-export function sleepZTexture(): THREE.CanvasTexture {
+export function sleepZTexture(): PaintedTexture {
   if (zTexture) return zTexture;
   const canvas = document.createElement("canvas");
   canvas.width = 9;
   canvas.height = 9;
-  const ctx = canvas.getContext("2d")!;
+  const ctx = penFor(canvas);
   ctx.fillStyle = "#dbe9ff";
   ctx.fillRect(2, 2, 5, 1);
   ctx.fillRect(5, 3, 1, 1);
@@ -92,7 +93,7 @@ export function sleepZTexture(): THREE.CanvasTexture {
   const on = (x: number, y: number) => x >= 0 && y >= 0 && x < 9 && y < 9 && img.data[(y * 9 + x) * 4 + 3] > 0;
   ctx.fillStyle = OUTLINE;
   for (let y = 0; y < 9; y++) for (let x = 0; x < 9; x++) if (!on(x, y) && (on(x - 1, y) || on(x + 1, y) || on(x, y - 1) || on(x, y + 1))) ctx.fillRect(x, y, 1, 1);
-  zTexture = new THREE.CanvasTexture(canvas);
+  zTexture = new PaintedTexture(canvas);
   zTexture.magFilter = THREE.NearestFilter;
   zTexture.minFilter = THREE.NearestFilter;
   zTexture.generateMipmaps = false;
@@ -101,15 +102,15 @@ export function sleepZTexture(): THREE.CanvasTexture {
 }
 
 /** A short text label as a pixel-crisp texture, for floating combat numbers. */
-export function textTexture(text: string, color: string): THREE.CanvasTexture {
+export function textTexture(text: string, color: string): PaintedTexture {
   const font = "bold 18px ui-monospace, Menlo, monospace";
   const canvas = document.createElement("canvas");
   // 64 wide fits a damage number; longer text ("+10 XP", "LEVEL UP") gets a wider canvas, so the sprite's aspect follows it.
-  const measureCtx = canvas.getContext("2d")!;
+  const measureCtx = penFor(canvas);
   measureCtx.font = font;
   canvas.width = Math.max(64, Math.ceil(measureCtx.measureText(text).width) + 10);
   canvas.height = 24;
-  const ctx = canvas.getContext("2d")!;
+  const ctx = penFor(canvas);
   ctx.font = font;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
@@ -118,7 +119,7 @@ export function textTexture(text: string, color: string): THREE.CanvasTexture {
   ctx.strokeText(text, canvas.width / 2, 12);
   ctx.fillStyle = color;
   ctx.fillText(text, canvas.width / 2, 12);
-  const tex = new THREE.CanvasTexture(canvas);
+  const tex = new PaintedTexture(canvas);
   tex.magFilter = THREE.NearestFilter;
   tex.minFilter = THREE.NearestFilter;
   tex.generateMipmaps = false;
@@ -202,7 +203,7 @@ let plateCtx: CanvasRenderingContext2D | null = null;
 /** A little air between the name's letters, in texture pixels: small capitals read better for it. */
 const NAME_SPACING = `${0.6 * PX}px`;
 function textWidth(text: string, font: string, spacing = "0px"): number {
-  plateCtx ??= document.createElement("canvas").getContext("2d")!;
+  plateCtx ??= penFor(document.createElement("canvas"));
   plateCtx.font = font;
   (plateCtx as CanvasRenderingContext2D & { letterSpacing?: string }).letterSpacing = spacing;
   return Math.ceil(plateCtx.measureText(text).width);
@@ -264,7 +265,7 @@ function pillPath(ctx: CanvasRenderingContext2D, x: number, y: number, w: number
  * its points on a little steel shield at the end, so it is never mistaken for HP. Everything is centred, so the
  * plate stands square over its owner. `rows` is its height in plate pixels.
  */
-export function labelTexture(text: string, plate?: PlateStats, tone: PlateTone = "plain"): { texture: THREE.CanvasTexture; aspect: number; rows: number } {
+export function labelTexture(text: string, plate?: PlateStats, tone: PlateTone = "plain"): { texture: PaintedTexture; aspect: number; rows: number } {
   const p = plate ?? {};
   const level = p.level !== undefined ? String(p.level) : "";
   const nameW = textWidth(text, NAME_FONT, NAME_SPACING) / PX;
@@ -289,7 +290,7 @@ export function labelTexture(text: string, plate?: PlateStats, tone: PlateTone =
   const canvas = document.createElement("canvas");
   canvas.width = w * PX;
   canvas.height = h * PX;
-  const ctx = canvas.getContext("2d")!;
+  const ctx = penFor(canvas);
   ctx.scale(PX, PX);
   ctx.lineJoin = "round";
   const mid = w / 2;
@@ -402,7 +403,7 @@ export function labelTexture(text: string, plate?: PlateStats, tone: PlateTone =
     }
   }
 
-  const texture = new THREE.CanvasTexture(canvas);
+  const texture = new PaintedTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.generateMipmaps = true;
   texture.minFilter = THREE.LinearMipmapLinearFilter;
@@ -421,15 +422,15 @@ const LABEL_FONT = "12px ui-monospace, Menlo, Consolas, monospace";
 let measurer: CanvasRenderingContext2D | null = null;
 function measure(text: string): number {
   if (!measurer) {
-    measurer = document.createElement("canvas").getContext("2d")!;
+    measurer = penFor(document.createElement("canvas"));
     measurer.font = LABEL_FONT;
     (measurer as CanvasRenderingContext2D & { letterSpacing?: string }).letterSpacing = "1px";
   }
   return Math.ceil(measurer.measureText(text).width);
 }
 
-function makeTexture(canvas: HTMLCanvasElement): THREE.CanvasTexture {
-  const texture = new THREE.CanvasTexture(canvas);
+function makeTexture(canvas: HTMLCanvasElement): PaintedTexture {
+  const texture = new PaintedTexture(canvas);
   texture.magFilter = THREE.NearestFilter;
   texture.minFilter = THREE.NearestFilter;
   texture.generateMipmaps = false;
@@ -441,12 +442,12 @@ function makeTexture(canvas: HTMLCanvasElement): THREE.CanvasTexture {
  * A plain name tag in the bitmap font, where it can draw the name, and the system font where it cannot: the
  * pub's table draws its players' names so, with a crate of their score beside each (TableStage.ts).
  */
-export function pixelTagTexture(text: string): { texture: THREE.CanvasTexture; aspect: number } {
+export function pixelTagTexture(text: string): { texture: PaintedTexture; aspect: number } {
   const canvas = document.createElement("canvas");
   if (canDrawPixelText(text)) {
     canvas.width = pixelTextWidth(text) + 6;
     canvas.height = TAG_ROWS;
-    const ctx = canvas.getContext("2d")!;
+    const ctx = penFor(canvas);
     ctx.fillStyle = `rgba(${PLATE_BG[0]}, ${PLATE_BG[1]}, ${PLATE_BG[2]}, ${PLATE_BG[3] / 255})`;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     drawPixelText(ctx, text, 3, 1, NAME_INK);
@@ -455,7 +456,7 @@ export function pixelTagTexture(text: string): { texture: THREE.CanvasTexture; a
   // A name the bitmap font cannot draw: the system font, snapped to solid pixels.
   canvas.width = measure(text) + 8;
   canvas.height = 15;
-  const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+  const ctx = penFor(canvas);
   ctx.font = LABEL_FONT;
   (ctx as CanvasRenderingContext2D & { letterSpacing?: string }).letterSpacing = "1px";
   ctx.textBaseline = "middle";
@@ -545,7 +546,7 @@ export function wrapSpeech(text: string, width: (s: string) => number = measure)
  * speech it has no glyphs for (an emoji, another script), in the system font
  * snapped to solid pixels.
  */
-export function bubbleTexture(text: string): { texture: THREE.CanvasTexture; width: number; rows: number } {
+export function bubbleTexture(text: string): { texture: PaintedTexture; width: number; rows: number } {
   // The ellipsis a cut line ends with is in the bitmap font too, so the check is on the speech itself.
   const pixel = canDrawPixelText(text);
   const lineWidth = pixel ? pixelTextWidth : measure;
@@ -559,7 +560,7 @@ export function bubbleTexture(text: string): { texture: THREE.CanvasTexture; wid
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = rows;
-  const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+  const ctx = penFor(canvas);
   const left = Math.floor((width - textW) / 2);
   if (pixel) {
     lines.forEach((line, i) => drawPixelText(ctx, line, left, 2 + i * lineRows, "#ffffff"));
@@ -607,7 +608,7 @@ export function bubbleTexture(text: string): { texture: THREE.CanvasTexture; wid
     }
   }
   ctx.putImageData(image, 0, 0);
-  const texture = new THREE.CanvasTexture(canvas);
+  const texture = new PaintedTexture(canvas);
   texture.magFilter = THREE.NearestFilter;
   texture.minFilter = THREE.NearestFilter;
   texture.generateMipmaps = false;
@@ -619,14 +620,14 @@ export function bubbleTexture(text: string): { texture: THREE.CanvasTexture; wid
 
 export type FxKind = "slash" | "bolt" | "arrow" | "burst" | "spark" | "mote" | "dust" | "fleck" | "splash" | "rock" | "note" | "notes" | "bang" | "streak" | "drop";
 
-const fxCache = new Map<string, THREE.CanvasTexture>();
+const fxCache = new Map<string, PaintedTexture>();
 
 /**
  * A small pixel effect in one colour: a crescent swipe, a spell bolt, an
  * arrow, an impact burst, or healing sparkles. `flip` mirrors it for
  * attacks travelling right to left.
  */
-export function fxTexture(kind: FxKind, color: string, flip = false): THREE.CanvasTexture {
+export function fxTexture(kind: FxKind, color: string, flip = false): PaintedTexture {
   const key = `${kind}|${color}|${flip}`;
   const hit = fxCache.get(key);
   if (hit) return hit;
@@ -634,7 +635,7 @@ export function fxTexture(kind: FxKind, color: string, flip = false): THREE.Canv
   const canvas = document.createElement("canvas");
   canvas.width = N;
   canvas.height = N;
-  const ctx = canvas.getContext("2d")!;
+  const ctx = penFor(canvas);
   const dot = (x: number, y: number, c = color) => {
     ctx.fillStyle = c;
     ctx.fillRect(flip ? N - 1 - x : x, y, 1, 1);
@@ -808,7 +809,7 @@ export function fxTexture(kind: FxKind, color: string, flip = false): THREE.Canv
       dot(cx, cy + 1);
     }
   }
-  const tex = new THREE.CanvasTexture(canvas);
+  const tex = new PaintedTexture(canvas);
   tex.magFilter = THREE.NearestFilter;
   tex.minFilter = THREE.NearestFilter;
   tex.generateMipmaps = false;
@@ -960,11 +961,11 @@ const MARK_ICONS: Record<string, (ctx: CanvasRenderingContext2D, color: string) 
  * A mark's icon (Want.mark), drawn smooth: a round dark disc with a hard dark edge and a thin rim in the mark's colour
  * (the fight UI's timber look, not the pixel badges'), its icon (MARK_ICONS) in the middle. Square.
  */
-export function markTexture(badge: Badge): { texture: THREE.CanvasTexture; aspect: number } {
+export function markTexture(badge: Badge): { texture: PaintedTexture; aspect: number } {
   const SIZE = 128;
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = SIZE;
-  const ctx = canvas.getContext("2d")!;
+  const ctx = penFor(canvas);
   ctx.translate(SIZE / 2, SIZE / 2);
   ctx.scale(SIZE / 2 - 4, SIZE / 2 - 4);
   const disc = ctx.createRadialGradient(0, -0.3, 0.1, 0, 0, 1);
@@ -986,7 +987,7 @@ export function markTexture(badge: Badge): { texture: THREE.CanvasTexture; aspec
   ctx.scale(0.62, 0.62);
   (MARK_ICONS[badge.kind] ?? MARK_ICONS.downed)(ctx, badge.color);
   ctx.restore();
-  const texture = new THREE.CanvasTexture(canvas);
+  const texture = new PaintedTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   return { texture, aspect: 1 };
 }
@@ -996,13 +997,13 @@ export function markTexture(badge: Badge): { texture: THREE.CanvasTexture; aspec
  * colour, the rounds it has left in the bottom right beside a tiny hourglass, and its stacks (for one that stacks) in
  * the top left. Drawn crisp, like the plates.
  */
-export function badgeTexture(badges: readonly Badge[]): { texture: THREE.CanvasTexture; aspect: number } {
+export function badgeTexture(badges: readonly Badge[]): { texture: PaintedTexture; aspect: number } {
   const SIZE = 22;
   const GAP = 3;
   const canvas = document.createElement("canvas");
   canvas.width = Math.max(1, badges.length * (SIZE + GAP) - GAP);
   canvas.height = SIZE;
-  const ctx = canvas.getContext("2d")!;
+  const ctx = penFor(canvas);
   badges.forEach((b, i) => {
     const x = i * (SIZE + GAP);
     ctx.fillStyle = "#1c0d0e";
@@ -1043,7 +1044,7 @@ export function badgeTexture(badges: readonly Badge[]): { texture: THREE.CanvasT
       ctx.fillText(String(b.stacks), x + 1, 0);
     }
   });
-  const texture = new THREE.CanvasTexture(canvas);
+  const texture = new PaintedTexture(canvas);
   texture.magFilter = THREE.NearestFilter;
   texture.minFilter = THREE.LinearFilter;
   texture.colorSpace = THREE.SRGBColorSpace;

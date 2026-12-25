@@ -17,6 +17,7 @@ import { addCutaway } from "./cutaway";
 import { nightAt, rainOf, stormAt, timeOfDay, weatherAt, type FloorLook, type Tile, edgeFills } from "@heylets/world";
 import type { LightKind } from "./props";
 import type { LampLight } from "./tableLamps";
+import { PaintedTexture, penFor } from "./paintedTexture";
 
 /** Half-width of the area around the camera target that gets shadows. */
 const SHADOW_REACH = 24;
@@ -53,12 +54,12 @@ const GLOWCAP_REACH = 4.2;
 const GLOWCAP_STRENGTH = 2.2;
 const GLOWCAP_FADE_S = 1.1;
 
-export function pixelTexture(w: number, h: number, draw: (ctx: CanvasRenderingContext2D) => void): THREE.CanvasTexture {
+export function pixelTexture(w: number, h: number, draw: (ctx: CanvasRenderingContext2D) => void): PaintedTexture {
   const canvas = document.createElement("canvas");
   canvas.width = w;
   canvas.height = h;
-  draw(canvas.getContext("2d")!);
-  const tex = new THREE.CanvasTexture(canvas);
+  draw(penFor(canvas));
+  const tex = new PaintedTexture(canvas);
   tex.magFilter = THREE.NearestFilter;
   tex.minFilter = THREE.NearestFilter;
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -66,16 +67,16 @@ export function pixelTexture(w: number, h: number, draw: (ctx: CanvasRenderingCo
 }
 
 /** A smooth colour ramp, top to bottom or (radial) from the middle out: for additive glows, which fade to black. */
-function ramp(stops: [number, string][], w: number, h: number, radial: boolean): THREE.CanvasTexture {
+function ramp(stops: [number, string][], w: number, h: number, radial: boolean): PaintedTexture {
   const canvas = document.createElement("canvas");
   canvas.width = w;
   canvas.height = h;
-  const ctx = canvas.getContext("2d")!;
+  const ctx = penFor(canvas);
   const grad = radial ? ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2) : ctx.createLinearGradient(0, 0, 0, h);
   for (const [o, c] of stops) grad.addColorStop(o, c);
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, w, h);
-  const tex = new THREE.CanvasTexture(canvas);
+  const tex = new PaintedTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
@@ -431,7 +432,7 @@ const crestTexture = () => {
   const canvas = document.createElement("canvas");
   canvas.width = w;
   canvas.height = h;
-  const ctx = canvas.getContext("2d")!;
+  const ctx = penFor(canvas);
   /** One line, from u0 to u1 of the way along, its middle `back` down from the top and `thick` across at most. */
   const line = (u0: number, u1: number, back: number, thick: number, colour: string) => {
     const path = new Path2D();
@@ -449,7 +450,7 @@ const crestTexture = () => {
   };
   line(0, 1, 0.34, 0.2, "#eef7ff");
   line(0.2, 0.85, 0.72, 0.15, "#8dbcec");
-  const tex = new THREE.CanvasTexture(canvas);
+  const tex = new PaintedTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
   return tex;

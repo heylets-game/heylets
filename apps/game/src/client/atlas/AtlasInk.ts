@@ -29,6 +29,7 @@ import type { HexPos } from "@heylets/core";
 import { atlasLie, makeRng, seedFromString, type Rng } from "@heylets/world";
 import { hexToWorld, type WorldRenderer } from "../render/WorldRenderer";
 import { CHALK, INK, INK_STRENGTH, drawRose, inkCanvas as canvas, stroke, waves, type Pen } from "../render/chartInk";
+import { PaintedTexture } from "../render/paintedTexture";
 
 /**
  * How high over the world's floor the ink lies: well clear of the water's surface (0.14), under the lowest land
@@ -293,7 +294,7 @@ export class AtlasInk {
   private readonly size: number;
   private readonly wash: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
   private readonly devices = new THREE.Group();
-  private readonly drawn = new Map<string, THREE.CanvasTexture>();
+  private readonly drawn = new Map<string, PaintedTexture>();
   private readonly flat = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   private readonly stop: () => void;
   /** What the devices now laid were worked out for: the same again is nothing to do. */
@@ -319,7 +320,7 @@ export class AtlasInk {
     this.chart.frustumCulled = false;
     this.chart.renderOrder = 1;
     renderer.addObject(this.chart);
-    const tile = new THREE.CanvasTexture(washTile());
+    const tile = new PaintedTexture(washTile());
     tile.wrapS = tile.wrapT = THREE.RepeatWrapping;
     tile.repeat.set(WASH_TILES, WASH_TILES);
     tile.colorSpace = THREE.SRGBColorSpace;
@@ -366,7 +367,7 @@ export class AtlasInk {
   }
 
   /** A device's picture, drawn once. `text` is what a sea's name says (each name its own picture). */
-  private texture(id: string, text = ""): THREE.CanvasTexture {
+  private texture(id: string, text = ""): PaintedTexture {
     const key = `${id}|${text}`;
     let made = this.drawn.get(key);
     if (!made) {
@@ -374,7 +375,7 @@ export class AtlasInk {
       const [el, pen] = canvas(size);
       if (id === "name") lettered(pen, size, text);
       else DEVICES[id].draw(pen, size, makeRng(seedFromString(`atlas-ink|${id}`)));
-      made = new THREE.CanvasTexture(el);
+      made = new PaintedTexture(el);
       made.colorSpace = THREE.SRGBColorSpace;
       made.anisotropy = 4;
       this.drawn.set(key, made);

@@ -3,6 +3,7 @@
 // iron-gall ink with a ragged edge, wave ticks, and a compass rose in engraved greys.
 
 import type { Rng } from "@heylets/world";
+import { penFor } from "./paintedTexture";
 
 /** The ink (iron gall, gone brown), the bare paper a chartmaker leaves for a highlight. */
 export const INK = "#3a2614";
@@ -45,7 +46,7 @@ export function waves(pen: Pen, x: number, y: number, size: number, crests: numb
 export function inkCanvas(size: number): [HTMLCanvasElement, Pen] {
   const el = document.createElement("canvas");
   el.width = el.height = size;
-  const pen = el.getContext("2d")!;
+  const pen = penFor(el);
   pen.strokeStyle = pen.fillStyle = INK;
   pen.lineCap = pen.lineJoin = "round";
   return [el, pen];

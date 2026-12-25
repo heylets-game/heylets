@@ -10,6 +10,7 @@
 // its own amount, set in its instance colour.
 
 import * as THREE from "three";
+import { PaintedTexture, penFor } from "./paintedTexture";
 
 /** What a piece throws: a round smudge or a squarish one, and how dark, 0 to 1. Put on a mesh as `userData.shadow`. */
 export interface Caster {
@@ -29,7 +30,7 @@ function smudge(power: number): THREE.Texture {
   const N = 64;
   const c = document.createElement("canvas");
   c.width = c.height = N;
-  const ctx = c.getContext("2d")!;
+  const ctx = penFor(c);
   const img = ctx.createImageData(N, N);
   for (let y = 0; y < N; y++) {
     for (let x = 0; x < N; x++) {
@@ -45,7 +46,7 @@ function smudge(power: number): THREE.Texture {
     }
   }
   ctx.putImageData(img, 0, 0);
-  const t = new THREE.CanvasTexture(c);
+  const t = new PaintedTexture(c);
   t.colorSpace = THREE.NoColorSpace;
   return t;
 }
