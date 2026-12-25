@@ -76,7 +76,7 @@
 .doll-slot.lifted > .voxel-icon { opacity: 0.25; }
 /* Worn but hidden on the hero: still there, shown faint. */
 .doll-slot.unseen > .voxel-icon { opacity: 0.4; filter: grayscale(0.6); }
-/* The off hand beside a two-handed weapon: the weapon, ghosted, for it is held in both (InventoryScreen slotCell). The slot
+/* The off hand beside a two-handed weapon: the weapon, ghosted, for it is held in both (bag/Doll.tsx). The slot
    wears its rarity's colour as a filled one does (theme.css), a little fainter. */
 .doll-slot.both-hands > :is(.voxel-icon, .pixel-icon) { opacity: 0.6; filter: grayscale(0.25); }
 /* The eye in a worn slot's top-right corner (a sibling laid over it, as the slot is a button): shows or hides the piece on the hero.
@@ -163,7 +163,7 @@
 @media (max-height: 520px) {
   .run:has(> .hud) .overlay.bag-overlay, .overlay.bag-overlay { padding-top: 34px; padding-bottom: 10px; }
   .overlay .bag.panel { padding: 18px 10px 10px; }
-  /* Lying open (InventoryScreen's `wide`): what is worn on the left; the hero's line, the pack and the foot beside it. */
+  /* Lying open (bag/sizes.ts `wide`): what is worn on the left; the hero's line, the pack and the foot beside it. */
   .overlay .bag.panel.wide { width: auto; }
   .bag.wide .bag-body { display: grid; grid-template-columns: auto auto; grid-template-rows: repeat(3, max-content) 1fr; gap: 6px 12px; }
   .bag.wide .bag-doll { grid-area: 1 / 1 / -1 / 2; }
@@ -171,7 +171,7 @@
   .bag.wide .bag-foot { align-self: end; }
 }
 @media (max-width: 760px) {
-  /* As wide as the screen allows (InventoryScreen's NARROW_SIDES counts these): its squares (--u, set by InventoryScreen)
+  /* As wide as the screen allows (bag/sizes.ts NARROW_SIDES counts these): its squares (--u, set by InventoryScreen)
      shrink until the pack fits across it. */
   .overlay.bag-overlay { padding: 34px 6px 14px; }
   /* No height for the whole bag above the bottom bar: it goes over the bar, as on a screen held sideways. */
@@ -232,7 +232,7 @@
 
 /* ---------- Two windows with no room for both: a pair ----------
    On a phone (and any view too narrow for the bag and what is open beside it) the two are laid out together and fill
-   the screen, over the bottom bar: one over the other, or side by side, by whichever InventoryScreen's `pairLayout`
+   the screen, over the bottom bar: one over the other, or side by side, by whichever `pairLayout` (bag/sizes.ts)
    finds draws the squares bigger. It works out --u from the same pixels as are set here. The bag is only its pack, its
    strip (what can be done with a thing in hand) at its foot where a thumb reaches it and a finger carrying something to
    the last row has room below. Whatever still does not fit scrolls. */
@@ -321,7 +321,7 @@
 }
 .town-window .bag-foot button { flex: none; white-space: nowrap; }
 
-/* A thing's card opened by a finger (InventoryScreen's CardSheet): over the whole screen, closed by its X. What it says
+/* A thing's card opened by a finger (bag/cards.tsx CardSheet): over the whole screen, closed by its X. What it says
    scrolls; the buttons for what can be done with it stay at its foot. */
 .overlay .bag-card.bag-sheet { position: fixed; inset: 12px; width: auto; max-width: 560px; max-height: none; margin: auto; height: fit-content; max-height: calc(100% - 24px); z-index: 40; padding: 0; pointer-events: auto; overflow: hidden; display: flex; flex-direction: column; }
 .bag-sheet-body { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 16px 56px 16px 16px; }

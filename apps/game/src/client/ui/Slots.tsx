@@ -10,7 +10,7 @@
 //   right click    move part of a stack: asks how many
 //   drag           gear onto the figure, or back to the pack
 // A finger has neither shift nor a right click: it holds a thing for its card,
-// which has a button for each (InventoryScreen's CardSheet).
+// which has a button for each (bag/cards.tsx CardSheet).
 // A view decides what "across" means and passes the handlers in.
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
