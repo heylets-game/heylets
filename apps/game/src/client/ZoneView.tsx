@@ -44,7 +44,7 @@ import { OptionsMenu } from "./OptionsMenu";
 import { COMPASS, LEAVE } from "./ui/menuIcons";
 import * as THREE from "three";
 import { SpellFx } from "./render/SpellFx";
-import { COIL } from "./render/signatureMoves";
+import { COIL } from "./render/fx/enemyFields";
 import { keepLasting } from "./zone/lasting";
 import { TacticsLayer, type Overlay } from "./render/TacticsLayer";
 import { useVoyage, type VoyageHooks } from "./zone/Voyage";
@@ -61,7 +61,7 @@ import { useZone, type ZoneSend } from "./useZone";
 import { Icon, toOwned } from "./items";
 import { BreakdownList, SummonList } from "./ui/AltMore";
 import { label } from "./labels";
-import { fxFor } from "./zone/abilityFx";
+import { lookFor } from "./render/moves/looks";
 import { SEA_STATES } from "./render/seaState";
 import { COMMON_ICON, ITEM_ICON, abilityIcon } from "./zone/actionIcons";
 import { BAR_SLOTS, assignSlot, barChoices, loadBar, moveSlot, saveBar } from "./zone/hotbar";
@@ -684,7 +684,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
         moveInputFor({
           renderer: view,
           point,
-          ability: { id, name, color: fxFor(id, false).color },
+          ability: { id, name, color: lookFor(id).color },
           user,
           units: reached,
           results,

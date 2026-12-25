@@ -15,7 +15,6 @@ import type { MoveDef } from "../../render/moves/types";
 import { WAVE_PACE, type SpellFx } from "../../render/SpellFx";
 import type { TacticsLayer } from "../../render/TacticsLayer";
 import type { WorldRenderer } from "../../render/WorldRenderer";
-import type { fxFor } from "../abilityFx";
 import type { LogEntry } from "../CombatLog";
 import type { Asides, Playback } from "../playback";
 import { ARRIVE_MAX_MS, raisedBy, shotFloor, type Queued, type Wave } from "../playHelpers";
@@ -29,7 +28,7 @@ export type PlayView = Pick<
   WorldRenderer,
   | "canvas" | "shotsDone" | "frameShot" | "whenThere" | "watch" | "lookAt" | "floatOver" | "floatAt" | "pickups" | "whereIs" | "unitHead" | "unitFeet" | "unitAnchors"
   | "stopWalkAt" | "walkUnit" | "lungeFrom" | "dashUnit" | "leapUnit" | "diveUnit" | "blinkUnit" | "hideUnit" | "afterimages" | "knock" | "haul" | "fling" | "floor" | "sink" | "fell" | "hop"
-  | "cast" | "burst" | "blow" | "landed" | "strikeAt" | "ownsMove" | "moveAt" | "bless" | "brace" | "roar" | "bodyGlow" | "glint" | "openChest" | "poiSpot" | "shakePoi"
+  | "cast" | "burst" | "blow" | "landed" | "strikeAt" | "canPerform" | "bless" | "brace" | "roar" | "bodyGlow" | "glint" | "openChest" | "poiSpot" | "shakePoi"
 >;
 export type PlaySpells = Pick<
   SpellFx,
@@ -91,9 +90,12 @@ export interface PlayCtx {
 
 /**
  * The thing last used, whose blows the hits and misses after it are.
- * `hopAt`: when the last bolt of a chain landed (on the playback's clock: Playing.now), for the next to leap on from it.
+ * `def`: the move it is played as, and `run`, that being played, for one played once as it is used (one that is played for
+ * each blow is made ready as each is told).
+ * `last`: where the last one struck by it stood, and `hopAt`: when the last bolt of a chain landed there (on the playback's
+ * clock: Playing.now), for a move that leaps from one to the next (MoveDef `leaps`).
  */
-export type Use = { id: string; what: string; look: ReturnType<typeof fxFor>; last: THREE.Vector3 | null; wave?: Wave; hopAt?: number; move?: { def: MoveDef; run: MoveRun } };
+export type Use = { id: string; what: string; color: string; def: MoveDef; run?: MoveRun; last: THREE.Vector3 | null; wave?: Wave; hopAt?: number };
 
 /** A forced movement being slid through (its `shoved` event, WorldRenderer.knock): when it set off, when it is over, and whose it is. */
 export type Slide = { ev: Extract<ZoneEvent, { t: "shoved" }>; start: number; end: number };
@@ -155,7 +157,7 @@ export interface Playing {
   /** Your own action's name went up over the hero at the click: it is not put up a second time. */
   named: string | null;
   use: Use | null;
-  /** Whether the events being shown come of an ability that has a move of its own (render/moves): what they do to its targets is shown together, as the move strikes them. */
+  /** Whether the events being shown come of a move that strikes all it reaches together (not one told `inTurn`): they are shown together, as it does. */
   inMove: boolean;
   /** Who last struck each one, so one that goes down falls away from them. */
   struck: Map<string, string>;

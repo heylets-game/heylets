@@ -11,7 +11,7 @@ import { catalogue, find, sceneFor } from "../dev/scenes/find";
 import { abilityScene, conditionScene, figureScene } from "../dev/scenes/made";
 import { SCENES } from "../dev/scenes/scenes";
 import { moveFor } from "../src/client/render/moves";
-import { hasFx } from "../src/client/zone/abilityFx";
+import { hasLook } from "../src/client/render/moves/looks";
 
 beforeEach(fakeClock);
 afterEach(() => {
@@ -69,7 +69,7 @@ describe("a scene for anything", { timeout: 60_000 }, () => {
   it("every condition", async () => expect(await wrongWith(Object.keys(CONDITION_INFO), async (id) => void (await plays(conditionScene(id as Condition))))).toEqual([]));
   it("every figure", async () => expect(await wrongWith([...Object.keys(ENEMIES), ...HERO_CLASSES.map((c) => c.id)], async (id) => void (await plays(figureScene(id))))).toEqual([]));
   // (A plain blow by hand is what the plain look is for.)
-  it("no hero ability is left to the plain look", () => expect(Object.keys(ABILITIES).filter((id) => !moveFor(id) && !hasFx(id) && tacticOf(id).reach !== "melee")).toEqual([]));
+  it("no hero ability is left to the plain look", () => expect(Object.keys(ABILITIES).filter((id) => !hasLook(id) && tacticOf(id).reach !== "melee")).toEqual([]));
 });
 
 describe("finding what is meant", () => {

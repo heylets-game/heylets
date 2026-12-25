@@ -6,7 +6,7 @@
 // Harbor's cobbles turned black, and slashes, glows and name plates, which are see-through, were not there at all. So
 // the pixels are copied out of the canvas into the page's own memory as the texture is made, and it is always put up
 // from those. Use this, not THREE.CanvasTexture, for anything painted once. (A canvas that is painted over and over is
-// the one thing CanvasTexture is for: see WorldRenderer's `setOutlook`.)
+// the one thing CanvasTexture is for: see `setOutlook` in world/walls.ts.)
 
 import * as THREE from "three";
 

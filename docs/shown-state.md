@@ -53,47 +53,17 @@ A move that leads into what it leaves on the ground (a wall, a siren, a mine) ha
 
 `packages/world/src/test/replay.ts` runs whole fights and every ability, and replays each step; `zone/shown.test.ts` asks that nothing differs.
 
-## The first round: built
+Not covered by the replay: what only happens on a voyage (harpoons, the hull). Still read from the server's state for drawing: the voyage's
+own screen (`state.voyage` is not in `Shown`), the torch slot, the move tip, other crew members' outfits in the roster.
 
-All of the above. Not covered by the replay: what only happens on a voyage (harpoons, the hull). Still read from the server's state for drawing, for
-step 2 below: the voyage's own screen (`state.voyage` is not in `Shown`), the torch slot, the move tip, other crew members' outfits in the roster.
+## How the screen keeps to it
 
-
-## The second round
-
-In this order, each a branch that can ship by itself.
-
-1. **`playOut` in pieces.** Built. `zone/playOut.tsx` keeps what every event shares (what waits for what, the picture moving on,
-   the pace, the end of the update); each event is shown by its handler in `zone/play/<area>.ts`, given one `Playing`
-   (`zone/play/playing.ts`), through narrow types of the renderer and effects that `test/playStandIn.ts` stands in for.
-   `test/playOut.test.ts` plays fights with no screen.
-2. **The scene as a pure function.** What `ZoneView.tsx` builds for the renderer becomes `sceneOf(shown, ...)` in a file of its own
-   that is never handed the server's state, so drawing from the truth by mistake is no longer possible. Tested. An enemy's shield
-   goes to its bar here (it is left out today). **Built:** `client/zone/scene.ts`, and the outlines of how things stand
-   in `client/zone/aiming.ts`; an enemy's shield is on its bar.
-3. **One clock.** The 20 or so loose `setTimeout`s in the playback go through one clock, the playback's own (`zone/playback.ts`). They keep
-   time with the figures, not the story (`Asides`): a hold does not stop them, as it may be waiting on them, and a hurried pace does not
-   hurry them, as it does not hurry the gesture they go with. They outlive their update unless it is cut short; before, the next update
-   dropped them. **Built.** Of the guessed waits (`dwell`), a walk, a leap, a dive, a slide and a fall into a pit are waited for by the
-   figure itself (`arrive`), whoever the next event is about; the rest are pauses for reading. A blow is waited for by its hold.
-4. **One kind of move.** There are three ways to draw an ability: a hero's `MoveDef` (`render/moves/`, a file each), an enemy's `SignatureMove`
-   (`render/signatureMoves.ts`, 5,900 lines), and the older `FxKind` looks, drawn in the middle of the playback. Each says when it
-   lands in its own way, so each timing bug has to be fixed three times. All become a `MoveDef`: first an adapter, so the
-   playback has one path; then the enemies' moves into files of their own, a family at a time; then the older looks. How a move looks does not change.
-5. **Every ability played, in a test**: each hero's and enemy's, as hit, miss, save and crit, through the stand-in renderer. One that
-   shows nothing, never lands or is told before it lands fails. Focus Light's miss is expected to turn up here.
-6. **`WorldRenderer.ts` in parts.** One class of some 6,400 lines and 230 fields, used by 88 files (the Harbor, the hut, the pub and the minigames as well
-   as fights), with a frame loop of hundreds of lines. It becomes a thin `WorldRenderer` that keeps its public methods, so no user changes, over parts that each own
-   their fields and have their own `setState`, `step(dt)` and `dispose`. One part a commit, moved and not rewritten, in this order:
-   - **figures' motion** (`render/world/motion.ts`: walk, leap, dash, knock, fling, sink, blink, fall, `whenThere`). **Done early, before step 3**:
-     when a figure has arrived or landed is what the one clock waits on, and a hero shoved into a pit is in here.
-   - **blows** (`blows.ts`: attack, cast, burst, lunge, pounce, recoil, arrows). Before step 4, which plugs into it.
-   - **words and plates** (bubbles, floats, pickups, HP plates and their layout).
-   - **ground and buildings** (terrain, walls, panes, props, places on the map).
-   - **camera and pointer** (pan, turn, pinch, follow, shots, picking, hover).
-   - **water and boats** (sea state, wakes, rowing), and **placing furniture** (the ghost and its aim).
-
-   Nothing should look or feel different. After each part: a fight, the Harbor, the hut, the pub, a minigame and a voyage in the browser, and leaving and
-   coming back to a map several times, since a part whose `dispose` misses something leaks.
-
-So the whole order is: 1, 2 and motion side by side (each has a file of its own: `playOut.tsx`, `ZoneView.tsx`, `WorldRenderer.ts`), 3, blows, 4, 5, then the rest of 6. The feedback list's other fixes are easier to make on top of this than under it.
+- **What the renderer is handed is a pure function of `Shown`**: `sceneOf` (`client/zone/scene.ts`), and the outlines of how things stand in
+  `client/zone/aiming.ts`. Neither is given the server's state, so drawing from the truth by mistake is not possible.
+- **There is one clock**, the playback's own (`client/zone/playback.ts`); no loose `setTimeout`s. What only goes on beside the story (`Asides`)
+  keeps time with the figures: a hold does not stop it, as it may be waiting on it, a hurried pace does not hurry it, and it outlives its
+  update unless that is cut short.
+- **What a figure does is waited for by the figure.** A walk, a leap, a dive, a slide and a fall into a pit are waited for until it is there
+  (`arrive`), whoever the next event is about, and a blow until it lands. The other waits (`dwell`) are pauses for reading.
+- **Every ability is one kind of move**, a `MoveDef` (`client/render/moves/`), a hero's or an enemy's, with its own file or a shared look. The
+  move says when it lands, so there is one place to look when something is told too early or too late.

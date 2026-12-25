@@ -4,7 +4,7 @@
 
 import type { HandOver } from "../render/fx/handOver";
 import * as THREE from "three";
-import type { HexPos } from "@heylets/core";
+import { hexDistance, type HexPos } from "@heylets/core";
 import { SUMMONS, spanAt, type ZoneEvent } from "@heylets/world";
 import type { WorldAnchors } from "../render/fx/anchors";
 import type { MoveInput } from "../render/fx/movePlayer";
@@ -18,6 +18,8 @@ export interface UseResult {
   crit: boolean;
   damage: number;
   healed: number;
+  /** Whether what follows the blow does too: not for a miss, nor a weak hit (MoveTarget `through`). */
+  through?: boolean;
 }
 
 /** A unit as far as a move needs to know it. */
@@ -44,12 +46,12 @@ export function resultsOf(events: readonly ZoneEvent[], i: number, what: string,
   const note = (id: string, add: Partial<UseResult> & { outcome: MoveOutcome }) => {
     const had = out.get(id);
     // The first thing that happened to them names the outcome; damage and healing add up.
-    out.set(id, { outcome: had?.outcome ?? add.outcome, crit: (had?.crit ?? false) || !!add.crit, damage: (had?.damage ?? 0) + (add.damage ?? 0), healed: (had?.healed ?? 0) + (add.healed ?? 0) });
+    out.set(id, { outcome: had?.outcome ?? add.outcome, crit: (had?.crit ?? false) || !!add.crit, damage: (had?.damage ?? 0) + (add.damage ?? 0), healed: (had?.healed ?? 0) + (add.healed ?? 0), through: (had?.through ?? false) || !!add.through });
   };
   for (let k = i + 1; k < events.length; k++) {
     const e = events[k];
     if (ends.has(e.t) && e.t !== "shoved") break;
-    if (e.t === "hit" && e.what === what) note(e.target, { outcome: e.crit ? "crit" : e.dice?.weak ? "weak" : "hit", crit: !!e.crit, damage: e.amount });
+    if (e.t === "hit" && e.what === what) note(e.target, { outcome: e.crit ? "crit" : e.dice?.weak ? "weak" : "hit", crit: !!e.crit, damage: e.amount, through: e.dice?.weak !== "hit" });
     else if (e.t === "miss" && e.what === what) note(e.target, { outcome: e.saved ? "saved" : "missed" });
     else if (e.t === "heal" && e.what === what) note(e.target, { outcome: "healed", healed: e.amount });
     else if (e.t === "shoved" && e.id === by && !out.has(e.target)) note(e.target, { outcome: "hit" });
@@ -122,6 +124,8 @@ function frozenGround(groundAt: (hex: HexPos) => MoveGround, hexes: readonly Hex
   return (hex) => kept.get(`${hex.q},${hex.r}`) ?? groundAt(hex);
 }
 
+const sideOf = (u: { side: string }): "hero" | "enemy" => (u.side === "enemy" ? "enemy" : "hero");
+
 /** Everything `prepare` needs, from the units as they stood when the ability was used. */
 export function moveInputFor(o: {
   renderer: Pick<WorldRenderer, "unitAnchors" | "unitFeet">;
@@ -131,6 +135,8 @@ export function moveInputFor(o: {
   user: MoveUnit;
   /** Every unit on the map as it stood. */
   units: readonly MoveUnit[];
+  /** Everyone who could be standing near (MoveCtx `around`): those up. Left out: `units`. */
+  standing?: readonly MoveUnit[];
   results: ReadonlyMap<string, UseResult>;
   covered: readonly HexPos[];
   aimed: HexPos | null;
@@ -153,6 +159,14 @@ export function moveInputFor(o: {
   strikes?: Strikes;
   /** The hex its user leapt to for it (a leaping blow's `jumped` event, see leapOf), if it was one. */
   leapsTo?: HexPos | null;
+  /** The lines it draws between those it takes in (MoveCtx `links`). */
+  links?: readonly (readonly [HexPos, HexPos])[];
+  /** Where a move that leaps from one to the next leaps from (MoveCtx `leaptFrom`). */
+  leaptFrom?: THREE.Vector3 | null;
+  /** The middle of the ground its first part was used from, for a second part (MoveCtx `again`). */
+  again?: THREE.Vector3 | null;
+  /** The hexes of what it leaves, as the fight laid it (MoveCtx `laid`). */
+  laid?: readonly HexPos[];
 }): MoveInput {
   const { renderer, point } = o;
   // Aimed at a unit, it is aimed at where that unit stood, not at the hex under the pointer (often the ground behind a tall figure).
@@ -182,7 +196,7 @@ export function moveInputFor(o: {
   const target = (u: MoveUnit, r: UseResult): MoveTarget => ({
     id: u.id,
     name: u.name,
-    side: u.side === "enemy" ? "enemy" : "hero",
+    side: sideOf(u),
     hex: u.pos,
     ground: point(u.pos, 0.05),
     chest: point(u.pos, coreLift(u.id, 0.8)),
@@ -190,6 +204,8 @@ export function moveInputFor(o: {
     crit: r.crit,
     damage: r.damage,
     healed: r.healed,
+    through: !!r.through,
+    shotAt: point(u.pos, 0.8),
     shove: shoveOf(u.id),
     follow: () => renderer.unitAnchors(u.id)?.core.clone() ?? null,
     feet: () => renderer.unitFeet(u.id),
@@ -201,6 +217,9 @@ export function moveInputFor(o: {
     const hexes = spanAt(s.at, SUMMONS[s.kind]?.size ?? 1);
     return { id: s.id, kind: s.kind, hex: s.at, hexes, ground: hexes.map((h) => point(h, 0.05)) };
   });
+  const targets = o.units.filter((u) => o.results.has(u.id)).map((u) => target(u, o.results.get(u.id)!));
+  // Kept as they stood: the picture moves on.
+  const standing = (o.standing ?? o.units).map((u) => ({ id: u.id, side: sideOf(u), hex: u.pos }));
   return {
     id: o.ability.id,
     name: o.ability.name,
@@ -209,14 +228,18 @@ export function moveInputFor(o: {
       id: o.user.id,
       name: o.user.name,
       hex: o.user.pos,
+      side: sideOf(o.user),
       ground: point(o.user.pos, 0.05),
+      shotFrom: point(o.user.pos, 0.9),
       hand: point(o.user.pos, coreLift(o.user.id, 0.8) * 1.12),
       feet: () => renderer.unitFeet(o.user.id),
       head: () => renderer.unitAnchors(o.user.id)?.head.clone() ?? null,
       anchors: anchorsOf(o.user.id),
       leapsTo: o.leapsTo ?? null,
     },
-    targets: o.units.filter((u) => o.results.has(u.id)).map((u) => target(u, o.results.get(u.id)!)),
+    targets,
+    whom: aimedUnit ? (targets.find((t) => t.id === aimedUnit.id) ?? target(aimedUnit, { outcome: "reached", crit: false, damage: 0, healed: 0 })) : null,
+    around: (hex, within) => standing.filter((u) => hexDistance(u.hex, hex) <= within),
     aimed,
     pointed: o.aimed,
     picked: o.picked,
@@ -229,5 +252,9 @@ export function moveInputFor(o: {
     ...(o.shield ? { shield: o.shield } : {}),
     ...(o.told === false ? { told: false } : {}),
     ...(o.strikes ? { strikes: o.strikes } : {}),
+    ...(o.links ? { links: o.links } : {}),
+    ...(o.leaptFrom ? { leaptFrom: o.leaptFrom } : {}),
+    ...(o.again ? { again: o.again } : {}),
+    ...(o.laid ? { laid: o.laid } : {}),
   };
 }

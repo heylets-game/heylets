@@ -6,7 +6,7 @@
 // dress a person in any gear, and drive the same pose the game drives
 // (render/figures.ts, FigurePose and Figure): walk, strike, stab, sweep,
 // shoot, cast, play, flinch, lie down, sit, row. An enemy ability with an
-// animation of its own (render/signatureMoves.ts) plays here too, effects and
+// animation of its own (render/moves/enemies) plays here too, effects and
 // all, thrown at a ring a tile ahead, for the enemy it belongs to. Time can be slowed, paused and stepped a frame at a time, and an
 // action can be set to repeat, to watch it over and over. Drag the stage to
 // look round the figure, and scroll to come closer.
@@ -21,7 +21,8 @@ import type { Me } from "./api";
 import { label } from "./labels";
 import { makeFigure, type Figure } from "./render/figures";
 import { LOOKS } from "./render/looks";
-import { POUNCE_LANDS, SIGNATURE_MOVES, dashTime, groundWave, moveName, pounceAt, type FxOpts, type MoveStage } from "./render/signatureMoves";
+import { ENEMY_MOVES, moveName } from "./render/moves/enemies";
+import { POUNCE_LANDS, dashTime, groundWave, pounceAt, type FxOpts, type MoveStage } from "./render/figureStage";
 import { fxTexture, lookFor } from "./render/sprites";
 import "./figureLab.css";
 
@@ -59,7 +60,7 @@ const ACTIONS = [
   ["lean", "Lean", "The plain lean, easing off: what every attack used to be, and a ground-pound without a move of its own still is."],
 ] as const;
 type Action = (typeof ACTIONS)[number][0];
-/** An action, or an enemy ability's own animation (render/signatureMoves.ts) by its name. */
+/** An action, or an enemy ability's own animation (render/moves/enemies) by its name. */
 type Act = Action | `move:${string}`;
 /** How far in front of the figure an enemy move's target stands: about the next tile's middle. */
 const TARGET_AHEAD = 1.6;
@@ -252,7 +253,7 @@ export default function FigureLab({ me, start, onClose }: { me: Pick<Me, "charac
       // A jump goes up and comes down on the spot, as high as one of two tiles does in the game.
       const up = (t - sprang) / JUMP_AIR;
       if (s.figure) s.figure.root.position.y = up > 0 && up < 1 ? 4 * JUMP_HIGH * up * (1 - up) : 0;
-      // A pounce carries it at the target ahead and home again, as the game does (signatureMoves.ts pounceAt).
+      // A pounce carries it at the target ahead and home again, as the game does (figureStage.ts pounceAt).
       const leapt = pounceAt(t - pounced, TARGET_AHEAD);
       if (s.figure) {
         s.figure.root.position.z = leapt.ahead;
@@ -273,9 +274,9 @@ export default function FigureLab({ me, start, onClose }: { me: Pick<Me, "charac
       if (action.startsWith("move:")) {
         // "move:Name|again": that move's second part (an Earthquake's heave on its next turn).
         const [named, part] = action.slice(5).split("|");
-        const move = SIGNATURE_MOVES[named];
+        const move = ENEMY_MOVES[named];
         if (!move) return "";
-        const play = (part === "again" && move.again?.play) || move.play;
+        const play = (part === "again" && move.again?.perform) || move.perform;
         // As the game does it: left or right is which way the target is as the camera sees it.
         const body = figure.root.position.clone().setY(SIZE * 0.4);
         const hitAt = new THREE.Vector3(0, SIZE * 0.4, TARGET_AHEAD);
@@ -469,11 +470,11 @@ export default function FigureLab({ me, start, onClose }: { me: Pick<Me, "charac
   }, [onClose]);
 
   const act = (action: Act) => setNote(stage.current?.act(action) ?? "");
-  // The enemy moves (render/signatureMoves.ts) of whoever is on the stage: none for anyone else.
+  // The enemy moves (render/moves/enemies) of whoever is on the stage: none for anyone else.
   // A move in two parts (an Earthquake) has a button for each: the second is "Name, next turn".
   const ownMoves = useMemo(
     () =>
-      Object.entries(SIGNATURE_MOVES)
+      Object.entries(ENEMY_MOVES)
         .filter(([, move]) => move.who === kind)
         .flatMap(([key, move]): [string, { blurb: string }, string][] => [[moveName(key), move, `move:${key}`], ...(move.again ? [[`${moveName(key)}, next turn`, move.again, `move:${key}|again`] as [string, { blurb: string }, string]] : [])]),
     [kind],
