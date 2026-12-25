@@ -71,6 +71,7 @@ import { Ground, NIGHT_SEA } from "./world/ground";
 import { Places } from "./world/places";
 import { CameraRig } from "./world/cameraRig";
 import { HexMarker } from "./world/marker";
+import { Picker } from "./world/picker";
 
 /** What `setGlow` lights: a place by id, a map's landing by its hex, or a prop by id. */
 type GlowTarget = string | HexPos | { prop: string | number } | { stand: string } | null;
@@ -829,6 +830,18 @@ export class WorldRenderer {
     camera: this.camera,
     group: this.unitGroup,
     effects: this.effects,
+  });
+
+  /** What is under a point of the screen (world/picker.ts). */
+  private readonly picker = new Picker({
+    camera: this.camera,
+    raycaster: this.raycaster,
+    canvas: () => this.renderer.domElement,
+    state: () => this.state,
+    units: () => this.units,
+    ground: this.ground,
+    places: this.places,
+    deckedHit: (ray, before) => this.deckedHit(ray, before),
   });
 
   /** Blows, shots and spells, and whoever they rock (world/blows.ts). */
@@ -2052,16 +2065,9 @@ export class WorldRenderer {
   flareTableLamp(id: string, amount: number, fade = 1) {
     this.places.flareTableLamp(id, amount, fade);
   }
-
-  /**
-   * Things a view stands on the map that are worked by standing at them (a ship's guns and helm): pointing anywhere
-   * on one means its hex (`at`), so a click walks there, and it can be lit up under the pointer (`setGlow({ stand })`).
-   * Set again to replace them all; none, to clear them.
-   */
   setStandPicks(picks: { id: string; root: THREE.Object3D; at: HexPos }[]) {
-    this.standPicks = picks;
+    this.picker.setStandPicks(picks);
   }
-  private standPicks: { id: string; root: THREE.Object3D; at: HexPos }[] = [];
   poiObject(id: string): THREE.Object3D | undefined {
     return this.places.object(id);
   }
@@ -2134,7 +2140,7 @@ export class WorldRenderer {
       return (model?.userData.lit as THREE.Object3D | undefined) ?? model ?? null;
     }
     if ("prop" in what) return this.propModels.get(what.prop) ?? null;
-    if ("stand" in what) return this.standPicks.find((p) => p.id === what.stand)?.root ?? null;
+    if ("stand" in what) return this.picker.standOf(what.stand) ?? null;
     const at = hexToWorld(what);
     for (const pick of this.ground.scenery?.picks ?? []) {
       const p = pick.getWorldPosition(this.glowAt);
@@ -2428,14 +2434,8 @@ export class WorldRenderer {
     this.tickers.add(fn);
     return () => this.tickers.delete(fn);
   }
-
-  /** The nearest of `objects` (and their children) under a point on screen, in client pixels. */
   pickAt(objects: THREE.Object3D[], clientX: number, clientY: number): THREE.Intersection | null {
-    const rect = this.renderer.domElement.getBoundingClientRect();
-    if (rect.width === 0 || rect.height === 0) return null;
-    const ndc = new THREE.Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
-    this.raycaster.setFromCamera(ndc, this.camera);
-    return this.raycaster.intersectObjects(objects, true)[0] ?? null;
+    return this.picker.pickAt(objects, clientX, clientY);
   }
 
   /**
@@ -2668,9 +2668,7 @@ export class WorldRenderer {
   private aim(): PlaceTarget | null {
     const holding = this.state?.holding;
     if (!holding || !this.ground.terrain || !this.pointer.inside) return null;
-    const rect = this.renderer.domElement.getBoundingClientRect();
-    const ndc = new THREE.Vector2(((this.pointer.x - rect.left) / rect.width) * 2 - 1, -((this.pointer.y - rect.top) / rect.height) * 2 + 1);
-    this.raycaster.setFromCamera(ndc, this.camera);
+    this.picker.castFrom(this.pointer.x, this.pointer.y);
     if (holding.mount) return this.walls.aimAtWall(holding.mount);
     if (holding.small) {
       // A top first: aimed at, the thing stands on it, kept inside its edges. Not one hidden with its wall.
@@ -2747,9 +2745,7 @@ export class WorldRenderer {
 
   /** The prop under the pointer, if any. */
   private pickProp(): string | number | null {
-    const rect = this.renderer.domElement.getBoundingClientRect();
-    const ndc = new THREE.Vector2(((this.pointer.x - rect.left) / rect.width) * 2 - 1, -((this.pointer.y - rect.top) / rect.height) * 2 + 1);
-    this.raycaster.setFromCamera(ndc, this.camera);
+    this.picker.castFrom(this.pointer.x, this.pointer.y);
     const hit = this.raycaster.intersectObject(this.propGroup, true).find((h) => h.object.userData.propId !== undefined && !h.object.userData.sheetOf);
     return hit ? (hit.object.userData.propId as string | number) : null;
   }
@@ -2980,108 +2976,8 @@ export class WorldRenderer {
       }
     }
   }
-
-  /** The place whose model the last `pick` landed on, if it landed on one. */
-  private pickedPlace: string | null = null;
-  /** The figure the last `pick` landed on, if it landed on one. */
-  private pickedUnit: string | null = null;
-  /** Where on that figure the pointer met it, in the world. */
-  private pickedPoint: THREE.Vector3 | null = null;
   /** The last figure clicked, where on it, and when: a blow of yours at it lands where you clicked (see `strikePoint`). */
   private clickedOn: { unit: string; at: THREE.Vector3; clock: number } | null = null;
-  /**
-   * Where the last `pick`'s ray met the ground (undefined: nowhere), and the ground it was tried against: null when
-   * the pick was settled before the ground was tried. For the frame loop, which wants the same hit for the hero's gaze.
-   */
-  private pickedGround: THREE.Intersection | undefined;
-  private pickedOn: THREE.InstancedMesh | null = null;
-
-  private pick(): HexPos | null {
-    this.pickedPlace = null;
-    this.pickedOn = null;
-    this.pickedGround = undefined;
-    if (!this.ground.terrain) return null;
-    const rect = this.renderer.domElement.getBoundingClientRect();
-    const ndc = new THREE.Vector2(((this.pointer.x - rect.left) / rect.width) * 2 - 1, -((this.pointer.y - rect.top) / rect.height) * 2 + 1);
-    this.raycaster.setFromCamera(ndc, this.camera);
-    // A figure stands up out of its hex, so a click on it (or on the plate over its head) would
-    // otherwise land on the ground behind. Clicking someone (other than yourself) means the hex they stand on.
-    {
-      this.pickedUnit = null;
-      this.pickedPoint = null;
-      // Only figures that are shown: a ray meets hidden ones as well (three.js casts past `visible`), and one unseen
-      // must not catch a click meant for whoever is drawn there.
-      const entries = [...this.units.entries()].filter(([id, u]) => id !== this.state?.you && u.root.visible);
-      const others = entries.map(([, u]) => u);
-      const onFigure = this.raycaster.intersectObjects(others.flatMap((u) => (u.label?.visible ? [u.root, u.label] : [u.root])), true)[0];
-      const within = (root: THREE.Object3D, o: THREE.Object3D | null): boolean => !!o && (o === root || within(root, o.parent));
-      const unit = onFigure && others.find((u) => u.label === onFigure.object || within(u.root, onFigure.object));
-      if (unit) {
-        this.pickedUnit = entries.find(([, u]) => u === unit)?.[0] ?? null;
-        this.pickedPoint = onFigure.object === unit.label ? null : onFigure.point.clone();
-        let best: Tile | null = null;
-        let bestD = Infinity;
-        for (const t of this.ground.tiles) {
-          const w = hexToWorld(t);
-          const d = (w.x - unit.goal.x) ** 2 + (w.z - unit.goal.z) ** 2;
-          if (d < bestD) [best, bestD] = [t, d];
-        }
-        if (best) return { q: best.q, r: best.r };
-      }
-    }
-    const hit = this.raycaster.intersectObject(this.ground.terrain)[0];
-    this.pickedOn = this.ground.terrain;
-    this.pickedGround = hit;
-    // Water decked over (a ship's hull past her deck's tiles): pointing at that deck means the hex under it.
-    {
-      const over = this.deckedHit(this.raycaster.ray, hit?.distance ?? Infinity);
-      if (over) return over;
-    }
-    // A building stands up out of several hexes: pointing at it means its door, not the ground behind its roof.
-    {
-      const places = this.places.group.children.filter((g) => g.userData.door && g.visible);
-      const onPlace = this.raycaster.intersectObjects(places, true)[0];
-      if (onPlace && (!hit || onPlace.distance < hit.distance)) {
-        let o: THREE.Object3D | null = onPlace.object;
-        while (o && !o.userData.door) o = o.parent;
-        if (o) {
-          this.pickedPlace = (o.userData.poiId as string | undefined) ?? null;
-          return { ...(o.userData.door as HexPos) };
-        }
-      }
-    }
-    // Something worked by standing at it (a ship's gun or helm, setStandPicks): pointing at it means its hex.
-    if (this.standPicks.length > 0) {
-      const onStand = this.raycaster.intersectObjects(this.standPicks.map((p) => p.root), true)[0];
-      if (onStand && (!hit || onStand.distance < hit.distance)) {
-        const pick = this.standPicks.find((p) => {
-          let o: THREE.Object3D | null = onStand.object;
-          while (o && o !== p.root) o = o.parent;
-          return !!o;
-        });
-        if (pick) return { ...pick.at };
-      }
-    }
-    // The landing on a map (the longboat, a mooring post) stands up off its hex: pointing anywhere on it means that hex, not the
-    // ground seen through or behind it (zoneScenery.ts keeps an unseen column for each to be hit).
-    if (this.ground.scenery && this.ground.scenery.picks.length > 0) {
-      const onGate = this.raycaster.intersectObjects(this.ground.scenery.picks, false)[0];
-      if (onGate && (!hit || onGate.distance < hit.distance)) {
-        const at = onGate.object.getWorldPosition(new THREE.Vector3());
-        let best: Tile | null = null;
-        let bestD = Infinity;
-        for (const t of this.ground.tiles) {
-          const w = hexToWorld(t);
-          const d = (w.x - at.x) ** 2 + (w.z - at.z) ** 2;
-          if (d < bestD) [best, bestD] = [t, d];
-        }
-        if (best) return { q: best.q, r: best.r };
-      }
-    }
-    if (!hit || hit.instanceId === undefined) return null;
-    const t = this.ground.tiles[hit.instanceId];
-    return { q: t.q, r: t.r };
-  }
 
   // Pointer handling covers mouse and touch. One pointer pans (or taps a
   // hex if it barely moves); two pointers pinch to zoom and pan together.
@@ -3090,9 +2986,7 @@ export class WorldRenderer {
     const canvas = this.renderer.domElement;
     if (this.minigame) {
       e.preventDefault();
-      const rect = canvas.getBoundingClientRect();
-      const ndc = new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
-      this.minigame.game.press?.(ndc, this.camera);
+      this.minigame.game.press?.(this.picker.onCanvas(e.clientX, e.clientY), this.camera);
       return;
     }
     try {
@@ -3202,10 +3096,7 @@ export class WorldRenderer {
 
   private onPointerMove = (e: PointerEvent) => {
     if (this.minigame) {
-      if (this.minigame.game.hover) {
-        const rect = this.renderer.domElement.getBoundingClientRect();
-        this.minigame.game.hover(new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1), this.camera);
-      }
+      this.minigame.game.hover?.(this.picker.onCanvas(e.clientX, e.clientY), this.camera);
       return;
     }
     const touch = this.touches.get(e.pointerId);
@@ -3324,8 +3215,8 @@ export class WorldRenderer {
 
   /** The hex a finger has just come down on shows at once: its path, or what is aimed there. */
   private showPressed() {
-    this.setHovered(this.pick());
-    this.tellSpot(this.pickedGround);
+    this.setHovered(this.picker.pick(this.pointer.x, this.pointer.y));
+    this.tellSpot(this.picker.onGround);
   }
 
   private cancelHold() {
@@ -3359,9 +3250,9 @@ export class WorldRenderer {
       const prop = this.pickProp();
       if (prop !== null && this.callbacks.onPropClick(prop)) return;
     }
-    const pos = this.pick();
-    if (pos && this.pickedUnit && this.pickedPoint) this.clickedOn = { unit: this.pickedUnit, at: this.pickedPoint.clone(), clock: this.clock };
-    if (pos) this.callbacks.onHexClick(pos, this.pickedPlace ?? undefined, this.pickedUnit ?? undefined);
+    const pos = this.picker.pick(this.pointer.x, this.pointer.y);
+    if (pos && this.picker.unit && this.picker.point) this.clickedOn = { unit: this.picker.unit, at: this.picker.point.clone(), clock: this.clock };
+    if (pos) this.callbacks.onHexClick(pos, this.picker.place ?? undefined, this.picker.unit ?? undefined);
   }
 
   private onPointerLeave = (e: PointerEvent) => {
@@ -3491,11 +3382,10 @@ export class WorldRenderer {
 
     if (this.pointer.dirty && this.pointer.inside && !this.minigame) {
       this.pointer.dirty = false;
-      this.setHovered(this.pick());
-      this.setHoveredPlace(this.pickedPlace);
-      // Where on the ground the pointer is, for your hero to look toward: what the pick found along the same ray,
-      // if it got as far as trying the ground.
-      const ground = !this.ground.terrain ? undefined : this.pickedOn === this.ground.terrain ? this.pickedGround : this.raycaster.intersectObject(this.ground.terrain)[0];
+      this.setHovered(this.picker.pick(this.pointer.x, this.pointer.y));
+      this.setHoveredPlace(this.picker.place);
+      // Where on the ground the pointer is, for your hero to look toward.
+      const ground = this.picker.groundUnder();
       if (ground) this.gaze = (this.gaze ?? new THREE.Vector3()).copy(ground.point);
       this.tellSpot(ground);
       if (this.state?.holding) this.placeGhost();
