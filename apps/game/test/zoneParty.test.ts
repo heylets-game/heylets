@@ -81,6 +81,9 @@ describe("a party on a map", () => {
     const code = await createZoneRow(db, "ann", options, "party-lost");
     failBatch(db, { with: "UPDATE zones SET state_json", nth: 2 });
     await expect(connect(code, "ann", ["ann2"])).rejects.toThrow(/could not be saved/);
+    // Whoever had come on already is not left standing there with nobody to play them.
+    const { units } = JSON.parse(sql.prepare("SELECT state_json FROM zones WHERE code = ?").get(code)!.state_json as string);
+    expect(units.filter((u: { side: string; away?: boolean }) => u.side === "hero" && !u.away)).toEqual([]);
     // Asked for again, both come.
     expect((await connect(code, "ann", ["ann2"])).state.party).toEqual(["ann2"]);
     logged.mockRestore();
