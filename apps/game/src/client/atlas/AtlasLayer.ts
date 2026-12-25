@@ -30,6 +30,7 @@
 import * as THREE from "three";
 import type { HexPos } from "@heylets/core";
 import { hexToWorld, type WorldRenderer } from "../render/WorldRenderer";
+import { PaintedTexture, penFor } from "../render/paintedTexture";
 
 /**
  * `beyond`: known, and past a sea passage the crew has not beaten (an amber ring: not yet). `far`: known, and past
@@ -96,10 +97,10 @@ function hashOf(text: string): number {
 }
 
 /** A soft round glow, white in the middle and gone at the edge: for the pools of light and the halos. */
-function glowTexture(): THREE.CanvasTexture {
+function glowTexture(): PaintedTexture {
   const c = document.createElement("canvas");
   c.width = c.height = 128;
-  const g = c.getContext("2d")!;
+  const g = penFor(c);
   const fade = g.createRadialGradient(64, 64, 0, 64, 64, 64);
   fade.addColorStop(0, "rgba(255,255,255,1)");
   fade.addColorStop(0.22, "rgba(255,255,255,0.62)");
@@ -107,22 +108,22 @@ function glowTexture(): THREE.CanvasTexture {
   fade.addColorStop(1, "rgba(255,255,255,0)");
   g.fillStyle = fade;
   g.fillRect(0, 0, 128, 128);
-  return new THREE.CanvasTexture(c);
+  return new PaintedTexture(c);
 }
 
 /** A beam's fade: bright at its foot, gone at its top. */
-function beamTexture(): THREE.CanvasTexture {
+function beamTexture(): PaintedTexture {
   const c = document.createElement("canvas");
   c.width = 4;
   c.height = 64;
-  const g = c.getContext("2d")!;
+  const g = penFor(c);
   const fade = g.createLinearGradient(0, 0, 0, 64);
   fade.addColorStop(0, "rgba(255,255,255,0)");
   fade.addColorStop(0.55, "rgba(255,255,255,0.3)");
   fade.addColorStop(1, "rgba(255,255,255,0.95)");
   g.fillStyle = fade;
   g.fillRect(0, 0, 4, 64);
-  return new THREE.CanvasTexture(c);
+  return new PaintedTexture(c);
 }
 
 /** A cut stone: eight faces, each its own shade, so it reads as a gem though nothing lights it. */

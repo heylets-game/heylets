@@ -26,6 +26,7 @@ import { fxTexture, type FxKind } from "./sprites";
 import { flickerFlame, torchFlame } from "./torchFlame";
 import type { WorldRenderer } from "./WorldRenderer";
 import { AMBER, BARK_BROWN, BONE_WHITE, CREAM_GLOW, DUST_BROWN, FROST_PALE, GOLD, ICE_WHITE, MUD_BROWN, PALE_GOLD, SAND, YELLOW } from "./fxPalette";
+import { PaintedTexture, penFor } from "./paintedTexture";
 
 /** Something that flies from one point to another. */
 export type Missile = "arrow" | "bolt" | "flask" | "meteor" | "water" | "buoy";
@@ -164,8 +165,8 @@ function painted(w: number, h: number, paint: (ctx: CanvasRenderingContext2D) =>
     const canvas = document.createElement("canvas");
     canvas.width = w;
     canvas.height = h;
-    paint(canvas.getContext("2d")!);
-    made = new THREE.CanvasTexture(canvas);
+    paint(penFor(canvas));
+    made = new PaintedTexture(canvas);
     return made;
   };
 }
@@ -244,7 +245,7 @@ function dropTexture(color: string): THREE.Texture {
   const N = 32;
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = N;
-  const ctx = canvas.getContext("2d")!;
+  const ctx = penFor(canvas);
   const rim = `#${new THREE.Color(color).multiplyScalar(0.7).getHexString()}`;
   // About as wide as a pixel mote is in its tile, so a splash keeps the size of the motes round it.
   const body = ctx.createRadialGradient(N * 0.45, N * 0.45, 0, N / 2, N / 2, N * 0.17);
@@ -259,7 +260,7 @@ function dropTexture(color: string): THREE.Texture {
   ctx.beginPath();
   ctx.arc(N * 0.45, N * 0.43, N * 0.05, 0, Math.PI * 2);
   ctx.fill();
-  const tex = new THREE.CanvasTexture(canvas);
+  const tex = new PaintedTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   drops.set(color, tex);
   return tex;

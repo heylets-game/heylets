@@ -5,10 +5,11 @@ import { pixelTexture, stamp, type BuildingGlow } from "../ambience";
 import { buildChartmaker } from "../chartmaker";
 import { foldByLook, warmPane, type PlaceModel } from "./kit";
 import { finishDay, finishStock, finishesOf } from "@heylets/world";
+import { PaintedTexture } from "../paintedTexture";
 
 /** The pub's painted sign: a foaming tankard on an oxblood board with a gold edge. Made once and shared. */
-let pubSignTexture: THREE.CanvasTexture | null = null;
-function pubSign(): THREE.CanvasTexture {
+let pubSignTexture: PaintedTexture | null = null;
+function pubSign(): PaintedTexture {
   pubSignTexture ??= pixelTexture(16, 14, (ctx) => {
     ctx.fillStyle = "#6e2b26";
     ctx.fillRect(0, 0, 16, 14);

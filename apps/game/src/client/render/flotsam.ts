@@ -9,6 +9,7 @@ import type { HexPos } from "@heylets/core";
 import type { FlotsamKind, JunkDef } from "@heylets/world";
 import { addWaterRipple } from "./water";
 import { hexToWorld } from "./places/placing";
+import { PaintedTexture, penFor } from "./paintedTexture";
 
 /** What the renderer is told of a piece. */
 export interface FlotsamMark {
@@ -47,7 +48,7 @@ function star(): THREE.Texture {
   if (starTexture) return starTexture;
   const c = document.createElement("canvas");
   c.width = c.height = 64;
-  const g = c.getContext("2d")!;
+  const g = penFor(c);
   const glow = g.createRadialGradient(32, 32, 0, 32, 32, 18);
   glow.addColorStop(0, "rgba(255,255,255,1)");
   glow.addColorStop(0.35, "rgba(255,248,210,0.55)");
@@ -62,7 +63,7 @@ function star(): THREE.Texture {
     g.fillStyle = ray;
     g.fillRect(32 - w / 2, 32 - h / 2, w, h);
   }
-  return (starTexture = new THREE.CanvasTexture(c));
+  return (starTexture = new PaintedTexture(c));
 }
 
 function glintPoint(): THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial> {
