@@ -49,7 +49,7 @@ import { gildedRod, partyVessel } from "./fishmarket";
 import { clearPresence } from "./zones";
 import { openNode } from "./atlas";
 import { Walkers, hexAsked, tellTrades, walkerFrom, withHero } from "./walk-room";
-import { partyNamed, partyOf } from "./party";
+import { partyNamed, partyOf, playersOf } from "./party";
 
 /**
  * Someone answering a muster, as the worker sent them (routes/atlas.ts): with the heroes they bring, their party, or
@@ -321,7 +321,11 @@ export class HarborRoom extends DurableObject<Env> {
     // Should the room go away before the map is made, this takes it up again. That is safe: what the map costs is
     // taken in the same write that makes it (atlas.ts makeMap), and a map already made is the one they go to.
     await this.ctx.storage.setAlarm(Date.now() + MUSTER_RETRY_MS);
-    const went = await openNode(this.env.DB, kept.crewId, muster.by.id, muster.node, musterGoing(muster, muster.left), kept.stone, false, kept.ferry === true).catch((err: unknown) => ({ error: err instanceof Error ? err.message : "The map could not be made.", status: 409 as const }));
+    // Whoever is going, told as players: one alone (whatever their party) meets no sea passage on the way.
+    const going = muster.ready.filter((r) => !muster.left?.includes(r.id)).map((r) => r.id);
+    const went = await playersOf(this.env.DB, going)
+      .then((players) => openNode(this.env.DB, kept.crewId, muster.by.id, muster.node, musterGoing(muster, muster.left), kept.stone, false, kept.ferry === true, players))
+      .catch((err: unknown) => ({ error: err instanceof Error ? err.message : "The map could not be made.", status: 409 as const }));
     // Those left behind do not come onto it with their party (zone-room.ts): only the ones the caller took.
     if (!("error" in went) && muster.left?.length) {
       try {

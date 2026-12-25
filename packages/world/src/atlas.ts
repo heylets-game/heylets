@@ -568,13 +568,18 @@ export interface PassageDef {
   far: number;
   /** The pilot's soundings a charter needs to slip past it unfought (zone/mods.ts: `soundings`). */
   soundings: number;
+  /**
+   * The fewest players (people, not heroes) it is there for: her stations want more hands than one player has. With
+   * fewer the water is calm, and the ship sails straight over it. It is not beaten by that: more players still meet it.
+   */
+  players: number;
 }
 /**
  * The encounters there are. A new one is a line here (and its share comes out of the calm water), and
  * whatever makes its map (voyage/).
  */
 export const PASSAGES: Record<Exclude<PassageKind, "calm">, PassageDef> = {
-  salvage: { name: "Salvage waters", blurb: "Wreckage adrift, and things in the water that want it too.", near: 0.3, far: 0.5, soundings: 1 },
+  salvage: { name: "Salvage waters", blurb: "Wreckage adrift, and things in the water that want it too.", near: 0.3, far: 0.5, soundings: 1, players: 2 },
 };
 /** How many rings out a passage's share stops rising. */
 const PASSAGE_FAR = 8;
@@ -628,18 +633,21 @@ export function atlasPassageById(seed: string, id: unknown): AtlasPassage | null
   return passage?.id === id ? passage : null;
 }
 
+/** Whether a passage's water is calm for this many players: nothing lies in it, or nothing for so few (`PassageDef.players`). */
+export const passageCalm = (passage: Pick<AtlasPassage, "kind">, players: number): boolean => passage.kind === "calm" || players < PASSAGES[passage.kind].players;
 /** Whether the ship may sail a passage freely: it is calm water, or the crew has beaten what was there. */
-const sailed = (passage: AtlasPassage, cleared: ReadonlySet<string>) => passage.kind === "calm" || cleared.has(passage.id);
+const sailed = (passage: AtlasPassage, cleared: ReadonlySet<string>, players: number) => passageCalm(passage, players) || cleared.has(passage.id);
 /** Whether a charter's soundings will see the ship past a passage unfought. */
 const slips = (passage: AtlasPassage, charter: readonly ZoneMod[]) => passage.kind !== "calm" && modsOf({ mods: [...charter] }).soundings >= PASSAGES[passage.kind].soundings;
 
 /**
  * Whether a crew may set out to fight a passage: there is something there, they have not beaten it, and one
- * end of it is the Harbor or a place they have cleared.
+ * end of it is the Harbor or a place they have cleared. `players`: how many people sail (here and below; left out,
+ * enough for anything).
  */
-export function passageOpen(seed: string, cleared: ReadonlySet<string>, id: unknown): boolean {
+export function passageOpen(seed: string, cleared: ReadonlySet<string>, id: unknown, players = Infinity): boolean {
   const passage = atlasPassageById(seed, id);
-  if (!passage || sailed(passage, cleared)) return false;
+  if (!passage || sailed(passage, cleared, players)) return false;
   return passage.ends.some((end) => end === ATLAS_HOME || cleared.has(end));
 }
 
@@ -653,12 +661,12 @@ export function passageOpen(seed: string, cleared: ReadonlySet<string>, id: unkn
  * With `charter`, what they mean to set out with: soundings on it that will slip a passage make the way open.
  * `by` is the passage in the way (the least dangerous, where there are several), or slipped past.
  */
-export function atlasWay(seed: string, cleared: ReadonlySet<string>, id: unknown, charter: readonly ZoneMod[] = []): { way: "open" | "beyond"; by?: AtlasPassage; silent?: true } | null {
+export function atlasWay(seed: string, cleared: ReadonlySet<string>, id: unknown, charter: readonly ZoneMod[] = [], players = Infinity): { way: "open" | "beyond"; by?: AtlasPassage; silent?: true } | null {
   const node = atlasNodeById(seed, id);
   if (!node || node.kind === "harbor" || cleared.has(node.id)) return null;
   const ways = node.links.filter((l) => l === ATLAS_HOME || cleared.has(l)).map((l) => atlasPassage(seed, node.id, l)!);
   if (ways.length === 0) return null;
-  if (ways.some((p) => sailed(p, cleared))) return { way: "open" };
+  if (ways.some((p) => sailed(p, cleared, players))) return { way: "open" };
   const barred = [...ways].sort((a, b) => PASSAGES[a.kind as Exclude<PassageKind, "calm">].soundings - PASSAGES[b.kind as Exclude<PassageKind, "calm">].soundings || a.id.localeCompare(b.id));
   return slips(barred[0], charter) ? { way: "open", by: barred[0], silent: true } : { way: "beyond", by: barred[0] };
 }
@@ -668,21 +676,21 @@ export function atlasWay(seed: string, cleared: ReadonlySet<string>, id: unknown
  * already, and a route runs to it from the Harbor or from a node they have cleared, over water the ship may
  * sail (or slip past, with the soundings on `charter`).
  */
-export function atlasOpen(seed: string, cleared: ReadonlySet<string>, id: unknown, charter: readonly ZoneMod[] = []): boolean {
-  return atlasWay(seed, cleared, id, charter)?.way === "open";
+export function atlasOpen(seed: string, cleared: ReadonlySet<string>, id: unknown, charter: readonly ZoneMod[] = [], players = Infinity): boolean {
+  return atlasWay(seed, cleared, id, charter, players)?.way === "open";
 }
 
-/** A passage as a crew is shown it: `open` to be fought, `cleared` by them, or `calm` water from the first. */
+/** A passage as a crew is shown it: `open` to be fought, `cleared` by them, or `calm` water (from the first, or for so few players). */
 export type AtlasPassageView = AtlasPassage & { state: "calm" | "open" | "cleared" };
 
 /** The passages a crew knows: those on the routes out of the Harbor and out of every place they have cleared. */
-export function atlasPassages(seed: string, cleared: ReadonlySet<string>): AtlasPassageView[] {
+export function atlasPassages(seed: string, cleared: ReadonlySet<string>, players = Infinity): AtlasPassageView[] {
   const out = new Map<string, AtlasPassageView>();
   for (const id of [ATLAS_HOME, ...cleared]) {
     const node = atlasNodeById(seed, id);
     for (const link of node?.links ?? []) {
       const passage = atlasPassage(seed, node!.id, link);
-      if (passage && !out.has(passage.id)) out.set(passage.id, { ...passage, state: passage.kind === "calm" ? "calm" : cleared.has(passage.id) ? "cleared" : "open" });
+      if (passage && !out.has(passage.id)) out.set(passage.id, { ...passage, state: cleared.has(passage.id) ? "cleared" : passageCalm(passage, players) ? "calm" : "open" });
     }
   }
   return [...out.values()].sort((a, b) => a.id.localeCompare(b.id));
@@ -692,7 +700,7 @@ export function atlasPassages(seed: string, cleared: ReadonlySet<string>): Atlas
  * The chart as a crew sees it: the Harbor, what they have cleared, what is open to them, and a ring
  * of fog beyond that. Routes are listed only between nodes that are shown.
  */
-export function atlasView(seed: string, cleared: ReadonlySet<string>): AtlasNodeView[] {
+export function atlasView(seed: string, cleared: ReadonlySet<string>, players = Infinity): AtlasNodeView[] {
   const known = new Map<string, AtlasNode>();
   for (const id of [ATLAS_HOME, ...cleared]) {
     const node = atlasNodeById(seed, id);
@@ -719,7 +727,7 @@ export function atlasView(seed: string, cleared: ReadonlySet<string>): AtlasNode
   const seen = (node: AtlasNode) => node.links.filter(shown);
   return [
     ...[...known.values()].map((n): AtlasNodeView => ({ ...n, links: seen(n), state: n.kind === "harbor" ? "harbor" : "cleared" })),
-    ...[...open.values()].map((n): AtlasNodeView => ({ ...n, links: seen(n), state: atlasWay(seed, cleared, n.id)?.way ?? "open" })),
+    ...[...open.values()].map((n): AtlasNodeView => ({ ...n, links: seen(n), state: atlasWay(seed, cleared, n.id, [], players)?.way ?? "open" })),
     ...[...fog.values()].map((n): AtlasNodeView => ({ id: n.id, hex: n.hex, ring: n.ring, links: n.links.filter((l) => open.has(l)), state: "fogged" })),
   ];
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { hexDistance } from "@heylets/core";
-import { ATLAS_HOME, ATLAS_LANDS, ATLAS_SPACING, LAND_GROUND, atlasPassage, atlasPassageById, atlasPassages, atlasWay, passageId, passageOpen, atlasCell, atlasClime, atlasLie, atlasTier, atlasModCount, atlasNode, atlasNodeById, atlasOpen, atlasView, nodeOptions, nodePlace, nodeSite, type AtlasCell, type AtlasLand, type AtlasNode } from "./atlas";
+import { PASSAGES, ATLAS_HOME, ATLAS_LANDS, ATLAS_SPACING, LAND_GROUND, atlasPassage, atlasPassageById, atlasPassages, atlasWay, passageId, passageOpen, atlasCell, atlasClime, atlasLie, atlasTier, atlasModCount, atlasNode, atlasNodeById, atlasOpen, atlasView, nodeOptions, nodePlace, nodeSite, type AtlasCell, type AtlasLand, type AtlasNode } from "./atlas";
 import { atlasGround } from "./atlasMap";
 import { CLIMES, MOVE_COST, type Biome, type Clime } from "./map";
 import { ENEMIES } from "./content";
@@ -624,6 +624,20 @@ describe("sea passages", () => {
       expect(passageOpen(seed, beaten, by)).toBe(false);
       expect(atlasView(seed, beaten).find((n) => n.id === node.id)!.state).toBe("open");
       expect(atlasPassages(seed, beaten).find((p) => p.id === by)!.state).toBe("cleared");
+    }
+  });
+
+  it("are calm for fewer players than they are for, and stay unbeaten", () => {
+    for (const seed of SEEDS) {
+      const { node, cleared, by } = barred(seed);
+      const least = PASSAGES.salvage.players;
+      expect(atlasWay(seed, cleared, node.id, [], least)).toMatchObject({ way: "beyond" });
+      expect(atlasWay(seed, cleared, node.id, [], least - 1)).toEqual({ way: "open" });
+      expect(passageOpen(seed, cleared, by, least - 1)).toBe(false);
+      expect(atlasView(seed, cleared, least - 1).find((n) => n.id === node.id)!.state).toBe("open");
+      expect(atlasPassages(seed, cleared, least - 1).find((p) => p.id === by)!.state).toBe("calm");
+      // One beaten together still shows as beaten to whoever is left.
+      expect(atlasPassages(seed, new Set([...cleared, by]), least - 1).find((p) => p.id === by)!.state).toBe("cleared");
     }
   });
 
