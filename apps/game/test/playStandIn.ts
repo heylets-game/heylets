@@ -12,7 +12,9 @@ import { VIEWER } from "../../../packages/world/src/test/replay";
 import { asides } from "../src/client/zone/playback";
 import { playOut, type PlayCtx } from "../src/client/zone/playOut";
 import { Strikes } from "../src/client/render/fx/strikes";
-import { ownMove } from "../src/client/zone/ownMoves";
+import type { MoveInput } from "../src/client/render/fx/movePlayer";
+import { detonationFor, moveFor } from "../src/client/render/moves";
+import type { MoveCtx, MoveDef } from "../src/client/render/moves/types";
 import type { Queued } from "../src/client/zone/playHelpers";
 import { makeQueued as queued } from "../dev/scenes/queued";
 
@@ -29,9 +31,9 @@ export function walkedAhead(q: Queued): Queued {
 
 /** Which argument of a call is run when what it starts has landed, or is over. */
 const LANDS: Record<string, number> = {
-  "view.cast": 4, "view.burst": 3, "view.strikeAt": 3, "view.fell": 2, "view.whenThere": 1, "view.moveAt": 3,
+  "view.cast": 4, "view.burst": 3, "view.strikeAt": 3, "view.fell": 2, "view.whenThere": 1,
   "spells.launch": 4, "spells.barbs": 3, "spells.ricochet": 3, "spells.harpoon": 4, "spells.hook": 3, "spells.pike": 2,
-  "spells.thunder": 3, "spells.blade": 3, "spells.sound": 4, "spells.sink": 2, "spells.splash": 3,
+  "spells.thunder": 3, "spells.blade": 3, "spells.sound": 4, "spells.sink": 2, "spells.splash": 3, "spells.chorus": 3,
 };
 
 export function standIn(o: { lands: boolean; view?: boolean }) {
@@ -42,6 +44,7 @@ export function standIn(o: { lands: boolean; view?: boolean }) {
   const after = (ms: number, run: () => void) => {
     if (o.lands) setTimeout(run, ms);
   };
+  const ref = <T,>(current: T): { current: T } => ({ current });
   let now: ZoneView | null = null;
   let picture: Shown | null = null;
 
@@ -70,45 +73,71 @@ export function standIn(o: { lands: boolean; view?: boolean }) {
       unitFeet: () => new THREE.Vector3(),
       unitAnchors: () => null,
       poiSpot: () => new THREE.Vector3(1, 1, 1),
-      ownsMove: (id: string, what: string, ability?: string) => {
-        const unit = now?.units.find((u) => u.id === id);
-        return !!unit && !!ownMove(what, unit, ability);
-      },
-      blow: (_a: string, _t: string, _n: string, opts: { onImpact?: () => void; lays?: { handOver(hide: () => void): void } }) => {
-        after(260, () => {
-          opts.lays?.handOver(() => {});
-          opts.onImpact?.();
-        });
-      },
+      canPerform: (id: string) => !!now?.units.some((u) => u.id === id),
+      blow: (_a: string, _t: string, _n: string, opts: { onImpact?: () => void }) => after(260, () => opts.onImpact?.()),
     },
     { canvas: undefined },
   );
 
+  /** What was asked of the effects, by name, in order. */
+  const effects: string[] = [];
+  const drawn = nothing("spells");
+  const spells = ref(
+    new Proxy(drawn, {
+      get: (target, prop) => {
+        const does = target[prop];
+        if (typeof does !== "function") return does;
+        return (...args: unknown[]) => {
+          effects.push(String(prop));
+          return does(...args);
+        };
+      },
+    }),
+  );
   const movers = nothing("movers", {
     deliver: (ev: ZoneEvent) => shown.push(ev),
-    prepare: (_def: unknown, input: { id: string; caster: { id: string }; targets: { id: string }[]; handOver?: { offer(hide: () => void): void } }) => {
+    prepare: (def: MoveDef, input: MoveInput) => {
       const strikes = new Strikes();
+      if (def.strikes === "never") strikes.strikeAll();
+      // A move made for one ability (its own file's, an enemy's own) only lands a little later. A look many share
+      // (render/moves/looks) is really played, on the stand-ins: it is little more than what it asks of the effects.
+      const own = "perform" in def || def === moveFor(input.id) || def === detonationFor(input.id);
       return {
         strikes,
         start: () => {
-          moves.push(`${input.caster.id} ${input.id}`);
-          after(300, () => {
-            input.handOver?.offer(() => {});
-            strikes.strikeAll();
-          });
+          if (def.strikes === "begins") strikes.strikeAll();
+          if (own) {
+            moves.push(`${input.caster.id} ${input.id}`);
+            after(300, () => {
+              input.handOver?.offer(() => {});
+              strikes.strikeAll();
+            });
+          } else
+            def.play({
+              ...input,
+              fx: spells.current,
+              renderer: view,
+              area: input.covered.map((h) => input.hexPoint(h)),
+              pointed: input.pointed ?? input.aimed,
+              pointedGround: input.pointed ? input.hexPoint(input.pointed) : input.aimed ? input.hexPoint(input.aimed) : null,
+              whom: input.whom ?? null,
+              links: input.links ?? [],
+              leaptFrom: input.leaptFrom ?? null,
+              strikeAll: () => strikes.strikeAll(),
+              after: (seconds: number, run: () => void) => void setTimeout(run, seconds * 1000),
+            } as unknown as MoveCtx);
         },
       };
     },
   });
 
-  const ref = <T,>(current: T): { current: T } => ({ current });
   const shownNow = ref<Shown | null>(null);
   const names = ref(new Map<string, string>());
   const nobody = () => {};
   const ctx = {
     renderer: ref(o.view === false ? null : view),
     layer: ref(nothing("layer")),
-    spells: ref(nothing("spells")),
+    spells,
     movers: ref(movers),
     looks: ref(nothing("looks")),
     voyageNow: ref(null),
@@ -145,6 +174,7 @@ export function standIn(o: { lands: boolean; view?: boolean }) {
     ctx,
     shown,
     moves,
+    effects,
     picture: () => picture,
     /** Start on an update, as the view does. */
     play(q: Queued) {

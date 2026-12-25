@@ -6,11 +6,11 @@ import type { HexPos } from "@heylets/core";
 import { tileAt, type Pit, type WorldMap } from "@heylets/world";
 import { sounds } from "../../audio/gameSounds";
 import type { Fighter } from "../../audio/names";
-import { ownMove } from "../../zone/ownMoves";
 import type { Figure } from "../figures";
+import type { EnemyMove } from "../moves/enemies";
 import { footfalls, worldToHex } from "../footsteps";
 import { hexToWorld } from "../places/placing";
-import { dashTime, pounceAt, pounceOver, type MoveStage } from "../signatureMoves";
+import { dashTime, pounceAt, pounceOver, type MoveStage } from "../figureStage";
 import { FIGURE_SPEED, FLING_RISE, FLING_RUSH, KNOCK_RUSH, knockSeconds } from "../shoveTiming";
 
 /** The longest a unit is held where it set off from for the leap of its Lunge (see lungeFrom), in seconds. */
@@ -118,7 +118,7 @@ export interface MovingFigure {
   /** Kept somewhere off its hex for a while, with nothing to walk (under the water, gone overboard): where. */
   holdAt?: THREE.Vector3;
   /**
-   * A leap at a target under way (signatureMoves.ts pounceAt): begun at `at` on the render clock, along `way` (a unit
+   * A leap at a target under way (figureStage.ts pounceAt): begun at `at` on the render clock, along `way` (a unit
    * length), at a target `far` off, `air` seconds off the ground. `from`: it set off from there, not from its hex (a
    * Lunge from further off), and settles onto its hex after.
    */
@@ -171,7 +171,7 @@ export interface MotionHost<U extends MovingFigure> {
   /** Who a unit is and where, for what is heard of it. */
   fighter(id: string): Fighter | undefined;
   spot(id: string): { x: number; z: number } | undefined;
-  /** What a unit's own move is drawn with (signatureMoves.ts), for a dash that plays one. */
+  /** What a unit's own move is drawn with (moves/enemies), for a dash that plays one. */
   moveStage(id: string, name: string, unit: U, dir: number): MoveStage;
 }
 
@@ -291,7 +291,7 @@ export class Motion<U extends MovingFigure> {
       // Held for a leap that never came (its blow was not played): it goes on to its hex.
       if (unit.launch && this.host.now() - unit.launch.since > LAUNCH_HELD_S) unit.launch = undefined;
       if (unit.pounce && pounce) {
-        // Leaping at a target: carried along the leap exactly, through the air and home again (signatureMoves.ts).
+        // Leaping at a target: carried along the leap exactly, through the air and home again (figureStage.ts).
         const at = pounceAt(this.host.now() - pounce.at, pounce.far, pounce.air);
         if (pounce.from) {
           // From where it set off, up into the target's face, and from there onto its own new hex.
@@ -376,7 +376,7 @@ export class Motion<U extends MovingFigure> {
   /**
    * Walk a unit along these hexes, after whatever it is already walking. Any unit, not only a hero. A step
    * onto a hex a level higher or lower than the one before is jumped, not walked (see leapUnit). `gait`: a hurried run
-   * (an ability's own: signatureMoves.ts gaitOf), `hurry` times as fast, its feet still stepping.
+   * (an ability's own: moves/enemies gaitOf), `hurry` times as fast, its feet still stepping.
    */
   walkUnit(id: string, path: HexPos[], gait?: { hurry: number }) {
     const unit = this.host.unit(id);
@@ -438,10 +438,10 @@ export class Motion<U extends MovingFigure> {
 
   /**
    * A unit dashes to a hex in a straight line, through whoever is on `through` (the hexes it passes on the way), with
-   * no steps and no leap: a Cave Bat's Fell Swoop, `name`, played as its own move as it goes (signatureMoves.ts), each
+   * no steps and no leap: a Cave Bat's Fell Swoop, `name`, played as its own move as it goes (moves/enemies), each
    * one it passes jolted as it goes through them. Whatever it was walking is dropped.
    */
-  dashUnit(id: string, to: HexPos, name: string, through: HexPos[]) {
+  dashUnit(id: string, to: HexPos, name: string, through: readonly HexPos[], move?: EnemyMove) {
     const unit = this.host.unit(id);
     if (!unit) return;
     this.host.setOff(id);
@@ -460,7 +460,6 @@ export class Motion<U extends MovingFigure> {
     unit.glide = true;
     if (far > 1e-4) unit.turn = unit.turnGoal = Math.atan2(ends.x - from.x, ends.z - from.z);
     sounds.attack(name, "melee", this.host.fighter(id), this.host.spot(id));
-    const move = ownMove(name, unit);
     if (!move || far < 1e-4) return;
     // Whoever stands on a hex it passes: gone through as it reaches them, as far along the way as they stand.
     const passed = new Set(through.map((p) => `${p.q},${p.r}`));
@@ -472,7 +471,7 @@ export class Motion<U extends MovingFigure> {
       });
     const dir = ends.clone().project(this.host.camera).x >= from.clone().project(this.host.camera).x ? 1 : -1;
     const stage: MoveStage = { ...this.host.moveStage(id, name, unit, dir), dash: () => ({ passes, over }) };
-    move.play(stage, { figure: unit.figure, hitAt: ends.clone().setY(ends.y + unit.size * 0.4), dir, crit: false, onImpact: () => {} });
+    move.perform(stage, { figure: unit.figure, hitAt: ends.clone().setY(ends.y + unit.size * 0.4), dir, crit: false, onImpact: () => {} });
   }
 
   /**

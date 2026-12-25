@@ -1,4 +1,4 @@
-// The colours the fight's effects (signatureMoves.ts, SpellFx.ts) use again and again, named for what they look like,
+// The colours the fight's effects (moves/enemies, SpellFx.ts) use again and again, named for what they look like,
 // not for one move. Each is the same hex it was where it was written out, so every effect looks exactly as it did.
 
 /** Plain white: the heart of a flash, a burst's core. */

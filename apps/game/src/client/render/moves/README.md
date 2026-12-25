@@ -23,9 +23,13 @@ stood, with `caster` the one who set it, `aimed` its hex, `covered` that hex and
 saves or is hurt is shown by the log's own events). Its sound cues are the file's `sounds.cues`. Without one the view's
 own flash and ring are drawn. It is not in the dev toolbox's Animations tab (it plays from the detonation only).
 
-If an ability has a move, it is played **instead of** the usual look for that ability (`zone/abilityFx.ts`). Nothing
-else changes: aim arcs, icons, enemy effects and every ability without a move play as they did. Enemy abilities
-and thrown things cannot have a move yet.
+**Every ability is played as a move**, a hero's or an enemy's. A file here is for one that has an animation of its own; the rest are
+in two folders, and are the same `MoveDef`:
+
+- [`looks/`](looks/): the shared looks of the hero abilities with no file of their own (a swing, a bolt, a heal), and a table in `index.ts`
+  from the ability's id to its look and colour. An ability given a file keeps only its colour there.
+- [`enemies/`](enemies/): the enemies' own abilities and retorts, a file a family (`bats.ts`), each a drawn figure's own performance. `index.ts`
+  works out from the ability's shape how each is put on. They are watched one by one in the figure lab.
 
 ## House rules for every animation
 
@@ -77,7 +81,11 @@ export const sounds = defineSounds({
 | `play(ctx)` | the animation. May return a function that cuts it short. |
 | `gesture` | `"cast"` (default): the caster's cast or throw, and the move begins as it ends (a bow or a gun carried is loosed or fired instead, and the move begins as it goes off: see `scattershot.ts`). `"burst"`: arms flung wide (a wave or blast round the user; `magic: true` to draw on magic). `"blow"`: the usual swing at the target is played, and the move plays over it as it lands (its strike is the blow's own; for a melee ability's trail, sparks or ground wave). `"none"`: begins at once. |
 | `strikes` | `"auto"` (default): everyone not struck by the move is struck together `lands` seconds (0.45) after it begins. `"manual"`: only what the move strikes; the rest are struck when `lasts` (3) runs out, so nothing waits for ever. |
+| `each` | played once for each it strikes, with that one alone in `targets` (an arrow to each, a swing at each). Left out: once, for everyone. |
 | `also` | other ability ids this file serves. |
+
+The other gestures (`"throw"`, `"bless"`, `"brace"`, `"roar"`, `"charge"`), the other `strikes` (`"begins"`, `"never"`) and the rarer fields
+(`faces`, `leaps`, `inTurn`, `rolls`, `rocks`, `holds`...) are described where they are declared, in [`types.ts`](types.ts).
 
 ### What `ctx` gives
 
