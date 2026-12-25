@@ -4,11 +4,9 @@ See [TODO.md](../../TODO.md) for how these lists are kept.
 
 ## Combat
 
-- Frozen comes from the Mage's Snowstorm and Sleet, as a second save (`Inflict` `resist`, DC 1, 2 on a critical fail)
-  after a failed one. An ability's DC as the client shows it before use is the first save's, and leaves Sheer Cold's +2
-  on the second out; Frozen has no sound of its own (it falls back to Stunned's).
-- A crewmate's hero sheet (`client/HeroSheet.tsx`) works out their max HP from gear alone: `PublicHero` carries no
-  passive loadout, so a class passive's `extras` don't show there.
+- Frozen has no sound of its own (it falls back to Stunned's).
+- Only once a class passive raises max HP (none does today): a crewmate's hero sheet (`client/HeroSheet.tsx`) works out
+  their max HP from gear alone, as `PublicHero` carries no passive loadout, so a class passive's `extras` wouldn't show there.
 - The combat sandbox skips the walks an enemy is made to take (Lured by Siren's Call, Restless): its turn waits on the dev and never reaches ai.ts TURN_STEPS. Run the `always` steps as a sandbox enemy's turn begins.
 - Let render/conditions/water_elemental.ts use `LookCtx.shield()` and `camera()` if it needs them; it was being edited for anchors when the hooks were added.
 - The dev toolbox's Animations tab plays only the move, so a move that waits on a fight event (`ctx.onEvent`: Destiny claimed, Revitalizing Shanty's regeneration and joiners, Tomfoolery's laughers, Motes of Light's flying mote) shows nothing for it there (Tomfoolery shows a stand-in). Let the toolbox fake the follow-on events.
