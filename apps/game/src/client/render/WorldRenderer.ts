@@ -77,7 +77,9 @@ import type { Fighter, Outcome } from "../audio/names";
 import { worldToHex } from "./footsteps";
 import { badgeTexture, badgesKey, bubbleTexture, markTexture, labelTexture, lookFor, plateFontsReady, plateKey, spriteKey, textTexture, type Badge, type PlateStats, type PlateTone } from "./sprites";
 import { type TrailingFigure, Effects } from "./world/effects";
-import { type BlowFigure, Blows, type Laying } from "./world/blows";
+import { type BlowFigure, Blows } from "./world/blows";
+import type { EnemyMove } from "./moves/enemies";
+import type { MoveCtx } from "./moves/types";
 
 /** What `setGlow` lights: a place by id, a map's landing by its hex, or a prop by id. */
 type GlowTarget = string | HexPos | { prop: string | number } | { stand: string } | null;
@@ -1874,7 +1876,7 @@ export class WorldRenderer {
   arriveFrom(id: string, from: (lands: THREE.Vector3) => THREE.Vector3) {
     this.motion.arriveFrom(id, from);
   }
-  dashUnit(id: string, to: HexPos, name: string, through: HexPos[]) {
+  dashUnit(id: string, to: HexPos, name: string, through: readonly HexPos[]) {
     this.motion.dashUnit(id, to, name, through);
   }
   isThere(id: string, at: HexPos): boolean {
@@ -1934,7 +1936,7 @@ export class WorldRenderer {
     at.y += unit.head - unit.bob;
     return at;
   }
-  blow(actorId: string, targetId: string, name: string, opts: { crit?: boolean; landed?: boolean; onImpact?: () => void; color?: string; how?: Outcome; lays?: Laying } = {}) {
+  blow(actorId: string, targetId: string, name: string, opts: { crit?: boolean; landed?: boolean; onImpact?: () => void; color?: string; how?: Outcome } = {}) {
     this.blows.blow(actorId, targetId, name, opts);
   }
   cast(actorId: string, name: string, x: number, z: number, then?: () => void, thrown = false) {
@@ -1946,8 +1948,8 @@ export class WorldRenderer {
     const [dx, dz] = [x - unit.goal.x, z - unit.goal.z];
     if (Math.hypot(dx, dz) > 0.05) unit.turn = unit.turnGoal = Math.atan2(dx, dz);
   }
-  burst(actorId: string, name: string, sung: boolean, then: () => void, again = false, ground?: THREE.Vector3, calls?: THREE.Vector3[]): boolean {
-    return this.blows.burst(actorId, name, sung, then, again, ground, calls);
+  burst(actorId: string, name: string, sung: boolean, then: () => void) {
+    this.blows.burst(actorId, name, sung, then);
   }
   faceOnArrival(id: string, at: { x: number; z: number }) {
     this.motion.faceOnArrival(id, at);
@@ -2112,8 +2114,8 @@ export class WorldRenderer {
   brace(actorId: string) {
     this.blows.brace(actorId);
   }
-  landed(targetId: string, name: string, hit: boolean, crit = false, fromId: string | null = null, how?: Outcome) {
-    this.blows.landed(targetId, name, hit, crit, fromId, how);
+  landed(targetId: string, name: string, hit: boolean, crit = false, fromId: string | null = null, how?: Outcome, hard = false) {
+    this.blows.landed(targetId, name, hit, crit, fromId, how, hard);
   }
 
   /** Text rising off a unit: damage, healing, a condition's name. */
@@ -2125,11 +2127,13 @@ export class WorldRenderer {
   glint(id: string, color: string) {
     this.effects.sparkle(id, color);
   }
-  ownsMove(actorId: string, ability: string, id?: string): boolean {
-    return this.blows.ownsMove(actorId, ability, id);
+  canPerform(actorId: string): boolean {
+    return this.blows.canPerform(actorId);
   }
-  moveAt(actorId: string, ability: string, ground: THREE.Vector3, then: () => void, caught: readonly string[] = []) {
-    return this.blows.moveAt(actorId, ability, ground, then, caught);
+  /** Put on an enemy's own move, for whoever and whatever it is at (Blows.perform; one that dashes, by the motion: Motion.dashUnit). */
+  perform(move: EnemyMove, ctx: MoveCtx) {
+    if (move.staging !== "dash") this.blows.perform(move, ctx);
+    else if (ctx.aimed) this.motion.dashUnit(ctx.caster.id, ctx.aimed, ctx.name, ctx.covered, move);
   }
 
   /** Where a unit's feet are this frame (the hop left out), or null if it is not on the map. */

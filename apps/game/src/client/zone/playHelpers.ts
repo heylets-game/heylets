@@ -2,11 +2,11 @@
 
 import { shoveReachesMs } from "../render/shoveTiming";
 import { hexDistance, type HexPos } from "@heylets/core";
-import { ABILITIES, ENEMY_ABILITIES, type Roll, type Shown, type ZoneEvent, type ZoneView as ZoneViewState, passiveDef, TRAITS, type GearTrait } from "@heylets/world";
+import { ABILITIES, ENEMY_ABILITIES, type Roll, type Shown, type Throwable, type ZoneEvent, type ZoneView as ZoneViewState, passiveDef, TRAITS, type GearTrait } from "@heylets/world";
 import type { Fighter, Outcome, RollMoment } from "../audio/names";
 import * as THREE from "three";
 import { blinkLookFor } from "../render/fx/blinkLooks";
-import { gaitOf } from "../render/signatureMoves";
+import { gaitOf } from "../render/moves/enemies";
 import { DIVE, pitTime, WorldRenderer } from "../render/WorldRenderer";
 import { ownMove } from "./ownMoves";
 import { type Settled } from "./ahead";
@@ -116,8 +116,8 @@ export function outcomesFor(events: ZoneEvent[], sideOf: (id: string) => Fighter
 
 /**
  * Whether the leap at `i` is the leap of a leaping attack (a Dire Wolf's Lunge, Lead the Charge) whose blow follows in
- * the same run and has a move of its own that carries the leaper there through the air (SignatureMove or MoveDef
- * `carries`): then the leap is not drawn by itself. Any other leaping blow is leapt first, as a Jump, then struck.
+ * the same run and has a move of its own that carries the leaper there through the air (MoveDef `carries`): then the
+ * leap is not drawn by itself. Any other leaping blow is leapt first, as a Jump, then struck.
  */
 export function lungeBlow(events: ZoneEvent[], i: number, unitOf: (id: string) => { kind: string } | undefined): boolean {
   const ev = events[i];
@@ -127,8 +127,7 @@ export function lungeBlow(events: ZoneEvent[], i: number, unitOf: (id: string) =
   for (let k = i + 1; k < events.length && !CAUSES.has(events[k].t); k++) {
     const next = events[k];
     if ((next.t === "hit" || next.t === "miss") && next.actor === ev.id && next.target === ev.lunge) {
-      const own = ownMove(next.what, leaper, next.what);
-      return !!(own ? own.carries : ABILITIES[next.what] && moveFor(next.what)?.carries);
+      return !!(ownMove(next.what, leaper, next.what) ?? (ABILITIES[next.what] ? moveFor(next.what) : undefined))?.carries;
     }
   }
   return false;
@@ -360,6 +359,8 @@ export type Wave = { from: THREE.Vector3; at: number; rolled: Promise<number> };
 
 /** What an attack is called, for its look and sound: an ability's name, or an enemy attack's own. */
 /** What a blow or a heal came of, by name: an ability, or a passive of something held (Static Charge, Second Wind). */
+/** The colour of each thing thrown, in the air and where it breaks. */
+export const THROW_COLOR: Record<Throwable, string> = { healing: "#ff6b6b", poison: "#84cc16", fire: "#ff7a2a", oil: "#8a7f6a", water: "#38bdf8", acid: "#f0e44a", slime: "#65a30d", torch: "#ffb070" };
 /** A lifebuoy's red, as it is thrown. */
 export const BUOY_COLOR = "#e0443a";
 

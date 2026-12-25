@@ -6,7 +6,6 @@ import { applyEvent, isCrateId, shownDiff, shownOf, type Shown, type ZoneEvent }
 import { flushSync } from "react-dom";
 import { sounds } from "../audio/gameSounds";
 import { involved, AFTER_MANY, BEGIN_PAN_MS, CAUSES, MARCH_MS, TURN_BEAT, TURN_END_BEAT, WALK_MS, cardsFor, dwell, lungeBlow, marches, nextShown, outcomesFor, paceBehind, runs, shoveReaches, sweepsOn, type Queued } from "./playHelpers";
-import { ownMove } from "./ownMoves";
 import { playback } from "./playback";
 import { rollStrip } from "./rollStrip";
 import { HANDLERS } from "./play/table";
@@ -219,12 +218,8 @@ export function playOut({ next, events, prev, told }: Queued, c: PlayCtx) {
     // What a move does to everyone it reaches is shown at once, not a beat apart: each waits on its own strike (hit, heal).
     if (p.inMove && many[i] && ev.t !== "used") wait = 0;
     if (sweeping) wait = 0;
-    // An enemy's move of its own that brings something only seen once it lands (SignatureMove `holds`) is waited out.
-    if (ev.t === "used") {
-      const by = draft.units.find((u) => u.id === ev.id);
-      const move = by ? ownMove(ev.name, by, ev.what) : undefined;
-      if (move?.holds) wait = Math.max(wait, move.holds * 1000);
-    }
+    // A move that brings something only seen once it lands (MoveDef `holds`) is waited out.
+    if (ev.t === "used" && p.use?.def.holds) wait = Math.max(wait, p.use.def.holds * 1000);
     // A Lunge's leap is waited on as part of its blow, not by itself.
     if (lungeBlow(events, i, p.find)) wait = 0;
     // Turns keep a pace that can be followed (TURN_BEAT), but nobody waits on an enemy still marching in from afar.

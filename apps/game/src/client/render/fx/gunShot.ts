@@ -17,7 +17,7 @@
 import * as THREE from "three";
 import type { Figure } from "../figures";
 import type { MoveCaster, MoveCtx } from "../moves/types";
-import type { MoveStage } from "../signatureMoves";
+import type { MoveStage } from "../figureStage";
 import { AMBER, PALE_GOLD, SAND, WARM_WHITE, WHITE, YELLOW } from "../fxPalette";
 
 /** The part of a stage these effects use. */

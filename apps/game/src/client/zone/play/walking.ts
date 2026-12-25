@@ -1,10 +1,13 @@
 // Getting about: walks, leaps, blinks, forced movement, and going over an edge.
 
 import type { HexPos } from "@heylets/core";
-import { gaitOf } from "../../render/signatureMoves";
+import { gaitOf } from "../../render/moves/enemies";
 import { blinkLookFor } from "../../render/fx/blinkLooks";
 import { DIVE } from "../../render/WorldRenderer";
 import { SEA_FOAM, dwell, lungeBlow, nextShown, shoveLands } from "../playHelpers";
+import { moveInputFor } from "../moveInput";
+import { ownMove } from "../ownMoves";
+import { sharedInput } from "./moves";
 import type { Handlers } from "./playing";
 
 export const walking = {
@@ -27,19 +30,25 @@ export const walking = {
   },
   jumped(ev, p) {
     const { events, find, later, sounds, owe } = p;
-    const { renderer, unwalked } = p.ctx;
+    const { renderer, movers, unwalked } = p.ctx;
     const { i } = p.beat;
     // A leap, not a walk; the view sounds it, timed to the landing. The leap of a Lunge is held for its blow,
-    // which carries the leaper there itself (signatureMoves.ts wolfLunge), and the blow's sound is its own.
+    // which carries the leaper there itself (MoveDef `carries`), and the blow's sound is its own.
     const lunge = lungeBlow(events, i, find);
-    // A dash (a Cave Bat's Fell Swoop) is its ability's own move, played as it goes (WorldRenderer.dashUnit).
+    // A dash (a Cave Bat's Fell Swoop) is its ability's own move, if it has one, played as it goes and carrying it there.
     const dash = ev.dash;
+    const user = find(ev.id);
+    const own = dash && user ? ownMove(dash.name, user) : undefined;
+    const dashed =
+      dash && user && own?.dashes && movers.current && renderer.current
+        ? movers.current.prepare(own, moveInputFor({ ...sharedInput(p), ability: { id: dash.name, name: dash.name, color: "" }, user, units: [], results: new Map(), covered: dash.through, aimed: ev.to, picked: [] }))
+        : undefined;
     const go = () =>
       renderer.current
         ? lunge
           ? renderer.current.lungeFrom(ev.id)
           : dash
-            ? renderer.current.dashUnit(ev.id, ev.to, dash.name, dash.through)
+            ? dashed ? dashed.start() : renderer.current.dashUnit(ev.id, ev.to, dash.name, dash.through)
             : renderer.current.leapUnit(ev.id, ev.to)
         : lunge || dash || sounds.zone("jump");
     unwalked.current.add(go);

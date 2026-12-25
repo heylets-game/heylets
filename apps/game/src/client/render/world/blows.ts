@@ -7,8 +7,9 @@ import type { HexPos } from "@heylets/core";
 import type { MovingFigure } from "./motion";
 import { Effects } from "./effects";
 import { sounds } from "../../audio/gameSounds";
-import { ownMove } from "../../zone/ownMoves";
-import { leapAir, POUNCE, pounceLands, type MoveStage, groundWave } from "../signatureMoves";
+import type { EnemyMove } from "../moves/enemies";
+import type { MoveCtx } from "../moves/types";
+import { leapAir, POUNCE, pounceLands, type MoveStage, groundWave } from "../figureStage";
 import { swingLands } from "../figures";
 import { type FxKind, fxTexture } from "../sprites";
 
@@ -26,7 +27,7 @@ const SPELL_COLOR: Record<string, string> = {
   Immolate: "#ff6a3c",
   "Frost Mote": "#bfeaff",
   "Icy Bomb": "#bfeaff",
-  // An Orbweaver's three spells: its own moves are played (signatureMoves.ts), so this is what sounds as they are cast.
+  // An Orbweaver's three spells: its own moves are played (moves/enemies), so this is what sounds as they are cast.
   "Arcane Bolt": "#a58bff",
   "Venom Orb": "#9dff5a",
   "Star Lance": "#cfc2ff",
@@ -45,14 +46,6 @@ const HEAVY_SWINGS = new Set([...SMASHES, "Cleave", "Eviscerate", "Stone Fist", 
 const QUAKES = new Set(["Slam", "Earthquake"]);
 /** How an attack travels, for its sound: the same split the effects above are drawn by. */
 const attackStyle = (ability: string): AttackStyle => (SPELL_COLOR[ability] ? "magic" : ARROW_ABILITIES.has(ability) || THROWN[ability] ? "ranged" : "melee");
-/**
- * What an enemy's blow lays that lasts, for a move of its own that leads into it (SignatureMove `handsOver`): the hexes the
- * fight laid it on, and where the move gives way to it (MoveCtx `handOver`).
- */
-export interface Laying {
-  hexes: HexPos[];
-  handOver(hide: () => void): void;
-}
 /** How long after you click a figure a blow of yours at it still lands where you clicked, in seconds (WorldRenderer.strikePoint). */
 const STRIKE_CLICK_S = 6;
 /** How much nearer than its middle the nearest part of a figure must be for a blow to land there instead, in world units. */
@@ -108,6 +101,8 @@ export class Blows {
 
   /** When each attacker last shook the ground, on the render clock: a stomp hits everyone, but shakes the ground once. */
   private quakeAt = new Map<string, number>();
+  /** When each last began a swing that catches several (EnemyMove `sweeps`), on the render clock: the rest it catches are told after the first. */
+  private sweptAt = new Map<string, number>();
 
   /**
    * A unit about to do something to a spot, shown the moment it is asked for, while what comes of it is still
@@ -127,7 +122,7 @@ export class Blows {
    * One blow or shot from one unit at another, named for its look and sound. `onImpact` runs as it lands (or flies
    * wide). `color` tints a blow's slash (a critical one is gold whatever it is). `how`: how its roll came out, for its sound.
    */
-  blow(actorId: string, targetId: string, name: string, opts: { crit?: boolean; landed?: boolean; onImpact?: () => void; color?: string; how?: Outcome; lays?: Laying } = {}) {
+  blow(actorId: string, targetId: string, name: string, opts: { crit?: boolean; landed?: boolean; onImpact?: () => void; color?: string; how?: Outcome } = {}) {
     const style = attackStyle(name);
     this.attack(actorId, targetId, name, !!opts.crit, () => {
       if (opts.landed) {
@@ -135,7 +130,7 @@ export class Blows {
         this.recoil(targetId, actorId, opts.crit ? 0.6 : 0.38);
       } else sounds.miss(name, style, this.host.spot(targetId), opts.how);
       opts.onImpact?.();
-    }, !!opts.landed, opts.color, opts.lays);
+    }, !!opts.landed, opts.color);
   }
 
   /** A unit rocked back by a blow: knocked a little away from whoever dealt it (or just jolted), and settling back. */
@@ -170,32 +165,18 @@ export class Blows {
 
   /**
    * An attack all round where the unit stands (a ring): struck as its heavy blow, or, `sung`, played on what it
-   * carries (cast, with no instrument); a ground-pound is leant into, or played as its own move where it has one
-   * (an Ogre's Slam). `then` runs as the blow lands. Returns whether it played its own move, which draws the
-   * ground shaking round it itself (so whoever asked draws no ring of their own).
+   * carries (cast, with no instrument); a ground-pound is leant into. `then` runs as the blow lands.
    */
-  burst(actorId: string, name: string, sung: boolean, then: () => void, again = false, ground?: THREE.Vector3, calls?: THREE.Vector3[]): boolean {
+  burst(actorId: string, name: string, sung: boolean, then: () => void) {
     const unit = this.host.unit(actorId);
     let wait = 0;
     if (unit && !unit.lying) {
-      // Any burst with a move of its own plays it, not only a ground-pound (zone/ownMoves.ts); the second part of
-      // one (an Earthquake's heave, `again`) plays that part of it.
-      const own = ownMove(name, unit);
-      if (own) {
-        sounds.attack(name, "melee", this.host.fighter(actorId), this.host.spot(actorId));
-        // Should a hit on someone come through attack after all, it is not played a second time.
-        this.quakeAt.set(actorId, this.host.now());
-        const play = (again && own.again?.play) || own.play;
-        play(this.moveStage(actorId, actorId, name, unit, 1, false), { figure: unit.figure, hitAt: unit.goal.clone(), dir: 1, crit: false, onImpact: then, alone: true, ...(ground ? { ground } : {}), ...(calls?.length ? { calls } : {}) });
-        return true;
-      }
       if (QUAKES.has(name)) unit.lean = -0.9;
       else wait = sung ? unit.figure.play() || unit.figure.cast() : unit.figure.strike("heavy");
     }
     sounds.attack(name, sung ? "magic" : "melee", this.host.fighter(actorId), this.host.spot(actorId));
     if (wait > 0) this.host.later(then, wait);
     else then();
-    return false;
   }
 
   /** A heal or a blessing given: the giver turns to whoever it is for (if not themselves) and plays it, or casts it. */
@@ -219,36 +200,92 @@ export class Blows {
     if (unit && !unit.lying) unit.figure.guard();
   }
 
-  /** That shot or spell arriving: the sound of it landing on its target, or going wide. `how`: how its roll came out, for its sound. */
-  landed(targetId: string, name: string, hit: boolean, crit = false, fromId: string | null = null, how?: Outcome) {
+  /**
+   * That shot or spell arriving: the sound of it landing on its target, or going wide. `how`: how its roll came out, for its
+   * sound. `hard`: they are rocked back as by a blow struck by hand.
+   */
+  landed(targetId: string, name: string, hit: boolean, crit = false, fromId: string | null = null, how?: Outcome, hard = false) {
     if (hit) {
       sounds.impact(name, attackStyle(name), crit, this.host.fighter(targetId), this.host.spot(targetId), fromId ? this.host.fighter(fromId) : undefined, how);
-      this.recoil(targetId, fromId, crit ? 0.5 : 0.3);
+      this.recoil(targetId, fromId, hard ? (crit ? 0.6 : 0.38) : crit ? 0.5 : 0.3);
     } else sounds.miss(name, attackStyle(name), this.host.spot(targetId), how);
   }
 
-  /** Whether this unit plays `ability` as a move of its own (signatureMoves.ts), not as the usual cast or blow. */
-  ownsMove(actorId: string, ability: string, id?: string): boolean {
+  /** Whether this unit is there to put on a move of its own (render/moves/enemies): on the map, and on its feet. */
+  canPerform(actorId: string): boolean {
     const unit = this.host.unit(actorId);
-    return !!unit && !unit.lying && !!ownMove(ability, unit, id);
+    return !!unit && !unit.lying;
   }
 
   /**
-   * A unit's own move thrown at a spot on the ground, not at anyone (a Cultist's Immolate, thrown at a hex): it turns
-   * to the spot and plays it there, and `then` runs as it lands. Whoever it catches flinches as their hit is told.
+   * Put on an enemy's own move (render/moves/enemies): the unit turns to what it is at, is heard, and its figure performs
+   * it on the map, each it reaches struck as the performance says. How, is its `staging`. (A dash is put on by the motion,
+   * which carries it: Motion.dashUnit.)
    */
-  moveAt(actorId: string, ability: string, ground: THREE.Vector3, then: () => void, caught: readonly string[] = []) {
-    const unit = this.host.unit(actorId);
-    const move = unit && ownMove(ability, unit);
-    if (!unit || !move || unit.lying) return then();
+  perform(move: EnemyMove, ctx: MoveCtx) {
+    const { id } = ctx.caster;
+    const unit = this.host.unit(id);
+    if (!unit) return ctx.strikeAll();
+    if (move.staging === "blow") return this.performBlow(move, ctx, unit);
+    if (unit.lying) return ctx.strikeAll();
+    const heard = (style: AttackStyle) => sounds.attack(ctx.name, style, this.host.fighter(id), this.host.spot(id));
+    if (move.staging === "burst") {
+      heard("melee");
+      // The second part of one (an Earthquake's heave) comes up where the first went off, wherever its user is now.
+      const perform = (ctx.again && move.again?.perform) || move.perform;
+      const calls = ctx.summons.map((s) => ctx.hexPoint(s.hex));
+      perform(this.moveStage(id, id, ctx.name, unit, 1, false), { figure: unit.figure, hitAt: unit.goal.clone(), dir: 1, crit: false, onImpact: ctx.strikeAll, alone: true, ...(ctx.again ? { ground: ctx.again } : {}), ...(calls.length ? { calls } : {}) });
+      return;
+    }
+    // At a spot on the ground, not at anyone: the middle of the clump it lands on, or where it was aimed.
+    const clump = ctx.covered.map((h) => ctx.hexPoint(h, 0.05));
+    const ground = clump.length > 0 ? clump.reduce((a, p) => a.add(p), new THREE.Vector3()).divideScalar(clump.length) : ctx.pointed && ctx.hexPoint(ctx.pointed, 0.05);
+    if (!ground) return ctx.strikeAll();
     this.host.face(unit, ground.x, ground.z);
     const dir = ground.clone().project(this.host.camera).x >= unit.goal.clone().project(this.host.camera).x ? 1 : -1;
-    sounds.attack(ability, attackStyle(ability), this.host.fighter(actorId), this.host.spot(actorId));
+    heard(attackStyle(ctx.name));
     // Nobody is jolted by it here: the stage's target is the thrower, and it has not landed on them.
-    const stage = this.moveStage(actorId, actorId, ability, unit, dir, false);
+    const stage = this.moveStage(id, id, ctx.name, unit, dir, false);
     // The heads of everyone it catches, for a move that marks each of them as it lands.
-    const heads = caught.flatMap((id) => { const head = this.host.headOf(id); return head ? [head] : []; });
-    move.play(stage, { figure: unit.figure, hitAt: ground.clone().setY(ground.y + 0.45), dir, crit: false, onImpact: then, ...(heads.length ? { heads } : {}) });
+    const heads = ctx.targets.flatMap((t) => { const head = this.host.headOf(t.id); return head ? [head] : []; });
+    move.perform(stage, { figure: unit.figure, hitAt: ground.clone().setY(ground.y + 0.45), dir, crit: false, onImpact: ctx.strikeAll, ...(heads.length ? { heads } : {}) });
+  }
+
+  /** An enemy's own move at one target. */
+  private performBlow(move: EnemyMove, ctx: MoveCtx, a: BlowFigure) {
+    const { id } = ctx.caster;
+    const target = ctx.targets[0];
+    const t = target && this.host.unit(target.id);
+    if (!t || t === a) return ctx.strikeAll();
+    const landed = target.outcome !== "missed" && target.outcome !== "saved";
+    // One that sounds its own (a gun's report, where the shot goes off) is not sounded as it begins.
+    if (!move.ownSound) sounds.attack(ctx.name, attackStyle(ctx.name), this.host.fighter(id), this.host.spot(id));
+    // One swing that catches several (a Brute's Great Cleave) is swung once, at the first, and lands on the rest. It faces
+    // the first it catches, and stays so for the rest: turning to each would jerk it round mid-move.
+    const caughtAlready = !!move.sweeps && this.host.now() - (this.sweptAt.get(id) ?? -Infinity) <= 1;
+    if (move.sweeps && !caughtAlready) this.sweptAt.set(id, this.host.now());
+    const { dir, hitAt } = this.aimBlow(id, a, target.id, t, !caughtAlready);
+    move.perform(this.moveStage(id, target.id, ctx.name, t, dir, landed), {
+      figure: a.figure,
+      hitAt,
+      head: this.host.headOf(target.id),
+      dir,
+      crit: target.crit,
+      onImpact: ctx.strikeAll,
+      echo: caughtAlready,
+      ...(landed ? {} : { missed: true }),
+      ...(ctx.leaves ? { lays: [...ctx.laid], leaves: true, handOver: ctx.handOver } : {}),
+    });
+  }
+
+  /** Turn a unit to strike at another (`turns`), its figure told where the blow is to land: that spot, and which side of it the target is as the viewer sees it, whichever way the camera has been turned. */
+  private aimBlow(actorId: string, a: BlowFigure, targetId: string, t: BlowFigure, turns: boolean): { dir: 1 | -1; hitAt: THREE.Vector3 } {
+    const dir = t.goal.clone().project(this.host.camera).x >= a.goal.clone().project(this.host.camera).x ? 1 : -1;
+    const hitAt = this.strikePoint(actorId, a, targetId, t);
+    if (!a.lying && turns) a.turn = a.turnGoal = Math.atan2(hitAt.x - a.goal.x, hitAt.z - a.goal.z);
+    // For a move that reaches out to it (figures.ts Anim.aim).
+    a.figure.aimAt({ across: Math.hypot(hitAt.x - a.goal.x, hitAt.z - a.goal.z), up: hitAt.y - a.goal.y });
+    return { dir, hitAt };
   }
 
   private lunge(actorId: string, targetId: string) {
@@ -261,7 +298,7 @@ export class Blows {
   }
 
   /**
-   * Leap a creature bodily at its target and home again (signatureMoves.ts pounceAt); or, held where it set off from
+   * Leap a creature bodily at its target and home again (figureStage.ts pounceAt); or, held where it set off from
    * (lungeFrom), from there, onto the hex it has taken beside them. Returns the seconds until it lands.
    */
   private pounce(actorId: string, targetId: string): number {
@@ -304,7 +341,7 @@ export class Blows {
 
   /**
    * The leap of a Lunge, given before its blow: the unit is held where it stands, though its hex is now the one
-   * beside its target, and the blow's own animation (signatureMoves.ts wolfLunge, by pounce) carries it there.
+   * beside its target, and the blow's own animation (moves/enemies/wolves.ts wolfLunge, by pounce) carries it there.
    */
   lungeFrom(id: string) {
     const unit = this.host.unit(id);
@@ -321,56 +358,30 @@ export class Blows {
    * on the target at once, or a bolt or arrow flies across first. `onImpact`
    * runs when it lands.
    */
-  private attack(actorId: string, targetId: string, ability: string, crit: boolean, onImpact: () => void, landed = false, tint?: string, lays?: Laying) {
+  private attack(actorId: string, targetId: string, ability: string, crit: boolean, onImpact: () => void, landed = false, tint?: string) {
     const a = this.host.unit(actorId);
     const t = this.host.unit(targetId);
     if (!a || !t || a === t) return onImpact();
-    // One that sounds its own (a gun's report, where the shot goes off) is not sounded as it begins.
-    if (!ownMove(ability, a)?.ownSound) sounds.attack(ability, attackStyle(ability), this.host.fighter(actorId), this.host.spot(actorId));
-    // Left or right as the viewer sees it, whichever way the camera has been turned.
-    const dir = t.goal.clone().project(this.host.camera).x >= a.goal.clone().project(this.host.camera).x ? 1 : -1;
+    sounds.attack(ability, attackStyle(ability), this.host.fighter(actorId), this.host.spot(actorId));
+    const { dir, hitAt } = this.aimBlow(actorId, a, targetId, t, true);
     const flip = dir < 0;
     const spell = SPELL_COLOR[ability];
-    // A stomp is leant well into, so it is held long enough to be seen. A spell, a shot or a throw is the
-    // figure's own gesture, and a blow in the hand its own strike (see below).
-    // One with an animation of its own (an Ogre's Slam, a seat drop) is not leant: it plays that instead.
-    const ownQuake = QUAKES.has(ability) ? ownMove(ability, a) : undefined;
-    const playsOwn = !!ownQuake;
-    if (QUAKES.has(ability) && !playsOwn) a.lean = -dir * 0.9;
-    // One swing that catches several (a Brute's Great Cleave) is swung once, at the first, and lands on the rest.
-    const signature = ownMove(ability, a);
-    const ownSweep = !!signature?.sweeps;
-    // It faces the first it catches, and stays so for the rest: turning to each would jerk it round mid-move.
-    const caughtAlready = (playsOwn || ownSweep) && this.host.now() - (this.quakeAt.get(actorId) ?? -Infinity) <= 1;
-    const hitAt = this.strikePoint(actorId, a, targetId, t);
-    if (!a.lying && !caughtAlready) a.turn = a.turnGoal = Math.atan2(hitAt.x - a.goal.x, hitAt.z - a.goal.z);
-    // Where its blow is to land, for a move that reaches out to it (figures.ts Anim.aim).
-    a.figure.aimAt({ across: Math.hypot(hitAt.x - a.goal.x, hitAt.z - a.goal.z), up: hitAt.y - a.goal.y });
 
     if (QUAKES.has(ability)) {
-      // It stays where it is and brings its weight down: dust rings out from its feet (once for the whole crew),
-      // and each hero it reaches is jolted off their feet.
+      // It stays where it is and brings its weight down: dust rings out from its feet (once for the whole crew), and each
+      // hero it reaches is jolted off their feet. Leant well into, so it is held long enough to be seen; a spell, a shot
+      // or a throw is the figure's own gesture, and a blow in the hand its own strike (see below).
+      a.lean = -dir * 0.9;
       const first = this.host.now() - (this.quakeAt.get(actorId) ?? -Infinity) > 1;
-      if (first) this.quakeAt.set(actorId, this.host.now());
-      // One with an animation of its own (an Ogre's Slam) plays it for each hero caught, drawn round it only once.
-      if (ownQuake && playsOwn) {
-        ownQuake.play(this.moveStage(actorId, targetId, ability, t, dir, landed), { figure: a.figure, hitAt, dir, crit, onImpact, echo: !first });
-        return;
+      if (first) {
+        this.quakeAt.set(actorId, this.host.now());
+        this.host.effects.quakeRing(a);
       }
-      if (first) this.host.effects.quakeRing(a);
       if (landed) {
         t.kick.set(dir * 0.12, 0.22, 0);
         this.host.effects.dustAt(t, crit);
       }
       onImpact();
-      return;
-    }
-    // An enemy ability with an animation of its own (signatureMoves.ts), the same one the figure lab plays: ahead of the
-    // usual shot, throw or spell, so one from afar is played as its own too (zone/ownMoves.ts).
-    if (signature) {
-      const stage = this.moveStage(actorId, targetId, ability, t, dir, landed);
-      if (ownSweep && !caughtAlready) this.quakeAt.set(actorId, this.host.now());
-      signature.play(stage, { figure: a.figure, hitAt, head: this.host.headOf(targetId), dir, crit, onImpact, echo: caughtAlready, ...(landed ? {} : { missed: true }), ...(lays ? { lays: lays.hexes, leaves: true, handOver: lays.handOver } : {}) });
       return;
     }
     const rock = THROWN[ability];
@@ -460,7 +471,7 @@ export class Blows {
     return near && Math.sqrt(toMiddle) - Math.sqrt(best) > STRIKE_REACHED_NEARER ? near : middle;
   }
 
-  /** The map lent to an enemy's own animation (signatureMoves.ts) of `ability`, from one unit at another (`t`). */
+  /** The map lent to an enemy's own animation (moves/enemies) of `ability`, from one unit at another (`t`). */
   moveStage(actorId: string, targetId: string, ability: string, t: BlowFigure, dir: number, landed: boolean): MoveStage {
     return {
       wave: (opts) => this.host.effects.waves.push(groundWave(this.host.effects.fxGroup, opts)),

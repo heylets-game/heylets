@@ -7,7 +7,7 @@ import type { HexPos } from "@heylets/core";
 import { CONDITION_INFO, ENEMY_ABILITIES, FIELD_KINDS, type Shown } from "@heylets/world";
 import type { SpellFx } from "../render/SpellFx";
 import type { WorldRenderer } from "../render/WorldRenderer";
-import { COIL, DREAD, FETTER, FIELD_LOOKS, fieldReach } from "../render/signatureMoves";
+import { COIL, DREAD, FETTER, FIELD_LOOKS, fieldReach } from "../render/fx/enemyFields";
 import { HOLD_REACHED } from "./playHelpers";
 
 export interface LastingOn {

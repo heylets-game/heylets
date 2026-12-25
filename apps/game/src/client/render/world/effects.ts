@@ -128,7 +128,7 @@ export class Effects {
   private puffs: Puff[] = [];
   private nextPuff = 0;
   private fx: Fx[] = [];
-  /** Waves spreading over the ground (signatureMoves.ts groundWave), each stepped every frame until it is over. */
+  /** Waves spreading over the ground (figureStage.ts groundWave), each stepped every frame until it is over. */
   waves: ((dt: number) => boolean)[] = [];
 
   /**

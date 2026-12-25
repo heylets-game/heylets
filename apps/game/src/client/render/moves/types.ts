@@ -67,6 +67,15 @@ export interface MoveTarget {
   damage: number;
   /** Health it gave them, 0 if none. */
   healed: number;
+  /**
+   * Whether what follows a blow that lands does (a curse taking hold, a rope catching): true for a hit but a weak one, which
+   * hurts and does nothing more. False for a miss.
+   */
+  through: boolean;
+  /** Where a shot at them is aimed: a person's middle on their hex, whatever they are (a crate, its own middle). */
+  shotAt: THREE.Vector3;
+  /** It is not a unit but a thing on the map (a crate) being struck: it has no body to follow, and nothing takes hold of it. */
+  thing?: true;
   /** How the ability moved them, if it did (a push, a pull, a toss: the way and where they ended). Null if it did not, or not known (the dev toolbox). */
   shove: MoveShove | null;
   /** The middle of their body now, wherever they have got to (null once they are not on the map): follow this to ride along. */
@@ -109,6 +118,9 @@ export interface MoveCaster {
   ground: THREE.Vector3;
   /** Where their hand was as it began (about chest high, a little out front). */
   hand: THREE.Vector3;
+  /** Where a shot leaves them: a little higher than a person's middle on their hex, whatever they are. */
+  shotFrom: THREE.Vector3;
+  side: "hero" | "enemy";
   /** Their feet now. */
   feet(): THREE.Vector3 | null;
   /** The top of their head now. */
@@ -117,6 +129,13 @@ export interface MoveCaster {
   anchors(): WorldAnchors | null;
   /** The hex they leapt to for it (a leaping blow: Lead the Charge), to carry them there (`ctx.renderer.leapAt`); null if none. */
   leapsTo: HexPos | null;
+}
+
+/** Someone standing near, whether the ability reaches them or not (MoveCtx `around`). */
+export interface MoveNeighbour {
+  id: string;
+  side: "hero" | "enemy";
+  hex: HexPos;
 }
 
 /** Everything a move is given to play with. */
@@ -137,6 +156,18 @@ export interface MoveCtx {
   caster: MoveCaster;
   /** Everyone the ability reaches, with how it fared against each. Empty for an ability that only changes the ground. */
   targets: readonly MoveTarget[];
+  /** The one it was aimed at, if that is someone other than its user. */
+  whom: MoveTarget | null;
+  /** Everyone up within this many hexes of a hex, its user too, as they stood when it was used: whoever a blow splashes, or hears a shout. */
+  around(hex: HexPos, within: number): readonly MoveNeighbour[];
+  /** The lines the ability draws between those it takes in, in the order they are drawn (a Constellation's). Empty for any other. */
+  links: readonly (readonly [HexPos, HexPos])[];
+  /** For a move that leaps from one to the next (MoveDef `leaps`): where it leaps from, null for the first (it comes from its user). */
+  leaptFrom: THREE.Vector3 | null;
+  /** This is the second part of one used before (an Earthquake's heave): the middle of the ground it was used from. Null for a first part. */
+  again: THREE.Vector3 | null;
+  /** The hexes of what a move with `handsOver` leaves, as the fight laid it (a wall may rise on fewer than the move would have drawn). Empty where none is known. */
+  laid: readonly HexPos[];
 
   /**
    * The hex it was aimed at, null if it was not aimed (one cast round the user, or at no one). When it was aimed at a unit
@@ -255,7 +286,7 @@ export interface MoveCtx {
   sound(cue: string, at?: { x: number; z: number }, o?: { gainDb?: number; delay?: number }): void;
 }
 
-/** How the caster is shown to make the move. */
+/** How the caster is shown to make the move. Every one but "blow" and "none" is followed by the move, as said. */
 export type MoveGesture =
   /**
    * The caster's cast or throw, then the move begins as it ends (what most abilities use). The default. One who carries
@@ -265,24 +296,88 @@ export type MoveGesture =
   | "cast"
   /** The caster's arms flung wide as they burst: for a wave or blast round the user. */
   | "burst"
+  /** Flung by hand, whatever else is carried: a cast that a bow or a gun has no part in. */
+  | "throw"
+  /** A heal or a blessing given: they turn to whoever it is for and play it or cast it, and the move begins a moment in. */
+  | "bless"
+  /** A guard put up: they brace behind a shield or what they hold, and the move begins a moment in. */
+  | "brace"
+  /** A challenge bellowed, arms thrown wide: the move begins with it. */
+  | "roar"
+  /** Thrown bodily at the one aimed at: the move begins as they slam into them. */
+  | "charge"
   /** The caster's usual swing at the target is played as it always is, and the move plays over it as it lands (a melee ability's sparks, trail or ground wave). The move is played once; its strikes are the blow's own. */
   | "blow"
-  /** Nothing: the move begins at once. */
+  /** Nothing: the move begins at once (it may drive its user's figure itself). */
   | "none";
+
+/** What a move's `faces` picks the point from: what the ability was aimed at and takes in, on the ground. */
+export interface MoveAim {
+  /** Where a shot leaves its user (MoveCaster `shotFrom`). */
+  from: THREE.Vector3;
+  /** The hex it was aimed at, or where the one it was aimed at stands. */
+  aimed: HexPos | null;
+  /** The hexes it covers, in order. */
+  covered: readonly HexPos[];
+  /** Where the first line it draws starts (MoveCtx `links`), if it draws any. */
+  links: readonly (readonly [HexPos, HexPos])[];
+  hexPoint(hex: HexPos, lift?: number): THREE.Vector3;
+}
 
 export interface MoveDef {
   /** Other ability ids this move also serves (the file's own name always is one). */
   also?: readonly string[];
   /** How the caster is shown to make it. Default "cast". */
   gesture?: MoveGesture;
+  /**
+   * Played once for each it strikes, as that blow is told, with that one alone in `targets` (an arrow to each, a swing at
+   * each). Left out: played once, as the ability is used, for everyone it reaches.
+   */
+  each?: boolean;
+  /** Played as its user is seen to dash (a `jumped` event's `dash`), not as the ability is used: it carries them there itself. */
+  dashes?: boolean;
+  /**
+   * An `each` move that leaps from one to the next by itself (lightning): only the first is cast, and each after sets off
+   * from the last one struck (ctx.leaptFrom) a moment later.
+   */
+  leaps?: boolean;
+  /** An `each` move that is seen to reach a crate too when one is struck. Left out: the crate is struck at once. (A blow by hand always is.) */
+  things?: boolean;
+  /**
+   * The point the caster turns to for a "cast" or a "throw", from what the ability takes in. Left out: where it was aimed,
+   * or the first hex it covers, or whoever it was aimed at.
+   */
+  faces?(o: MoveAim): THREE.Vector3 | null;
+  /** How a shot of it is drawn as it is being aimed: "flat", as an arrow flies. Left out: an arc, as a spell does. */
+  flight?: "flat";
+  /** What heals by it rises in: "own", motes of the ability's colour; "sung", music notes of it. Left out: plain green motes. */
+  heals?: "own" | "sung";
   /** Cast and burst gestures: whether the caster draws on magic (a spell's hands) rather than a blow's. Default true for a cast, false for a burst. */
   magic?: boolean;
   /**
    * When the targets are struck. "auto" (the default): every target is struck together `lands` seconds after the move
    * begins, unless the move strikes some itself (then those it leaves are struck when it ends). "manual": only what
    * the move strikes with `ctx.strike` and `ctx.strikeAll`, and anything left is struck when `play` has run its course (see `lasts`).
+   * "begins": all of them as it begins (a beam, already across them). "never": nobody is waited for, not even the gesture (a guard).
    */
-  strikes?: "auto" | "manual";
+  strikes?: "auto" | "manual" | "begins" | "never";
+  /**
+   * What it does to each it reaches is told one after another, at the fight's own pace, once it has struck. Left out: all
+   * together, each as they are struck.
+   */
+  inTurn?: boolean;
+  /**
+   * It rolls out along the ground from its user as a wave does (SpellFx.wave), and what it does to each, the shove it
+   * gives them too, is shown as it gets to where they stand.
+   */
+  rolls?: boolean;
+  /** Seconds the fight waits on it before going on, at least, where what it brings is only to be seen once it has landed (a Kraken's Squid Toss). */
+  holds?: number;
+  /**
+   * How those it strikes take it: "hard", rocked back further, as by a blow in the hand; "still", jolted where they stand
+   * by no one (a burst round an enemy that has come and gone). Left out: rocked back from its user, as by a shot.
+   */
+  rocks?: "hard" | "still";
   /** Seconds until an "auto" move's targets are struck. Default 0.45. */
   lands?: number;
   /** Seconds a "manual" move may take before whatever it left unstruck is struck anyway. Default 3. */
@@ -295,8 +390,8 @@ export interface MoveDef {
   handsOver?: boolean;
   /**
    * It carries its user through the air onto the hex they took beside their target (a leaping blow: Lead the Charge),
-   * with `ctx.renderer.leapAt`: so the leap told before the blow is held for it, not drawn by itself as a Jump (ZoneView
-   * lungeBlow), as an enemy's move that `carries` does (signatureMoves.ts).
+   * with `ctx.renderer.leapAt`: so the leap told before the blow is held for it, not drawn by itself as a Jump
+   * (zone/playHelpers.ts lungeBlow).
    */
   carries?: boolean;
   /** Play it. May return a function that cuts what it started short (the view is left, a new update begins). */

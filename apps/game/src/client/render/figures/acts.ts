@@ -141,7 +141,7 @@ export const SWING: Blow = {
  * Two side slashes in one breath, quick and flat: the arm lifted level and wound out to the figure's right, the
  * shoulders turned with it, swept across the front at chest height and on past the left, where the follow-through
  * is the wind-up of a backhand that sweeps it straight back across and out to the right; then back to guard. The
- * first cut lands at `hit` and the second at `second`. A Bandit's Cheap Shot (signatureMoves.ts).
+ * first cut lands at `hit` and the second at `second`. A Bandit's Cheap Shot (moves/enemies).
  */
 export const SLICES: Blow & { second: number } = {
   hit: 0.15,
@@ -164,7 +164,7 @@ export const SLICES_APART = SLICES.second - SLICES.hit;
  * An overhead slam: the weapon heaved right up over the head and laid back behind it, the free arm thrown up with it
  * and the body rising onto its toes and leaning back; then brought straight down on the mark with the whole weight
  * behind it, the body driven forward and deep into the knees as it lands, held there a moment, and gathered back up.
- * An Ogre's Club Smash (signatureMoves.ts).
+ * An Ogre's Club Smash (moves/enemies).
  */
 export const SLAM: Blow = {
   hit: 0.42,
@@ -186,7 +186,7 @@ export const SLAM: Blow = {
  * the body rocking back and the legs bouncing up off the ground with the weight of it, the arms flung out wide.
  * It sits there a moment, then heaves itself back up. `up` is how high off the ground it is, in the figure's own
  * units; `seat` how far into the sit, 0 to 1; `coil` the crouch; `arms` -1 swung back to 1 thrown up; `jolt` the
- * shock of landing, dying away; `rise` the crouch it gets back up through. An Ogre's Slam (signatureMoves.ts).
+ * shock of landing, dying away; `rise` the crouch it gets back up through. An Ogre's Slam (moves/enemies).
  */
 /**
  * A ground-pound with both fists (a Guardian's Earthquake): both arms heaved up overhead together, the body drawn up
@@ -256,7 +256,7 @@ export const SEAT_DROP = {
  * hanging; `sweep`, how far across its front, inward from its own side, below 0 out past it); then it comes down
  * on the mark, the paw raking down and across its front as the body drops and lurches forward (`step`, as SLICES'),
  * the head kept on the mark however far it rears, and dipped down a little more into the blow (`head`, nose-down). Back on all fours by `over`. A Cave Bear's Rending
- * Swipe (signatureMoves.ts).
+ * Swipe (moves/enemies).
  */
 export const CLAW = {
   hit: 0.3,
@@ -287,7 +287,7 @@ function flurryPaw(own: readonly number[]): { lift: Keys; sweep: Keys } {
  * A bear's flurry: it rears right up onto its hind legs, both forepaws raised high, and rakes them down across its
  * front one after the other, right, left, right, left (FLURRY_BLOWS), lurching in as it goes; then drops back onto
  * all fours by `over`, its head on the mark throughout (`head`, as CLAW's). Each paw's swing is as CLAW's (`paws`, right then left), and its claws leave a swoosh from
- * `trail[0]` before each of its blows to `trail[1]` after. A Cave Bear's Maul (signatureMoves.ts).
+ * `trail[0]` before each of its blows to `trail[1]` after. A Cave Bear's Maul (moves/enemies).
  */
 export const FLURRY = {
   hit: FLURRY_BLOWS[0],
@@ -301,7 +301,7 @@ export const FLURRY = {
 /**
  * A beast's wide rake, as CLAW's swipe but flat and wide: it rears a little and carries the paw right out to its side,
  * held up level, then sweeps it all the way across its front through everything before it, the body lurching in after
- * it. Its claws leave a red swoosh from `rake[0]` to `rake[1]`. A Great Bear's Rending Cleave (signatureMoves.ts).
+ * it. Its claws leave a red swoosh from `rake[0]` to `rake[1]`. A Great Bear's Rending Cleave (moves/enemies).
  */
 export const RAKE = {
   hit: 0.34,
@@ -316,7 +316,7 @@ export const RAKE = {
 /**
  * A beast's roar: it rears right up onto its hind legs, forepaws off the ground, throws its head back (`head`, below 0
  * nose-up) and bellows at `hit`, shaking with it until `shake[1]`, then drops back onto all fours by `over`. A Great
- * Bear's Thunderous Roar (signatureMoves.ts).
+ * Bear's Thunderous Roar (moves/enemies).
  */
 export const ROAR = {
   hit: 0.32,
@@ -330,7 +330,7 @@ export const ROAR = {
  * A ghost's grasp, for one that floats (Rig.spectral): it draws up and back, then surges in at the target, leaning
  * into it, its arms reaching out level and stretching long (`stretch`, how much longer they are drawn) to lay its
  * hands on them at `hit`; it hangs there a moment and drifts back to where it was by `over`. `step` is how far in it
- * surges, in strides. A Shade's Chill Touch (signatureMoves.ts).
+ * surges, in strides. A Shade's Chill Touch (moves/enemies).
  */
 export const GRASP = {
   hit: 0.34,
@@ -344,7 +344,7 @@ export const GRASP = {
 /**
  * A ghost's wail, for one that floats (Rig.spectral): it sinks and huddles in on itself, arms drawn across its front,
  * then flings itself up and back at `peak`, head thrown back and arms flung up and wide, swelling as it screams and
- * trembling as it holds it (`shake`), and settles back by `over`. A Shade's Wail (signatureMoves.ts).
+ * trembling as it holds it (`shake`), and settles back by `over`. A Shade's Wail (moves/enemies).
  */
 export const WAIL = {
   peak: 0.38,
@@ -360,7 +360,7 @@ export const WAIL = {
  * A ghost's hurl, for one that floats (Rig.spectral): it rises and leans back, both arms raised high overhead and drawn
  * together (`wide` below 0), gathering what it throws between its hands; then at `hit` it flings it forward, leaning
  * in, arms swept down level at the mark, and settles back by `over`. `step` is how far in it lurches, in strides. A
- * Haunt's Ice Spear and Ghastly Fetter (signatureMoves.ts).
+ * Haunt's Ice Spear and Ghastly Fetter (moves/enemies).
  */
 export const HURL = {
   hit: 0.46,
@@ -377,7 +377,7 @@ export const SPECTRAL_ACTS = new Set<Act["kind"]>(["grasp", "wail", "hurl"]);
  * An ooze's engulf, for one that is all one wet blob (Rig.oozes): it draws itself up tall and thin and leans back, then
  * pours itself forward over the target at `hit`, flattened and spread wide over them (`reach` world units out),
  * churning as it holds them (`churn`), and draws back into shape by `over`. `tall` and `wide` are its height and
- * breadth, as shares of its own. A Cave Slime's Engulf (signatureMoves.ts).
+ * breadth, as shares of its own. A Cave Slime's Engulf (moves/enemies).
  */
 export const ENGULF = {
   hit: 0.46,
@@ -419,7 +419,7 @@ export const OOZE_ACTS = new Set<Act["kind"]>(["engulf", "spit"]);
  * A spider's fang strike (Rig.spins): it rears up (`rear`, nose up), its first pair of legs thrown up and wide (`legs`)
  * and its fangs spread open (`gape`), then plunges down and in at `hit` (`reach`, in its own units over 2.8), driving
  * its fangs into the target (`gape` below 0), holds there a moment and draws back by `over`. A Webweaver's
- * Snarebite (signatureMoves.ts).
+ * Snarebite (moves/enemies).
  */
 /**
  * A great tentacle's slap (a Kraken's arm's Lash): it draws itself up and back, high and slow, trembling at the top, and
@@ -456,7 +456,7 @@ export const FANG = {
 /**
  * A spider's silk throw (Rig.spins): it sinks low (`sink`) on legs set wide (`brace`), nose down (`pitch`), and arches
  * its abdomen up over its back (`arch`, radians), spinnerets aimed ahead; then snaps it on over at `hit`, throwing a
- * ball of silk, shuddering with it (`shake`), and settles by `over`. A Webweaver's Web Spit (signatureMoves.ts).
+ * ball of silk, shuddering with it (`shake`), and settles by `over`. A Webweaver's Web Spit (moves/enemies).
  */
 export const WEB = {
   hit: 0.4,
@@ -493,7 +493,7 @@ export const CLAW_ACTS = new Set<Act["kind"]>(["claw", "flurry", "rake", "roar"]
  * (`drop`, in its own units) and sweeps its wings back along its sides (`sweep`, folded up a little by `fold`), and holds
  * so, barely fluttering, for as long as the dive is (the act's `air`); then in `flare` seconds it throws its head up
  * and its wings out wide to brake (`brake`), and in `settle` more is hovering as before. A Cave Bat's Fell Swoop
- * (signatureMoves.ts).
+ * (moves/enemies).
  */
 export const DIVE = { into: 0.08, flare: 0.12, settle: 0.22, pitch: 0.8, drop: -3, sweep: 1.05, fold: 0.45, brake: -0.45 };
 /** Where a dive held for `air` seconds is, `t` seconds in (see DIVE): its pitch, drop, wing sweep and fold. */
@@ -513,7 +513,7 @@ export function diveAt(t: number, air: number): { pitch: number; drop: number; s
  * its haunches (`rear`, nose-up, the hind feet kept on the ground) and throws its head right up at the sky (`head`,
  * on top of keeping level as the body tips), holding the note with a tremble in it (`shake`), and comes back down
  * onto all fours by `over`. `peak` is when the head is right up and the howl rings out. A Pack Leader's Howl
- * (signatureMoves.ts).
+ * (moves/enemies).
  */
 export const HOWL = {
   peak: 0.42,
@@ -528,7 +528,7 @@ export const HOWL = {
  * `step`), then thrusts its head out and down at what it breathes on, braced and leant in, the front dipped, and holds
  * it there with a tremble (`shake`) for as long as the breath pours out, coming back to stand by `over`. `hit` is when
  * the breath bursts from its mouth, and it pours on for `pour`. Any four-legged beast's breath can use it (a Frost
- * Wolf's Frost Breath, signatureMoves.ts).
+ * Wolf's Frost Breath, moves/enemies).
  */
 export const BREATHE = {
   hit: 0.42,
@@ -544,7 +544,7 @@ export const BREATHE = {
  * down, legs splayed wide and the body sunk between them (`crouch`, `splay`), head low (`head`, nose-down) and
  * trembling harder and harder as it gathers itself (`shake`); then at `hit` it springs up stiff-legged off the ground
  * (`crouch` below 0: lifted), legs flung out and head thrown up, as it bursts out of it, and comes back to stand by
- * `over`. Any four-legged beast's pulse round itself can use it (an Ember Hound's Ember Burst, signatureMoves.ts).
+ * `over`. Any four-legged beast's pulse round itself can use it (an Ember Hound's Ember Burst, moves/enemies).
  */
 export const FLARE = {
   hit: 0.52,

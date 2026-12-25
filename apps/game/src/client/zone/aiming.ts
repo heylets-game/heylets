@@ -9,9 +9,9 @@ import { hexDistance, posKey, type HexPos } from "@heylets/core";
 import { ABILITIES, ALERT_RANGE, AURAS, CONDITION_INFO, ENEMY_ABILITIES, effectOf, CONSTELLATION, type Effect, checkStrike, strikeAim, strikeHexes, unitStrike, FLEE_RANGE, pathIn, SURFACE_INFO, THROWABLES, abilityArea, besideSpot, heroLeapLanding, carrySpot, shantyOf, courseFor, shantyRadius, checkAbility, checkCommon, checkThrow, isBlink, blinkRange, apForMove, moveLeft, crateAt, jumpRange, sameHex, lineThrough, sees, tacticOf, throwReach, tileAt, unitAt, covers, gapTo, nearOf, span, big, noWayThere, fetterBars, lootIn, slipsAway, strikesAsLeaving, shiftInto, shoveStep, strikes, inArmsReach, unitsAt, type LootSpot, zoneBlast, zoneReach, type CommonAction, type Throwable, type Budget, type Tactic, type Unit, type Shown, type ZoneState, type ZoneView as ZoneViewState, type Lean, type WorldMap, FIELD_KINDS, auraReachOf, helpOf, shoveOf } from "@heylets/world";
 import * as THREE from "three";
 import { SpellFx } from "../render/SpellFx";
-import { DREAD } from "../render/signatureMoves";
+import { DREAD } from "../render/fx/enemyFields";
 import { TacticsLayer, type Overlay } from "../render/TacticsLayer";
-import { aimKind } from "./abilityFx";
+import { lookFor } from "../render/moves/looks";
 import { standing } from "./ahead";
 import { useZoneDev } from "./zoneDev";
 import { sandboxFoe } from "./SandboxEnemy";
@@ -507,7 +507,7 @@ export function aimedArc(a: {
   const wrong = checkAbility(z, act, pick.id, tactic.shape === "blast" ? { at: hover } : { target: there?.id ?? box?.id });
   // Aimed at open ground with something that needs a target: no line at all.
   if (tactic.shape !== "blast" && !there && !box) return null;
-  return { from, to, height: SpellFx.arcHeight(aimKind(pick.id) === "arrow" ? "arrow" : "bolt", distance) + (tactic.shape === "blast" ? 0.6 : 0), color: wrong ? "#ff6b6b" : "#fff1c9" };
+  return { from, to, height: SpellFx.arcHeight(lookFor(pick.id).move.flight === "flat" ? "arrow" : "bolt", distance) + (tactic.shape === "blast" ? 0.6 : 0), color: wrong ? "#ff6b6b" : "#fff1c9" };
 }
 
 /** What a shove would do to whoever is under the pointer, while Shove is picked and they are in arm's length: where they would go, or that they have nowhere to. */
