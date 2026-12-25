@@ -3282,11 +3282,14 @@ export class SpellFx {
 
   /**
    * Starfire on someone (North Star, St Elmo's Fire): a twinkling star over their head and pale flames of it dancing
-   * round their shoulders, following them, for as long as `bind.holding()` says it lasts. `star` makes the star the
-   * North Star's: one great four-pointed star in a glow, clear above their name plate and what is marked over it, flashing
-   * as it rises.
+   * round their shoulders, following them, for as long as `bind.holding()` says it lasts. With `over` (just above
+   * them and their name plate, now) it is the North Star: one great four-pointed star in a glow, clear above all that,
+   * flashing as it rises.
    */
-  starfire(bind: Binding, color: string, star: boolean) {
+  starfire(bind: Binding, color: string, over?: () => THREE.Vector3 | null) {
+    const star = !!over;
+    // How far over their head it hangs: eased, as their plate comes and goes with their turn.
+    let lift = star ? 1.2 : 0.45;
     let released = false;
     const release = () => {
       released = true;
@@ -3303,7 +3306,7 @@ export class SpellFx {
     const wisps = Array.from({ length: 3 }, (_, i) => ({ s: this.halo(new THREE.Vector3(), color, 0.4, 0), a: (i / 3) * Math.PI * 2 }));
     let gone = -1;
     let flashed = false;
-    this.run([crown, glow, ...wisps.map((w) => w.s)], (age) => {
+    this.run([crown, glow, ...wisps.map((w) => w.s)], (age, dt) => {
       const head = bind.follow();
       if (gone < 0 && (released || !head || (age > GRACE && !bind.holding()) || age > 600)) gone = age;
       const k = gone < 0 ? Math.min(1, age / 0.4) : Math.max(0, 1 - (age - gone) / 0.5);
@@ -3314,7 +3317,9 @@ export class SpellFx {
           this.lightUp(head, color, 12, 4, 0.6);
         }
         const twinkle = 0.75 + 0.25 * Math.sin(age * 7);
-        crown.position.copy(head).add(new THREE.Vector3(0, (star ? 2.6 : 0.45) + Math.sin(age * 2) * 0.05, 0));
+        const top = over?.();
+        if (top) lift += (Math.max(1.2, top.y - head.y + 0.95) - lift) * Math.min(1, dt * 8);
+        crown.position.copy(head).add(new THREE.Vector3(0, lift + Math.sin(age * 2) * 0.05, 0));
         crown.scale.setScalar((star ? 1.5 : 0.6) * twinkle * k);
         glow?.position.copy(crown.position);
         glow?.scale.setScalar(1.7 * twinkle * k);

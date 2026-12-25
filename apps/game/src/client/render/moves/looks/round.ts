@@ -88,7 +88,7 @@ export const starfire = (o: { great: boolean }) =>
   given(
     (ctx) => {
       const holder = forWhom(ctx);
-      ctx.fx.starfire({ key: `star:${holder}`, follow: () => ctx.renderer.unitHead(holder), holding: () => ctx.holds(holder, "north_star") }, ctx.color, o.great);
+      ctx.fx.starfire({ key: `star:${holder}`, follow: () => ctx.renderer.unitHead(holder), holding: () => ctx.holds(holder, "north_star") }, ctx.color, o.great ? () => ctx.renderer.unitTop(holder) : undefined);
       if (!o.great) return;
       const hex = theirHex(ctx);
       ctx.fx.ring(ctx.hexPoint(hex, 0.05), 2.6, ctx.color, 0.6);

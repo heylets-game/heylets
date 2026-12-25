@@ -21,3 +21,6 @@ See [TODO.md](../../TODO.md) for how these lists are kept.
   sea snake's waits for its fangs (`Rig.strikeLands`, `render/figures/`): give the others theirs, reaching out to `Anim.aim`.
 - A hero who gains a level on a map fights on at their old level (max HP, abilities) until their bag or logbook changes something or they come
   back onto the map: nothing reads their sheet again when a won fight's XP is paid (`resheet`, `server/zone-room.ts`).
+- Starbeam and Lightning Strike draw nothing when aimed at a crate: neither look `things` (`render/moves/looks/aimed.ts`; `AT_THINGS` in `looks/index.ts`).
+- `ctx.around` measures from the middle hex of a creature that fills three, not from every hex it stands on as the rules do, so North Star's
+  flare and Taunt's "!" can miss one that is beside the hero (`zone/moveInput.ts`).

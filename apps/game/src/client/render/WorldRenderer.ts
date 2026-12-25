@@ -1309,6 +1309,12 @@ export class WorldRenderer {
     at.y += unit.head - unit.bob;
     return at;
   }
+  /** Just over a unit and all that hangs over it (its name plate, however big that looks on this screen, and its badges). Null if it is not on the map. */
+  unitTop(id: string): THREE.Vector3 | null {
+    const head = this.unitHead(id);
+    const unit = this.units.get(id);
+    return head && unit ? head.setY(this.words.topOf(unit, head.y)) : null;
+  }
   blow(actorId: string, targetId: string, name: string, opts: { crit?: boolean; landed?: boolean; onImpact?: () => void; color?: string; how?: Outcome } = {}) {
     this.blows.blow(actorId, targetId, name, opts);
   }
