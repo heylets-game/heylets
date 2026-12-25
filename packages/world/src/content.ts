@@ -301,7 +301,7 @@ export const ABILITIES: Record<string, AbilityDef> = {
   clarion_call: { id: "clarion_call", name: "Clarion Call", stat: "int", target: "ally", heal: 6.5, blurb: "Heal yourself or an ally. Every ally beside them is healed a smaller amount." },
   // Sage weapons. Orb: Starbeam and St. Elmo's Fire. Scepter: Water Burst and Rust Armor. Astrolabe: Moonlight and Focus Light.
   starbeam: { id: "starbeam", name: "Starbeam", stat: "wis", target: "enemy", damage: 7, blurb: "A beam of starlight. On a hit, the target must save or be lit with Guiding Light: attacks on it have advantage." },
-  st_elmos_fire: { id: "st_elmos_fire", name: "St. Elmo's Fire", stat: "wis", target: "ally", blurb: "For a few turns, every hit you or a chosen ally lands also sets the target Burning. A hit that already burns adds one more stack." },
+  st_elmos_fire: { id: "st_elmos_fire", name: "St. Elmo's Fire", stat: "wis", target: "ally", blurb: "Give yourself or an ally Starfire for a few turns: every hit they land also sets the target Burning, or adds one more stack if the hit already burns." },
   water_burst: { id: "water_burst", name: "Water Burst", stat: "wis", target: "enemy", damage: 5, blurb: "A burst of seawater. On a hit, every enemy beside the target takes a little damage too." },
   rust_armor: { id: "rust_armor", name: "Rust Armor", stat: "wis", target: "all_enemies", damage: 5, saveOr: { effect: "sundered", turns: 3 }, blurb: "Damage every enemy in a small area, less if they save. On a failed save, they are Sundered (less Defence)." },
   // Astrolabe: Moonlight and Focus Light.
@@ -442,7 +442,7 @@ export const ABILITIES: Record<string, AbilityDef> = {
   new_moon: { id: "new_moon", name: "New Moon", stat: "wis", target: "all_enemies", damage: 10.4, blurb: "End every Guiding Light. Each enemy that had it takes heavy damage, with no save." },
   destiny: { id: "destiny", name: "Destiny", target: "ally", blurb: "Mark a hex that is not beside you or an ally. The first of your side to walk onto it before the end of next round deals more damage for a few turns: the further they were when you marked it, the more." },
   chart_a_course: { id: "chart_a_course", name: "Chart a Course", target: "self", blurb: "Mark a hex for a few turns. Your side moves further for each AP when moving toward it. You can have one mark at a time." },
-  north_star: { id: "north_star", name: "North Star", stat: "wis", target: "ally", damage: 7, blurb: "For a few turns, you or an ally light every enemy beside them with Guiding Light and damage it, with no attack roll. Their hits also set the target Burning, or add one more stack if they already do." },
+  north_star: { id: "north_star", name: "North Star", stat: "wis", target: "ally", damage: 7, blurb: "Damage every enemy beside you or an ally and light it with Guiding Light, with no attack roll. You or that ally also gain Starfire for a few turns: every hit they land sets the target Burning, or adds one more stack if the hit already burns." },
   meteor_shower: { id: "meteor_shower", name: "Meteor Shower", stat: "wis", target: "all_enemies", damage: 7, blurb: "Pick several areas, which can overlap. Every enemy in them takes damage once, less if they save. On a failed save, they are lit with Guiding Light." },
   star_cluster: { id: "star_cluster", name: "Star Cluster", stat: "wis", target: "all_enemies", damage: 5, blurb: "Pick several enemies. Each takes damage, less if it saves. On a failed save, it is lit with Guiding Light: attacks on it have advantage." },
   great_comet: {

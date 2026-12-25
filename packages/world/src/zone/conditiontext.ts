@@ -70,7 +70,8 @@ const CONDITIONS: Record<Exclude<Condition, Smuggled>, { name: string; blurb: st
   guiding_light: { name: "Guiding Light", blurb: "Lit up by a star: every attack against it has advantage.", color: "#fff3a8" },
   // Its stacks are the motes left: they do not run down with the turns, only as its abilities hurt (engine.ts BLOW_BONUSES).
   motes: { name: "Motes of Light", blurb: `Each of its next abilities to hurt an enemy, one for each mote, does ${MOTES.damage} more damage to the first it hurts. Gone when the fight ends.`, color: "#fff7c2" },
-  north_star: { name: "North Star", blurb: "Every blow it lands sets the target Burning, one stack more if the blow would have set it Burning anyway.", color: "#ffd166" },
+  // (Named for what it is, not for either of the two that give it: North Star and St. Elmo's Fire. Saved fights know it as `north_star`.)
+  north_star: { name: "Starfire", blurb: "Every blow it lands sets the target Burning, one stack more if the blow would have set it Burning anyway.", color: "#ffd166" },
   taunted: { name: "Taunted", blurb: "Goaded: it attacks no one but the one who taunted it, and comes at them if it cannot reach them yet.", color: "#ff5a3c" },
   charted: { name: "Course Charted", blurb: `A mark on the map: it and its allies move ${CHART.speed} further each turn, on steps that bring them nearer the mark.`, color: "#ff4d4d" },
   drowning: { name: "Drowning", blurb: `Loses ${DROWNING.tickPct}% of its max HP a stack at the start of each of its turns, then must hold its breath (harder for every stack) or lose ${ACTION_AP} AP. A new stack keeps them all going ${DROWNING.rounds} more turns.`, color: "#2fa4c9" },
