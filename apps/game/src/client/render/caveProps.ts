@@ -16,6 +16,7 @@
 import * as THREE from "three";
 import type { Poi } from "@heylets/world";
 import { OVERLAY_LAYER } from "./post";
+import { PaintedTexture, penFor } from "./paintedTexture";
 
 /** How far a chest's lid swings back when it is thrown open, about its hinge. */
 export const LID_OPEN = -1.95;
@@ -80,14 +81,14 @@ function softEdge(): THREE.Texture {
   if (falloff) return falloff;
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 64;
-  const ctx = canvas.getContext("2d")!;
+  const ctx = penFor(canvas);
   const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
   g.addColorStop(0, "rgba(255,255,255,1)");
   g.addColorStop(0.45, "rgba(255,255,255,0.55)");
   g.addColorStop(1, "rgba(255,255,255,0)");
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 64, 64);
-  falloff = new THREE.CanvasTexture(canvas);
+  falloff = new PaintedTexture(canvas);
   return falloff;
 }
 
@@ -344,14 +345,14 @@ function crateBar(fraction: number): THREE.Sprite {
   const canvas = document.createElement("canvas");
   canvas.width = 34;
   canvas.height = 6;
-  const ctx = canvas.getContext("2d")!;
+  const ctx = penFor(canvas);
   ctx.fillStyle = "#0e0b1c";
   ctx.fillRect(0, 0, 34, 6);
   ctx.fillStyle = "#1b1830";
   ctx.fillRect(1, 1, 32, 4);
   ctx.fillStyle = fraction > 0.5 ? "#c9a46a" : fraction > 0.25 ? "#ffd23f" : "#ff6b6b";
   ctx.fillRect(1, 1, Math.max(1, Math.round(32 * fraction)), 4);
-  const texture = new THREE.CanvasTexture(canvas);
+  const texture = new PaintedTexture(canvas);
   texture.magFilter = THREE.NearestFilter;
   texture.minFilter = THREE.NearestFilter;
   texture.colorSpace = THREE.SRGBColorSpace;

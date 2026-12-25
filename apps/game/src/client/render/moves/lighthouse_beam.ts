@@ -6,6 +6,7 @@
 import * as THREE from "three";
 import { defineSounds } from "../../audio/moveSounds";
 import { defineMove } from "./types";
+import { PaintedTexture, penFor } from "../paintedTexture";
 
 const GOLD = "#ffd27a";
 const WHITE = "#fff6dc";
@@ -17,11 +18,11 @@ const END = 1.95;
 const SWING = 1.1; // radians it swings in from
 
 /** A soft-edged band: bright in the middle, clear at both edges across, fading in along its length. */
-function beamTexture(): THREE.CanvasTexture {
+function beamTexture(): PaintedTexture {
   const c = document.createElement("canvas");
   c.width = 64;
   c.height = 64;
-  const g = c.getContext("2d")!;
+  const g = penFor(c);
   // across the beam (y): a bright core inside a soft edge
   const v = g.createLinearGradient(0, 0, 0, 64);
   v.addColorStop(0, "rgba(255,255,255,0)");
@@ -39,7 +40,7 @@ function beamTexture(): THREE.CanvasTexture {
   u.addColorStop(1, "rgba(0,0,0,0.25)");
   g.fillStyle = u;
   g.fillRect(0, 0, 64, 64);
-  const t = new THREE.CanvasTexture(c);
+  const t = new PaintedTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }

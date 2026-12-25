@@ -10,19 +10,20 @@
 import * as THREE from "three";
 import { makeRng, seedFromString, type Rng } from "@heylets/world";
 import { CHALK, INK, INK_STRENGTH, drawRose, inkCanvas, waves } from "./chartInk";
+import { PaintedTexture } from "./paintedTexture";
 
 /** How many pixels across a chart is painted. */
 const SIZE = 256;
 /** The atlas's colours for a place (AtlasLayer.ts LOOKS): still to clear, cleared, and the Harbor. */
 const PLACE = { open: "#3fa9ff", cleared: "#4fd47a", harbor: "#ffcf5a" } as const;
 
-const painted = new Map<string, THREE.CanvasTexture>();
+const painted = new Map<string, PaintedTexture>();
 
 /** A chart of a stretch of sea, painted from `seed`: kept, so a chart asked for again is the same texture. */
-export function seaChartTexture(seed: string): THREE.CanvasTexture {
+export function seaChartTexture(seed: string): PaintedTexture {
   let tex = painted.get(seed);
   if (tex) return tex;
-  tex = new THREE.CanvasTexture(paint(seed));
+  tex = new PaintedTexture(paint(seed));
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
   painted.set(seed, tex);
