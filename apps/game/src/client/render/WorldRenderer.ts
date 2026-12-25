@@ -12,10 +12,9 @@ import { bodyBack, makeOrb, type Orb } from "./world/orb";
 import { flamesIn, flickerFlame, torchFlame } from "./torchFlame";
 import { reportEnv } from "../ui/env";
 import { makeRenderer } from "./graphics";
-import { nearFor } from "./apart";
 import { Ambience, type RoomLight, TILE_RADIUS, TORCH_LIFT } from "./ambience";
 import "./camera.css";
-import { MORE_ICON, PINCH_PAN_SLACK, followIconSvg, pixelGlyphSvg, readFollow, writeFollow } from "./cameraFollow";
+import { PINCH_PAN_SLACK } from "./cameraFollow";
 import type { HexPos } from "@heylets/core";
 import { lookStep, lookYaw, BIG_REACH, ENEMIES, HEX_DIRS, SEATS, spanAt, tileCost, hexAt, reachable, tileAt, wallSheets, type WallSheet, type Emote, type Outfit, type Pit, type Poi, type Tile, type WorldMap, type FloorLook, type WallLook } from "@heylets/world";
 import { fancy, fancyGrass } from "./fancy";
@@ -45,8 +44,6 @@ import { placeLoading, placeReady, placesLoading } from "./preload";
 import { loadNote, loadShown } from "./loadLog";
 import { dismissBoot } from "../boot";
 import { VoidBackdrop, type BackdropKind } from "./backdrop";
-import { CombatView, cutawayButton, type CutSpot } from "./cutaway";
-import { FLOOR_RANGE, FightCamera, SHOT_BOX, type Box, type Lens, type ShotEnd } from "./fightCamera";
 import { HoverGlow, type GlowColours } from "./hoverGlow";
 
 /** The outline round a figure a picked ability would strike: a hot red line and an ember glow, a blow's colours, not a click's brass. */
@@ -72,6 +69,7 @@ import { key, tileTop, FLOOR_TOP, hexesOf, round } from "./world/hexes";
 import { Walls, type Outlook, dressingKey } from "./world/walls";
 import { Ground, NIGHT_SEA } from "./world/ground";
 import { Places } from "./world/places";
+import { CameraRig } from "./world/cameraRig";
 
 /** What `setGlow` lights: a place by id, a map's landing by its hex, or a prop by id. */
 type GlowTarget = string | HexPos | { prop: string | number } | { stand: string } | null;
@@ -338,23 +336,12 @@ const STAND_S = 0.2;
  * pixels, PIXEL screen pixels each, so it keeps its size.
  */
 const PIXEL = 2;
-/** Nearest and farthest the camera may sit from what it looks at. */
-const MIN_ZOOM = 7;
-const MAX_ZOOM = 40;
-/** On a map of the world (RenderState.far): how far back the camera may pull, and where it starts. */
-const FAR_MAX_ZOOM = 66;
-const FAR_ZOOM = 40;
 /** Below 1 makes a pinch zoom less than the fingers move. */
 const PINCH_DAMPING = 0.55;
 /** With hold-to-confirm on (setFingerPress "hold"), how long a finger stays still on a hex for that to count as a tap. */
 const TAP_HOLD_MS = 400;
 /** How far a finger may wander, in pixels, and still have tapped (a mouse: 6). As a drag of a thing allows (dragDrop.ts). */
 const TOUCH_SLOP = 10;
-/** The angle equal to `to` (mod a full turn) that is closest to `from`, so easing takes the short way round. */
-function nearestTurn(from: number, to: number): number {
-  const full = Math.PI * 2;
-  return to + Math.round((from - to) / full) * full;
-}
 /** Keys that slide the view, as [right, forward]. */
 /** A backdrop's place in the sound: none. It hears nothing and is not heard. */
 const DEAF: ReturnType<typeof openEar> = { listener() {}, sky() {}, lights() {}, ground() {}, sea() {}, close() {} };
@@ -369,16 +356,6 @@ const LOOK_SEND_S = 0.15;
 const DOWN_MARK: Badge = { kind: "downed", color: "#ff7a68", rounds: 0 };
 /** The turn, about y, from `from` to `to` by the shorter way round. */
 const turnBy = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
-/** The camera's usual tilt (about 47° above the horizon) and how far it may be tipped. */
-const DEFAULT_PITCH = Math.atan2(0.78, 0.72);
-/** A room is looked into from lower down than a map under the open sky (the player can still tip it either way). */
-const INDOOR_PITCH = 0.58;
-const MIN_PITCH = 0.42;
-const MAX_PITCH = 1.25;
-/** In a fight, with the combat view on, the camera looks down this much more steeply than the player has it (see `pitchWanted`). */
-const COMBAT_LIFT = 0.15;
-/** Camera distance per unit of zoom, kept from when the tilt was fixed. */
-const CAMERA_REACH = Math.hypot(0.72, 0.78);
 const PLAYER_COLORS = ["#ffd23f", "#5ce1e6", "#ff7ab6", "#9dff6b"];
 /** On a map of the world (RenderState.far): what lies under everything the map does not hold, and what the distance is lost in. */
 const FAR_FLOOR = new THREE.Color("#4d5568");
@@ -606,8 +583,6 @@ export class WorldRenderer {
   private unwatchGrass: () => void;
   /** How many of the view's pixels make one of the plates' chunky pixels. */
   private fine = PIXEL;
-  /** A backdrop's fixed point of view (see setVantage), and the lightning it is lent by the view showing it. */
-  private vantage: { from: THREE.Vector3; to: THREE.Vector3 } | null = null;
   /** A game being played in the world, the group its things stand in, and how your own hero looked before it hid them. */
   /** Units a minigame is drawing for itself. */
   private stageHidden: string[] = [];
@@ -618,25 +593,6 @@ export class WorldRenderer {
   /** Units turned to face someone (turnUnit), with the way they faced before. */
   private turnedFrom = new Map<string, number>();
   private minigame: { game: WorldMinigame; group: THREE.Group; hidden: { obj: THREE.Object3D; was: boolean }[]; felled: boolean; sight?: THREE.Vector3 } | null = null;
-  /** The camera's normal field of view, which a minigame may widen. */
-  private baseFov = 35;
-  /**
-   * A minigame's own controls lying over the view (a pub table's dock), and how much of it they cover: a share of
-   * the height along the bottom, or of the width down the right side. The game is framed in the rest. `cover` eases
-   * toward `coverGoal`, so the view slides rather than jumps as the controls change size.
-   */
-  private coverEl: HTMLElement | null = null;
-  private coverGoal = { bottom: 0, right: 0 };
-  private cover = { bottom: 0, right: 0 };
-  private coverObserver: ResizeObserver | null = null;
-  /** The view offset last set on the camera for the cover, to skip setting it again unchanged. */
-  private coverShift = "";
-  /**
-   * How far up the picture is moved, as a share of its height, so that the middle of it is the middle of what the
-   * bars leave clear (setClear); it eases toward `riseGoal`.
-   */
-  private riseNow = 0;
-  private riseGoal = 0;
   private lentFlash = 0;
   /** Fireflies and moths, out at night with "Fancy graphics". */
   private nightLife = new NightLife();
@@ -778,67 +734,15 @@ export class WorldRenderer {
   private state: RenderState | null = null;
   private reach = new Map<string, { cost: number; prev: string | null; pos: HexPos; way?: HexPos[] }>();
   private hovered: HexPos | null = null;
-
-  private target = new THREE.Vector3();
-  private targetGoal = new THREE.Vector3();
-  private dist = 24;
-  private userDist = 24;
-  /** How far back the camera may pull on this map. */
-  private maxZoom = MAX_ZOOM;
   /** Active pointers on the canvas, by id. Two of them make a pinch. */
   private touches = new Map<number, { x: number; y: number }>();
   private pinch: { dist: number; x: number; y: number; zoom: number; angle: number } | null = null;
-  /**
-   * Which way the camera looks from, as a turn about the vertical axis. 0 is
-   * the default view from the south. `yaw` eases toward `yawGoal`; `userYaw`
-   * is what the player chose.
-   */
-  private yaw = 0;
-  private yawGoal = 0;
-  private userYaw = 0;
-  /** The turn this map opens at (RenderState.homeYaw), which the turn buttons' sixths are counted from. */
-  private homeYaw = 0;
   /** The current drag turns the camera instead of panning it. */
   private rotating = false;
-  /** How steeply the camera looks down, in radians above the horizon. Eases toward `pitchGoal`; `userPitch` is the player's choice. */
-  private pitch = DEFAULT_PITCH;
-  private pitchGoal = DEFAULT_PITCH;
-  private userPitch = DEFAULT_PITCH;
   /** Movement keys held down right now (W A S D and the arrows), for sliding the view. */
   private heldKeys = new Set<string>();
   /** How many hexes the map had when the ground was last drawn (-1: draw it again whatever it has). */
   private hexCount = -1;
-  private rotateButtons: HTMLDivElement;
-  /**
-   * A place in the camera column for a view's own buttons (a map's combat log and emotes, on a phone), opened and
-   * folded with the camera's: a view draws into it (a React portal), and the column's look styles what is in it.
-   */
-  readonly rail: HTMLDivElement;
-  /** The same, for a view's buttons that stay out when the column is folded: just under its button (a map's magnifier, on a phone). */
-  readonly pinned: HTMLDivElement;
-  /** The camera buttons in that column, hidden in a fight. */
-  private turnButtons: HTMLButtonElement[] = [];
-  /**
-   * The camera keeps your own hero centred as they walk (see cameraFollow.ts). Panning the map turns it off;
-   * the button turns it back on. A fight's framing wins while it lasts.
-   */
-  private follow = readFollow();
-  /** Following is paused because the view was sent somewhere else (lookAt); it picks up when your hero next walks. */
-  private followHeld = false;
-  private followButton: HTMLButtonElement;
-  /**
-   * The combat view (cutaway.ts): on a battle map, what stands in the way of a fight gives way so it can be read.
-   * Only a view that says whether a fight is on (`setCombat`) has it.
-   */
-  private combat = new CombatView();
-  /** The camera in a fight (fightCamera.ts): whoever's turn it is is followed, and a shot from afar is framed whole. Ahead of following your own hero. */
-  private fight = new FightCamera();
-  /** The camera goes only where the player takes it (setStill): nobody followed, no shot framed, nothing looked at of itself. */
-  private cameraStill = false;
-  /** Where on screen a framed shot must fit: clear of the fight's panels as they were last measured (see frameShot). */
-  private shotBox: Box = SHOT_BOX;
-  /** How far this turn's walk reaches from your hero, in world units, and the reach it was measured for (see combatSpots). */
-  private combatReach: { of: unknown; far: number } = { of: null, far: 0 };
   /**
    * While following, where a pinch started (its midpoint), or where the finger left down after one is: touches
    * near it only zoom and turn. Once they wander PINCH_PAN_SLACK away it is a pan, and following stops.
@@ -861,6 +765,20 @@ export class WorldRenderer {
   private holdRing: HTMLDivElement;
   /** Called every frame before drawing, after the camera is placed, by things a view has added to the scene (see addTicker). */
   private tickers = new Set<(dt: number, camera: THREE.PerspectiveCamera, clock: number) => void>();
+
+  /** Where the camera is, what it follows and frames, and its buttons (world/cameraRig.ts). */
+  private readonly rig = new CameraRig({
+    camera: this.camera,
+    container: () => this.container,
+    clock: () => this.clock,
+    still: () => this.still,
+    state: () => this.state,
+    unit: (id) => this.units.get(id),
+    standAt: (pos) => this.standAt(pos),
+    reach: () => this.reach,
+    pointedHex: () => this.pointedHex,
+    revealed: () => this.revealed,
+  });
 
   /** Effect sprites, waves, puffs and afterimages (world/effects.ts). */
   private readonly effects = new Effects({
@@ -906,7 +824,7 @@ export class WorldRenderer {
     terrain: () => this.ground.terrain,
     tiles: () => this.ground.tiles,
     middle: () => this.ground.middle,
-    yaw: () => this.yaw,
+    yaw: () => this.rig.yaw,
     furniture: () => this.propModels.values(),
     seeThrough: () => this.seeThrough,
     ambience: () => this.ambience,
@@ -921,15 +839,15 @@ export class WorldRenderer {
     now: () => this.clock,
     later: (run, seconds) => this.later(run, seconds),
     you: () => this.state?.you,
-    fighting: () => this.combat.fighting,
+    fighting: () => this.rig.combat.fighting,
     acting: (id) => this.pulsing.has(id),
     pointedAt: () => (this.hovered ? key(this.hovered) : null),
     quiet: (id) => this.quiet.has(id),
     reached: (x, z) => !this.rise || this.rise.reached(x, z),
     seatedAt: (id) => this.minigame?.game.bubbleAnchor?.(id) ?? null,
     poiObject: (id) => this.places.object(id),
-    distance: () => this.camDist,
-    pitch: () => this.pitch,
+    distance: () => this.rig.camDist,
+    pitch: () => this.rig.pitch,
     fine: () => this.fine,
     viewHeight: () => this.container.clientHeight,
     canvas: () => this.renderer.domElement,
@@ -946,12 +864,12 @@ export class WorldRenderer {
     you: () => this.state?.you,
     clicked: () => this.clickedOn,
     standAt: (pos) => this.standAt(pos),
-    setOff: (id) => this.fight.setOff(id),
+    setOff: (id) => this.rig.fight.setOff(id),
     face: (unit, x, z) => this.face(unit, x, z),
     fighter: (id) => this.fighter(id),
     spot: (id) => this.spot(id),
     headOf: (id) => this.unitAnchors(id)?.head,
-    shake: (by, seconds) => this.shake(by, seconds),
+    shake: (by, seconds) => this.rig.shake(by, seconds),
     camera: this.camera,
     effects: this.effects,
   });
@@ -968,7 +886,7 @@ export class WorldRenderer {
       standAt: (pos) => this.standAt(pos),
       bodyAt: (kind, pos) => this.bodyAt(kind, pos),
       at: (time, run) => void this.pending.push({ at: time, run }),
-      setOff: (id) => this.fight.setOff(id),
+      setOff: (id) => this.rig.fight.setOff(id),
       face: (unit, x, z) => this.face(unit, x, z),
       wentDown: (unit) => {
         this.blows.clearArrows(unit);
@@ -1069,41 +987,7 @@ export class WorldRenderer {
       addEventListener("blur", this.onBlur);
     }
 
-    // A touch screen's (or a phone-sized window's) camera buttons: follow your hero, and (on a battle map) the combat
-    // view, folded away behind a button of three dots (in the top-left corner on a phone, half way down the right edge
-    // on a bigger touch screen) that opens them, with the view's own (`rail`).
-    // Two fingers turn and zoom the view, so there are no turning buttons; a computer has keys for all of it (Q E R F C
-    // V, listed in the menu's Keys) and shows none of this column on a wide screen (camera.css).
-    this.rotateButtons = document.createElement("div");
-    this.rotateButtons.className = "camera-rotate";
-    const fold = document.createElement("button");
-    fold.type = "button";
-    fold.className = "camera-fold";
-    fold.title = "More";
-    fold.setAttribute("aria-label", "More: the camera's buttons, and the view's own");
-    fold.setAttribute("aria-expanded", "false");
-    fold.appendChild(pixelGlyphSvg(MORE_ICON, 8));
-    fold.addEventListener("click", () => fold.setAttribute("aria-expanded", String(this.rotateButtons.classList.toggle("open"))));
-    this.rotateButtons.appendChild(fold);
-    this.turnButtons.push(fold);
-    this.pinned = document.createElement("div");
-    this.pinned.className = "camera-pinned";
-    this.rotateButtons.appendChild(this.pinned);
-    this.followButton = document.createElement("button");
-    this.followButton.type = "button";
-    this.followButton.className = "camera-follow";
-    this.followButton.appendChild(followIconSvg());
-    this.followButton.addEventListener("click", () => this.setFollow(!this.follow || this.followHeld));
-    this.rotateButtons.appendChild(this.followButton);
-    this.turnButtons.push(this.followButton);
-    this.showFollow();
-    // And the combat view's, under Follow: there only on a battle map (see setCombat).
-    this.rotateButtons.appendChild(cutawayButton(this.combat));
-    // And whatever the view puts in its rail, after the camera's own.
-    this.rail = document.createElement("div");
-    this.rail.className = "camera-rail";
-    this.rotateButtons.appendChild(this.rail);
-    container.appendChild(this.rotateButtons);
+    container.appendChild(this.rig.buttons.root);
     this.holdRing = document.createElement("div");
     this.holdRing.className = "hold-ring";
     this.holdRing.style.setProperty("--hold-ms", `${TAP_HOLD_MS}ms`);
@@ -1283,7 +1167,7 @@ export class WorldRenderer {
     this.unhearEmotes?.();
     this.ear.close();
     this.resizeObserver.disconnect();
-    this.coverObserver?.disconnect();
+    this.rig.dispose();
     const canvas = this.renderer.domElement;
     canvas.removeEventListener("pointerdown", this.onPointerDown);
     canvas.removeEventListener("pointermove", this.onPointerMove);
@@ -1295,7 +1179,6 @@ export class WorldRenderer {
     removeEventListener("keydown", this.onKeyDown);
     removeEventListener("keyup", this.onKeyUp);
     removeEventListener("blur", this.onBlur);
-    this.rotateButtons.remove();
     this.cancelHold();
     this.holdRing.remove();
     this.unwatchFancy();
@@ -1413,21 +1296,11 @@ export class WorldRenderer {
     this.buildProps(state);
     this.updateGhost();
     if (first) {
-      // A new map opens at its own turn.
-      this.homeYaw = state.homeYaw ?? 0;
-      this.userYaw = this.yaw = this.yawGoal = this.homeYaw;
+      this.rig.open(state);
       // No sea under a hut's floor, nor in the caverns; nor under a map of the world, where what is not land is
       // the mist itself (so nothing shows through the thin edge of whatever the view draws over it).
       this.sea.visible = !state.indoors && state.kind !== "caverns" && !state.far && !this.voidBackdrop;
       (this.scene.background as THREE.Color).set(state.indoors ? "#1d1a2b" : "#a9dcf7");
-      // A room is framed whole: closer for a hut, further back for the pub.
-      if (state.indoors) this.userDist = this.camDist = state.map.grid.cols > 10 ? 21 : 15;
-      // And from lower down than the open air is, so you look across the room at its far wall more than down on its floor.
-      if (state.indoors) this.userPitch = this.pitch = this.pitchGoal = INDOOR_PITCH;
-      else if (state.lowView) this.userPitch = this.pitch = this.pitchGoal = MIN_PITCH;
-      // A map of the world is looked at from a long way up, and by one unchanging light: it is there to be read.
-      this.maxZoom = state.far ? FAR_MAX_ZOOM : MAX_ZOOM;
-      if (state.far) this.userDist = this.camDist = FAR_ZOOM;
       // Under the open sky the distance is lost in mist (see frame), and the camera sees as far as the mist does.
       const open = !state.indoors && state.kind !== "caverns" && !this.opts.backdrop;
       this.scene.fog = open ? new THREE.Fog("#a9dcf7", 100, 500) : null;
@@ -1444,13 +1317,7 @@ export class WorldRenderer {
     this.syncUnits(state);
     this.updatePath();
 
-    this.dist = this.userDist;
-    this.yawGoal = nearestTurn(this.yaw, this.userYaw);
-    this.pitchGoal = this.userPitch;
-    // A room is small enough to see whole, so indoors the camera stays on its middle.
-    // Following, the camera starts on your hero indoors too.
-    if (first && me && (this.follow || !state.indoors)) this.target.copy(this.standAt(me.pos));
-    if (first && me && !state.indoors) this.targetGoal.copy(this.standAt(me.pos));
+    this.rig.settle(me ? this.standAt(me.pos) : null, first, !!state.indoors);
     if (first && !this.opts.backdrop) loadNote(`built ${state.code}`, performance.now() - began);
     // Made put away: built now, it is drawn once unseen as soon as its shaders are compiled. (A view made put away
     // and given no place, the Harbor when the game is opened inside a building, keeps nobody waiting.)
@@ -1663,10 +1530,8 @@ export class WorldRenderer {
     unit.turnGoal = Math.atan2(dx, dz);
     if (this.still) unit.turn = unit.turnGoal;
   }
-
-  /** Which way the usual view looks from: the camera's bearing about what it looks at (radians, as a unit's turn). */
   viewBearing(): number {
-    return this.yaw;
+    return this.rig.viewBearing();
   }
 
   /** Where a unit stands in the world (its feet, where it is going to stand once a walk is done), or null if it is not here. */
@@ -1825,8 +1690,7 @@ export class WorldRenderer {
     this.seaFresh = true;
     this.seaBow = null;
     if (!recentre) return;
-    this.target.copy(this.ground.middle);
-    this.targetGoal.copy(this.target);
+    this.rig.centre(this.ground.middle);
   }
 
   // ---------- windows ----------
@@ -1835,13 +1699,8 @@ export class WorldRenderer {
   get canvas(): HTMLCanvasElement {
     return this.renderer.domElement;
   }
-
-  /** For a backdrop: where it is seen from and what it looks at, and how wide a view that is (degrees, top to bottom). */
   setVantage(from: THREE.Vector3, to: THREE.Vector3, fov: number) {
-    this.vantage = { from, to };
-    this.baseFov = fov;
-    this.camera.fov = fov;
-    this.camera.updateProjectionMatrix();
+    this.rig.setVantage(from, to, fov);
   }
 
   /** For a backdrop: draw one frame now. The view showing it calls this, so the picture is fresh when it is copied. */
@@ -2040,109 +1899,29 @@ export class WorldRenderer {
   setGazeHeld(on: boolean) {
     this.gazeHeld = on;
   }
-
-  /** The hex the camera is looking at: the one under the middle of the view. */
   focus(): HexPos {
-    return worldToHex(this.target.x, this.target.z);
+    return this.rig.focus();
   }
-
-  /** Send the view to `pos`. `auto`: the game sends it there of itself (a fight starting, a bell rung), not the player: not while still. */
   lookAt(pos: HexPos, auto = false) {
-    if (auto && this.cameraStill) return;
-    // Sent to look at something else: no longer on whoever's turn it is, or on a shot.
-    this.fight.takeOver();
-    this.targetGoal.copy(this.standAt(pos));
-    this.dist = this.userDist;
-    if (this.follow && !this.followHeld) {
-      this.followHeld = true;
-      this.showFollow();
-    }
+    this.rig.lookAt(pos, auto);
   }
-
-  /**
-   * In a fight, keep this unit centred from now on (whoever's turn it has become), wherever it goes; null for
-   * nobody (the fight is over). Ahead of following your own hero. A pan, or lookAt, stops it until the unit next
-   * sets off on a walk or a jump.
-   */
   watch(id: string | null) {
-    this.fight.watch(id);
+    this.rig.watch(id);
   }
-
-  /**
-   * A shot from `from` at the units or hexes in `to`: unless every one of them is already well on screen where
-   * the camera is going, the view draws back to take them all in until the function returned is called (it has
-   * landed), stays a moment, and goes back. `floor`: how low on the screen they may be shown (-1 the bottom edge,
-   * 1 the top), clear of whatever the view's own panels cover along the bottom.
-   */
   frameShot(from: string, to: (string | HexPos)[], floor?: number): () => void {
-    const ends = (): ShotEnd[] =>
-      [from, ...to].flatMap((end): ShotEnd[] => {
-        if (typeof end !== "string") return [{ feet: this.standAt(end), height: 1.2 }];
-        const unit = this.units.get(end);
-        return unit && unit.root.visible ? [{ feet: unit.feet, height: unit.head }] : [];
-      });
-    // (Measured afresh for each shot, but one box for all shots framed together: the last one's.)
-    if (floor !== undefined && Number.isFinite(floor)) this.shotBox = { ...SHOT_BOX, bottom: Math.max(FLOOR_RANGE.min, Math.min(FLOOR_RANGE.max, floor)) };
-    return this.fight.shoot(ends, this.clock, this.targetGoal, this.dist, this.lens());
+    return this.rig.frameShot(from, to, floor);
   }
-
-  /** Every shot being framed (frameShot) has landed: what was showing them was cut short. */
   shotsDone() {
-    this.fight.landAll();
+    this.rig.shotsDone();
   }
-
-  /** Open the lens to `fov`, and move the picture left and up by these shares of its width and height. */
-  private aimLens(fov: number, left: number, up: number) {
-    const shift = left > 0.0005 || up > 0.0005 ? `${left.toFixed(4)},${up.toFixed(4)}` : "";
-    if (Math.abs(fov - this.camera.fov) <= 0.01 && shift === this.coverShift) return;
-    this.camera.fov = fov;
-    // In the view's own pixels: setViewOffset also sets the camera's aspect from them (fullWidth / fullHeight).
-    const w = Math.max(1, this.container.clientWidth);
-    const h = Math.max(1, this.container.clientHeight);
-    if (shift) this.camera.setViewOffset(w, h, left * w, up * h, w, h);
-    else this.camera.clearViewOffset();
-    this.coverShift = shift;
-    this.camera.updateProjectionMatrix();
-  }
-
-  /**
-   * What lies over the top and the foot of the view, in screen pixels: whatever is looked at is kept in the middle of
-   * the rest. For a phone, where the bars take half the screen and the middle of the whole is hard by their edge.
-   */
   setClear(top: number, foot: number) {
-    this.riseGoal = Math.max(0, Math.min(0.3, (foot - top) / 2 / Math.max(1, this.container.clientHeight)));
+    this.rig.setClear(top, foot);
   }
-
-  /** How the camera is set to look, apart from where and from how far (for framing a shot). */
-  private lens(): Lens {
-    return { fov: this.camera.fov, aspect: this.camera.aspect, yaw: this.yawGoal, pitch: this.pitchGoal, reach: CAMERA_REACH, box: this.shotBox, rise: this.riseGoal };
-  }
-
-  /**
-   * The setting "Camera follows the action", off (cameraFollow.ts cameraStill): the camera never moves of itself. Nobody is followed, your hero or whoever's turn it is, no
-   * shot is framed and nothing is looked at for you (lookAt `auto`); it goes only where you pan it, or send it.
-   */
   setStill(on: boolean) {
-    this.cameraStill = on;
-    if (on) this.fight.takeOver();
+    this.rig.setStill(on);
   }
-
-  /** Keep your hero centred (or stop). Turning it on brings the camera back to them, easing there. */
   setFollow(on: boolean) {
-    this.follow = on;
-    this.followHeld = false;
-    writeFollow(on);
-    this.showFollow();
-  }
-
-  /** The follow button lit (and pressed) while following. */
-  private showFollow() {
-    const b = this.followButton;
-    const on = this.follow && !this.followHeld;
-    const title = on ? "Following your hero; drag the map to look around (C)" : "Follow your hero (C)";
-    b.setAttribute("aria-pressed", String(on));
-    b.title = title;
-    b.setAttribute("aria-label", "Follow your hero");
+    this.rig.setFollow(on);
   }
 
   /**
@@ -2177,10 +1956,10 @@ export class WorldRenderer {
     hide(hidePoi ? this.places.object(hidePoi) : undefined);
     this.minigame = { game, group, hidden, felled: false };
     this.hideOwnHero();
-    for (const b of [this.followButton, ...this.turnButtons]) b.style.visibility = "hidden";
+    this.rig.buttons.show(false);
     // Bring the usual view over the hex first, so the swing in starts from somewhere near.
     const { x, z } = hexToWorld(at);
-    this.targetGoal.set(x, 0.14, z);
+    this.rig.glideTo(x, 0.14, z);
     this.heldKeys.clear();
     return game;
   }
@@ -2215,14 +1994,8 @@ export class WorldRenderer {
     this.setQuiet([]);
     this.talking.clear();
     for (const id of [...this.turnedFrom.keys()]) this.turnUnit(id, null);
-    for (const b of [this.followButton, ...this.turnButtons]) b.style.visibility = "";
-    this.cover = { bottom: 0, right: 0 };
-    if (this.camera.fov !== this.baseFov || this.coverShift) {
-      this.camera.fov = this.baseFov;
-      this.camera.clearViewOffset();
-      this.coverShift = "";
-      this.camera.updateProjectionMatrix();
-    }
+    this.rig.buttons.show(true);
+    this.rig.leaveGame();
   }
 
   /**
@@ -3157,7 +2930,7 @@ export class WorldRenderer {
         this.unitGroup.add(figure.root);
         // New arrivals face the camera, turned a little so what they carry shows; or the way they were told to (faceOnArrival).
         const toward = this.motion.takeFacing(id);
-        const turn = turned.get(id) ?? (toward ? Math.atan2(toward.x - w.pos.x, toward.z - w.pos.z) : this.yaw + 0.35);
+        const turn = turned.get(id) ?? (toward ? Math.atan2(toward.x - w.pos.x, toward.z - w.pos.z) : this.rig.yaw + 0.35);
         unit = { figure, root: figure.root, size: w.size, turn, turnGoal: turn, lying: false, shadowAt: w.pos.clone(), shadowTurn: turn, shadowSize: 0, ring: null, label: null, labelText: "", goal: w.pos.clone(), path: [], kick: new THREE.Vector3(), lean: 0, stride: 0, bob: 0, kind: spriteKey(w.kind, w.outfit, w.asleep, w.rod), asleep: false, nextZ: 0, zCount: 0, glowUntil: 0, glowing: false, head: w.size + 0.3, stack: 0, feet: w.pos.clone(), ...(w.outfit?.boots?.ref === "phase_treads" ? { phase: true } : {}) };
         if (toward) unit.watches = toward;
         // Someone found on a stool is found sitting.
@@ -3489,7 +3262,7 @@ export class WorldRenderer {
       this.cancelHold();
       this.pointer.dragged = true;
       this.rotating = false;
-      this.pinch = { ...this.pinchState(), zoom: this.userDist };
+      this.pinch = { ...this.pinchState(), zoom: this.rig.userDist };
       this.panFrom = { x: this.pinch.x, y: this.pinch.y };
     }
   };
@@ -3500,94 +3273,22 @@ export class WorldRenderer {
     const [a, b] = [...this.touches.values()];
     return { dist: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, angle: Math.atan2(b.y - a.y, b.x - a.x) };
   }
-
-  /** Turn the view freely by an angle. */
-  private turn(radians: number) {
-    this.userYaw += radians;
-    this.yaw = this.yawGoal = this.userYaw;
-  }
-
-  /** Tip the view up or down by an angle; `ease` glides there instead of jumping. */
   tiltBy(radians: number, ease = false) {
-    this.userPitch = Math.max(MIN_PITCH, Math.min(MAX_PITCH, this.userPitch + radians));
-    this.pitchGoal = this.pitchWanted();
-    if (!ease) this.pitch = this.pitchGoal;
+    this.rig.tiltBy(radians, ease);
   }
-
-  /**
-   * How steeply the camera should look down: as the player has it; and, in a fight with the combat view on, a
-   * little more steeply than that (COMBAT_LIFT), so more of the ground shows over what stands on it. The lift is
-   * laid on top of the player's own tilt and never set against it: every tip of theirs still moves the view by
-   * as much, the lift dwindles to nothing as they bring the camera down toward the horizon, and it is gone with
-   * the fight (or the combat view), leaving the camera where they had it. None for whoever asked for less motion.
-   */
-  private pitchWanted(): number {
-    if (!this.combat.enabled || !this.combat.on || !this.combat.fighting || this.still) return this.userPitch;
-    const share = Math.max(0, Math.min(1, (this.userPitch - MIN_PITCH) / (DEFAULT_PITCH - MIN_PITCH)));
-    return Math.min(MAX_PITCH, this.userPitch + COMBAT_LIFT * share);
-  }
-
-  /**
-   * For a battle map's view, once it knows and whenever it changes: whether your hero is in a fight, and which
-   * map this is. Having been told, the view has the combat view (cutaway.ts): on by itself while a fight lasts,
-   * and the player's to switch with its button or V at any time.
-   */
   setCombat(fighting: boolean, map: string) {
-    this.combat.setFight(fighting, map);
-    // Out of the fight, nobody's turn is followed: following your own hero (if on) takes over again.
-    if (!fighting) this.fight.watch(null);
+    this.rig.setCombat(fighting, map);
   }
-
-  /** How far on the combat view is, 0 to 1, for what a view draws itself and would have give way with the rest. */
   get cutaway(): number {
-    return this.combat.shown;
+    return this.rig.cutaway;
   }
 
-  /**
-   * The places the combat view keeps clear, the most important first: whoever's turn it is and your own hero,
-   * widely; the hex under the pointer; then everyone else in the fight (out of one, the rest of the party),
-   * nearest the middle of the view first.
-   */
-  private combatSpots(): CutSpot[] {
-    const state = this.state;
-    if (!state) return [];
-    const first: CutSpot[] = [];
-    const rest: CutSpot[] = [];
-    const add = (id: string, wide: boolean) => {
-      const unit = this.units.get(id);
-      if (!unit || !unit.root.visible) return;
-      // On your own turn in a fight, as far round your hero as this turn's walk reaches: every hex they could go to is seen.
-      let r = wide ? 3.4 : 2;
-      if (id === state.you && !state.freeRoam && this.reach.size > 1) {
-        if (this.combatReach.of !== this.reach) {
-          let far = 0;
-          for (const step of this.reach.values()) {
-            const at = hexToWorld(step.pos);
-            far = Math.max(far, Math.hypot(at.x - unit.feet.x, at.z - unit.feet.z));
-          }
-          this.combatReach = { of: this.reach, far };
-        }
-        r = Math.max(r, Math.min(7.5, this.combatReach.far + 0.9));
-      }
-      (wide ? first : rest).push({ id, x: unit.feet.x, y: unit.feet.y, z: unit.feet.z, r });
-    };
-    for (const h of state.heroes) if (!h.down) add(h.id, h.id === state.you || !!h.active);
-    for (const u of state.units ?? []) if (u.hostile && !u.down) add(u.id, !!u.active);
-    if (this.hovered && this.pointer.inside) {
-      const at = this.standAt(this.hovered);
-      first.push({ id: "hover", x: at.x, y: at.y, z: at.z, r: 1.7 });
-    }
-    const far = (s: CutSpot) => (s.x - this.target.x) ** 2 + (s.z - this.target.z) ** 2;
-    return [...first, ...rest.sort((a, b) => far(a) - far(b))];
+  /** The hex under the pointer, while the pointer is over the map. */
+  private get pointedHex(): HexPos | null {
+    return this.pointer.inside ? this.hovered : null;
   }
-
-  /** Turn the view by whole hex sides (60°), easing there. */
   rotateBy(steps: number) {
-    const step = Math.PI / 3;
-    // Snap to the nearest side first (counted from the turn the map opened at), so repeated presses land on
-    // clean angles and six of them come back to where the view began.
-    this.userYaw = (Math.round((this.userYaw - this.homeYaw) / step) + steps) * step + this.homeYaw;
-    this.yawGoal = this.userYaw;
+    this.rig.rotateBy(steps);
   }
 
   private onContextMenu = (e: Event) => e.preventDefault();
@@ -3599,12 +3300,12 @@ export class WorldRenderer {
       if (this.minigame.game.key?.(e)) e.preventDefault();
       return;
     }
-    if (e.key === "q" || e.key === "Q") this.rotateBy(-1);
-    else if (e.key === "e" || e.key === "E") this.rotateBy(1);
-    else if (e.key === "r" || e.key === "R") this.tiltBy(0.18, true);
-    else if (e.key === "f" || e.key === "F") this.tiltBy(-0.18, true);
-    else if (e.key === "c" || e.key === "C") this.setFollow(!this.follow || this.followHeld);
-    else if ((e.key === "v" || e.key === "V") && this.combat.enabled && !e.repeat) this.combat.toggle();
+    if (e.key === "q" || e.key === "Q") this.rig.rotateBy(-1);
+    else if (e.key === "e" || e.key === "E") this.rig.rotateBy(1);
+    else if (e.key === "r" || e.key === "R") this.rig.tiltBy(0.18, true);
+    else if (e.key === "f" || e.key === "F") this.rig.tiltBy(-0.18, true);
+    else if (e.key === "c" || e.key === "C") this.rig.toggleFollow();
+    else if ((e.key === "v" || e.key === "V") && this.rig.combat.enabled && !e.repeat) this.rig.combat.toggle();
     else if (import.meta.env.DEV && (e.key === "o" || e.key === "O")) this.setPost(!this.post);
     else if (PAN_KEYS[e.key.toLowerCase()]) {
       this.heldKeys.add(e.key.toLowerCase());
@@ -3623,30 +3324,19 @@ export class WorldRenderer {
   /** True while a touch is still within the slack of where a pinch began (see `panFrom`): it does not pan. */
   private holdPan(x: number, y: number): boolean {
     if (!this.panFrom) return false;
-    if (((this.follow && !this.followHeld) || this.fight.following) && Math.hypot(x - this.panFrom.x, y - this.panFrom.y) < PINCH_PAN_SLACK) return true;
+    if (this.rig.onSomeone && Math.hypot(x - this.panFrom.x, y - this.panFrom.y) < PINCH_PAN_SLACK) return true;
     this.panFrom = null;
     return false;
   }
 
-  private panBy(dx: number, dy: number) {
-    if (dx === 0 && dy === 0) return;
-    // Looking around is the player taking the camera: stop following until they ask again (in a fight, whoever's
-    // turn it is until they next set off), and let go of any shot being framed, from where the view is now.
-    if (this.follow) this.setFollow(false);
-    if (this.fight.framing) {
-      this.targetGoal.copy(this.target);
-      this.userDist = this.dist = this.camDist;
-    }
-    this.fight.takeOver();
-    const k = (this.dist / this.container.clientHeight) * 0.75;
-    // Slide along the screen's own right and up, whichever way the camera is turned.
-    const cos = Math.cos(this.yaw);
-    const sin = Math.sin(this.yaw);
-    // The ground is foreshortened by the tilt, so a drag up or down covers more of it the lower the camera is.
-    const deep = Math.min(2.4, 0.96 / Math.sin(this.pitch));
-    this.targetGoal.x -= dx * k * cos + dy * k * deep * sin;
-    this.targetGoal.z -= -dx * k * sin + dy * k * deep * cos;
-    this.target.copy(this.targetGoal);
+  /** A place in the camera's buttons for a view's own (a map's combat log and emotes, on a phone): see cameraButtons.ts. */
+  get rail(): HTMLDivElement {
+    return this.rig.buttons.rail;
+  }
+
+  /** The same, for a view's buttons that stay out when the column is folded: just under its button. */
+  get pinned(): HTMLDivElement {
+    return this.rig.buttons.pinned;
   }
 
   private onPointerMove = (e: PointerEvent) => {
@@ -3666,15 +3356,14 @@ export class WorldRenderer {
       const now = this.pinchState();
       // Fingers apart zooms in: the camera distance shrinks as the spread grows.
       // Damped: doubling the spread zooms by about a half, not by two.
-      this.userDist = Math.max(MIN_ZOOM, Math.min(this.maxZoom, this.pinch.zoom * Math.pow(this.pinch.dist / now.dist, PINCH_DAMPING)));
-      this.dist = this.userDist;
+      this.rig.zoomTo(this.pinch.zoom * Math.pow(this.pinch.dist / now.dist, PINCH_DAMPING));
       // While following, a pinch only zooms: the little drift of spreading fingers is not a pan.
-      if (!this.holdPan(now.x, now.y)) this.panBy(now.x - this.pinch.x, now.y - this.pinch.y);
+      if (!this.holdPan(now.x, now.y)) this.rig.panBy(now.x - this.pinch.x, now.y - this.pinch.y);
       // Twisting the two fingers turns the view with them.
       let twist = now.angle - this.pinch.angle;
       if (twist > Math.PI) twist -= 2 * Math.PI;
       if (twist < -Math.PI) twist += 2 * Math.PI;
-      this.turn(-twist);
+      this.rig.turn(-twist);
       this.pinch.x = now.x;
       this.pinch.y = now.y;
       this.pinch.angle = now.angle;
@@ -3693,11 +3382,11 @@ export class WorldRenderer {
       }
       if (this.pointer.dragged) {
         if (this.rotating) {
-          this.turn(-dx * 0.008);
+          this.rig.turn(-dx * 0.008);
           // Dragging down lifts the camera to look more steeply; up drops it toward the horizon.
-          this.tiltBy(dy * 0.006);
+          this.rig.tiltBy(dy * 0.006);
         }
-        else if (!this.holdPan(e.clientX, e.clientY)) this.panBy(dx, dy);
+        else if (!this.holdPan(e.clientX, e.clientY)) this.rig.panBy(dx, dy);
       }
     } else {
       this.pointer.dirty = true;
@@ -3836,8 +3525,7 @@ export class WorldRenderer {
     // Proportional to how far the wheel moved, capped so one notch is about 6%.
     // A trackpad sends many small deltas and a mouse wheel a few big ones; both end up gentle.
     const step = Math.max(-50, Math.min(50, e.deltaY)) * 0.0012;
-    this.userDist = Math.max(MIN_ZOOM, Math.min(this.maxZoom, this.userDist * Math.exp(step)));
-    this.dist = this.userDist;
+    this.rig.zoomTo(this.rig.userDist * Math.exp(step));
   };
 
   /** Tells onHoverSpot where on the ground the pointer is (the inverse of hexToWorld, not rounded). */
@@ -3866,72 +3554,33 @@ export class WorldRenderer {
     this.hoveredPlace = place;
     this.callbacks.onHoverPlace?.(place);
   }
-
-  // ---------- frame loop ----------
-
-  /**
-   * The element a minigame keeps its controls in, over the view (null when there is none): the camera frames the
-   * game in what it leaves clear, above it when it lies along the bottom, or left of it down the right side.
-   */
   setCover(el: HTMLElement | null) {
-    if (el === this.coverEl) return;
-    if (this.coverEl) this.coverObserver?.unobserve(this.coverEl);
-    this.coverEl = el;
-    if (el) {
-      this.coverObserver ??= new ResizeObserver(() => this.measureCover());
-      this.coverObserver.observe(el);
-    }
-    this.measureCover();
-  }
-
-  private measureCover() {
-    const el = this.coverEl;
-    const box = this.container.getBoundingClientRect();
-    const r = el?.isConnected ? el.getBoundingClientRect() : null;
-    if (!r || !r.width || !r.height || !box.width || !box.height) {
-      this.coverGoal = { bottom: 0, right: 0 };
-      return;
-    }
-    // Whichever way round leaves more of the view clear: a dock along the bottom, or one down the right side.
-    const bottom = Math.max(0, (box.bottom - r.top) / box.height);
-    const right = Math.max(0, (box.right - r.left) / box.width);
-    this.coverGoal = bottom <= right ? { bottom: Math.min(bottom, 0.6), right: 0 } : { bottom: 0, right: Math.min(right, 0.6) };
+    this.rig.setCover(el);
   }
 
   private resize() {
     // Put away, its container has no size: it is measured again on coming back.
     if (this.resting) return;
-    this.measureCover();
+    this.rig.measureCover();
     const w = Math.max(1, this.container.clientWidth);
     const h = Math.max(1, this.container.clientHeight);
     this.ambience.fine = this.fine;
     this.renderer.setSize(w, h, false);
     this.post?.setSize(w, h);
-    this.camera.aspect = w / h;
-    this.camera.updateProjectionMatrix();
-    // A view offset for a minigame's cover is set again next frame, in the new size.
-    if (this.coverShift) this.coverShift = "resized";
+    this.rig.fitTo(w, h);
   }
 
   /** A clap of thunder for a spell: a thunder take heard and the sky lit with it, whatever the weather (Storm.clap). */
   thunderclap() {
     this.storm.clap();
   }
-
-  /** Jolt the camera, `by` world units at first and dying away over `seconds`: a thunderclap, a great blow. Not with reduced motion. */
   shake(by: number, seconds: number) {
-    // A stronger jolt still running is not cut short by a smaller one.
-    if (this.still || this.shakeBy * (this.shakeLeft / this.shakeFor) ** 2 > by) return;
-    this.shakeBy = by;
-    this.shakeFor = this.shakeLeft = seconds;
+    this.rig.shake(by, seconds);
   }
-  private shakeBy = 0;
-  private shakeFor = 1;
-  private shakeLeft = 0;
 
   /** Dev server only: a lightning strike now, whatever the weather, for trying thunder takes against the flash. */
   strike() {
-    if (import.meta.env.DEV) this.storm.strikeNow(this.camera, this.target);
+    if (import.meta.env.DEV) this.storm.strikeNow(this.camera, this.rig.target);
   }
 
   /** Turns the finishing pass on or off in this view. The setting players keep is "Fancy graphics" (fancy.ts). */
@@ -3946,22 +3595,8 @@ export class WorldRenderer {
       this.renderer.setRenderTarget(null);
     }
   }
-
-  private camDist = 24;
-  /** Seconds left of coming in from an opening view (see swoop). */
-  private swooping = 0;
-
-  /**
-   * Open on the map from somewhere else and come slowly in to the usual view: from `dist` away (as zoom is
-   * counted), tipped to `pitch` (radians above the horizon) and turned `turn` off the map's own bearing.
-   * Not for anyone who asked for less motion.
-   */
   swoop(dist: number, pitch: number, turn = 0, seconds = 4) {
-    if (this.still) return;
-    this.camDist = dist;
-    this.pitch = Math.max(MIN_PITCH, Math.min(1.5, pitch));
-    this.yaw = this.yawGoal + turn;
-    this.swooping = seconds;
+    this.rig.swoop(dist, pitch, turn, seconds);
   }
 
   /** Whether the map has been shown yet: false while it is still being made behind the veil. */
@@ -3992,7 +3627,6 @@ export class WorldRenderer {
     // A place's first frame is worked through but not drawn (see `warm`).
     const dry = this.warming === "wait" && !!this.ground.terrain;
     this.animateHover();
-    const ease = 1 - Math.exp(-dt * 6);
 
     if (this.pointer.dirty && this.pointer.inside && !this.minigame) {
       this.pointer.dirty = false;
@@ -4015,7 +3649,7 @@ export class WorldRenderer {
     }
     this.motion.step();
 
-    // Held movement keys slide the view, at a speed that covers the screen in about a second and a half.
+    // Held movement keys slide the view.
     if (this.heldKeys.size > 0) {
       let x = 0;
       let y = 0;
@@ -4023,76 +3657,13 @@ export class WorldRenderer {
         x += PAN_KEYS[key]?.[0] ?? 0;
         y += PAN_KEYS[key]?.[1] ?? 0;
       }
-      const speed = this.container.clientHeight * 0.7 * dt;
-      // panBy takes a drag: dragging left moves the view right, so the signs are flipped.
-      if (x || y) this.panBy(-x * speed, y * speed);
+      this.rig.slide(x, y, dt);
     }
 
-    // In a fight, a shot from afar is framed whole, from the one who lets it go to wherever it lands; then the
-    // camera goes back to where it was going.
-    const shot = this.cameraStill ? null : this.fight.aim(this.clock, this.lens(), this.userDist, this.maxZoom);
-    if (shot) {
-      this.targetGoal.copy(shot.at);
-      this.dist = shot.dist;
-    }
-    // Following: the camera's goal is the feet (the middle of the hex they stand on) of whoever's turn it is in a
-    // fight, or else your own hero's, wherever they have got to.
-    const watched = !this.cameraStill && this.fight.following && this.fight.watched ? this.units.get(this.fight.watched) : undefined;
-    const mine = !this.cameraStill && !watched && this.follow && this.state?.you ? this.units.get(this.state.you) : undefined;
-    if (mine) {
-      if (this.followHeld && mine.path.length > 0) {
-        this.followHeld = false;
-        this.showFollow();
-      }
-    }
-    const followed = watched ?? (mine && !this.followHeld ? mine : undefined);
-    if (followed && !this.fight.framing) this.targetGoal.set(followed.feet.x, followed.feet.y, followed.feet.z - 0.25);
-
-    this.target.lerp(this.targetGoal, ease);
-    // Coming in from an opening view (see swoop), the camera takes its time coming down and round, and does not
-    // start until the map is there to be seen.
-    const settle = this.swooping > 0 ? (this.revealed ? 1 - Math.exp(-dt * 1.7) : 0) : ease;
-    if (this.revealed) this.swooping = Math.max(0, this.swooping - dt);
-    // (On a battle map the combat view may have the camera a little steeper while a fight lasts: see pitchWanted.)
-    if (this.combat.enabled) this.pitchGoal = this.pitchWanted();
-    this.camDist += (this.dist - this.camDist) * settle;
-    this.yaw += (this.yawGoal - this.yaw) * settle;
-    this.pitch += (this.pitchGoal - this.pitch) * settle;
-    const reach = this.camDist * CAMERA_REACH;
-    const flat = reach * Math.cos(this.pitch);
-    this.camera.position.set(
-      this.target.x + Math.sin(this.yaw) * flat,
-      this.target.y + reach * Math.sin(this.pitch),
-      this.target.z + Math.cos(this.yaw) * flat,
-    );
-    this.camera.lookAt(this.target);
-    // Shaken (see shake): rocked about where it should be, less and less, and back.
-    if (this.shakeLeft > 0) {
-      this.shakeLeft = Math.max(0, this.shakeLeft - dt);
-      const k = this.shakeBy * (this.shakeLeft / this.shakeFor) ** 2;
-      this.camera.position.x += Math.sin(this.clock * 57) * k;
-      this.camera.position.y += Math.sin(this.clock * 43 + 1.3) * k * 0.6;
-      this.camera.position.z += Math.sin(this.clock * 51 + 2.1) * k;
-    }
-    // A backdrop is seen from one fixed spot, as through a window, not from the roving camera.
-    if (this.vantage) {
-      this.camera.position.copy(this.vantage.from);
-      this.camera.lookAt(this.vantage.to);
-      this.target.copy(this.vantage.to);
-    }
-    // A game in the world swings the camera from the usual view round and down into its own: the bearing, distance
-    // and height about the game's look point all ease over together, so it orbits in rather than sliding.
-    let focus = this.camera.position.distanceTo(this.target);
-    // The picture, moved up clear of the bars over its foot (setClear); a game, below, frames itself in its own way.
-    this.riseNow = Math.abs(this.riseGoal - this.riseNow) < 0.0005 ? this.riseGoal : this.riseNow + (this.riseGoal - this.riseNow) * (1 - Math.exp(-dt * 6));
-    if (!this.minigame) this.aimLens(this.baseFov, 0, this.riseNow);
+    let focus = this.rig.step(dt, !!this.minigame);
+    // A game in the world has its own view, which the camera swings into (see frameGame).
     if (this.minigame) {
-      // The game's controls cover part of the view: it is framed in the rest, as if that were the whole window.
-      const ease = 1 - Math.exp(-dt * 6);
-      this.cover.bottom += (this.coverGoal.bottom - this.cover.bottom) * ease;
-      this.cover.right += (this.coverGoal.right - this.cover.right) * ease;
-      const v = this.minigame.game.frame(dt, now, (this.camera.aspect * (1 - this.cover.right)) / (1 - this.cover.bottom));
-      const b = Math.max(0, Math.min(1, v.blend));
+      const v = this.minigame.game.frame(dt, now, this.rig.gameAspect(dt));
       // Nothing of the woods (a tree, a boulder off a heap) may stand between the game's eye and what it looks at.
       // Cleared again whenever the eye moves on (a window turned from wide to tall stands it further back).
       const m = this.minigame;
@@ -4101,58 +3672,32 @@ export class WorldRenderer {
         m.felled = true;
         this.ground.woods.clearAlong(v.eye.x, v.eye.z, v.look.x, v.look.z, 0.35);
       }
-      if (b > 0) {
-        const rel0 = this.camera.position.clone().sub(v.look);
-        const rel1 = v.eye.clone().sub(v.look);
-        const a0 = Math.atan2(rel0.x, rel0.z);
-        let turn = Math.atan2(rel1.x, rel1.z) - a0;
-        while (turn > Math.PI) turn -= 2 * Math.PI;
-        while (turn < -Math.PI) turn += 2 * Math.PI;
-        const bearing = a0 + turn * b;
-        const flat = THREE.MathUtils.lerp(Math.hypot(rel0.x, rel0.z), Math.hypot(rel1.x, rel1.z), b);
-        const look = this.target.clone().lerp(v.look, b);
-        this.camera.position.set(v.look.x + Math.sin(bearing) * flat, v.look.y + THREE.MathUtils.lerp(rel0.y, rel1.y, b), v.look.z + Math.cos(bearing) * flat);
-        this.camera.lookAt(look);
-        focus = this.camera.position.distanceTo(look);
-      }
-      // The lens is opened so the game's own field of view spans the clear part of the height, and the view is
-      // shifted so the look point sits in the middle of that part (up from a dock along the bottom, left of one on the right).
-      const lb = this.cover.bottom * b;
-      const lr = this.cover.right * b;
-      const want = THREE.MathUtils.lerp(this.baseFov, v.fov ?? this.baseFov, b);
-      const fov = lb > 0.001 ? THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(want) / 2) / (1 - lb))) : want;
-      this.aimLens(fov, lr / 2, lb / 2 + this.riseNow * (1 - b));
+      focus = this.rig.frameGame(v) ?? focus;
       this.hideOwnHero();
       // Unless the game is still waiting for your hero to walk up: till then the room draws them as ever.
       const mine = this.state?.you ? this.units.get(this.state.you) : undefined;
       const own = this.minigame.game.ownHero?.();
       if (mine && own) for (const obj of own === "figure" ? [mine.root] : [mine.root, mine.label, mine.ring]) if (obj) obj.visible = true;
     }
-    // How finely depth is told apart goes by how far out the near plane is: as far as this view allows (apart.ts).
-    // A game in the world has things close up to the eye, and keeps it right by the camera.
-    const near = this.minigame ? nearFor(0) : nearFor(this.camera.position.distanceTo(this.target));
-    if (near !== this.camera.near) {
-      this.camera.near = near;
-      this.camera.updateProjectionMatrix();
-    }
+    this.rig.setNear(!!this.minigame);
     // The combat view: now the camera is where it will draw from, the scenery's shaders are told how far on the
     // view is and what to keep clear (cutaway.ts), until this frame is drawn. Wisps and rain thin out with it.
-    if (this.combat.enabled) this.combat.frame(dt, this.camera.position, this.combat.on || this.combat.shown > 0 ? this.combatSpots() : []);
-    this.ambience.cutaway = this.combat.shown;
+    this.rig.keepClear(dt);
+    this.ambience.cutaway = this.rig.combat.shown;
     // The table lanterns burn brighter over a table someone is standing at.
     const heroes = this.state?.heroes;
     this.places.tableLamps.update(dt, (hex) => !!heroes?.some((h) => h.pos.q === hex.q && h.pos.r === hex.r));
-    this.ambience.update(this.clock, this.yaw, this.target, this.state?.you ? this.units.get(this.state.you)?.root.position : undefined);
+    this.ambience.update(this.clock, this.rig.yaw, this.rig.target, this.state?.you ? this.units.get(this.state.you)?.root.position : undefined);
     // Whoever walks through the woods pushes the trees aside.
     // Everyone on their feet on the map: the trees they brush past bend aside, and the grass they wade through parts.
     const walkers = this.walkerSpots;
     walkers.length = 0;
     for (const u of this.units.values()) if (u.root.visible) walkers.push(u.root.position);
     this.ground.woods?.update(dt, walkers);
-    if (!this.opts.backdrop) setFieldWalkers(walkers, this.target, dt);
+    if (!this.opts.backdrop) setFieldWalkers(walkers, this.rig.target, dt);
     // Sounds are heard from where your hero stands, or from the middle of the view without one.
-    const ear = (this.state?.you ? this.units.get(this.state.you)?.root.position : undefined) ?? this.target;
-    this.ear.listener(ear.x, ear.z, this.yaw);
+    const ear = (this.state?.you ? this.units.get(this.state.you)?.root.position : undefined) ?? this.rig.target;
+    this.ear.listener(ear.x, ear.z, this.rig.yaw);
     // Under a roof there is no sky to hear, and a pool is not the sea.
     const roofed = this.roofed;
     const openSky = this.ambience.openSky && !roofed;
@@ -4173,7 +3718,7 @@ export class WorldRenderer {
       }
       // A torch on the ground lights from just over its flame.
       this.groundTorches.children.forEach((t, i) => torches.push((this.torchSpots[i] ??= new THREE.Vector3()).copy(t.position).setY(t.position.y + 0.55 - TORCH_LIFT)));
-      torches.sort((a, b) => a.distanceToSquared(this.target) - b.distanceToSquared(this.target));
+      torches.sort((a, b) => a.distanceToSquared(this.rig.target) - b.distanceToSquared(this.rig.target));
       this.ambience.setTorches(torches);
     }
     // Torch flames flicker, in a hand or lying on the ground. One no longer on the map is let go.
@@ -4202,7 +3747,7 @@ export class WorldRenderer {
     // through the windows. Underground there is neither.
     const inRoom = !openSky && !underground;
     // A backdrop has no storm of its own (the thunder would be heard twice): it is lent the flash of the view showing it.
-    if (!this.opts.backdrop) this.storm.update(dt, underground ? 0 : this.ambience.sky().storm, this.camera, this.target, inRoom);
+    if (!this.opts.backdrop) this.storm.update(dt, underground ? 0 : this.ambience.sky().storm, this.camera, this.rig.target, inRoom);
     this.walls.showOutlook(this.frames, this.last, this.storm.flash);
     this.storm.bolt.visible &&= fancy.get();
     const lively = fancy.get() && openSky ? night : 0;
@@ -4221,16 +3766,16 @@ export class WorldRenderer {
     setWaterNight(clearSky, this.ground.land.x + (moon.x / across) * offshore, this.ground.land.z + (moon.z / across) * offshore, Math.max(0, (clearSky - 0.55) / 0.45));
     this.ambience.smoothSea = fancy.get() || !!this.state?.openSea;
     // The sea goes with the camera, so it has no edge to come to, and the distance is lost in mist the colour of the sky.
-    this.sea.position.x = Math.round(this.target.x);
-    this.sea.position.z = Math.round(this.target.z);
+    this.sea.position.x = Math.round(this.rig.target.x);
+    this.sea.position.z = Math.round(this.rig.target.z);
     // Its swell lifting the surface itself round the view (moved a whole cell at a time, so the waves stay put on it).
     const lifting = !!this.state?.openSea && fancy.get() && waterSmooth();
     this.seaGrid.visible = lifting;
     this.sea.position.y = lifting ? SEA_Y - SEA_TROUGH : SEA_Y;
     if (lifting) {
       const cell = SEA_GRID.size / SEA_GRID.cells;
-      this.seaGrid.position.x = Math.round(this.target.x / cell) * cell;
-      this.seaGrid.position.z = Math.round(this.target.z / cell) * cell;
+      this.seaGrid.position.x = Math.round(this.rig.target.x / cell) * cell;
+      this.seaGrid.position.z = Math.round(this.rig.target.z / cell) * cell;
     }
     const mist = this.scene.fog as THREE.Fog | null;
     if (mist) {
@@ -4239,16 +3784,16 @@ export class WorldRenderer {
       if (this.state?.far) sky.lerp(FAR_MIST, 0.82);
       mist.color.copy(sky);
       const [from, to] = this.state?.far ? MIST.far : MIST.open;
-      const reach = this.camDist * CAMERA_REACH;
+      const reach = this.rig.away;
       mist.near = reach + from;
       mist.far = reach + to;
     }
     // A map floating over a void has that void's sky and haze in place of these, and its cast on the day's light.
-    this.voidBackdrop?.frame(this.clock, this.target, this.camDist * CAMERA_REACH, night, this.scene.background as THREE.Color, mist, this.scene, openSky);
+    this.voidBackdrop?.frame(this.clock, this.rig.target, this.rig.away, night, this.scene.background as THREE.Color, mist, this.scene, openSky);
     // Fire shows by how dark it is: at night, underground, or in a place the void keeps dim.
-    this.ground.scenery?.update(this.clock, dt, this.target, Math.max(night, underground ? 1 : 0, this.voidBackdrop && openSky ? this.voidBackdrop.gloom : 0));
+    this.ground.scenery?.update(this.clock, dt, this.rig.target, Math.max(night, underground ? 1 : 0, this.voidBackdrop && openSky ? this.voidBackdrop.gloom : 0));
     // The HUD's trim and the health orb are lit by the same sun or moon, from wherever the camera stands.
-    reportEnv(this.ambience.sunDir, this.yaw, this.ambience.sunGlint(this.litRim), this.scene.background as THREE.Color);
+    reportEnv(this.ambience.sunDir, this.rig.yaw, this.ambience.sunGlint(this.litRim), this.scene.background as THREE.Color);
     this.wake.update(this.clock);
     this.stepOpenSea(dt);
     updateWater(fancy.get(), this.clock, this.ambience.sunDir, this.ambience.sunGlint(this.litRim), (this.sea.material as THREE.MeshLambertMaterial).color, this.scene.background as THREE.Color, this.ambience.raining);
@@ -4279,7 +3824,7 @@ export class WorldRenderer {
       if (unit.manning && unit.path.length === 0) {
         // (Nothing more: the station has them.)
       } else if (id === this.state?.you && unit.path.length === 0 && !unit.asleep && !flat && !this.minigame) {
-        if (this.faceFront) unit.turnGoal = this.yaw;
+        if (this.faceFront) unit.turnGoal = this.rig.yaw;
         else if (this.gaze && this.pointer.inside && !this.gazeHeld) {
           const dx = this.gaze.x - p.x;
           const dz = this.gaze.z - p.z;
@@ -4309,7 +3854,7 @@ export class WorldRenderer {
         if (yaw !== null) unit.turnGoal = yaw;
       }
       // A sleeper lies with their head toward the left of the view, as the bedrolls are laid.
-      if (unit.asleep) unit.turnGoal = this.yaw + Math.PI / 2;
+      if (unit.asleep) unit.turnGoal = this.rig.yaw + Math.PI / 2;
       // Fallen in a heap, they are not turned about on the ground (a sleeper is still laid along the bedroll).
       if (!flat || unit.asleep) unit.turn += turnBy(unit.turn, unit.turnGoal) * (1 - Math.exp(-dt * 12));
       unit.root.rotation.y = unit.turn;
@@ -4378,14 +3923,14 @@ export class WorldRenderer {
     if (this.rise) {
       if (this.settling >= 0) {
         const mine = this.state?.you ? this.units.get(this.state.you) : undefined;
-        const at = mine?.root.position ?? this.target;
+        const at = mine?.root.position ?? this.rig.target;
         this.rise.from(at.x, at.z - (mine ? 0.25 : 0));
       }
       this.rise.apply();
     }
     if (dry) {
       this.warm();
-      this.combat.clear();
+      this.rig.combat.clear();
       this.rise?.clear();
       // (A view put away shows no veil: there is nobody to see it.)
       if (!this.resting) this.veil?.draw(this.renderer, 1, this.clock, this.fine * 2);
@@ -4421,7 +3966,7 @@ export class WorldRenderer {
     if (!this.minigame) this.unitGlow.draw(this.renderer, this.camera, dt, this.clock);
     if (this.aimGlowId !== null && !this.aimGlow.lit) this.aimGlow.set(this.units.get(this.aimGlowId)?.root ?? null, this.glowCut(this.aimGlowId));
     if (!this.minigame) this.aimGlow.draw(this.renderer, this.camera, dt, this.clock);
-    this.combat.clear();
+    this.rig.combat.clear();
     this.rise?.clear();
     this.reveal(dt);
   };

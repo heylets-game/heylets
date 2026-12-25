@@ -2,6 +2,7 @@
 // rise off them. A part of WorldRenderer (see "The renderer's parts" in the README): it is given what it needs of the
 // renderer as a WordsHost, and the renderer keeps the public methods and passes them on.
 import * as THREE from "three";
+import { MIN_ZOOM } from "./cameraRig";
 import { type MovingFigure, LYING } from "./motion";
 import { type PlateStats, type PlateTone, type Badge, bubbleTexture, textTexture, markTexture, badgesKey, badgeTexture, plateKey, labelTexture } from "../sprites";
 import type { Effects } from "./effects";
@@ -12,7 +13,7 @@ import { sounds } from "../../audio/gameSounds";
 const PICKUP_GAP = 0.55;
 /** Closer than this, the level's medallion on a plate grows, to MEDAL_CLOSE times its size at MEDAL_NEAR, as near as the camera comes. */
 const MEDAL_FROM = 16;
-const MEDAL_NEAR = 7;
+const MEDAL_NEAR = MIN_ZOOM;
 const MEDAL_CLOSE = 1.6;
 /** The level medallion's size at a camera distance (PlateStats.medal), in tenths, so plates are redrawn only on a step. */
 function medalAt(dist: number): number {
