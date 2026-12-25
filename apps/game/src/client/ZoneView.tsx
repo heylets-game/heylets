@@ -28,8 +28,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { holdTap, type FingerPress } from "./holdTap";
-import { hexDistance, posKey, type HexPos } from "@heylets/core";
-import { FALLEN_INIT, ABILITIES, onlyWalked, COMMON_ACTIONS, CONDITION_INFO, stationsOn, ENEMY_ABILITIES, effectOf, unitTier, strikeAim, unitStrike, FLEE_RANGE, FREE_WALK, pathIn, siteInside, SURFACE_INFO, THROWABLES, itemsHeld, abilityArea, courseFor, courseMarks, CHART, checkAbility, checkCommon, checkThrow, commonCost, commonCostFor, isBlink, AP_MAX, AP_TURN, SUMMON_AP_TURN, ITEM_AP, moveLeft, crateBlow, shieldOf, sameHex, tacticFor, tacticOf, tileAt, covers, unopened, sharedLoot, unitsAt, zoneBlast, zoneReach, watchedHexes, shownOf, type Shown, type CommonAction, type Roll, type Budget, type Unit, type ZoneEvent, type ZoneView as ZoneViewState, type Lean } from "@heylets/world";
+import { posKey, type HexPos } from "@heylets/core";
+import { FALLEN_INIT, ABILITIES, COMMON_ACTIONS, CONDITION_INFO, stationsOn, ENEMY_ABILITIES, effectOf, unitTier, FLEE_RANGE, FREE_WALK, siteInside, SURFACE_INFO, THROWABLES, itemsHeld, abilityArea, courseFor, courseMarks, CHART, checkAbility, checkCommon, commonCost, commonCostFor, isBlink, AP_MAX, AP_TURN, SUMMON_AP_TURN, ITEM_AP, moveLeft, crateBlow, shieldOf, tacticFor, tacticOf, tileAt, unopened, sharedLoot, zoneReach, shownOf, type Shown, type Roll, type Budget, type Unit, type ZoneEvent, type ZoneView as ZoneViewState, type Lean } from "@heylets/world";
 import "./zone/zone.css";
 import "./zone/fight.css";
 import { api, type Me } from "./api";
@@ -56,12 +56,12 @@ import { PHONE_QUERY, TOUCH_QUERY, useMedia } from "./useMedia";
 import { uiZoom } from "./uiScale";
 import { onScreenFoot } from "./ui/useScreenFoot";
 import { EmoteWheel } from "./EmoteWheel";
-import { useZone, type ZoneSend } from "./useZone";
+import { useZone } from "./useZone";
 import { toOwned } from "./items";
 import { SEA_STATES } from "./render/seaState";
 import { BAR_SLOTS, loadBar, moveSlot, saveBar } from "./zone/hotbar";
 import type { HandOver } from "./render/fx/handOver";
-import { believe, believeShown, foreseeWalk, giveUp, settle, type Ahead } from "./zone/ahead";
+import { believe, believeShown } from "./zone/ahead";
 import { asides, type Playback } from "./zone/playback";
 import { ParticleFx } from "./render/fx/particles";
 import { MovePlayer } from "./render/fx/movePlayer";
@@ -88,6 +88,9 @@ import { QuickButtons } from "./zone/QuickButtons";
 import { songsToJoin } from "./zone/songs";
 import { useLeaving, type CrewPlaces } from "./zone/useLeaving";
 import { useLooting } from "./zone/useLooting";
+import { actOn } from "./zone/actOn";
+import { clickOnMap, type WhichOne } from "./zone/clickOnMap";
+import { useShownAhead, useUnanswered } from "./zone/useShownAhead";
 import { useFxDev } from "./zone/useFxDev";
 import { MAGNIFIER, PointerCard } from "./zone/PointerCard";
 import type { BackdropKind } from "./render/backdrop";
@@ -106,9 +109,6 @@ const SCROLL = [".#########.", "#.........#", ".#########.", "..#.....#..", "..#
 
 /** How much of the top of a phone the turn order takes, in pixels (zone/fight.css `.fight-order`). */
 const ORDER_TALL = 64;
-
-/** How long something shown ahead of the server waits for its answer before it is taken back as lost. */
-const AHEAD_WAIT_MS = 6000;
 
 
 
@@ -216,7 +216,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   const pointerAt = useRef({ x: 0, y: 0 });
   /** More than one there to aim at on the hex clicked: which of them is meant, asked in a little menu at the pointer. */
   /** The which-one menu: `over` when x, y is the point above the figures' heads it hangs from, else the pointer it opens beside. */
-  const [whichOne, setWhichOne] = useState<{ pos: HexPos; ids: string[]; x: number; y: number; over?: boolean } | null>(null);
+  const [whichOne, setWhichOne] = useState<WhichOne | null>(null);
   useEffect(() => {
     let live = true;
     const ask = () => api.crewPlaces().then((r) => live && setCrew(r.members), () => undefined);
@@ -266,36 +266,9 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
    * where it ended with no walk to get there is seen to jump across the map.
    */
   const unwalked = useRef(new Set<() => void>());
-  /**
-   * What has been done and shown but not yet answered (zone/ahead.ts), in the order sent: kept in a ref for
-   * the connection's handlers, which must read the newest, and in state for everything drawn from it.
-   */
-  const aheadNow = useRef<Ahead[]>([]);
-  const [ahead, setAheadShown] = useState<Ahead[]>([]);
-  const setAhead = (next: Ahead[]) => {
-    aheadNow.current = next;
-    setAheadShown(next);
-  };
-  /** Walks shown ahead that did not happen as shown: each hero is sent back to where they really got to. */
-  const takeBack = (told: { walk: { unit: string; back: HexPos | null } | null; recall: { unit: string; to: HexPos }[] }) => {
-    for (const r of told.recall) renderer.current?.stopWalkAt(r.unit, r.to);
-    if (told.walk?.back) renderer.current?.stopWalkAt(told.walk.unit, told.walk.back);
-  };
-  /**
-   * The hero whose last walk out of a fight may still be called off part of the way, by clicking somewhere else while it
-   * plays (walkTo): nothing has come of it but the walk, as far as has been heard. The server has the last word.
-   */
-  const strolling = useRef(new Set<string>());
-  /**
-   * A walk shown setting off from part of the way along the one before (walkTo) was answered: if the server did not
-   * call the one before off there after all, the hero walks the rest of it first, and the server's walk goes on from its end.
-   */
-  const uncut = (entry: Ahead | null, events: readonly ZoneEvent[], ok: boolean) => {
-    if (entry?.kind !== "walk" || !entry.cut || entry.off) return;
-    if (ok && events.some((ev) => ev.t === "moved" && ev.id === entry.unit && ev.cut)) return;
-    renderer.current?.stopWalkAt(entry.unit, entry.from);
-    renderer.current?.walkUnit(entry.unit, entry.cut);
-  };
+  /** What has been done and shown but not yet answered (zone/useShownAhead.ts). */
+  const shownAhead = useShownAhead(renderer);
+  const { ahead } = shownAhead;
   const dev = useZoneDev();
 
   // ---------- the connection, and playing out what happened ----------
@@ -308,10 +281,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   };
   const zone = useZone(code, { onRefused: (n) => {
     // Refused: whatever was shown for it is taken back, and the bar has its Action again.
-    const told = settle(aheadNow.current, n, false, []);
-    takeBack(told);
-    uncut(told.entry, [], false);
-    setAhead(told.ahead);
+    shownAhead.refused(n);
   }, onVoteEnded: (why) => setNote(why), onAbandoned: (place) => {
     // The crew has let this map go: home to the Harbor, with no map to sail back out to.
     way.letGone();
@@ -328,15 +298,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
     // The answer to something of your own that was shown ahead of it: what of that stood, and what is taken back.
     // Settled as it comes, even if it is played out later: the state believed (believe) is the newest the server
     // has sent with what is still unanswered on top, and an answered thing left on top would be counted twice.
-    const told = ack !== undefined ? settle(aheadNow.current, ack, true, events) : null;
-    if (told) {
-      takeBack(told);
-      uncut(told.entry, events, true);
-      setAhead(told.ahead);
-      // Something came of a walk (a band took notice, the ground acted): it is not to be called off part of the way.
-      const entry = told.entry;
-      if (entry?.kind === "walk" && !onlyWalked(events, entry.unit)) strolling.current.delete(entry.unit);
-    }
+    const told = ack !== undefined ? shownAhead.answered(ack, events) : null;
     // An update with nothing to show (a pack sent again, someone away or back) does not wait its turn: it is where
     // the picture ends up once the one being shown has played out (its last step takes settled.current).
     if (events.length === 0 && !told && replaying.current && backlog.current.length === 0) {
@@ -364,24 +326,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
     [],
   );
 
-  // The connection dropped with answers still owed: they will not come. What was shown for them is taken
-  // back, and the state the new connection is sent says where everything really is.
-  useEffect(() => {
-    if (zone.status === "open" || aheadNow.current.length === 0) return;
-    takeBack({ walk: null, recall: giveUp(aheadNow.current) });
-    setAhead([]);
-  }, [zone.status]);
-  // And an answer that never comes at all is not waited on for ever.
-  useEffect(() => {
-    if (ahead.length === 0) return;
-    const oldest = ahead[0].n;
-    const t = setTimeout(() => {
-      if (aheadNow.current[0]?.n !== oldest) return;
-      takeBack({ walk: null, recall: giveUp(aheadNow.current) });
-      setAhead([]);
-    }, AHEAD_WAIT_MS);
-    return () => clearTimeout(t);
-  }, [ahead]);
+  useUnanswered(shownAhead, zone.status);
 
   // The state as it is believed to be: the server's last, with what has been done since and not yet answered.
   const state = useMemo(() => (zone.state ? believe(zone.state, ahead) : null), [zone.state, ahead]);
@@ -772,118 +717,8 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
 
   // ---------- acting ----------
 
-  /** Whether the turn has this left to spend. Out of a fight everything is free. */
-  const canPay = (cost: number) => !ending && (!fighting || (myTurn && (budget?.ap ?? 0) >= cost));
-
-  /**
-   * Send a walk, and show at once as much of it as can be foreseen (zone/ahead.ts): the hero sets off at the
-   * click, along the way the server will find. Nothing is shown ahead for a hero who still has a move to be
-   * played out, or whose earlier walk was called off: where they really stand is not yet on screen.
-   *
-   * Out of a fight, a click while the hero is still walking (and nothing came of that walk) calls it off: they stop
-   * on the hex they are stepping onto, and set off from there for the new one. The server says whether it stands.
-   */
-  const walkTo = (to: HexPos) => {
-    if (!act || !state) return;
-    // What the enemy did is still being shown: nothing is sent into the middle of it. (The server already waits on
-    // you and would take it, and its answer would cut short everything not yet shown.)
-    if (onHold) return;
-    const shown: Ahead[] = [];
-    walkOne(act, to, shown);
-    // The rest of the group, out of a fight: never where a band that has noticed nobody would see them (only the lead
-    // may walk into sight). Each goes to the free hex nearest where the lead is going, or, if the lead's way goes into
-    // sight, nearest the last hex of it before that: they follow right up to the edge. Their walks are sent `wary`, so
-    // the server finds them a way round as well.
-    const claimed: HexPos[] = [to];
-    const s = asState(state);
-    const leadWay = followers.length > 0 ? (pathIn(zoneReach(s, act, FREE_WALK, undefined, courseFor(s, act, null)), to) ?? []) : [];
-    for (const f of followers) {
-      const watched = watchedHexes(s, f);
-      watched.delete(posKey(f.pos));
-      let aim = to;
-      let before = act.pos;
-      for (const p of leadWay) {
-        if (watched.has(posKey(p))) {
-          aim = before;
-          break;
-        }
-        before = p;
-      }
-      const theirs = zoneReach(s, f, FREE_WALK, watched, courseFor(s, f, null));
-      const spot = [...theirs.values()]
-        .filter((r) => r.stop && !claimed.some((c) => sameHex(c, r.pos)))
-        .sort((a, b) => hexDistance(a.pos, aim) - hexDistance(b.pos, aim) || a.cost - b.cost)[0];
-      if (!spot) continue;
-      claimed.push(spot.pos);
-      if (!sameHex(spot.pos, f.pos)) walkOne(f, spot.pos, shown, true);
-    }
-    if (shown.length > 0) setAhead([...aheadNow.current, ...shown]);
-  };
-  /** One hero's walk (walkTo), with what can be foreseen of it put in `shown`. `wary`: round where a band would see them (ZoneAction move). */
-  const walkOne = (unit: Unit, to: HexPos, shown: Ahead[], wary = false) => {
-    if (!state) return;
-    const view = renderer.current;
-    const unsure = owed.current.has(unit.id) || aheadNow.current.some((a) => a.kind === "walk" && a.off && a.unit === unit.id);
-    const free = !state.encounter?.order.includes(unit.id) && strolling.current.has(unit.id);
-    const left = !unsure && free && view ? view.walkLeft(unit.id) : [];
-    const held = (pos: HexPos) => state.units.some((u) => u.id !== unit.id && !(u.down && u.side === "enemy") && covers(u, pos));
-    const cut = left.length > 1 && !held(left[0]) ? left[0] : null;
-    const from = cut ? { ...state, units: state.units.map((u) => (u.id === unit.id ? { ...u, pos: cut } : u)) } : state;
-    const seen = unsure ? null : foreseeWalk(from, unit.id, to, wary);
-    const n = zone.send({ type: "move", unit: unit.id, to, ...(cut ? { from: cut } : {}), ...(wary ? { wary } : {}) });
-    strolling.current.add(unit.id);
-    if (n === null) return;
-    if (cut) view?.stopWalkAt(unit.id, cut);
-    if (!seen) return;
-    view?.walkUnit(unit.id, seen.path);
-    shown.push({ n, kind: "walk", unit: unit.id, from: cut ?? unit.pos, path: seen.path, cost: seen.cost, at: performance.now(), ...(cut ? { cut: left.slice(1) } : {}) });
-  };
-
-  /**
-   * Send something whose result is the server's to say, and show at once that it has been asked for: what it
-   * costs comes off the bar, its slot is shown taken, the hero turns to what it is aimed at, and (`name`) its
-   * name goes up over them. None of what comes of it is shown until the answer says. `sure` is false when the
-   * client can already see it will be refused: then it is only sent, for the server to say why.
-   */
-  const declare = (action: ZoneSend, sure: boolean, shown: { cost: number; gain?: "disengage"; slot?: string; name?: string; toward?: HexPos | null }) => {
-    // (Nor into the middle of an enemy's turn still being shown: see walkTo.)
-    if (!act || onHold) return;
-    // Done something besides walking: the walk before it is no longer to be called off.
-    strolling.current.delete(act.id);
-    const n = zone.send(action);
-    if (n === null || !sure || !canPay(shown.cost)) return;
-    const view = renderer.current;
-    if (shown.toward && !sameHex(shown.toward, act.pos)) {
-      const spot = point(shown.toward);
-      view?.ready(act.id, spot.x, spot.z);
-    }
-    if (shown.name) view?.floatOver(act.id, shown.name, "#fff1c9");
-    setAhead([...aheadNow.current, { n, kind: "act", unit: act.id, cost: fighting ? shown.cost : null, gain: shown.gain, slot: shown.slot, named: !!shown.name }]);
-  };
-  /** Where something aimed at a unit, a crate or a hex is aimed. */
-  const aimedAt = (aim: { target?: string; at?: HexPos; hexes?: HexPos[] }) => aim.at ?? aim.hexes?.[0] ?? state?.units.find((u) => u.id === aim.target)?.pos ?? state?.map.pois.find((p) => p.id === aim.target)?.pos ?? null;
-
-  const use = (ability: string, aim: { target?: string; at?: HexPos; hexes?: HexPos[]; leans?: (Lean | null)[]; targets?: string[] } = {}) => {
-    if (!act || !z) return;
-    const sure = !checkAbility(z, act, ability, aim) && !(fighting && (act.cooldowns[ability] ?? 0) > 0);
-    // Aimed at a hex: where in it, for a shape that turns with the pointer (what was lit up is what is sent).
-    const lean = leanIn(aim.at);
-    declare({ type: "use", unit: act.id, ability, ...aim, ...(lean ? { lean } : {}) }, sure, { cost: tacticNow(ability).cost, slot: `ab:${ability}`, name: ABILITIES[ability]?.name, toward: aimedAt(aim) });
-    setPick(null);
-  };
-  const common = (what: CommonAction, aim: { target?: string; at?: HexPos } = {}) => {
-    if (!act || !z) return;
-    const sure = !checkCommon(z, act, what, aim, fighting ? (budget ?? null) : null);
-    declare({ type: "common", unit: act.id, what, ...aim }, sure, { cost: commonCostFor(act, what, what === "jump" && isBlink(z, act, aim.at)), gain: what === "disengage" ? what : undefined, slot: `do:${what}`, name: COMMON_ACTIONS[what].name, toward: aimedAt(aim) });
-    setPick(null);
-  };
-  /** The small things done to what is beside you (a chest, a door, a torch, mushrooms): the cost shows at once, and the hero turns to it. */
-  const reachFor = (action: ZoneSend, cost: number, toward: HexPos | null) => declare(action, true, { cost, toward });
-  const endTurn = () => {
-    if (!act) return;
-    const n = zone.send({ type: "end_turn", unit: act.id });
-    if (n !== null) setAhead([...aheadNow.current, { n, kind: "end", unit: act.id }]);
-  };
+  const hands = actOn({ state, z, act, selfId, enc, budget, fighting, myTurn, ending, onHold, followers, pick, setPick, tacticNow, leanIn, point, send: zone.send, renderer, owed, shownAhead });
+  const { canPay, use, common, reachFor, endTurn, atOnce, choose } = hands;
   // Dev switch "heroes take no turns": a turn of yours ends of itself, a moment after everything before it has been shown
   // (not on a timer of the server's, which would cut short the enemy turns still playing). Not in the sandbox.
   const idleTurn = !!z?.heroesIdle && !z.sandbox && myTurn;
@@ -892,213 +727,16 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
     const t = setTimeout(endTurn, IDLE_TURN_MS);
     return () => clearTimeout(t);
   }, [idleTurn, act?.id, enc?.turnNo]);
-  /** Whether it has nothing to aim, and goes off as soon as it is chosen. A blink is aimed, at where to go; a creature
-   *  called, at where it stands. */
-  const atOnce = (ability: string) => {
-    const tactic = tacticNow(ability);
-    return (tactic.shape === "self" && !effectOf(tactic, "blink") && !effectOf(tactic, "callAlly")) || tactic.shape === "adjacent" || tactic.shape === "burst";
-  };
-  const choose = (ability: string) => {
-    if (atOnce(ability)) return use(ability);
-    // Chosen again with hexes laid: it goes off on those, fewer than it could take.
-    if (pick?.kind === "ability" && pick.id === ability && pick.placed?.length) return use(ability, laidAim(pick));
-    setPick((p) => (p?.kind === "ability" && p.id === ability ? null : { kind: "ability", id: ability }));
-  };
 
-  click.current = (pos, clicked, chosen) => {
-    // On a voyage a tap on the water is a harpoon's, not a walk's: unless something is being aimed or placed, or someone
-    // is there (a squid come up beside her stands on the water, and a click on it is an attack).
-    const someoneThere = !!z && unitsAt(z, pos).some((u) => !u.lost && !u.down);
-    if (!clicked && !pick && !dev.tool && !someoneThere && voyage.click(pos)) return;
-    // Any click is a new order: a walk up to the landing (or to something to search) that was under way no longer ends there.
-    way.leaveOnArrival(null);
-    loot.searchOnArrival(null);
-    setWhichOne(null);
-    if (!state || !act || (ending && !dev.tool)) return;
-    // The combat sandbox: any enemy in the fight is the dev's to play too (zone/SandboxEnemy.tsx). A click on one picks
-    // it; with one picked, a click aims the ability armed for it, or walks it to open ground, or (on a hero) goes back to them.
-    if (state.sandbox && !pick && z && (!dev.tool || dev.tool.tool === "strike")) {
-      const there = unitsAt(z, pos).filter((u) => !u.lost && !u.down && !state.dark?.includes(u.id));
-      if (dev.tool?.tool === "strike" && foe) {
-        const attack = unitStrike(z, foe, dev.tool.ability);
-        if (!attack) return setZoneDev({ tool: null });
-        const target = there.find((u) => u.side !== foe.side);
-        dev.open?.send({ op: "strike", unit: foe.id, ability: attack.id, ...(strikeAim(attack) === "unit" ? (target ? { target: target.id } : {}) : { at: pos }), ...(dev.anywhere ? { anywhere: true } : {}) });
-        return setZoneDev({ tool: null });
-      }
-      const enemyThere = there.find((u) => u.side === "enemy" && enc?.order.includes(u.id));
-      if (enemyThere) return setZoneDev({ picked: enemyThere.id, tool: null });
-      if (foe) {
-        const heroThere = there.find((u) => u.side === "hero" && mine.some((m) => m.id === u.id));
-        if (heroThere) {
-          setZoneDev({ picked: null });
-          return pickHero(heroThere.id);
-        }
-        zone.send({ type: "move", unit: foe.id, to: pos });
-        return;
-      }
-    }
-    const want = pick?.kind === "ability" ? aimsAt(tacticNow(pick.id)) : pick?.kind === "common" ? (pick.what === "help" ? "friend" : "foe") : "any";
-    // Aiming at someone on a hex where more than one could be meant: ask which, rather than guess.
-    if (!chosen && z && !dev.tool) {
-      const tactic = pick?.kind === "ability" ? tacticNow(pick.id) : null;
-      const atUnit = pick?.kind === "ability"
-        ? effectOf(tactic, "blink") ? !!effectOf(tactic, "blink")!.carry || !pick.first : !effectOf(tactic, "callAlly") && (tactic!.shape === "single" || tactic!.shape === "chain" || tactic!.shape === "ally" || tactic!.shape === "unit" || (tactic!.shape === "placed" && tactic!.picks === "foes"))
-        : pick?.kind === "common" && pick.what !== "jump";
-      if (atUnit) {
-        // (A blink that carries someone along takes an ally it could carry, or yourself to go alone; one that strikes takes an enemy.)
-        const suits = (u: Unit) => (effectOf(tactic, "blink")?.carry ? u.id === act.id || carriable(u) : want === "either" ? u.id !== act.id && !u.down : want === "friend" ? u.side === act.side : u.side !== act.side && !u.down);
-        const ids = unitsAt(z, pos).filter((u) => !u.lost && !state.dark?.includes(u.id) && suits(u)).map((u) => u.id);
-        if (ids.length > 1) {
-          // The menu hangs over their heads, so both of them stay in sight; by the pointer if they are not on screen.
-          const above = renderer.current?.screenAboveUnits(ids);
-          const stage = mount.current?.getBoundingClientRect();
-          return setWhichOne({ pos, ids, ...(above && stage ? { x: stage.left + above.x, y: stage.top + above.y, over: true } : pointerAt.current) });
-        }
-      }
-    }
-    const there = unitFor(pos, want, clicked);
-    if (dev.tool?.tool === "spawn") return dev.open?.send({ op: "spawn", kinds: dev.tool.kinds, at: pos, ...(dev.tool.tier !== undefined ? { tier: dev.tool.tier } : {}) });
-    if (dev.tool?.tool === "paint") return dev.open?.send({ op: "paint", kind: dev.tool.surface, hexes: dev.tool.wide ? zoneBlast(state.map, pos, 1) : [pos] });
-    if (dev.tool?.tool === "place") return dev.open?.send({ op: "place", unit: foe?.id ?? act.id, at: pos });
-    if (!pick) {
-      // A click on another hero of yours, out of a fight, plays them from there on.
-      const own = mine.find((u) => u.id !== act.id && !u.down && (clicked ? u.id === clicked : sameHex(u.pos, pos)));
-      if (own && !fighting && !state.encounter?.order.includes(own.id)) return pickHero(own.id);
-      // A click on a torch burning on the ground right beside you takes it up; from further off, it is walked to.
-      if (state.lights?.[posKey(pos)] && hexDistance(pos, act.pos) <= 1) return reachFor({ type: "pickup", unit: act.id, at: pos }, ITEM_AP.pickup, pos);
-      // A click on a locked door works it from beside it (a key if there is one, else a shoulder), or walks up to it first.
-      const door = state.map.pois.find((p) => p.kind === "gate" && !p.cleared && p.pos.q === pos.q && p.pos.r === pos.r);
-      if (door) {
-        if (hexDistance(door.pos, act.pos) <= 1) return reachFor({ type: "unlock", unit: act.id, poi: door.id }, ITEM_AP.unlock, door.pos);
-        const beside = [...reach.values()].filter((r) => r.stop && hexDistance(r.pos, door.pos) === 1).sort((a, b) => a.cost - b.cost)[0];
-        if (beside) walkTo(beside.pos);
-        return;
-      }
-      // A click on the landing, out of a fight, is the way back to the ship and town: from beside it, or a walk up to
-      // it first and through it on getting there, with nothing more to click.
-      if (tileAt(state.map, pos)?.prop === "landing" && !state.encounter?.order.includes(act.id)) {
-        if (hexDistance(pos, act.pos) <= 1) return way.leave();
-        const beside = [...reach.values()].filter((r) => r.stop && hexDistance(r.pos, pos) === 1).sort((a, b) => a.cost - b.cost)[0];
-        if (beside) {
-          if (act.id === selfId) way.leaveOnArrival(pos);
-          walkTo(beside.pos);
-        }
-        return;
-      }
-      // A click on a chest opens it from beside it, or walks up to it first.
-      const chest = state.map.pois.find((p) => p.kind === "cache" && !p.cleared && p.pos.q === pos.q && p.pos.r === pos.r);
-      if (chest) {
-        if (hexDistance(chest.pos, act.pos) <= 1) return reachFor({ type: "open", unit: act.id, poi: chest.id }, ITEM_AP.open, chest.pos);
-        const beside = [...reach.values()].filter((r) => r.stop && hexDistance(r.pos, chest.pos) === 1).sort((a, b) => a.cost - b.cost)[0];
-        if (beside) walkTo(beside.pos);
-        return;
-      }
-      // A click on a crate breaks at it with your own blow, if anything of yours reaches it; else it walks you up to it.
-      const box = crateOn(pos);
-      if (box) {
-        const blow = crateBlow(asState(state), act, box.id);
-        if (blow) return use(blow, { target: box.id });
-        const beside = [...reach.values()].filter((r) => r.stop && hexDistance(r.pos, box.pos) === 1).sort((a, b) => a.cost - b.cost)[0];
-        if (beside && beside.cost > 0) walkTo(beside.pos);
-        return;
-      }
-      // A click on something to search (a fallen enemy, a chest standing open, the spoils) looks into it from
-      // beside it, or walks up to it first and looks on getting there. In the middle of a fight there is no
-      // searching at all: a click there is a click on the ground, and walks you onto it like any other.
-      const spot = fighting ? undefined : lootOn(pos);
-      if (spot && !(there && !there.down && there.side === "enemy")) {
-        if (act.id !== selfId) return setNote("Only your own hero can search it.");
-        if (hexDistance(spot.pos, act.pos) <= 1) return loot.search(spot);
-        const beside = [...reach.values()].filter((r) => r.stop && hexDistance(r.pos, spot.pos) <= 1).sort((a, b) => a.cost - b.cost)[0];
-        if (beside) {
-          loot.searchOnArrival(spot.id);
-          walkTo(beside.pos);
-        }
-        return;
-      }
-      // A click on an enemy means "go up to it": the nearest hex beside it that can be reached.
-      if (there && there.side === "enemy" && !there.down) {
-        const beside = [...reach.values()].filter((r) => r.stop && hexDistance(r.pos, there.pos) === 1).sort((a, b) => a.cost - b.cost)[0];
-        if (beside && beside.cost > 0) walkTo(beside.pos);
-        return;
-      }
-      // A click on glowing mushrooms picks them from beside them (or among them), or walks up to them first.
-      const patch = state.map.pois.find((p) => p.kind === "glowcap" && !p.cleared && p.pos.q === pos.q && p.pos.r === pos.r);
-      if (patch) {
-        if (hexDistance(patch.pos, act.pos) <= 1) return reachFor({ type: "forage", unit: act.id, poi: patch.id }, ITEM_AP.forage, patch.pos);
-        const beside = [...reach.values()].filter((r) => r.stop && hexDistance(r.pos, patch.pos) <= 1).sort((a, b) => a.cost - b.cost)[0];
-        if (beside) walkTo(beside.pos);
-        return;
-      }
-      return walkTo(pos);
-    }
-    if (pick.kind === "ability" && effectOf(tacticNow(pick.id), "push")?.aimed) {
-      // Dashed Upon the Rocks: the enemy first, then the way to throw them (a click back on them puts them down again).
-      if (!pick.first) {
-        if (there && !checkAbility(asState(state), act, pick.id, { target: there.id })) setPick({ ...pick, first: there.id });
-        return;
-      }
-      const first = state.units.find((u) => u.id === pick.first);
-      if (!first || sameHex(pos, first.pos)) return setPick({ ...pick, first: undefined });
-      return use(pick.id, { target: pick.first, at: pos });
-    }
-    if (pick.kind === "ability" && effectOf(tacticNow(pick.id), "blink")) {
-      const self = tacticNow(pick.id).shape === "self";
-      const onSelf = pos.q === act.pos.q && pos.r === act.pos.r;
-      if (self) {
-        // Smuggler's Route: who goes first (an ally beside you comes along; yourself, or that ally again, and you go alone), then where to.
-        if (there && carriable(there) && effectOf(tacticNow(pick.id), "blink")!.carry) return setPick({ ...pick, first: pick.first === there.id ? undefined : there.id });
-        if (onSelf) return setPick({ ...pick, first: undefined });
-        return use(pick.id, { at: pos, ...(pick.first ? { target: pick.first } : {}) });
-      }
-      // Tactical Retreat: the enemy first, then where to go after the blow; yourself to stay put.
-      if (!pick.first) {
-        if (there && !checkAbility(asState(state), act, pick.id, { target: there.id })) setPick({ ...pick, first: there.id });
-        return;
-      }
-      return use(pick.id, onSelf ? { target: pick.first } : { target: pick.first, at: pos });
-    }
-    if (pick.kind === "ability" && tacticNow(pick.id).shape === "placed") {
-      // A hex laid is taken back with a click on it; any other is laid, if it may be, and the last one laid sets it off.
-      // Foes picked one at a time: the foe clicked (asked which, where two share a hex), and a click on one picked takes it back.
-      const placed = pick.placed ?? [];
-      const leans = placed.map((_, i) => pick.leans?.[i] ?? null);
-      const foes = tacticNow(pick.id).picks === "foes";
-      const targets = foes ? placed.map((_, i) => pick.targets?.[i] ?? "") : undefined;
-      const laidAt = foes ? (there ? targets!.indexOf(there.id) : -1) : placed.findIndex((p) => sameHex(p, pos));
-      if (laidAt >= 0) return setPick({ ...pick, placed: placed.filter((_, i) => i !== laidAt), leans: leans.filter((_, i) => i !== laidAt), targets: targets?.filter((_, i) => i !== laidAt) });
-      const moreTargets = targets && there ? [...targets, there.id] : undefined;
-      const wrong = checkAbility(z ?? asState(state), act, pick.id, { hexes: [...placed, pos], ...(moreTargets ? { targets: moreTargets } : {}) });
-      if (wrong) return setNote(wrong);
-      const next = { ...pick, placed: [...placed, pos], leans: [...leans, leanIn(pos) ?? null], ...(moreTargets ? { targets: moreTargets } : {}) };
-      if (next.placed.length >= (tacticNow(pick.id).places ?? 1)) return use(pick.id, laidAim(next));
-      return setPick(next);
-    }
-    if (pick.kind === "ability") {
-      const shape = tacticNow(pick.id).shape;
-      if (effectOf(tacticNow(pick.id), "callAlly")) return use(pick.id, { at: pos });
-      if (shape === "blast" || shape === "line" || shape === "arc" || shape === "cone") return use(pick.id, { at: pos });
-      // An ally ability goes only on an ally clicked (yourself among them, on your own hex): open ground is no one,
-      // and the pick stays up to be aimed again.
-      if (shape === "ally") return there ? use(pick.id, { target: there.id }) : setNote(tacticNow(pick.id).others ? "Pick an ally." : "Pick an ally, or yourself.");
-      if (shape === "unit") return there && there.id !== act.id ? use(pick.id, { target: there.id }) : setNote("Pick an ally or an enemy.");
-      const box = crateOn(pos);
-      if (there) use(pick.id, { target: there.id });
-      else if (box && (shape === "single" || shape === "chain")) use(pick.id, { target: box.id });
-      else if (shape === "single" || shape === "chain") setNote("Pick an enemy.");
-    } else if (pick.kind === "item") {
-      // Clicked on yourself, something drinkable is drunk and a torch is lit to hold; anywhere else it is thrown there.
-      const onSelf = pos.q === act.pos.q && pos.r === act.pos.r;
-      const def = THROWABLES[pick.item];
-      if (def.drink && onSelf) declare({ type: "drink", unit: act.id, item: pick.item }, itemsHeld(act, pick.item) > 0, { cost: ITEM_AP.drink, slot: `it:${pick.item}`, name: def.name });
-      else if (def.light && onSelf && !act.torch) declare({ type: "light", unit: act.id }, (act.items.torch ?? 0) > 0, { cost: ITEM_AP.light, slot: `it:${pick.item}` });
-      else declare({ type: "throw", unit: act.id, item: pick.item, at: pos }, !checkThrow(asState(state), act, pick.item, pos), { cost: ITEM_AP.throw, slot: `it:${pick.item}`, name: def.name, toward: pos });
-      setPick(null);
-    } else if (pick.what === "jump") common("jump", { at: pos });
-    else if (there) common(pick.what, { target: there.id });
-    else setNote(want === "friend" ? "Pick an ally." : "Pick an enemy.");
-  };
+  click.current = (pos, clicked, chosen) => clickOnMap(pos, clicked, chosen, {
+    state, z, act, selfId, enc, mine, fighting, ending, foe, dev, pick, reach, aimer, hands, tacticNow, leanIn, setPick, setNote, setWhichOne, pickHero, voyage, loot, way, send: zone.send,
+    // The menu hangs over their heads, so both of them stay in sight; by the pointer if they are not on screen.
+    over: (ids) => {
+      const above = renderer.current?.screenAboveUnits(ids);
+      const stage = mount.current?.getBoundingClientRect();
+      return above && stage ? { x: stage.left + above.x, y: stage.top + above.y, over: true } : pointerAt.current;
+    },
+  });
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
