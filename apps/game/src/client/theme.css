@@ -331,6 +331,8 @@ input::placeholder { color: #a5765a; }
    outline a little way in, and a short brass tick turning each corner. Worn gear lies on a wash of its
    rarity's colour, with a line of the same round the slot and its corner ticks in that colour too. */
 .bag .doll-slot {
+  /* (Over `.timber button`'s padding, which would push what is worn off to the right.) */
+  padding: 0;
   --tick: rgba(244, 198, 78, 0.6);
   --ticks: linear-gradient(var(--tick), var(--tick)) 0 0 / 9px 1px no-repeat, linear-gradient(var(--tick), var(--tick)) 0 0 / 1px 9px no-repeat, linear-gradient(var(--tick), var(--tick)) 100% 0 / 9px 1px no-repeat, linear-gradient(var(--tick), var(--tick)) 100% 0 / 1px 9px no-repeat, linear-gradient(var(--tick), var(--tick)) 0 100% / 9px 1px no-repeat, linear-gradient(var(--tick), var(--tick)) 0 100% / 1px 9px no-repeat, linear-gradient(var(--tick), var(--tick)) 100% 100% / 9px 1px no-repeat, linear-gradient(var(--tick), var(--tick)) 100% 100% / 1px 9px no-repeat;
   background: var(--ticks), #1b110f;

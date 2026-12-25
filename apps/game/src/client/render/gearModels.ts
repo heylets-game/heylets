@@ -3035,11 +3035,14 @@ export const LOW_POLY: Record<string, LowPolyDef> = {
     tip: 0.1,
     build: (k) => {
       k.cyl(5, 5, 1, 16, C.gold, { rot: [Math.PI / 2, 0, 0] });
-      k.ring(5, 0.4, "#b8891f", {}, 4, 20);
-      k.ball(1.8, C.bone, { at: [0, 0.6, 0.6], scale: [1, 1, 0.4] }, 1);
-      k.box(1.6, 1.2, 0.5, C.bone, { at: [0, -1.2, 0.6] }, 0.2);
-      for (const sx of [-1, 1]) k.ball(0.45, C.dark, { at: [sx * 0.7, 0.7, 1.2] });
-      k.ring(6.1, 0.18, { glow: k.a }, {}, 3, 24);
+      // (Thicker than the coin, so it stands proud of both faces.)
+      k.ring(4.7, 0.8, "#b8891f", {}, 6, 20);
+      k.within({ scale: [1.45, 1.45, 1] }, () => {
+        k.ball(1.8, C.bone, { at: [0, 0.6, 0.6], scale: [1, 1, 0.4] }, 1);
+        k.box(1.6, 1.2, 0.5, C.bone, { at: [0, -1.2, 0.6] }, 0.2);
+        for (const sx of [-1, 1]) k.ball(0.45, C.dark, { at: [sx * 0.7, 0.7, 1.2] });
+      });
+      k.ring(6.1, 0.3, { glow: k.a }, {}, 3, 24);
     },
   },
   "message-bottle": {
@@ -3561,6 +3564,9 @@ function place(o: THREE.Object3D, p: Place = {}) {
   if (p.rot) o.rotation.set(...p.rot);
   if (p.scale !== undefined) typeof p.scale === "number" ? o.scale.setScalar(p.scale) : o.scale.set(...p.scale);
 }
+
+/** Whether an icon has a model (what buildLowPoly builds). */
+export const hasLowPoly = (name: string) => !!(LOW_POLY[name] ?? garbModel(name));
 
 /**
  * The model for an icon, in the accent colour, or null when the icon has none. `inHand` builds what one hand
