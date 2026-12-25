@@ -29,7 +29,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, use
 import { createPortal } from "react-dom";
 import { holdTap, type FingerPress } from "./holdTap";
 import { hexDistance, posKey, type HexPos } from "@heylets/core";
-import { FALLEN_INIT, ABILITIES, onlyWalked, COMMON_ACTIONS, CONDITION_INFO, stationsOn, ENEMY_ABILITIES, effectOf, unitTier, strikeAim, unitStrike, FLEE_RANGE, FREE_WALK, pathIn, HARBOR_CAVE, HARBOR_SHIP, siteInside, zoneCleared, SURFACE_INFO, THROWABLES, itemsHeld, abilityArea, courseFor, courseMarks, CHART, checkAbility, checkCommon, checkThrow, commonCost, commonCostFor, isBlink, AP_MAX, AP_TURN, SUMMON_AP_TURN, ITEM_AP, moveLeft, crateBlow, shieldOf, sameHex, tacticFor, tacticOf, tileAt, covers, unopened, lootIn, lootGroup, sharedLoot, checkLoot, unitsAt, type LootSpot, zoneBlast, zoneReach, watchedHexes, shownOf, type Shown, type CommonAction, type Roll, type Budget, type Unit, type ZoneEvent, type ZoneView as ZoneViewState, type Lean } from "@heylets/world";
+import { FALLEN_INIT, ABILITIES, onlyWalked, COMMON_ACTIONS, CONDITION_INFO, stationsOn, ENEMY_ABILITIES, effectOf, unitTier, strikeAim, unitStrike, FLEE_RANGE, FREE_WALK, pathIn, siteInside, SURFACE_INFO, THROWABLES, itemsHeld, abilityArea, courseFor, courseMarks, CHART, checkAbility, checkCommon, checkThrow, commonCost, commonCostFor, isBlink, AP_MAX, AP_TURN, SUMMON_AP_TURN, ITEM_AP, moveLeft, crateBlow, shieldOf, sameHex, tacticFor, tacticOf, tileAt, covers, unopened, sharedLoot, unitsAt, zoneBlast, zoneReach, watchedHexes, shownOf, type Shown, type CommonAction, type Roll, type Budget, type Unit, type ZoneEvent, type ZoneView as ZoneViewState, type Lean } from "@heylets/world";
 import "./zone/zone.css";
 import "./zone/fight.css";
 import { api, type Me } from "./api";
@@ -86,10 +86,11 @@ import { BarMenu } from "./zone/BarMenu";
 import { keepHolds } from "./zone/keepHolds";
 import { QuickButtons } from "./zone/QuickButtons";
 import { songsToJoin } from "./zone/songs";
+import { useLeaving, type CrewPlaces } from "./zone/useLeaving";
+import { useLooting } from "./zone/useLooting";
 import { useFxDev } from "./zone/useFxDev";
 import { MAGNIFIER, PointerCard } from "./zone/PointerCard";
 import type { BackdropKind } from "./render/backdrop";
-import { confirmAbandon } from "./abandonMap";
 import { AbandonVote } from "./zone/AbandonVote";
 import { joinOk } from "./joinWarning";
 import { useHeldKey } from "./heldKey";
@@ -106,16 +107,12 @@ const SCROLL = [".#########.", "#.........#", ".#########.", "..#.....#..", "..#
 /** How much of the top of a phone the turn order takes, in pixels (zone/fight.css `.fight-order`). */
 const ORDER_TALL = 64;
 
-/** How long a leave asked for mid-fight waits for the Flee before it is given up. */
-const LEAVING_WAIT_MS = 6000;
-
 /** How long something shown ahead of the server waits for its answer before it is taken back as lost. */
 const AHEAD_WAIT_MS = 6000;
 
 
 
 
-type CrewPlaces = Awaited<ReturnType<typeof api.crewPlaces>>["members"];
 
 export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me; refresh(): Promise<unknown>; onLeave(): void }) {
   const mount = useRef<HTMLDivElement>(null);
@@ -163,10 +160,6 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   /** The same, for what hears the map's news between renders. */
   const lootingNow = useRef(looting);
   lootingNow.current = looting;
-  /** Something clicked to be searched from further off than arm's length: the hero is walking up to it, and looks once there. */
-  const lootNext = useRef<string | null>(null);
-  /** The landing (the longboat) clicked from further off than beside it: the hero is walking up to it, and leaves once there. Its hex. */
-  const gateNext = useRef<HexPos | null>(null);
   const [roll, setRoll] = useState<Roll | null>(null);
   /** Whether rolls are shown large at all (Settings). */
   const rolls = useSyncExternalStore(rollStrip.subscribe, rollStrip.get);
@@ -321,7 +314,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
     setAhead(told.ahead);
   }, onVoteEnded: (why) => setNote(why), onAbandoned: (place) => {
     // The crew has let this map go: home to the Harbor, with no map to sail back out to.
-    letGo.current = true;
+    way.letGone();
     goHome.current();
     setNote(`${place} is let go: the crew starts it afresh next time.`);
   }, onSaid: (id, who, text) => {
@@ -912,25 +905,14 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
     setPick((p) => (p?.kind === "ability" && p.id === ability ? null : { kind: "ability", id: ability }));
   };
 
-  /** Look into something lootable from where your own hero stands (the server says no from too far off, or in a fight). */
-  const search = (spot: LootSpot) => {
-    if (!state || ending) return;
-    lootNext.current = null;
-    // What is known to be in it already: a body's or a chest's once anyone has looked, the spoils' once you have.
-    const known = lootIn(spot, selfId);
-    if (known?.length === 0 && lootGroup(state, spot).every((s) => lootIn(s, selfId)?.length === 0)) return setNote(sharedLoot(spot) ? `There is nothing left ${spot.kind === "body" ? "on" : "in"} it.` : "You have taken all of your share.");
-    if (known) setLooting(spot.id);
-    zone.send({ type: "loot", unit: selfId, spot: spot.id });
-  };
-
   click.current = (pos, clicked, chosen) => {
     // On a voyage a tap on the water is a harpoon's, not a walk's: unless something is being aimed or placed, or someone
     // is there (a squid come up beside her stands on the water, and a click on it is an attack).
     const someoneThere = !!z && unitsAt(z, pos).some((u) => !u.lost && !u.down);
     if (!clicked && !pick && !dev.tool && !someoneThere && voyage.click(pos)) return;
     // Any click is a new order: a walk up to the landing (or to something to search) that was under way no longer ends there.
-    gateNext.current = null;
-    lootNext.current = null;
+    way.leaveOnArrival(null);
+    loot.searchOnArrival(null);
     setWhichOne(null);
     if (!state || !act || (ending && !dev.tool)) return;
     // The combat sandbox: any enemy in the fight is the dev's to play too (zone/SandboxEnemy.tsx). A click on one picks
@@ -996,10 +978,10 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       // A click on the landing, out of a fight, is the way back to the ship and town: from beside it, or a walk up to
       // it first and through it on getting there, with nothing more to click.
       if (tileAt(state.map, pos)?.prop === "landing" && !state.encounter?.order.includes(act.id)) {
-        if (hexDistance(pos, act.pos) <= 1) return leave();
+        if (hexDistance(pos, act.pos) <= 1) return way.leave();
         const beside = [...reach.values()].filter((r) => r.stop && hexDistance(r.pos, pos) === 1).sort((a, b) => a.cost - b.cost)[0];
         if (beside) {
-          if (act.id === selfId) gateNext.current = pos;
+          if (act.id === selfId) way.leaveOnArrival(pos);
           walkTo(beside.pos);
         }
         return;
@@ -1027,10 +1009,10 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       const spot = fighting ? undefined : lootOn(pos);
       if (spot && !(there && !there.down && there.side === "enemy")) {
         if (act.id !== selfId) return setNote("Only your own hero can search it.");
-        if (hexDistance(spot.pos, act.pos) <= 1) return search(spot);
+        if (hexDistance(spot.pos, act.pos) <= 1) return loot.search(spot);
         const beside = [...reach.values()].filter((r) => r.stop && hexDistance(r.pos, spot.pos) <= 1).sort((a, b) => a.cost - b.cost)[0];
         if (beside) {
-          lootNext.current = spot.id;
+          loot.searchOnArrival(spot.id);
           walkTo(beside.pos);
         }
         return;
@@ -1149,109 +1131,17 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   useEffect(() => {
     if (!whichOne) renderer.current?.setUnitGlow(null);
   }, [whichOne]);
-  // Walked up to something to search it: once there (and the walk answered), look into it. A fight breaking out calls it off.
   const ownAt = self?.pos;
   const ownFighting = !!state && !!enc?.order.includes(selfId);
-  useEffect(() => {
-    const id = lootNext.current;
-    if (!id || !state || !ownAt) return;
-    const spot = state.loot?.find((s) => s.id === id);
-    if (!spot || ownFighting) return void (lootNext.current = null);
-    if (ahead.length === 0 && hexDistance(ownAt, spot.pos) <= 1) search(spot);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ownAt?.q, ownAt?.r, ownFighting, ahead.length, state?.loot]);
-  // The window shuts when its hero walks off, a fight starts, or what it was open on is gone.
-  useEffect(() => {
-    if (!looting || !state) return;
-    const spot = state.loot?.find((s) => s.id === looting);
-    // (Or once it has been emptied: there is nothing more to look at.)
-    const group = spot ? lootGroup(state, spot) : [];
-    if (!spot || !ownAt || ownFighting || !group.some((s) => hexDistance(ownAt, s.pos) <= 1) || group.every((s) => lootIn(s, selfId)?.length === 0)) setLooting(null);
-  }, [looting, state, ownAt, ownFighting]);
-  // With something open to search, the sea bag is open beside it: what is taken goes there.
-  // Opened for that, it goes away again with the loot window, however that shuts (closed, emptied, walked away from);
-  // one that was open already goes only when the loot window is closed by hand (closeLoot).
-  const bagForLoot = useRef(false);
-  useEffect(() => {
-    if (looting) {
-      if (!bag) bagForLoot.current = true;
-      setBag(true);
-    } else if (bagForLoot.current) {
-      bagForLoot.current = false;
-      setBag(false);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [looting]);
-  const closeLoot = () => {
-    setLooting(null);
-    setBag(false);
-  };
+  const loot = useLooting({ state, self, selfId, looting, setLooting, blocked: ending, fighting: ownFighting, settled: ahead.length === 0, bag, setBag, send: zone.send, setNote });
   useEffect(() => {
     if (!zone.error) return;
     const t = setTimeout(zone.clearError, 3500);
     return () => clearTimeout(t);
   }, [zone.error, zone.clearError]);
 
-  /** The crew let this map go (abandonHere): leaving it does not leave it to sail back out to. */
-  const letGo = useRef(false);
-  /** Back up to the Harbor: out of a cave, standing at its mouth. From a place on the atlas, back to the atlas. */
-  const leave = () => {
-    if (state?.options.tier) {
-      // Off an atlas map by the longboat it was come ashore in: back aboard the ship, at her pier in the Harbor, which will take you out again.
-      try {
-        sessionStorage.setItem("gq.harborAt", `${HARBOR_SHIP.q},${HARBOR_SHIP.r}`);
-        if (letGo.current || zoneCleared(asState(state))) sessionStorage.removeItem("gq.atlas.zone");
-        else sessionStorage.setItem("gq.atlas.zone", code);
-      } catch {
-        // Storage is off: the middle of the square it is.
-      }
-    } else if (state?.options.biome === "caves") {
-      try {
-        sessionStorage.setItem("gq.harborAt", `${HARBOR_CAVE.q},${HARBOR_CAVE.r}`);
-      } catch {
-        // Storage is off: the usual spot it is.
-      }
-    }
-    onLeave();
-  };
-  goHome.current = leave;
-  /**
-   * Abandon this map: asked first. Alone on it, that is done at once; with crewmates here, it is put to a vote of the crew
-   * on the map (the room counts it: vote.ts), and carrying it takes everyone home (`onAbandoned`, above).
-   */
-  const abandonHere = async () => {
-    // Who is here is asked afresh (the list kept is up to a few seconds old): it decides whether this is a vote or done at once.
-    const here = await api.crewPlaces().then((r) => r.members, () => crew);
-    const others = here.some((m) => m.zone?.code === code && m.id !== selfId && !mine.some((u) => u.id === m.id));
-    if (await confirmAbandon(state?.options.name ?? `Map ${code}`, others)) zone.ballot("call");
-  };
-  // Walked up to the landing to leave by it: once beside it and standing still (and the walk answered), away,
-  // with nothing more to click. A fight breaking out calls it off, and so does any other click (see `click`).
-  const leaveNow = useRef(leave);
-  leaveNow.current = leave;
-  useEffect(() => {
-    const gate = gateNext.current;
-    if (!gate || !state || !ownAt) return;
-    if (ownFighting) return void (gateNext.current = null);
-    if (ahead.length > 0 || hexDistance(ownAt, gate) > 1) return;
-    const you = selfId;
-    const through = () => {
-      if (gateNext.current !== gate) return clearInterval(tick);
-      // Still on the way: the walk is being played, or is waiting its turn to be.
-      if (owed.current.has(you) || renderer.current?.isWalking(you)) return;
-      clearInterval(tick);
-      gateNext.current = null;
-      leaveNow.current();
-    };
-    // (Not looked at in the same moment the answer came: the walk it brought may not have been handed to the renderer yet.)
-    const first = setTimeout(through, 0);
-    const tick = setInterval(through, 60);
-    return () => {
-      clearTimeout(first);
-      clearInterval(tick);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ownAt?.q, ownAt?.r, ownFighting, ahead.length]);
+  const way = useLeaving({ code, state, selfId, ownAt, inFight: ownFighting, fighting, shownFighting, settled: ahead.length === 0, error: zone.error, crew, isMine: (id) => mine.some((u) => u.id === id), onLeave, ballot: () => zone.ballot("call"), stillWalking: (unit) => owed.current.has(unit) || !!renderer.current?.isWalking(unit) });
+  goHome.current = way.leave;
   // The landing lights up under the pointer (a glowing outline, and a hand for the pointer) whenever a click on it
   // would take the hero to it and through: out of a fight, with nothing picked to aim. Like the town's.
   const overGate = !!hover && !!state && !!act && !pick && !dev.tool && tileAt(state.map, hover)?.prop === "landing" && !state.encounter?.order.includes(act.id);
@@ -1263,27 +1153,6 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
     renderer.current?.setGlow(overGate ? hover : overStation ? { stand: overStation.id } : null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [overGate, overStation?.id, hover?.q, hover?.r]);
-  /**
-   * Going somewhere from the middle of a fight (off the map, or to a crewmate): the hero flees it first, and
-   * goes once the server has them out of it, or stays if it says no. Nobody leaves a hero behind in a fight.
-   * It is meant for that moment only: if they are not out of it soon after (an enemy came close enough to draw
-   * them straight back in), it is dropped, and does not go off whenever the fight happens to end.
-   */
-  const [leaving, setLeaving] = useState<{ go: () => void } | null>(null);
-  useEffect(() => {
-    if (!leaving) return;
-    // (Once out of it, and seen to be: getting away is played out before the map is left.)
-    if (!fighting && !shownFighting) {
-      setLeaving(null);
-      leaving.go();
-    } else if (zone.error) setLeaving(null);
-  }, [leaving, fighting, shownFighting, zone.error]);
-  useEffect(() => {
-    if (!leaving) return;
-    const t = setTimeout(() => setLeaving(null), LEAVING_WAIT_MS);
-    return () => clearTimeout(t);
-  }, [leaving]);
-
   if (!state || !act || !shown) {
     return (
       <div className="run zone-view">
@@ -1303,10 +1172,10 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   /** From the middle of a fight: flee it, then `go` once out of it. */
   const fleeThen = (go: () => void) => {
     zone.clearError();
-    setLeaving({ go });
+    way.goOnceOut(go);
     common("flee");
   };
-  const fleeAndLeave = () => fleeThen(leave);
+  const fleeAndLeave = () => fleeThen(way.leave);
   /** The slots something was just done from, and not yet answered: each is shown taken until it is. */
   const taken = new Set(ahead.flatMap((a) => (a.kind === "act" && a.slot ? [a.slot] : [])));
   const entries = barEntries({ state, act, gold: me.character?.gold ?? 0, worn: () => me.inventory.map(toOwned).filter((i) => i.equipped), fighting, myTurn, pick, taken, fleeBlock, tap, barPress, canPay, tacticNow, atOnce, choose, common, setPick, setNote });
@@ -1353,29 +1222,6 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
 
   // ---------- what is under the pointer ----------
 
-  // What is open to be searched, and why nothing can be taken from it just now (if so).
-  const lootSpot = looting ? state.loot?.find((s) => s.id === looting) : undefined;
-  const lootBlocked = lootSpot && self ? checkLoot(asState(state), self, lootSpot) : null;
-  // What is open: the body clicked and every other beside it (lootGroup), in the one window.
-  const lootSpots = lootSpot ? lootGroup(state, lootSpot) : [];
-  // What is in them: everyone's, if it is a body or a chest (and going as others take it); your own share of the spoils.
-  // Each thing with the one it is in, and where in that one's list it is.
-  const lootRows = lootSpots.flatMap((spot) => (lootIn(spot, selfId) ?? []).map((item, at) => ({ spot, item, at })));
-  const lootItems = lootRows.map((r) => r.item);
-  /** Take one thing, from whichever it is in, named by its own number: a click that lands after someone else's never takes whatever has moved into its place. */
-  const takeOne = (index: number, uid = lootItems[index]?.uid) => {
-    const row = lootRows[index];
-    if (row) zone.send({ type: "take", unit: selfId, spot: row.spot.id, ...(uid !== undefined ? { uid } : { index: row.at }) });
-  };
-  const takeAll = () => {
-    for (const spot of lootSpots) if ((lootIn(spot, selfId)?.length ?? 0) > 0) zone.send({ type: "take", unit: selfId, spot: spot.id });
-  };
-  // Several searched at once: each name, with how many of it ("Webweaver x2 · Dire Wolf").
-  const lootTitle = (() => {
-    const count = new Map<string, number>();
-    for (const s of lootSpots) count.set(s.name, (count.get(s.name) ?? 0) + 1);
-    return [...count].map(([name, n]) => (n > 1 ? `${name} ×${n}` : name)).join(" · ");
-  })();
   // The crew who are online (on a map, this one or another, or in the Harbor) and not among your own here. Nobody offline.
   const crewOnline = crew.filter((m) => !mine.some((u) => u.id === m.id) && (m.zone || m.town));
 
@@ -1384,7 +1230,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
 
   const aimKeys = finger && pick ? <AimKeys pick={pick} hint={aimHint} holdOn={holdOn} fighting={fighting} torch={!!act.torch} onUndo={unlay} onUse={() => pick.kind === "ability" && use(pick.id, laidAim(pick))} onCancel={() => setPick(null)} /> : null;
 
-  const quick = <QuickButtons state={state} act={act} beside={atHand} fighting={fighting} myTurn={myTurn} canPay={canPay} reachFor={reachFor} crate={!crateHit ? null : { name: ABILITIES[crateHit].name, cost: tacticNow(crateHit).cost, run: () => crateBeside && use(crateHit, { target: crateBeside.id }) }} onLeave={leave} first={!shownFighting && !act.down && !phone && <EmoteWheel onEmote={zone.emote} />} />;
+  const quick = <QuickButtons state={state} act={act} beside={atHand} fighting={fighting} myTurn={myTurn} canPay={canPay} reachFor={reachFor} crate={!crateHit ? null : { name: ABILITIES[crateHit].name, cost: tacticNow(crateHit).cost, run: () => crateBeside && use(crateHit, { target: crateBeside.id }) }} onLeave={way.leave} first={!shownFighting && !act.down && !phone && <EmoteWheel onEmote={zone.emote} />} />;
 
   return (
     <div
@@ -1516,17 +1362,17 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
         rail.pinned,
       )}
 
-      {lootSpot && me.character && (
+      {loot.window && me.character && (
         <LootPanel
-          title={lootTitle}
-          share={sharedLoot(lootSpot) ? "shared" : "own"}
-          kind={lootSpot.kind}
-          items={lootItems}
-          sources={lootRows.map((r) => r.spot.id)}
-          blocked={lootBlocked ?? undefined}
-          onTake={(index) => takeOne(index)}
-          onTakeAll={takeAll}
-          onClose={closeLoot}
+          title={loot.window.title}
+          share={sharedLoot(loot.window.spot) ? "shared" : "own"}
+          kind={loot.window.spot.kind}
+          items={loot.window.items}
+          sources={loot.window.sources}
+          blocked={loot.window.blocked}
+          onTake={(index) => loot.window?.takeOne(index)}
+          onTakeAll={loot.window.takeAll}
+          onClose={loot.window.close}
           viewer={{ classId: me.character.class_id, level: me.character.level }}
         />
       )}
@@ -1611,7 +1457,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
           onLogbook={() => { setBag(false); setBook(true); }}
           gearLocked={enc?.order.includes(selfId) ? "A fight is on: what you are wearing stays as it is until it is over." : undefined}
           // Something dragged out of what is being searched and dropped on the bag is taken.
-          onLootDrop={lootSpot && !lootBlocked ? (index, uid) => takeOne(index, uid) : undefined}
+          onLootDrop={loot.window && !loot.window.blocked ? (index, uid) => loot.window?.takeOne(index, uid) : undefined}
           usable={{
             use: (item) => {
               setBag(false);
@@ -1691,14 +1537,14 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
               icon: LEAVE,
               hint: !atMouth ? "The way out is the cave mouth: walk back to it to leave." : !fighting ? "Back up to the Harbor. The cave stays as you left it." : fleeBlock ? `In a fight: you can leave once you could flee it. ${fleeBlock}` : "Flee the fight and climb back up to the Harbor.",
               disabled: !atMouth || (fighting && !!fleeBlock),
-              run: fighting ? fleeAndLeave : leave,
+              run: fighting ? fleeAndLeave : way.leave,
             }
           : {
               label: "Leave the map",
               icon: LEAVE,
               hint: !fighting ? "Back to the Harbor. The map stays as you left it." : fleeBlock ? `In a fight: you can leave once you could flee it. ${fleeBlock}` : "Flee the fight and go back to the Harbor.",
               disabled: fighting && !!fleeBlock,
-              run: fighting ? fleeAndLeave : leave,
+              run: fighting ? fleeAndLeave : way.leave,
             },
         // A map the crew's own, not one from the dev toolbox: let go of it, to start the place afresh another time.
         ...(state.options.tier || state.options.voyage || caves
@@ -1708,7 +1554,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
               tone: "danger" as const,
               hint: fighting || state.encounter ? "You can't let it go in a fight: see it through, or flee it first." : caves && !atMouth ? "Walk back to the cave mouth first." : "Give this map up and go back to the Harbor. With crewmates here, the crew votes on it. The place stays on the atlas, but is started afresh next time.",
               disabled: fighting || !!state.encounter || !!zone.vote || (caves && !atMouth),
-              run: () => void abandonHere(),
+              run: () => void way.abandonHere(),
             }]
           : [])]} />}
       >
