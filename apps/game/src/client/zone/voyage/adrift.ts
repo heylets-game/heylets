@@ -28,8 +28,8 @@ export class Adrift {
 
   /**
    * The sounds of what the sea brought since the last word from the map's room, from what changed in it: each rock
-   * that struck her booms through the hull, and
-   * anything that comes up out of the water to join a fight breaks the surface. Nothing on first coming aboard.
+   * that struck her booms through the hull, and anything that comes up out of the water to join a fight breaks the
+   * surface. Nothing on first coming aboard.
    */
   hear(was: VoyageState, now: VoyageState, unitsWere: Unit[], units: Unit[]) {
     const spot = (n: number) => {

@@ -73,7 +73,7 @@ export function stationModel(station: Station): THREE.Object3D {
   if (station.kind === "helm") {
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.7, 6), DARK_WOOD);
     post.position.y = 0.35;
-    // The wheel turns on its hub as the helm is put over (`userData.wheel`, turned in VoyageLayer's `helmTick`).
+    // The wheel turns on its hub as the helm is put over (`userData.wheel`, turned in hull.ts `helmTick`).
     const hub = new THREE.Group();
     hub.position.set(0, 0.72, 0.05);
     hub.add(new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.035, 6, 14), WOOD));

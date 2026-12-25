@@ -1,5 +1,5 @@
 // A shot's aim drawn on the map: a dotted arc from where it is loosed to where it will land, and a reticle on the
-// ground (or the water) where it lands. For anything aimed by hand: a ship's harpoon gun (zone/Voyage.tsx), and
+// ground (or the water) where it lands. For anything aimed by hand: a ship's harpoon gun (zone/voyage/aiming.ts), and
 // whatever else comes to be aimed that way.
 //
 // `ready` colours it: a red reticle that breathes when the shot can be loosed, grey while it cannot (a line being

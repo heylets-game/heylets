@@ -3,8 +3,9 @@
 //
 //   the sea     VoyageLayer (voyage/layer.ts, and the pieces it lists)
 //               draws the drift field every frame: each thing where the
-//               rules say it is at this moment (drift.ts), bobbing on the water, sliding astern. The server sends no positions;
-//               both ends work them out from the sea's seed and the time.
+//               rules say it is at this moment (drift.ts), bobbing on the
+//               water, sliding astern. The server sends no positions; both
+//               ends work them out from the sea's seed and the time.
 //   stations    a harpoon gun each side by the bow and the helm at the
 //               stern, stood on the deck.
 //   the hands   a tap on the water, with your hero at a gun, looses a
@@ -234,7 +235,7 @@ export function useVoyage(renderer: RefObject<WorldRenderer | null>, state: Zone
   // The guns your hero stands at are aimed by hand (VoyageLayer): out of a fight, while she sails.
   // (Manned from its own hex, as the wheel is: clicking a gun walks your hero there.)
   const manned = self ? harpoons.filter((s) => hexDistance(self.pos, s.pos) === 0) : [];
-  // Which of her cannons are loaded, for the lit match on each (VoyageLayer.fuseTick): once a round in a fight, by
+  // Which of her cannons are loaded, for the lit match on each (cannons.ts `fuseTick`): once a round in a fight, by
   // its reload out of one, none once she is through.
   const loadedNow = (s: Station) => (state.encounter ? voyage.fired?.[s.id] !== state.encounter.round : ready(s));
   layer.current?.cannons.setLoaded(voyage.outcome ? [] : stationsOn(v).filter((s) => s.kind === "cannon" && loadedNow(s)).map((s) => s.id));

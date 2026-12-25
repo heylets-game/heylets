@@ -3,7 +3,7 @@
 // crew's ship is seen are drawn by this one builder, so she is the same
 // vessel in each:
 //
-//   at sea        (zone/Voyage.tsx) the map's own floor is her deck: the
+//   at sea        (zone/voyage/hull.ts) the map's own floor is her deck: the
 //                 hull is built round it, a hex to the unit, with the deck
 //                 left open for the tiles to show through (`open`)
 //   at her pier   (ship.ts) the whole ship, decked, scaled down to the
