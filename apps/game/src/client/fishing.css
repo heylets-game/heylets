@@ -100,19 +100,19 @@ body.fishing .draggable:not(.gather), body.fishing .tip { display: none !importa
 /* ---------- the icebox, the trophy chest, and selling (CatchPanel.tsx) ---------- */
 .catch-panel { position: relative; width: min(520px, 100%); max-height: 100%; display: flex; flex-direction: column; }
 .catch-panel.folded { display: block; }
-/* Taller than the screen, its body scrolls and its header (with Close) stays put. */
+/* Taller than the screen, its body scrolls and its header (and the × beside it) stays put. */
 .catch-panel:not(.folded) > .panel-body { display: block; min-height: 0; overflow-y: auto; }
 @media (max-width: 760px), (max-height: 520px) {
   /* One thing to scroll, not a list inside a list. */
   .catch-panel .catch-list { max-height: none; }
 }
 @media (max-width: 760px) and (min-height: 521px) { body.talking-panel .overlay:has(> .catch-panel) { padding-bottom: 66px; } }
-/* On its side there is no room for the way back to the conversation as well: Close is the same thing. */
+/* On its side there is no room for the way back to the conversation as well: the × is the same thing. */
 @media (max-height: 520px) {
   .overlay:has(> .catch-panel) { padding-block: 6px; }
   body.talking-panel .run:has(.overlay > .catch-panel) .talk-back { display: none; }
 }
-@media (pointer: coarse) { .catch-panel button.small { min-height: 38px; } }
+@media (pointer: coarse) { .catch-panel button.small, .catch-panel .gather-head { min-height: 38px; } }
 .catch-panel h3 { margin: 12px 0 4px; font-size: 14px; }
 .catch-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; max-height: 34vh; overflow-y: auto; }
 .catch-row { display: flex; align-items: center; gap: 8px; padding: 3px 6px; background: rgba(255, 255, 255, 0.03); border: 1px solid #2a2750; }

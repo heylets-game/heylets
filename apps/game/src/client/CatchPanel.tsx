@@ -99,12 +99,11 @@ export function CatchPanel({ buyer, onClose, onGold }: {
 
   return (
     <div className="overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <DragPanel id="harbor.catch" title={TITLE[buyer ?? "none"]} compact className="panel catch-panel" role="dialog" aria-label={TITLE[buyer ?? "none"]}>
+      <DragPanel id="harbor.catch" title={TITLE[buyer ?? "none"]} compact onClose={onClose} className="panel catch-panel" role="dialog" aria-label={TITLE[buyer ?? "none"]}>
         <header className="gather-head">
           <h2>{TITLE[buyer ?? "none"]}</h2>
           <span className="spacer" />
           {stock && <span className="gold">{stock.gold} gold</span>}
-          <button className="small" onClick={onClose}>Close</button>
         </header>
         {!stock && !error && <p className="muted">Opening the icebox…</p>}
         {error && <p className="bad">{error}</p>}

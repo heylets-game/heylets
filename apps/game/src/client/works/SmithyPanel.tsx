@@ -211,14 +211,13 @@ export function SmithyKeeperPanel({ me, view, setView, reload, refresh, onSay, o
   };
 
   return (
-    <DragPanel id="keeper.smithy" title={title} className="story panel pub-bar smithy-panel timber">
+    <DragPanel id="keeper.smithy" title={title} onClose={onDone} className="story panel pub-bar smithy-panel timber">
       <header className="smithy-crown timber-head">
         <span className="smithy-face"><img src={regularFace(keeper.look)} alt="" /></span>
         <div className="smithy-who">
           <h3>{keeper.name} <small>{keeper.trade}</small></h3>
           <p className={`smithy-says ${said?.tone ?? ""}`} role="status" key={said?.text ?? "says"}>{said ? said.text : `“${keeper.line}”`}</p>
         </div>
-        <button className="small" onClick={onDone} title="Put the smithy away">Step away</button>
       </header>
       <div className="smithy-purse"><RewardChips zeros gold={view.gold} resources={purse} /></div>
       <nav className="smithy-tabs" role="tablist" aria-label="The smith's work">

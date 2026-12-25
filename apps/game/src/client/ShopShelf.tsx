@@ -81,25 +81,25 @@ const SLOT_MIN = 108;
 /** How wide the card beside the cabinet is (shelf.css). */
 const CARD_W = 280;
 
-export function ShopShelf({ id, title, keeper, says, said, purse, shelves, notes, loading, onDone, doneLabel = "Step away", className = "" }: {
+export function ShopShelf({ id, title, keeper, says, said, purse, shelves, notes, loading, onDone, className = "" }: {
   /** The DragPanel's id: where it was left is remembered by it. */
   id: string;
-  /** The panel's title, shown when it is folded. */
+  /** The panel's title, for its × to name. */
   title: string;
   keeper: ShelfKeeper;
   /** What they say when nothing has happened yet. */
   says: string;
   /** What they said about the last thing done, or what went wrong. */
   said: Said | null;
-  /** What you hold, under their name (nothing to hold, nothing shown but the way back). */
+  /** What you hold, under their name (nothing to hold, nothing shown). */
   purse: ReactNode;
   shelves: Shelf[];
   /** Small print at the foot of the cabinet. */
   notes?: ReactNode;
   /** Said in place of the shelves until they are known. */
   loading?: string | null;
+  /** The × in its corner. */
   onDone(): void;
-  doneLabel?: string;
   className?: string;
 }) {
   const [picked, setPicked] = useState<string | null>(null);
@@ -122,6 +122,18 @@ export function ShopShelf({ id, title, keeper, says, said, purse, shelves, notes
   useEffect(() => {
     if (picked && !pickedWare) setPicked(null);
   }, [picked, pickedWare]);
+
+  // The counter takes room from the shelves as it fills: what was just picked is kept in sight above it.
+  useLayoutEffect(() => {
+    const box = cabinet.current;
+    const slot = picked && box?.querySelector<HTMLElement>(`[data-ware="${CSS.escape(picked)}"]`);
+    if (!box || !slot) return;
+    const b = box.getBoundingClientRect();
+    const s = slot.getBoundingClientRect();
+    const z = uiZoom();
+    // (Too tall to fit whole: its picture rather than its tag.)
+    if (s.bottom > b.bottom) box.scrollTop += Math.min(s.bottom - b.bottom, s.top - b.top) / z;
+  }, [picked]);
 
   /** The card goes beside the cabinet, level with the thing pointed at; to its left if there is no room on its right. */
   const point = (key: string, el: HTMLElement) => {
@@ -150,7 +162,7 @@ export function ShopShelf({ id, title, keeper, says, said, purse, shelves, notes
 
   let order = 0;
   return (
-    <DragPanel id={id} title={title} foldForNow className={`story panel pub-bar shop-shelf ${className}`}>
+    <DragPanel id={id} title={title} onClose={onDone} className={`story panel pub-bar shop-shelf ${className}`}>
       <div className="shelf-root" ref={root} onPointerLeave={() => setHover(null)}>
         <header className="shelf-crown">
           {keeper.face && <span className="shelf-face"><img src={keeper.face} alt="" /></span>}
@@ -160,10 +172,7 @@ export function ShopShelf({ id, title, keeper, says, said, purse, shelves, notes
             <p className={`shelf-says ${said?.tone ?? ""}`} role="status" key={said?.text ?? "says"}>{said ? said.text : `“${says}”`}</p>
           </div>
         </header>
-        <div className="shelf-purse">
-          <span className="shelf-hold">{purse}</span>
-          <button className="small shelf-away" onClick={onDone} title="Put the shop away">{doneLabel}</button>
-        </div>
+        {purse && <div className="shelf-purse"><span className="shelf-hold">{purse}</span></div>}
 
         {/* Many shelves: a tab for each along the top, to go straight to it. */}
         {!loading && shelves.length > 3 && (
@@ -277,6 +286,8 @@ function Slot({ ware: w, order, picked, hop, onPick, onPoint, onLeave }: { ware:
 function Counter({ ware: w, hop, onAct }: { ware: ShelfWare | null; hop: boolean; onAct(w: ShelfWare): void }) {
   // With no pointer to bring up the card beside the cabinet, its full detail is here.
   const touch = useMedia("(hover: none), (max-width: 760px)");
+  /** Shown in full under its name, which says all the brief does. */
+  const full = touch && !!w?.detail;
   if (!w) return <div className="shelf-counter idle"><span>Pick something off the shelf to look it over.</span></div>;
   return (
     <div className={`shelf-counter ${hop ? "hop" : ""} ${w.owned ? "owned" : ""}`} key={w.key} style={{ "--c": w.color ?? "#e3b757" } as CSSProperties}>
@@ -284,7 +295,7 @@ function Counter({ ware: w, hop, onAct }: { ware: ShelfWare | null; hop: boolean
       <div className="sc-body">
         <h4 className="sc-name">{w.name}</h4>
         {w.facts && w.facts.length > 0 && <p className="sc-facts">{w.facts.join(" · ")}</p>}
-        {w.brief && <p className="sc-brief">{w.brief}</p>}
+        {w.brief && !full && <p className="sc-brief">{w.brief}</p>}
         {w.problem && !w.stamp && <p className="sc-problem">{w.problem}</p>}
       </div>
       <div className="sc-buy">
@@ -293,7 +304,7 @@ function Counter({ ware: w, hop, onAct }: { ware: ShelfWare | null; hop: boolean
           <button className="primary sc-act" disabled={w.act.disabled} title={w.act.title} onClick={() => onAct(w)}>{w.act.label}</button>
         )}
       </div>
-      {touch && w.detail && <div className="sc-detail">{w.detail}</div>}
+      {full && <div className="sc-detail">{w.detail}</div>}
       {w.more && <div className="sc-more">{w.more}</div>}
     </div>
   );

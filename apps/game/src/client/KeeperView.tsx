@@ -306,7 +306,7 @@ export function KeeperView({ shop, me, refresh, onLeave, resting = false }: { sh
       {partnerDealing && <DealerPanel tab={partnerDeal!} refresh={refresh} onClose={() => setPartnerDeal(null)} />}
 
       {/* Put away while dealing with the keeper, as at the pub's game tables: the panel has the screen, and its own
-          way back ("Step away"). It comes back as you step away. */}
+          way back (the × in its corner). It comes back as the panel closes. */}
       {talk.node}
 
       {/* The room's name on its sign in the top left, what to do here behind its knob, and the ways to talk and to

@@ -175,7 +175,7 @@ export function ShopScreen({ me, refresh, onClose }: { me: Me; refresh(): Promis
         art: <Icon name={item.icon} color={color} size={68} />,
         tag: pays(gets),
         corner: pack ? <span className="ss-ribbon">{pack.name}</span> : undefined,
-        facts: [item.rarity, from],
+        facts: [item.rarity, ...(item.rarityRaised ? ["Raised by the smith"] : []), from],
         brief: gearBrief(item),
         // (Measured against what the hero wears; another hero's worn gear is not known here.)
         detail: <ItemDetail item={item} current={pack ? null : comparedWith(item, (s) => worn.get(s))} classId={pack?.classId ?? c.class_id} level={pack?.level ?? c.level} hero={pack ? null : undefined} />,
@@ -202,7 +202,6 @@ export function ShopScreen({ me, refresh, onClose }: { me: Me; refresh(): Promis
         says={`New stock in about ${hours} hour${hours === 1 ? "" : "s"}.`}
         said={said ?? (full ? { text: `${full} (Pack size: ${CARRY_FORMULA}.)`, tone: "bad" } : null)}
         onDone={onClose}
-        doneLabel="Close"
         purse={<span className="cost"><ThingIcon icon={GOLD_ICON} size={18} /> {c.gold}g</span>}
         loading={!shop && !said ? "Laying out the wares…" : null}
         shelves={shelves}

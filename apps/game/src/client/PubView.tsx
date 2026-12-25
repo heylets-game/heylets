@@ -492,7 +492,7 @@ export function PubView({ me, refresh, onLeave, resting = false }: { me: Me; ref
       {talk.node}
 
       {you && atCounter && barOpen && (
-        <DragPanel id="pub.bar" title="At the bar" className="story panel pub-bar">
+        <DragPanel id="pub.bar" title="At the bar" onClose={() => setBarOpen(false)} className="story panel pub-bar">
           <PubMenu me={me} refresh={refresh} day={day} />
 
           <h3>{PUB_BARKEEP.name}</h3>
@@ -500,10 +500,6 @@ export function PubView({ me, refresh, onLeave, resting = false }: { me: Me; ref
             <span className="muted grow">He buys fish for the stew, at the same price every day.</span>
             <button className="small" onClick={() => setSellingFish(true)}>Sell him fish</button>
             <button className="small" onClick={() => setRecords(true)}>Crew records</button>
-          </p>
-          <p className="row">
-            <span className="grow" />
-            <button onClick={() => setBarOpen(false)}>Done</button>
           </p>
         </DragPanel>
       )}
