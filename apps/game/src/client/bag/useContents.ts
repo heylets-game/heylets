@@ -244,3 +244,4 @@ export function useContents({ me, chest, town, trade, act, setRefused }: Opened)
     wear: (itemId: number, on: boolean, run: () => Promise<unknown>) => send((op) => setWearing((was) => [...was, { op, itemId, on }]), run),
   };
 }
+export type BagContents = ReturnType<typeof useContents>;

@@ -26,3 +26,5 @@ export const countKey = (s: Stack): string => (s.t === "mat" ? s.kind : s.t === 
 export const firstKey = (s: Splittable): string => (s.t === "mat" ? `mat:${s.kind}:0` : `stone:${charterKey(s.stone)}:0`);
 /** A decoration kept in a chest lies on its grid too, a square each. */
 export const decorKey = (id: number) => `decor:${id}`;
+/** How things are handled between the bag and a chest, in the chest's foot. */
+export const CHEST_KEYS = { mouse: "Shift-click sends a thing across · right-click splits a stack", touch: "Tap a thing to pick it up · hold it to read or split it" };

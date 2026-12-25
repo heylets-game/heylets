@@ -64,69 +64,40 @@
 // where it goes. While a fight is on the gear worn stays as it is; the pack
 // can still be looked through.
 
-import { Fragment, useEffect, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { CatchPanel } from "./CatchPanel";
 import { DetailedStats } from "./DetailedStats";
 import { LogbookButton, openedLevel } from "./Logbook";
-import { CARRY_FORMULA, CHEST_COLS, TRADE_ROWS, PACK_COLS, PACK_ROWS, RARITY_COLOR, SLOTS, SLOT_ICON, SLOT_LABEL, STACK_MAX, THROWABLES, canHide, equipProblem, outfitOf, loadoutOf, maxHpFor, heroExtras, parsePassiveLoadout, sellPrice, stackSlots, type Slot, modName, charterName, type Charter, RESOURCE_KINDS, TOWN_STACK_MAX, charterKey, charterOfItem, statsFrom, isTwoHanded, comparedWith } from "@heylets/world";
+import { CARRY_FORMULA, PACK_ROWS, RARITY_COLOR, STACK_MAX, THROWABLES, equipProblem, outfitOf, loadoutOf, maxHpFor, heroExtras, parsePassiveLoadout, sellPrice, stackSlots, charterName, type Charter, TOWN_STACK_MAX, statsFrom, comparedWith } from "@heylets/world";
 import { api, type Me } from "./api";
 import { useAct } from "./useAct";
 import { PHONE_QUERY, TOUCH_QUERY, useMedia } from "./useMedia";
 import { frozenClass, keepWheel, useAltFrozen } from "./ui/altFreeze";
-import { Icon, ItemDetail, ItemTile, TraitBadge } from "./items";
-import { label } from "./labels";
-import { ThingIcon, furnishingIcon, resourceIcon } from "./thingIcons";
-import { under, type Spot } from "./ui/packLayout";
-import { DollChart, type ChartSlot } from "./ui/DollChart";
+import { Icon, ItemDetail, ItemTile } from "./items";
 import { SplitPrompt, StackIcon, stackName, type Stack } from "./ui/Slots";
-import { ITEM_ICON, CHARTER_ICON } from "./zone/actionIcons";
 import { uiZoom } from "./uiScale";
 import { useMovable } from "./DragPanel";
 import { BrassCorners } from "./ui/BrassCorners";
 import { useDropTarget } from "./dragDrop";
 import { giveProblem, partyCarry } from "./partyDrop";
-import { PartyBags, moveInParty, readPartyPacks, thingOf, type PartyPack, type PartyThing } from "./PartyBags";
+import { PartyBags, thingOf, type PartyPack } from "./PartyBags";
 import { ownLook } from "./ownLook";
 import { withLook } from "./render/sprites";
 import "./ui/slots.css";
 import { type CharterSlot, type OpenChest, type OpenTown, type OpenTrade, type Usable } from "./bag/open";
-import { countKey, firstKey, iconPx, shapeOf, type Held, type Point, type Splittable, type Verdict, type Zone } from "./bag/things";
-import { DOLL_ROWS, PAIR_THEIR_ROWS, bagLayout } from "./bag/sizes";
-import { PackGrid, gridCell } from "./bag/PackGrid";
+import { countKey, iconPx, type Held, type Splittable, type Zone } from "./bag/things";
+import { bagLayout } from "./bag/sizes";
+import { PackGrid } from "./bag/PackGrid";
 import { CardSheet, CharterDetail, ConsumableDetail, MaterialDetail, PARTY_HOW } from "./bag/cards";
 import { useContents } from "./bag/useContents";
 import { SIDE_VERBS } from "./bag/rules";
-
-/**
- * On a touchscreen a thing dragged rides this far above the fingertip (in CSS pixels, beyond half its own height),
- * so the finger does not hide it or the outline of where it will go.
- */
-const FINGER_LIFT = 30;
-/** How far a press has to travel before it is a drag and not a tap: a fingertip wobbles more than a mouse. */
-const DRAG_START = { mouse: 6, touch: 10 };
-/** A finger has no hover: a thing pressed this long (ms) opens its card over the whole screen, until it is closed. */
-const HOLD_TO_READ = 300;
-
-/** How things are handled between the bag and a chest, in the chest's foot. */
-const CHEST_KEYS = { mouse: "Shift-click sends a thing across · right-click splits a stack", touch: "Tap a thing to pick it up · hold it to read or split it" };
-/** The charters tab's shelves: what a stone that carries so many is called. */
-const CHARTER_SHELVES = ["Blank", "Faded", "Fine", "Sealed"];
-/** Where each equipment slot sits over the grid's width, in squares. A hand's slot is as tall as the longest weapon. */
-const DOLL: Record<Slot, { x: number; y: number; w: number; h: number }> = {
-  main_hand: { x: 0.5, y: 1.9, w: 2, h: 4 },
-  off_hand: { x: 9.5, y: 1.9, w: 2, h: 4 },
-  helmet: { x: 5, y: 0.6, w: 2, h: 2 },
-  amulet: { x: 7.5, y: 1.95, w: 1, h: 1 },
-  body: { x: 5, y: 3.25, w: 2, h: 3 },
-  ring: { x: 3.5, y: 3.75, w: 1, h: 1 },
-  legs: { x: 2.7, y: 5.55, w: 2, h: 2 },
-  boots: { x: 7.3, y: 5.55, w: 2, h: 2 },
-};
-/** The gear slot of the hand a lit torch is held in. */
-const TORCH_SLOT: Slot = "off_hand";
-/** Every slot's place, for the chart behind them to be drawn round. */
-const CHART_SLOTS: ChartSlot[] = Object.values(DOLL);
+import { useInHand } from "./bag/useInHand";
+import { Doll, TORCH_SLOT, type LitTorch } from "./bag/Doll";
+import { usePartyPacks } from "./bag/usePartyPacks";
+import { TradeWindow } from "./bag/TradeWindow";
+import { ChestWindow } from "./bag/ChestWindow";
+import { TownWindow } from "./bag/TownWindow";
 
 interface Props {
   me: Me;
@@ -148,29 +119,14 @@ interface Props {
   usable?: Usable;
   /** Why the gear worn cannot be changed just now (a fight is on), if it cannot. */
   gearLocked?: string;
-  /**
-   * On a map, a lit torch held in the off hand: it is shown in that hand's slot, over what is worn there (set aside
-   * while it is held). `stow` puts it out and back in the pack (absent when it cannot be done now;
-   * `why` says why).
-   */
-  torch?: { rounds: number; stow?(): void; why?: string };
+  /** On a map, a lit torch held in the off hand: it is shown in that hand's slot, over what is worn there (set aside while it is held). */
+  torch?: LitTorch;
   /**
    * On a map: something dragged out of a loot window (zone/LootPanel.tsx, a "loot" drag in dragDrop.ts carrying its
    * index there, and its own number where it has one) was dropped anywhere on the bag. The server
    * decides where in the pack it lands.
    */
   onLootDrop?: (index: number, uid?: number) => void;
-}
-
-/** An open eye, or one struck through: whether a worn piece is shown on the hero. */
-function EyeGlyph({ shut }: { shut: boolean }) {
-  return (
-    <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z" />
-      <circle cx="8" cy="8" r="2" fill={shut ? "none" : "currentColor"} />
-      {shut && <path d="M2.5 13.5l11-11" />}
-    </svg>
-  );
 }
 
 export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = false, chest = null, trade = null, town = null, usable, gearLocked, stones, torch, onLootDrop }: Props) {
@@ -184,58 +140,26 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
       // The thing's own number, as it was when the drag began: the list may have moved under it since.
       if (thing.kind === "loot") onLootDrop?.(thing.index, thing.uid);
       // Out of a party member's pack (PartyBags.tsx), into this hero's.
-      if (thing.kind === "party") void partyMove(thing.from, me.player.id, thing.thing);
+      if (thing.kind === "party") void party.move(thing.from, me.player.id, thing.thing);
     },
   );
-  // The party's packs (PartyBags.tsx): read as the bag opens, so its Party button shows only for a hero with a party.
-  const [partyPacks, setPartyPacks] = useState<PartyPack[] | null>(null);
-  const [partyOpen, setPartyOpen] = useState(false);
-  const [partyBusy, setPartyBusy] = useState(false);
-  const [partyNote, setPartyNote] = useState<string | null>(null);
-  /** What is pointed at in a party member's box, for its card. */
-  const [partyHover, setPartyHover] = useState<{ pack: PartyPack; stack: Stack } | null>(null);
-  /** The same, tapped by a finger: its card is over the whole screen until it is closed. */
-  const [partySheet, setPartySheet] = useState<{ pack: PartyPack; stack: Stack } | null>(null);
-  useEffect(() => {
-    let live = true;
-    readPartyPacks().then((p) => live && setPartyPacks(p)).catch(() => live && setPartyPacks([]));
-    return () => {
-      live = false;
-    };
-  }, [me.player.id]);
-  /** Move one thing between two of the party, then read both packs again (this hero's with the rest of the bag). */
-  const partyMove = async (from: string, to: string, thing: PartyThing) => {
-    setPartyBusy(true);
-    // What was pointed at may be gone from where it was.
-    setPartyHover(null);
-    const error = await moveInParty(from, to, thing);
-    // Said in the party window; or, with that shut (let go over a hero's card on the view), in the bag.
-    setPartyNote(error);
-    setRefused(partyOpen ? null : error);
-    await Promise.all([refresh(), readPartyPacks().then(setPartyPacks).catch(() => {})]);
-    setPartyBusy(false);
-  };
-  /** A thing of this hero's given to a party member (let go over their box, or their card on the view), from the handlers that outlive a render. */
-  const partyGive = useRef<(to: string, s: Stack, from: Held["from"]) => void>(() => {});
-  partyGive.current = (to, s, from) => {
+  /** Why a move was not even sent: no room on the other side. */
+  const [refused, setRefused] = useState<string | null>(null);
+  /** The party's packs, open beside the bag or not (bag/usePartyPacks.ts). */
+  const party = usePartyPacks({ me, refresh, setRefused });
+  /** A thing of this hero's given to a party member (let go over their box, or their card on the view). */
+  const partyGive = (to: string, s: Stack, from: Held["from"]) => {
     // Nothing goes out of a chest or off a trade's table this way; what is worn is taken off first.
     if (from === "worn") return setRefused("Take it off first: what is worn cannot be handed over.");
-    if (from === "pack" && !trade) void partyMove(me.player.id, to, thingOf(s));
+    if (from === "pack" && !trade) void party.move(me.player.id, to, thingOf(s));
   };
-  /** The atlas's slot as it is now, for the handlers that outlive a render. */
-  const charterSlot = useRef(stones);
-  charterSlot.current = stones;
-  /** Put a charter into the atlas's slot, or say why it will not go. True if it went. */
-  const putCharter = (stone: Charter): boolean => {
-    const slot = charterSlot.current;
-    if (!slot) return false;
-    const why = slot.blocked(stone);
+  /** Put a charter into the atlas's slot, or say why it will not go. */
+  const putCharter = (stone: Charter) => {
+    if (!stones) return;
+    const why = stones.blocked(stone);
     if (why) setRefused(why);
-    else slot.put(stone);
-    return !why;
+    else stones.put(stone);
   };
-  const charterPut = useRef(putCharter);
-  charterPut.current = putCharter;
   const c = me.character!;
   const { busy, error, act } = useAct(refresh);
   const [catchOpen, setCatchOpen] = useState(false);
@@ -247,36 +171,8 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
   const phone = useMedia(PHONE_QUERY);
   /** The detailed stats window, open over the bag. */
   const [statsOpen, setStatsOpen] = useState(false);
-  /** What is in hand: lifted out of the pack or the chest, or off the figure. */
-  const [held, setHeld] = useState<Held | null>(null);
-  const [hover, setHover] = useState<{ zone: Zone | "worn" | "theirs"; key: string } | null>(null);
-  const hoverNow = useRef(hover);
-  hoverNow.current = hover;
-  /** Whether the pointer now on the screen is a finger, whose card waits for a press and hold. */
-  const finger = useRef(false);
-  /** The thing a finger pressed and held: its card, over the whole screen, until its X is tapped. */
-  const [sheet, setSheetState] = useState<{ zone: Zone | "worn" | "theirs"; key: string } | null>(null);
-  /** The card was opened by the press still under way: its lift is not a tap on the thing. */
-  const sheetByPress = useRef(false);
-  const setSheet = (open: typeof sheet) => {
-    sheetByPress.current = !!open;
-    setSheetState(open);
-  };
-  const holdTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  /** The square under the pointer, and which grid it is in. */
-  const [cell, setCell] = useState<(Spot & { zone: Zone }) | null>(null);
   /** A stack of material being split across to the other grid. */
   const [split, setSplit] = useState<{ stack: Splittable; into: boolean; at: { x: number; y: number } } | null>(null);
-  /** The decoration in the chest that was last clicked, for its buttons under the grid. */
-  const [pickedDecor, setPickedDecor] = useState<number | null>(null);
-  const [addPiece, setAddPiece] = useState("");
-  /** Why a move was not even sent: no room on the other side. */
-  const [refused, setRefused] = useState<string | null>(null);
-  const float = useRef<HTMLDivElement>(null);
-  /** A press on a thing that may turn into a drag: where it began, and whether it has moved far enough to count. */
-  const press = useRef<{ stack: Stack; from: Held["from"]; x: number; y: number; dragging: boolean } | null>(null);
-  /** The newest of the handlers a drag's release calls, so the window's listeners need not be re-made every render. */
-  const drop = useRef<{ onGrid(at: Point): void; onSlot(slot: Slot): void; onTown(): void }>({ onGrid: () => undefined, onSlot: () => undefined, onTown: () => undefined });
   /** The view's width in the screen's own pixels: a chest's squares shrink to fit beside the bag. */
   const [viewW, setViewW] = useState(() => innerWidth / uiZoom());
   const [viewH, setViewH] = useState(() => innerHeight / uiZoom());
@@ -293,179 +189,42 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
   const carry = me.carry;
   const verbs = SIDE_VERBS[trade ? "trade" : town ? "town" : "chest"];
   /** How big everything is drawn, and whether the bag shares the screen with what is beside it as a pair (bag/sizes.ts). */
-  const { pair, wide, bagU: bu, sideU: CU } = bagLayout({ w: viewW, h: viewH }, trade ? { kind: "trade" } : town ? { kind: "town" } : box ? { kind: "chest", rows: chestRows } : partyOpen ? { kind: "party" } : null, {
+  const { pair, wide, bagU: bu, sideU: CU } = bagLayout({ w: viewW, h: viewH }, trade ? { kind: "trade" } : town ? { kind: "town" } : box ? { kind: "chest", rows: chestRows } : party.open ? { kind: "party" } : null, {
     // Not on the atlas, nor beside something being searched: things are dragged between the bag and what it would cover.
     open: !stones && !onLootDrop,
   });
 
-  // A finger reads a thing's card by pressing and holding it: the card opens over the whole screen, and stays open
-  // until its X is tapped. The thing stays where it lies (the lift is not a tap). A quick tap picks it up, as a click
-  // does, with no card.
+  /** What is in hand, what is pointed at, and lifting, dragging and setting down (bag/useInHand.ts). */
+  const hand = useInHand({ bag, bu, unequip: (id) => unequip(id) });
+  const { held, setHeld, hover, finger, sheet, setSheet, float, heldShape, targetIn, letGo, gridHandlers, putBack } = hand;
+  // Escape puts back what is in hand, or closes the chest, or the bag: whatever is uppermost.
   useEffect(() => {
-    // Heard before any element's own handlers: a finger's hover, set as it lands, is not shown until it has held.
-    const over = (e: PointerEvent) => {
-      finger.current = e.pointerType === "touch";
-    };
-    const down = (e: PointerEvent) => {
-      over(e);
-      clearTimeout(holdTimer.current);
-      if (finger.current) holdTimer.current = setTimeout(() => !press.current?.dragging && hoverNow.current && setSheet(hoverNow.current), HOLD_TO_READ);
-    };
-    const up = (e: PointerEvent) => {
-      if (e.pointerType !== "touch") return;
-      clearTimeout(holdTimer.current);
-      if (!sheetByPress.current) return;
-      sheetByPress.current = false;
-      setHover(null);
-      press.current = null;
-      // The lift would otherwise count as a tap on the thing, and pick it up.
-      const swallow = (ev: MouseEvent) => {
-        ev.stopPropagation();
-        ev.preventDefault();
-      };
-      addEventListener("click", swallow, { capture: true, once: true });
-      setTimeout(() => removeEventListener("click", swallow, { capture: true }), 0);
-    };
-    // A long press is a right click to some phones: on a thing it is only the press that reads its card.
-    const menu = (e: MouseEvent) => {
-      if (!finger.current || !(e.target as Element | null)?.closest?.(".pack-item, .doll-slot, .town-place")) return;
-      e.preventDefault();
-      e.stopPropagation();
-    };
-    addEventListener("pointerover", over, { capture: true });
-    addEventListener("pointerdown", down, { capture: true });
-    addEventListener("pointerup", up, { capture: true });
-    addEventListener("pointercancel", up, { capture: true });
-    addEventListener("contextmenu", menu, { capture: true });
-    return () => {
-      clearTimeout(holdTimer.current);
-      removeEventListener("pointerover", over, { capture: true });
-      removeEventListener("pointerdown", down, { capture: true });
-      removeEventListener("pointerup", up, { capture: true });
-      removeEventListener("pointercancel", up, { capture: true });
-      removeEventListener("contextmenu", menu, { capture: true });
-    };
-  }, []);
-
-  // What is in hand follows the pointer. Escape puts it back, or closes the chest, or the bag.
-  useEffect(() => {
-    /** Where a thing dragged is: on the pointer, or, dragged by a finger, held up above it where it can be seen. */
-    const aimAt = (e: PointerEvent, s: Stack): Point =>
-      e.pointerType !== "touch" ? e : { clientX: e.clientX, clientY: e.clientY - ((shapeOf(s).h * bu) / 2 + FINGER_LIFT) * uiZoom() };
-    /** The square under a finger, found here: a touch goes on being sent to the thing it first pressed, so no grid hears it move. */
-    const touchCell = (at: Point) => {
-      const grid = document.elementFromPoint(at.clientX, at.clientY)?.closest<HTMLElement>(".pack-grid-2");
-      const zone = grid?.dataset.zone;
-      const spot = grid && (zone === "pack" || zone === "chest") ? gridCell(grid, at.clientX, at.clientY) : null;
-      setCell((was) => (!spot ? null : was && was.zone === zone && was.x === spot.x && was.y === spot.y ? was : { ...spot, zone: zone as Zone }));
-    };
-    const move = (e: PointerEvent) => {
-      const p = press.current;
-      // A press that has travelled a little is a drag: the thing comes up off the grid.
-      if (p && !p.dragging && Math.hypot(e.clientX - p.x, e.clientY - p.y) > DRAG_START[e.pointerType === "touch" ? "touch" : "mouse"]) {
-        p.dragging = true;
-        lift(p.stack, p.from, aimAt(e, p.stack));
-      }
-      const carried = p?.dragging ? p.stack : held?.stack;
-      if (!carried) return;
-      const at = p?.dragging ? aimAt(e, carried) : e;
-      if (e.pointerType === "touch") touchCell(at);
-      if (!float.current) return;
-      const z = uiZoom();
-      float.current.style.left = `${at.clientX / z}px`;
-      float.current.style.top = `${at.clientY / z}px`;
-    };
-    const up = (e: PointerEvent) => {
-      const p = press.current;
-      press.current = null;
-      if (!p?.dragging) return;
-      // Let go over a grid or a slot and it is set down there; anywhere else and it goes back.
-      const at = aimAt(e, p.stack);
-      const under = document.elementFromPoint(at.clientX, at.clientY);
-      const slot = under?.closest<HTMLElement>(".doll-slot")?.dataset.slot as Slot | undefined;
-      if (slot) drop.current.onSlot(slot);
-      else if (under?.closest(".pack-grid-2")) drop.current.onGrid(at);
-      else if (under?.closest("[data-town-drop]")) drop.current.onTown();
-      else if (under?.closest("[data-party-drop]")) {
-        // Out of the pack onto a party member's box, or their card on the view: theirs now.
-        partyGive.current(under.closest<HTMLElement>("[data-party-drop]")!.dataset.partyDrop!, p.stack, p.from);
-        setHeld(null);
-      } else {
-        // A charter let go over the slot of a place on the atlas goes into it.
-        if (p.stack.t === "stone" && under?.closest("[data-stone-slot]")) charterPut.current(p.stack.stone);
-        setHeld(null);
-      }
-      // The release would otherwise count as a click on whatever is under it.
-      const swallow = (ev: MouseEvent) => {
-        ev.stopPropagation();
-        ev.preventDefault();
-      };
-      addEventListener("click", swallow, { capture: true, once: true });
-      setTimeout(() => removeEventListener("click", swallow, { capture: true }), 0);
-    };
     const key = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       // The catch, open over the bag, shuts first.
       if (catchOpen) setCatchOpen(false);
       else if (statsOpen) setStatsOpen(false);
       else if (sheet) setSheet(null);
-      else if (partySheet) setPartySheet(null);
+      else if (party.sheet) party.setSheet(null);
       else if (held) setHeld(null);
       else if (chest) chest.onClose();
       else onClose();
     };
-    // A charter picked up (not dragged) and then clicked onto the atlas's slot goes into it, too.
-    const click = (e: MouseEvent) => {
-      // Something picked up out of the pack and clicked onto a party member's box or card goes to them.
-      const box = held && e.target instanceof Element ? e.target.closest<HTMLElement>("[data-party-drop]") : null;
-      if (box && held) {
-        e.stopPropagation();
-        e.preventDefault();
-        partyGive.current(box.dataset.partyDrop!, held.stack, held.from);
-        setHeld(null);
-        return;
-      }
-      if (held?.stack.t !== "stone" || !(e.target instanceof Element) || !e.target.closest("[data-stone-slot]")) return;
-      e.stopPropagation();
-      e.preventDefault();
-      charterPut.current(held.stack.stone);
-      setHeld(null);
-    };
-    addEventListener("pointermove", move);
-    addEventListener("pointerup", up);
-    addEventListener("pointercancel", up);
     addEventListener("keydown", key);
-    addEventListener("click", click, { capture: true });
-    return () => {
-      removeEventListener("pointermove", move);
-      removeEventListener("pointerup", up);
-      removeEventListener("pointercancel", up);
-      removeEventListener("keydown", key);
-      removeEventListener("click", click, { capture: true });
-    };
-  }, [held, onClose, catchOpen, statsOpen, chest, bu, sheet, partySheet]);
+    return () => removeEventListener("keydown", key);
+  }, [held, onClose, catchOpen, statsOpen, chest, sheet, party.sheet]);
+
   // The rest of the party's cards on the view light up while something they could be given is in hand (partyDrop.ts),
   // and come out from under the bag, unless their packs are open beside it or a chest is what the thing is bound for.
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (!held || held.from === "chest" || trade || !partyPacks?.length) return partyCarry.set(null);
+    if (!held || held.from === "chest" || trade || !party.packs?.length) return partyCarry.set(null);
     partyCarry.set({
-      to: new Map(partyPacks.map((p) => [p.id, giveProblem(held.stack, p, { worn: held.from === "worn", fighting: !!gearLocked })])),
-      clearOf: partyOpen || sideOpen || held.from === "worn" ? null : (root.current?.querySelector<HTMLElement>(".bag") ?? null),
+      to: new Map(party.packs.map((p) => [p.id, giveProblem(held.stack, p, { worn: held.from === "worn", fighting: !!gearLocked })])),
+      clearOf: party.open || sideOpen || held.from === "worn" ? null : (root.current?.querySelector<HTMLElement>(".bag") ?? null),
     });
-  }, [held, trade, partyPacks, partyOpen, sideOpen, gearLocked]);
+  }, [held, trade, party.packs, party.open, sideOpen, gearLocked]);
   useEffect(() => () => partyCarry.set(null), []);
-  // A thing in hand that is no longer where it was lifted from (sold, stowed, traded away, its chest shut) is let go of.
-  useEffect(() => {
-    if (!held) return;
-    const from = held.from === "worn" ? wornStacks : stacksOf(held.from);
-    if (!from.some((s) => s.key === held.stack.key)) setHeld(null);
-  });
-  // A decoration that has left the chest has no buttons to show.
-  useEffect(() => {
-    if (pickedDecor !== null && !inside.some((f) => f.id === pickedDecor)) setPickedDecor(null);
-  }, [pickedDecor, inside]);
-
   // A fight has the gear held as it is (the bag says so under the figure): nothing is worn or taken off.
   // Otherwise the change is shown at once and sent after any move still on its way. Only a piece the hero
   // can wear is shown worn: anything else is just sent, and the server says why not.
@@ -494,70 +253,6 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
     if (lookAhead.current) ownLook.settle();
   }, []);
   const setHidden = (id: number, hidden: boolean) => act(() => api.hideGear(id, hidden));
-  const lift = (stack: Stack, from: Held["from"], e: Point) => {
-    setHeld({ stack, from });
-    setHover(null);
-    clearTimeout(holdTimer.current);
-    setSheet(null);
-    // Put the picture under the pointer at once, before it next moves.
-    requestAnimationFrame(() => {
-      if (!float.current) return;
-      const z = uiZoom();
-      float.current.style.left = `${e.clientX / z}px`;
-      float.current.style.top = `${e.clientY / z}px`;
-    });
-  };
-
-  // Where the thing in hand would be set down: centred on the pointer's square, kept inside that grid.
-  const heldShape = held ? shapeOf(held.stack) : null;
-  const aim = (() => {
-    if (!held || !heldShape || !cell) return null;
-    const z = cell.zone;
-    const rows = z === "chest" ? chestRows : PACK_ROWS;
-    const at = { x: Math.max(0, Math.min(PACK_COLS - heldShape.w, cell.x - Math.floor((heldShape.w - 1) / 2))), y: Math.max(0, Math.min(rows - heldShape.h, cell.y - Math.floor((heldShape.h - 1) / 2))) };
-    const across = held.from !== z;
-    // Coming from elsewhere it is a newcomer here, whatever shares its name: nothing under it is "itself".
-    const hits = under(shapesOf(z), layoutOf(z).spots, across ? { ...heldShape, key: "" } : heldShape, at.x, at.y);
-    const verdict: Verdict =
-      heldShape.h > rows ? "bad"
-      // Within a grid a thing may change places with one other (not a decoration, which stays put).
-      : !across ? (hits.length === 0 ? "ok" : hits.length === 1 && !hits[0].startsWith("decor:") ? "swap" : "bad")
-      : hits.length > 0 ? "bad"
-      // Off the figure it goes into the pack; between the grids there has to be the room on the other side.
-      : held.from === "worn" ? (z === "pack" ? "ok" : "bad")
-      : z === "chest" ? (inProblem(held.stack) ? "bad" : "ok")
-      : outProblem(held.stack) ? "bad" : "ok";
-    return { zone: z, at, hits, verdict };
-  })();
-  const targetIn = (z: Zone) => (aim && aim.zone === z && heldShape ? { at: aim.at, w: heldShape.w, h: heldShape.h, verdict: aim.verdict } : null);
-
-  const setDown = (e: Point) => {
-    if (!held || !aim || aim.verdict === "bad") return;
-    const { zone, at, hits } = aim;
-    const s = held.stack;
-    if (held.from === "worn") {
-      rememberIn("pack", { [s.key]: at });
-      setHeld(null);
-      if (s.t === "gear") void unequip(s.item.id);
-    } else if (held.from === zone) {
-      if (aim.verdict === "swap") {
-        const other = stacksOf(zone).find((o) => o.key === hits[0])!;
-        rememberIn(zone, { [s.key]: at }, [other.key]);
-        lift(other, zone, e);
-      } else {
-        rememberIn(zone, { [s.key]: at });
-        setHeld(null);
-      }
-    } else {
-      // Across to the other grid: it lies where it was put, if it is a thing of its own or the first of its kind there.
-      if (s.t === "gear") rememberIn(zone, { [s.key]: at });
-      else if ((s.t === "mat" || s.t === "stone") && !(zone === "chest" ? kept : packHeld)[countKey(s)]) rememberIn(zone, { [firstKey(s)]: at });
-      setHeld(null);
-      if (zone === "chest") moveIn(s);
-      else moveOut(s);
-    }
-  };
-
   /** Set what is in hand on the figure: gear from the pack is worn (the server puts it in its own slot); anything else is put back. */
   const wearHeld = () => {
     const inHand = held?.stack.t === "gear" && held.from === "pack" ? held.stack.item : null;
@@ -573,132 +268,7 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
     if (held?.from === "pack") moveIn(held.stack);
     setHeld(null);
   };
-  drop.current = { onGrid: setDown, onSlot: wearHeld, onTown: dropOnTown };
-
-  /** A place in a tab of the town chest that is laid out its own way: one kind of thing, and how many of it the crew keeps. */
-  const townPlace = (key: string, name: string, icon: ReactNode, total: number) => {
-    const s = (chestStacks.find((o) => o.key === key) ?? null) as Splittable | null;
-    return (
-      <button
-        key={key}
-        className={`town-place ${s ? "" : "none"} ${s && held?.from === "chest" && held.stack.key === key ? "lifted" : ""}`}
-        aria-label={`${name}, ${total}`}
-        onPointerEnter={() => !held && s && setHover({ zone: "chest", key })}
-        onPointerLeave={() => setHover(null)}
-        onPointerDown={(e) => {
-          if (!held && s && e.button === 0 && !e.shiftKey) press.current = { stack: s, from: "chest", x: e.clientX, y: e.clientY, dragging: false };
-        }}
-        onClick={(e) => {
-          if (held || !s) return; // The tab takes what is in hand.
-          e.stopPropagation();
-          if (e.shiftKey) moveOut(s);
-          else lift(s, "chest", e);
-        }}
-        onContextMenu={(e) => {
-          if (held || !s) return;
-          e.preventDefault();
-          e.stopPropagation();
-          setSplit({ stack: s, into: false, at: { x: e.clientX, y: e.clientY } });
-        }}
-      >
-        <span className="town-place-icon">{icon}</span>
-        <span className="town-place-name">{name}</span>
-        <strong className="town-place-qty">{total}</strong>
-      </button>
-    );
-  };
-
-  /** What a grid needs to hear from the things on it. */
-  const gridHandlers = (zone: Zone) => ({
-    onCell: (at: Spot | null) => setCell((was) => (at ? (was?.zone === zone && was.x === at.x && was.y === at.y ? was : { ...at, zone }) : was?.zone === zone ? null : was)),
-    onSetDown: setDown,
-    onHover: (key: string | null) => setHover(key ? { zone, key } : null),
-    onPress: (s: Stack, e: Point) => { press.current = { stack: s, from: zone, x: e.clientX, y: e.clientY, dragging: false }; },
-    onPick: (s: Stack, e: Point) => lift(s, zone, e),
-  });
-  const putBack = (e: ReactMouseEvent) => {
-    if (!held) return;
-    e.preventDefault();
-    setHeld(null);
-  };
-
-  const slotCell = (slot: Slot) => {
-    const item = worn.get(slot);
-    const at = DOLL[slot];
-    const inHand = held?.stack.t === "gear" && held.from === "pack" ? held.stack.item : null;
-    // The slot the thing in hand belongs in lights up; one it cannot be worn in at all is marked.
-    const fits = inHand?.slot === slot;
-    const cannot = fits && !!equipProblem(inHand!, c.class_id, c.level);
-    // An empty off hand beside a two-handed weapon: the weapon is shown in it, ghosted on its rarity's colour, for it is held in both.
-    const main = worn.get("main_hand");
-    const both = slot === "off_hand" && !item && main && isTwoHanded(main.ref) ? main : null;
-    const shown = item ?? both;
-    const style: CSSProperties = { left: at.x * bu, top: at.y * bu, width: at.w * bu, height: at.h * bu, ...(shown ? ({ borderColor: RARITY_COLOR[shown.rarity], "--tint": RARITY_COLOR[shown.rarity] } as CSSProperties) : {}) };
-    // A lit torch held in this hand, on a map: what is worn here is set aside while it is.
-    const lit = torch && TORCH_SLOT === slot ? torch : null;
-    const aside = !item ? "" : ` Your ${item.name} is set aside while you hold it.`;
-    return (
-      <Fragment key={slot}>
-      <button
-        className={`doll-slot ${item ? "" : both ? "both-hands" : "empty"} ${lit ? "aside" : ""} ${item?.hidden ? "unseen" : ""} ${fits ? (cannot ? "cannot" : "fits") : ""} ${held?.from === "worn" && held.stack.key === `gear:${item?.id}` ? "lifted" : ""}`}
-        style={style}
-        title={item ? undefined : both ? `${SLOT_LABEL[slot]}: your ${both.name} is held in both hands` : `${SLOT_LABEL[slot]}: empty`}
-        onPointerEnter={() => !held && setHover(item ? { zone: "worn", key: `gear:${item.id}` } : null)}
-        onPointerLeave={() => setHover(null)}
-        data-slot={slot}
-        onPointerDown={(e) => {
-          if (!held && item && !gearLocked && e.button === 0 && !e.shiftKey) press.current = { stack: { t: "gear", key: `gear:${item.id}`, item }, from: "worn", x: e.clientX, y: e.clientY, dragging: false };
-        }}
-        onClick={(e) => {
-          if (held) {
-            wearHeld();
-          } else if (item) {
-            if (gearLocked) return;
-            if (e.shiftKey) void unequip(item.id);
-            else lift({ t: "gear", key: `gear:${item.id}`, item }, "worn", e);
-          }
-        }}
-      >
-        {item ? (
-          <Icon name={item.icon} color={RARITY_COLOR[item.rarity]} size={iconPx(at.w, at.h, bu)} />
-        ) : both ? (
-          <Icon name={both.icon} color={RARITY_COLOR[both.rarity]} size={iconPx(at.w, at.h, bu)} />
-        ) : (
-          <Icon name={SLOT_ICON[slot]} color="#4a4336" size={iconPx(at.w, Math.min(at.h, at.w), bu)} silhouette />
-        )}
-        {!item && !both && <span className="slot-name">{SLOT_LABEL[slot]}</span>}
-        {item && <TraitBadge item={item} />}
-      </button>
-      {/* Over the whole slot, not in it (a button cannot hold a button): the lit torch, as what this hand holds. A click puts it away. */}
-      {lit && (
-        <button
-          className="doll-torch"
-          style={{ left: at.x * bu, top: at.y * bu, width: at.w * bu, height: at.h * bu }}
-          aria-label="Put away the lit torch in your off hand"
-          aria-disabled={!lit.stow}
-          title={`Lit torch, in your off hand: ${lit.rounds} round${lit.rounds === 1 ? "" : "s"} of light left.${aside} ${lit.stow ? `Click to put it out and stow it in your pack${item ? `, and take up your ${item.name} again` : ""}.` : (lit.why ?? "You cannot put it away now.")}`}
-          onClick={() => lit.stow?.()}
-        >
-          <Icon name={ITEM_ICON.torch.name} color={ITEM_ICON.torch.color} size={iconPx(at.w, at.h, bu)} />
-          <span className="doll-torch-text"><strong>Lit torch</strong>{lit.rounds} left</span>
-        </button>
-      )}
-      {/* Beside the slot, not in it (a button cannot hold a button): show or hide the piece on the hero. It counts either way. Not for what is held in the hands. */}
-      {item && canHide(slot) && (
-        <button
-          className="gear-eye"
-          style={{ left: (at.x + at.w) * bu, top: at.y * bu }}
-          aria-pressed={!!item.hidden}
-          aria-label={item.hidden ? `Show ${item.name}` : `Hide ${item.name}`}
-          title={item.hidden ? "Hidden: still worn and counted, but not shown on your hero. Click to show it." : "Hide it on your hero (it still counts)"}
-          onClick={() => void setHidden(item.id, !item.hidden)}
-        >
-          <EyeGlyph shut={!!item.hidden} />
-        </button>
-      )}
-      </Fragment>
-    );
-  };
+  letGo.current = { onSlot: wearHeld, onTown: dropOnTown, onParty: partyGive, onCharter: putCharter };
 
   // What the gear worn adds up to, for the strip under it.
   const loadout = loadoutOf([...worn.values()]);
@@ -723,7 +293,6 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
   const holdingCharter = held?.stack.t === "stone" ? held.stack : null;
   const charterBlocked = holdingCharter && stones ? stones.blocked(holdingCharter.stone) : undefined;
   const useBlocked = holdingUse && usable ? usable.blocked(holdingUse.kind) : undefined;
-  const picked = inside.find((f) => f.id === pickedDecor) ?? null;
   /** What stands in the way of the trade, or what was just refused, in red. */
   const tradeNote = trade ? (trade.note ?? refused ?? (trade.mineOk ? null : trade.problem)) : null;
 
@@ -739,12 +308,12 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
     if (sideOpen && !fixed(s)) acts.push({ verb: verbs.in, why: inProblem(s), run: () => moveIn(s) });
     if (s.t === "gear" && !trade) acts.push({ verb: "Wear", why: gearLocked ?? equipProblem(s.item, c.class_id, c.level), run: () => equip(s.item.id) });
     if (s.t === "use" && usable) acts.push({ verb: "Use", why: usable.blocked(s.kind), run: () => usable.use(s.kind) });
-    if (s.t === "stone" && stones) acts.push({ verb: "Put in the slot", why: stones.blocked(s.stone), run: () => void putCharter(s.stone) });
+    if (s.t === "stone" && stones) acts.push({ verb: "Put in the slot", why: stones.blocked(s.stone), run: () => putCharter(s.stone) });
     return acts;
   };
 
   /** A thing in a party member's pack (PartyBags.tsx): its usual card, which the party window shows beside itself. Gear is weighed for its holder. */
-  const frozenParty = useAltFrozen(partyHover);
+  const frozenParty = useAltFrozen(party.hover);
   const partyDetail = ({ pack, stack }: { pack: PartyPack; stack: Stack }) =>
     stack.t === "gear" ? <ItemDetail item={stack.item} current={null} equipped={false} classId={pack.classId} level={pack.level} hero={null} />
     : stack.t === "stone" ? <CharterDetail stone={stack.stone} total={stack.total} who={pack.name} how={touch ? PARTY_HOW.touch : PARTY_HOW.mouse} />
@@ -752,7 +321,7 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
     : <MaterialDetail kind={stack.kind} total={stack.total} where="party" who={pack.name} />;
   // A finger has no hover: it taps a thing there for its card, over the whole screen.
   const partyCard = frozenParty.value && !finger.current && !held && !split ? partyDetail(frozenParty.value) : null;
-  const partySheetStack = partySheet?.stack ?? null;
+  const partySheetStack = party.sheet?.stack ?? null;
   const charterHow = (stone: Charter, inChest: boolean) =>
     stones ? (stones.blocked(stone) ?? (touch ? "Drag it onto the place's slot, or put it in from here." : "Drag it onto the place's slot, or shift-click it."))
     : !tab ? undefined
@@ -788,243 +357,12 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
 
   return (
     <div ref={root} className={`overlay inv-overlay bag-overlay ${sideOpen ? "with-chest" : ""} ${pair ? `paired ${pair.abreast ? "abreast" : "stacked"}` : ""}`} style={pair ? ({ "--u": `${pair.u}px` } as CSSProperties) : undefined}>
-      {partyOpen && !sideOpen && !trade && (
-        <PartyBags packs={partyPacks} busy={partyBusy} note={partyNote} onMove={(from, to, thing) => void partyMove(from, to, thing)} onHover={setPartyHover} onTap={(pack, stack) => finger.current && setPartySheet({ pack, stack })} card={partyCard} cardFrozen={frozenParty.frozen} onClose={() => (setPartyOpen(false), setPartyHover(null))} />
+      {party.open && !sideOpen && !trade && (
+        <PartyBags packs={party.packs} busy={party.busy} note={party.note} onMove={(from, to, thing) => void party.move(from, to, thing)} onHover={party.setHover} onTap={(pack, stack) => finger.current && party.setSheet({ pack, stack })} card={partyCard} cardFrozen={frozenParty.frozen} onClose={() => (party.setOpen(false), party.setHover(null))} />
       )}
-      {trade && (
-        <div className={`bag trade-window panel window timber ${held ? "holding" : ""}`} role="dialog" aria-label={`Trade with ${trade.with}`} style={{ "--u": `${CU}px` } as CSSProperties} onContextMenu={putBack}>
-          <span className="win-plate">Trade</span>
-          <BrassCorners />
-          <button className="bag-close hud-btn" aria-label="Cancel the trade" title="Cancel the trade (Esc)" onClick={onClose}>×</button>
-          <div className="trade-tabs"><span className="trade-tab">{trade.with}</span></div>
-
-          {/* Each side's box is ringed in green once that player has accepted the table as it stands. */}
-          <div className="trade-boxes">
-            <section className={`trade-box ${trade.theirs.ok ? "ok" : ""}`} aria-label={`${trade.with}'s offer${trade.theirs.ok ? ", accepted" : ""}`}>
-              <h3>{trade.with}'s offer{trade.theirs.ok && <span className="trade-said">Accepted</span>}</h3>
-              <div className="pack-wrap">
-                <PackGrid
-                  zone="theirs"
-                  name={`${trade.with}'s offer`}
-                  u={CU}
-                  rows={pair ? Math.max(PAIR_THEIR_ROWS, ...theirShapes.map((s) => (theirLayout.spots.get(s.key)?.y ?? 0) + s.h)) : theirLayout.rows}
-                  baseRows={TRADE_ROWS}
-                  stacks={theirStacks}
-                  spots={theirLayout.spots}
-                  held={null}
-                  target={null}
-                  onCell={() => undefined}
-                  onSetDown={() => undefined}
-                  onHover={(key) => setHover(key ? { zone: "theirs", key } : null)}
-                  onPress={() => undefined}
-                  onPick={() => undefined}
-                  onQuick={() => undefined}
-                />
-              </div>
-              <div className="trade-gold" title={`Gold ${trade.with} adds to the trade`}><Icon name="cash" color="#ffd23f" size={20} /><strong>{trade.theirs.gold}</strong><span className="muted">gold</span></div>
-            </section>
-
-            <section className={`trade-box ${trade.mineOk ? "ok" : ""}`} aria-label={`Your offer${trade.mineOk ? ", accepted" : ""}`}>
-              <h3>Your offer{trade.mineOk && <span className="trade-said">Accepted</span>}</h3>
-              <div className="pack-wrap">
-                <PackGrid
-                  zone="chest"
-                  name="Your offer"
-                  u={CU}
-                  rows={chestLayout.rows}
-                  baseRows={TRADE_ROWS}
-                  stacks={chestStacks}
-                  spots={chestLayout.spots}
-                  held={held}
-                  target={targetIn("chest")}
-                  {...gridHandlers("chest")}
-                  // Shift-click: back into the pack.
-                  onQuick={(s) => moveOut(s)}
-                  onSplit={(s, at) => setSplit({ stack: s, into: false, at })}
-                />
-              </div>
-              <label className="trade-gold" title="Gold you add to the trade">
-                <Icon name="cash" color="#ffd23f" size={20} />
-                <input
-                  type="number"
-                  min={0}
-                  max={c.gold}
-                  step={1}
-                  inputMode="numeric"
-                  placeholder="0"
-                  aria-label="Gold you offer"
-                  value={trade.mine.gold || ""}
-                  enterKeyHint="done"
-                  // A phone's keyboard is put away by its Done key.
-                  onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-                  onChange={(e) => trade.setMine({ ...trade.mine, gold: Math.max(0, Math.min(c.gold, Math.floor(Number(e.target.value)) || 0)) })}
-                />
-                <span className="muted">{pair ? `of ${c.gold}` : `of your ${c.gold} gold`}</span>
-              </label>
-            </section>
-          </div>
-
-          {trade.theirs.missing > 0 && <p className="bad trade-note">{trade.with} no longer has {trade.theirs.missing === 1 ? "one of the things" : "some of the things"} they offered.</p>}
-          {/* Paired with the bag there is no line to spare for it: it is said in the foot. */}
-          {tradeNote && !pair && <p className="bad trade-note" role="status">{tradeNote}</p>}
-          <footer className="bag-foot trade-foot">
-            <button className={trade.mineOk ? "" : "primary"} disabled={trade.busy || (!trade.mineOk && !!trade.problem)} onClick={() => trade.accept(!trade.mineOk)}>
-              {trade.mineOk ? "Cancel accept" : "Accept"}
-            </button>
-            <span className={`trade-state ${pair && tradeNote ? "bad" : "muted"}`} role={pair ? "status" : undefined}>
-              {pair && tradeNote ? tradeNote : trade.mineOk && trade.theirs.ok ? "Trading…" : trade.mineOk ? `Waiting for ${trade.with} to accept.` : trade.theirs.ok ? `${trade.with} has accepted.` : touch ? "Tap or drag things over from your pack." : "Shift-click or drag things from your bag."}
-            </span>
-            <span className="spacer" />
-            <button onClick={onClose}>Cancel</button>
-          </footer>
-        </div>
-      )}
-      {chest && box && (
-        <div className={`bag chest-window panel window timber ${held ? "holding" : ""}`} role="dialog" aria-label={box.label} style={{ "--u": `${CU}px` } as CSSProperties} onContextMenu={putBack}>
-          <span className="win-plate">{box.label}</span>
-          <BrassCorners />
-          <button className="bag-close hud-btn" aria-label={`Close the ${box.label}`} title="Close (Esc)" onClick={chest.onClose}>×</button>
-          {!own ? <p className="muted chest-wait">Counting…</p> : (
-            <div className="pack-wrap">
-              <PackGrid
-                zone="chest"
-                name={`In the ${box.label}`}
-                u={CU}
-                rows={chestLayout.rows}
-                baseRows={chestRows}
-                stacks={chestStacks}
-                decor={inside}
-                spots={chestLayout.spots}
-                held={held}
-                target={targetIn("chest")}
-                {...gridHandlers("chest")}
-                // Shift-click: straight out into the pack. The server says why not, if the pack has no room.
-                onQuick={(s) => moveOut(s)}
-                onSplit={(s, at) => setSplit({ stack: s, into: false, at })}
-                onDecor={(id) => setPickedDecor((was) => (was === id ? null : id))}
-                pickedDecor={pickedDecor}
-              />
-            </div>
-          )}
-
-          {(picked || looseDecor.length > 0) && (
-            <div className="chest-decor">
-              {picked && (
-                <div className="hut-box-row">
-                  <span className="with-icon"><ThingIcon icon={furnishingIcon(picked.defId)} size={27} />{picked.label}</span>
-                  <button className="small" onClick={() => chest.carry(picked.id)}>Set out</button>
-                  <button className="small" onClick={() => chest.send({ type: "pick_up", id: picked.id })}>To storage</button>
-                </div>
-              )}
-              {looseDecor.length > 0 && (
-                <div className="row">
-                  <select value={addPiece} onChange={(e) => setAddPiece(e.target.value)} aria-label="Decoration to put in">
-                    <option value="">A decoration from storage…</option>
-                    {looseDecor.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
-                  </select>
-                  <button className="small" disabled={!addPiece || chestFree < 1} onClick={() => (chest.send({ type: "put_in", id: Number(addPiece), into: box.id }), setAddPiece(""))}>Put in</button>
-                </div>
-              )}
-            </div>
-          )}
-
-          <footer className="bag-foot">
-            <span
-              className={`carry ${chestUsed > chestTotal ? "bad" : chestUsed === chestTotal ? "warn" : "muted"}`}
-              title={`${CHEST_COLS} × ${chestRows} squares. Each thing takes its own footprint; a stack of up to ${STACK_MAX} of a material takes one, and so does a decoration. What is kept in here is used for crafting and building at home.`}
-            >
-              {chestUsed} / {chestTotal}{chestUsed > chestTotal ? " · over" : ""}
-            </span>
-            <span className="muted chest-keys">{touch ? CHEST_KEYS.touch : CHEST_KEYS.mouse}</span>
-            <span className="spacer" />
-            <button className="small" title="Pack everything tight, biggest first" onClick={() => tidy("chest")}>Tidy</button>
-          </footer>
-        </div>
-      )}
-      {town && (
-        <div className={`bag chest-window town-window panel window timber ${held ? "holding" : ""}`} role="dialog" aria-label="The town chest" style={{ "--u": `${CU}px` } as CSSProperties} onContextMenu={putBack}>
-          <span className="win-plate">Town Chest</span>
-          <BrassCorners />
-          <button className="bag-close hud-btn" aria-label="Close the town chest" title="Close (Esc)" onClick={town.onClose}>×</button>
-          {town.bar}
-          {/* Not read yet (the Harbor reads it ahead, so this is rare): the bare squares, which fill as it comes. */}
-          {!tab ? <div className="pack-wrap"><div className="pack-grid-2" style={{ height: 8 * CU }} aria-hidden /></div> : tab.kind === "general" ? (
-            <div className="pack-wrap">
-              <PackGrid
-                zone="chest"
-                name={`In ${tab.name}`}
-                u={CU}
-                rows={chestLayout.rows}
-                baseRows={chestRows}
-                stacks={chestStacks}
-                spots={chestLayout.spots}
-                held={held}
-                target={targetIn("chest")}
-                {...gridHandlers("chest")}
-                // Shift-click: straight out into the pack.
-                onQuick={(s) => moveOut(s)}
-                onSplit={(s, at) => setSplit({ stack: s, into: false, at })}
-                splitCharters
-              />
-            </div>
-          ) : (
-            // A tab laid out its own way: what is in hand goes in wherever on it it is set down.
-            <div className={`town-ledger ${tab.kind} ${held?.from === "pack" ? (inProblem(held.stack) ? "refuses" : "takes") : ""}`} data-town-drop role="group" aria-label={`In ${tab.name}`} onClick={() => held && dropOnTown()}>
-              {tab.kind === "materials" ? (
-                <div className="town-places">
-                  {RESOURCE_KINDS.map((k) => townPlace(`mat:${k}:0`, label("resource", k), <ThingIcon icon={resourceIcon(k)} size={Math.round(CU * 0.9)} />, kept[k] ?? 0))}
-                </div>
-              ) : (
-                CHARTER_SHELVES.map((shelf, n) => {
-                  const here = Object.entries(kept).flatMap(([k, qty]) => {
-                    const stone = qty > 0 ? charterOfItem(k) : null;
-                    return stone && stone.length === n ? [{ stone, qty }] : [];
-                  }).sort((a, b) => charterKey(a.stone).localeCompare(charterKey(b.stone)));
-                  return (
-                    <section key={shelf} className="town-shelf">
-                      <h3>{shelf} <span className="muted">· {n === 0 ? "says nothing" : n === 1 ? "says one thing" : `says ${n} things`}</span></h3>
-                      <div className="town-places">
-                        {here.length === 0
-                          ? <span className="muted town-none">None kept.</span>
-                          : here.map((h) => townPlace(`stone:${charterKey(h.stone)}:0`, h.stone.length ? h.stone.map((id) => modName(id)).join(", ") : "Blank", <Icon name={CHARTER_ICON(n).name} color={CHARTER_ICON(n).color} size={Math.round(CU * 0.9)} />, h.qty))}
-                      </div>
-                    </section>
-                  );
-                })
-              )}
-            </div>
-          )}
-
-          <footer className="bag-foot">
-            {tab?.kind === "general" ? (
-              <>
-                <span
-                  className={`carry ${chestUsed > chestTotal ? "bad" : chestUsed === chestTotal ? "warn" : "muted"}`}
-                  title={`${CHEST_COLS} × ${chestRows} squares. Each thing takes its own footprint; a stack of up to ${STACK_MAX} of a material or of charters takes one. Whatever one of the crew puts in, any of you may take out.`}
-                >
-                  {chestUsed} / {chestTotal}{chestUsed > chestTotal ? " · over" : ""}
-                </span>
-                <span className="muted chest-keys">{touch ? CHEST_KEYS.touch : CHEST_KEYS.mouse}</span>
-                <span className="spacer" />
-                <button className="small" title="Pack everything tight, biggest first" onClick={() => tidy("chest")}>Tidy</button>
-              </>
-            ) : tab ? (
-              <>
-                <span className="muted chest-keys">Drop {tab.kind === "materials" ? "materials" : "charters"} anywhere here · {touch ? "hold one to take part of it" : "shift-click takes a stack out · right-click takes part"}</span>
-                <span className="spacer" />
-                <button
-                  className="small"
-                  disabled={!stacks.some((s) => s.t === (tab.kind === "materials" ? "mat" : "stone"))}
-                  title={tab.kind === "materials" ? "Every material in your pack, into the chest" : "Every charter in your pack, into the chest"}
-                  onClick={() => putAll(tab.kind === "materials" ? "mat" : "stone")}
-                >
-                  Put in all you carry
-                </button>
-              </>
-            ) : <span className="spacer" />}
-          </footer>
-        </div>
-      )}
+      {trade && <TradeWindow trade={trade} gold={c.gold} bag={bag} hand={hand} u={CU} pair={!!pair} touch={touch} note={tradeNote} onSplit={(s, at) => setSplit({ stack: s, into: false, at })} onClose={onClose} />}
+      {chest && box && <ChestWindow chest={chest} bag={bag} hand={hand} u={CU} touch={touch} onSplit={(s, at) => setSplit({ stack: s, into: false, at })} />}
+      {town && <TownWindow town={town} bag={bag} hand={hand} u={CU} touch={touch} onDrop={dropOnTown} onSplit={(s, at) => setSplit({ stack: s, into: false, at })} />}
 
       <div
         // Paired with another window it is laid out with that one, wherever it was left when alone, and cannot be moved or minimized.
@@ -1060,10 +398,7 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
 
         {/* What is worn and what is carried: on a short screen (a phone on its side) this scrolls, the bag's top staying put. */}
         <div className="bag-body">
-        {(!pair || pair.doll) && <div className={`bag-doll ${gearLocked ? "locked" : ""}`} style={{ height: DOLL_ROWS * bu }}>
-          <DollChart slots={CHART_SLOTS} unit={bu} focus={{ x: DOLL.body.x + DOLL.body.w / 2, y: DOLL.body.y + DOLL.body.h / 2 }} pad={{ x: 3, y: 8 }} />
-          {SLOTS.map(slotCell)}
-        </div>}
+        {(!pair || pair.doll) && <Doll hero={c} bag={bag} hand={hand} u={bu} torch={torch} locked={!!gearLocked} wearHeld={wearHeld} unequip={unequip} setHidden={(id, hidden) => void setHidden(id, hidden)} />}
 
         {/* Between the gear and the pack: who this is and what the gear adds up to; or, with a thing in hand, what can be done with it. */}
         <div className="bag-strip">
@@ -1120,8 +455,8 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
           ) : (
             <>
               <strong className="bag-who">{c.name}</strong>
-              {!!partyPacks?.length && !sideOpen && !trade && (
-                <button type="button" className="small" aria-pressed={partyOpen} title="Your party's packs, beside this one: drag things between them" onClick={() => setPartyOpen((o) => !o)}>
+              {!!party.packs?.length && !sideOpen && !trade && (
+                <button type="button" className="small" aria-pressed={party.open} title="Your party's packs, beside this one: drag things between them" onClick={() => party.setOpen((o) => !o)}>
                   Party
                 </button>
               )}
@@ -1184,13 +519,13 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
           {detail}
         </CardSheet>
       )}
-      {partySheet && partySheetStack && (
+      {party.sheet && partySheetStack && (
         <CardSheet
           label={stackName(partySheetStack)}
-          onClose={() => setPartySheet(null)}
-          acts={[{ verb: "Take it", why: partyBusy ? "Moving something else first…" : outProblem(partySheetStack), run: () => void partyMove(partySheet.pack.id, me.player.id, thingOf(partySheetStack)) }]}
+          onClose={() => party.setSheet(null)}
+          acts={[{ verb: "Take it", why: party.busy ? "Moving something else first…" : outProblem(partySheetStack), run: () => void party.move(party.sheet!.pack.id, me.player.id, thingOf(partySheetStack)) }]}
         >
-          {partyDetail(partySheet)}
+          {partyDetail(party.sheet)}
         </CardSheet>
       )}
 
