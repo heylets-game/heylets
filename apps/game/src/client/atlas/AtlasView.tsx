@@ -33,7 +33,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { hexDistance, posKey, type HexPos } from "@heylets/core";
-import { ATLAS_HOME, ATLAS_SPACING, ATLAS_VIEW, FERRY, HULL_PER_WOOD, PASSAGES, STARTING_SHIP, atlasGround, cleanHull, ferryOffered, ferryProblem, mendCost, sailProblem, seaWay, shipById, shipForRing, shipReaches, smoothWay, LAIR_RINGS, LAND_GROUND, SITES, SPOIL_CHARTERS, modEffect, modName, modSide, atlasNodeById, atlasRings, atlasWorld, bountyPay, modsOf, needsCharter, nodePlace, nodeSite, charterKey, charterName, charterOn, type AtlasNode, type Charter, type SiteDef, type SiteGround, type SiteId } from "@heylets/world";
+import { ATLAS_HOME, ATLAS_SPACING, ATLAS_VIEW, FERRY, HULL_PER_WOOD, PASSAGES, STARTING_SHIP, atlasGround, cleanHull, ferryOffered, ferryProblem, mendCost, sailProblem, seaWay, shipById, shipForRing, shipReaches, smoothWay, LAIR_RINGS, LAND_GROUND, SITES, SPOIL_CHARTERS, modEffect, modName, modSide, atlasNodeById, atlasRings, atlasWay, atlasWorld, bountyPay, modsOf, needsCharter, nodePlace, nodeSite, charterKey, charterName, charterOn, type AtlasNode, type Charter, type SiteDef, type SiteGround, type SiteId } from "@heylets/world";
 import { HARBOR_SHIP, musterOpen } from "@heylets/world";
 import { MusterPanel, useMuster } from "./Muster";
 import { api, type Chart, type ChartNode, type Me } from "../api";
@@ -457,6 +457,15 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
   /** What the place carries: its own, and what the charter in its slot adds (the one its map was made with, or the one put in now). */
   const carried = shown ? charterOn(shown, (begun ? shown.stone : inSlot) ?? []) : { mods: [], added: [] };
   const needs = !!shown && (shown.state === "open" || shown.state === "beyond") && needsCharter(shown);
+  /** What went wrong, where no panel says it: a passage's own panel does, until it is cleared. */
+  const barError = sea && sea.state !== "cleared" ? null : error;
+  /** Whether setting out for the place picked goes back to a voyage already under way on the water before it (the server's `passageFirst`). */
+  const voyageOn = useMemo(() => {
+    if (!chart || !shown || shown.zone) return false;
+    const done = new Set([...chart.nodes, ...chart.passages].filter((n) => n.state === "cleared").map((n) => n.id));
+    const way = atlasWay(chart.seed, done, shown.id, inSlot ?? []);
+    return way?.way === "beyond" && !!chart.passages.find((p) => p.id === way.by?.id)?.zone;
+  }, [chart, shown, inSlot]);
   const shownBarred = shown && shown.kind !== "harbor" && (shown.state === "open" || shown.state === "beyond") ? cannotSail(shown.ring, shown.name) : null;
   // The harder the map, the better it pays; and its boons are a share more of that.
   const sum = modsOf({ mods: carried.mods });
@@ -716,10 +725,9 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
         subtitle={chart ? `${cleared === 0 ? "Nothing cleared yet" : `${cleared} cleared · ${furthest} ${furthest === 1 ? "ring" : "rings"} out`}${hullNeeds > 0 ? ` · hull ${shipHull}/${shipDef.hull}` : ""}` : unreached ? undefined : "Unrolling the atlas…"}
         items={barItems}
       />
-      {/* (With a place or a passage picked, its own panel says what went wrong.) */}
-      {!shown && ((!sea && error) || unreached) && (
+      {!shown && (barError || unreached) && (
         <div className="atlas-top">
-          <span className="atlas-reckoning bad" role="alert">{(!sea && error) || unreached}</span>
+          <span className="atlas-reckoning bad" role="alert">{barError || unreached}</span>
         </div>
       )}
 
@@ -818,11 +826,12 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
                     {!begun && shownBarred && ferryTo(shown) && (
                       <p className="atlas-line muted">
                         Or a ferry takes up to {FERRY.heroes} heroes there for {FERRY.fare} gold a hero.{" "}
-                        <button className="small" disabled={busy || mustering || (needs && !inSlot)} title={`While her hull is holed through, a ferry takes up to ${FERRY.heroes} heroes to islands up to ${FERRY.reach} landfalls out, for ${FERRY.fare} gold a hero, paid by whoever sets out. It does not cross open water nobody has cleared.`} onClick={() => void setOut(shown, true)}>Take the ferry</button>
+                        <button className="small" disabled={busy || mustering || (needs && !inSlot)} title={`While her hull is holed through, a ferry takes up to ${FERRY.heroes} heroes to islands up to ${FERRY.reach} landfalls out, for ${FERRY.fare} gold a hero, paid by whoever sets out. It does not take two players or more across open water nobody has cleared.`} onClick={() => void setOut(shown, true)}>Take the ferry</button>
                       </p>
                     )}
                     {!begun && !shownBarred && hullNote}
-                    {shown.state === "beyond" && !begun && (
+                    {voyageOn && <p className="atlas-line">A voyage is under way on the waters before it: setting out goes back to it. Join it or abandon it at its buoy.</p>}
+                    {shown.state === "beyond" && !begun && !voyageOn && (
                       <p className="atlas-line">
                         {(inSlot ? modsOf({ mods: inSlot }).soundings : 0) > 0
                           ? "Waters lie on the way that nobody has cleared. The pilot's soundings on this charter may see the ship past them."

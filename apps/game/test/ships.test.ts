@@ -413,9 +413,14 @@ describe("the ferry, while her hull is holed through", () => {
     });
     expect(island, "an island in reach whose way crosses open water").toBeDefined();
     expect(await byFerry("ann", island!.id, 1)).toMatchObject({ status: 409, error: expect.stringMatching(/open water/) });
-    expect(await scoutNode(db, CREW, island!.id, undefined, { by: "ann" })).toMatchObject({ status: 409, error: expect.stringMatching(/open water/) });
     expect(gold("ann")).toBe(500);
     expect(zones()).toBe(0);
+    // One player alone meets nothing on that water: the ferry is offered to a crew of two, and takes one of them.
+    sql.prepare("INSERT INTO consumables (player_id, kind, qty) VALUES ('ann', ?, 1)").run(charterItem([]));
+    expect(await scoutNode(db, CREW, island!.id, "", { by: "ann" })).toMatchObject({ node: island!.id, ferry: true });
+    expect(await openNode(db, CREW, "ann", island!.id, 2, "", false, true, 2)).toMatchObject({ status: 409, error: expect.stringMatching(/open water/) });
+    expect(await openNode(db, CREW, "ann", island!.id, 1, "", false, true, 1)).toMatchObject({ fresh: true });
+    expect(gold("ann")).toBe(500 - FERRY.fare);
   });
 
   it("is free to join a map the crew is already fighting through, and charges nothing for it", async () => {

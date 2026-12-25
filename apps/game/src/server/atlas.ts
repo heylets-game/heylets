@@ -54,7 +54,7 @@ async function makeMap(
 }
 
 /** Said of a ferry asked to sail open water: it is fought on the ship's deck. */
-const FERRY_NO_PASSAGE = "The ferry does not cross open water that nobody has cleared: that wants the ship.";
+const FERRY_NO_PASSAGE = "The ferry does not take two players or more across open water that nobody has cleared: that wants the ship.";
 
 interface NodeRow {
   node: string;
@@ -307,8 +307,10 @@ export async function scoutNode(db: D1Database, crewId: string, nodeId: unknown,
   if (live) return { live, ...runsSilent(seed, rows, node, cleanCharter(mine?.charter), players) };
   const set = stone === undefined || stone === null ? null : cleanCharter(stone);
   if (stone !== undefined && stone !== null && !set) return { error: "That is no charter.", status: 400 };
-  const first = await passageFirst(db, seed, rows, node, set, players);
-  const barred = first ? null : wayProblem(seed, rows, node, set, players);
+  // The ferry crosses no passage, but one player alone meets none: so it is offered, and refused if more go (openNode).
+  const meets = ferry ? 1 : players;
+  const first = await passageFirst(db, seed, rows, node, set, meets);
+  const barred = first ? null : wayProblem(seed, rows, node, set, meets);
   if (barred) return { error: barred, status: 409 };
   const { ship, hull } = await shipOf(db, crewId);
   const tooFar = ferry ? ferryProblem(ship, hull, node.ring, node.name) : sailProblem(ship, hull, node.ring, node.name);
