@@ -419,9 +419,13 @@ export class ZoneRoom extends DurableObject<Env> {
    */
   private async leave(playerIds: readonly string[]): Promise<void> {
     const left: string[] = [];
+    // (Kept: a save that fails further on leaves the room with no map to ask.)
+    let code = "";
     for (const id of playerIds) {
       try {
-        const here = (await this.load()).units.some((u) => u.side === "hero" && (u.id === id || u.controller === id) && !u.away);
+        const zone = await this.load();
+        code = zone.code;
+        const here = zone.units.some((u) => u.side === "hero" && (u.id === id || u.controller === id) && !u.away);
         if (!here || (await this.apply({ type: "away", player: id, away: true })) !== NOT_SAVED) left.push(id);
       } catch (err) {
         console.error("zone-room:leave-failed", { err: err instanceof Error ? err.message : String(err) });
@@ -430,7 +434,7 @@ export class ZoneRoom extends DurableObject<Env> {
     // (After all of them are away: a step writes down whoever it finds here.)
     for (const id of left) {
       this.fighting.delete(id);
-      await clearPresence(this.env.DB, id, this.zone!.code).catch((err) => console.warn("zone-room:presence-failed", { err: err instanceof Error ? err.message : String(err) }));
+      await clearPresence(this.env.DB, id, code).catch((err) => console.warn("zone-room:presence-failed", { err: err instanceof Error ? err.message : String(err) }));
     }
     this.tellHarbor(left);
     if (left.length < playerIds.length) await this.ctx.storage.setAlarm(Date.now() + SAVE_RETRY_MS);
