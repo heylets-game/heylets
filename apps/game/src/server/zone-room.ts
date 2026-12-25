@@ -107,8 +107,6 @@ export class ZoneRoom extends DurableObject<Env> {
   private emotedAt = new Map<string, number>();
   /** The vote on this map, if one is open and who called it (by name). In memory only: a hibernation drops it, and it is called again. */
   private vote: { vote: Vote; name: string } | null = null;
-  /** Players who left while the map could not be saved, so their heroes still stand on it as if they were here: the alarm sees to them (leave). */
-  private gone = new Set<string>();
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -210,19 +208,26 @@ export class ZoneRoom extends DurableObject<Env> {
         const full = boardingProblem(ship, [...zone.units, ...(zone.parked ?? [])], arriving);
         if (full) return full;
       }
-      const refused = await this.walkOn(playerId, near, key);
-      if (refused) return refused;
+      // A write that failed turns them back, and whoever of them is on the map by now is nobody's until they try again:
+      // away, as if they had come and gone.
+      const turnBack = async (ids: string[]) => {
+        await this.leave(ids.filter((id) => this.ctx.getWebSockets(id).length === 0));
+        return NOT_SAVED;
+      };
+      const walkOn = (id: string, near?: string) =>
+        this.walkOn(id, near, key).catch((err) => {
+          console.error("zone-room:walk-on-failed", { err: err instanceof Error ? err.message : String(err) });
+          return NOT_SAVED;
+        });
+      const refused = await walkOn(playerId, near);
+      if (refused) return refused === NOT_SAVED ? turnBack([playerId]) : refused;
       // The party comes on beside the hero the player went in as. One who cannot is left behind; the rest still come.
       // So is one a muster left behind, unless they are on the map already.
       for (const id of asked) {
         if (bench.has(id) && !onMap(zone, id)) continue;
-        const left = await this.walkOn(id, playerId, key).catch(() => NOT_SAVED);
-        // (Not a hero who may not come, but a write that failed: nobody goes in without the rest of their party for that.
-        // Those of them on the map by now are nobody's until they try again: away, as if they had come and gone.)
-        if (left === NOT_SAVED) {
-          await this.leave([playerId, ...party, id].filter((who) => this.ctx.getWebSockets(who).length === 0));
-          return left;
-        }
+        const left = await walkOn(id, playerId);
+        // (Not a hero who may not come, but a write that failed: nobody goes in without the rest of their party for that.)
+        if (left === NOT_SAVED) return turnBack([playerId, ...party, id]);
         if (!left) party.push(id);
       }
       return null;
@@ -301,12 +306,6 @@ export class ZoneRoom extends DurableObject<Env> {
       // Each hero on it (the player's, and their party's) is gone from the zone, unless another tab has them here.
       const left = [seat.playerId, ...(seat.party ?? [])].filter((id) => id && !this.ctx.getWebSockets(id).some((other) => other !== ws));
       await this.leave(left);
-      const zone = await this.load();
-      for (const playerId of left) {
-        this.fighting.delete(playerId);
-        await clearPresence(this.env.DB, playerId, zone.code);
-        this.tellHarbor([playerId]);
-      }
       this.broadcast([]);
       // Fewer left to carry it, or none: the vote is counted again among those who are.
       if (this.vote) await this.settleVote(ws);
@@ -315,19 +314,40 @@ export class ZoneRoom extends DurableObject<Env> {
 
   /**
    * Players have gone: their heroes (and any stand-in they play) stay where they are, but nothing draws them into a
-   * fight while they are away. Whoever cannot be written down as away is kept in `gone`, and tried again by the alarm.
+   * fight while they are away, and the Harbor hears they are not out here. One who cannot be written down as away is
+   * a stray, and the alarm tries again.
    */
   private async leave(playerIds: readonly string[]): Promise<void> {
-    for (const id of playerIds) this.gone.add(id);
+    const left: string[] = [];
     for (const id of playerIds) {
       try {
         const here = (await this.load()).units.some((u) => u.side === "hero" && (u.id === id || u.controller === id) && !u.away);
-        if (!here || (await this.apply({ type: "away", player: id, away: true })) !== NOT_SAVED) this.gone.delete(id);
+        if (!here || (await this.apply({ type: "away", player: id, away: true })) !== NOT_SAVED) left.push(id);
       } catch (err) {
         console.error("zone-room:leave-failed", { err: err instanceof Error ? err.message : String(err) });
       }
     }
-    if (this.gone.size > 0) await this.ctx.storage.setAlarm(Date.now() + SAVE_RETRY_MS);
+    // (After all of them are away: a step writes down whoever it finds here.)
+    for (const id of left) {
+      this.fighting.delete(id);
+      await clearPresence(this.env.DB, id, this.zone!.code).catch((err) => console.warn("zone-room:presence-failed", { err: err instanceof Error ? err.message : String(err) }));
+    }
+    this.tellHarbor(left);
+    if (left.length < playerIds.length) await this.ctx.storage.setAlarm(Date.now() + SAVE_RETRY_MS);
+  }
+
+  /** Heroes on the map as if they were being played, whose players are not here: they left, and it could not be saved. */
+  private strays(zone: ZoneState): string[] {
+    const online = new Set(this.online());
+    return zone.units.filter((u) => u.side === "hero" && !u.summon && !u.controller && !u.away && !online.has(u.id)).map((u) => u.id);
+  }
+
+  /** Set the room's one alarm for when it is next needed (`due`; null, for nothing), or sooner if there are strays to see to. */
+  private async wakeAt(zone: ZoneState, due: number | null): Promise<void> {
+    const soon = this.strays(zone).length > 0 ? Date.now() + SAVE_RETRY_MS : null;
+    const at = due !== null && soon !== null ? Math.min(due, soon) : (due ?? soon);
+    if (at === null) await this.ctx.storage.deleteAlarm();
+    else await this.ctx.storage.setAlarm(at);
   }
 
   async webSocketError(ws: WebSocket): Promise<void> {
@@ -336,13 +356,18 @@ export class ZoneRoom extends DurableObject<Env> {
 
   async alarm(): Promise<void> {
     await this.serial(async () => {
-      for (const playerId of this.online()) this.gone.delete(playerId);
-      if (this.gone.size > 0) {
-        await this.leave([...this.gone]);
-        // Not all of them yet: that comes first (it has set the alarm), and the clock goes on once it is done.
-        if (this.gone.size > 0) return;
+      let zone = await this.load().catch(() => null);
+      if (zone) {
+        const strays = this.strays(zone);
+        if (strays.length > 0) {
+          await this.leave(strays);
+          if (this.vote) await this.settleVote();
+          // Not all of them yet: that comes first (leave has set the alarm), and the clock goes on once it is done.
+          zone = this.zone && this.strays(this.zone).length === 0 ? this.zone : null;
+        }
       }
-      const zone = await this.load();
+      // The database is away: once more in a while.
+      if (!zone) return void (await this.ctx.storage.setAlarm(Date.now() + SAVE_RETRY_MS));
       // Nobody here: pause. resumeTimer restarts the clock when someone comes back.
       if (this.ctx.getWebSockets().length === 0) return;
       // Out of a fight: a round (or a torch's) has fallen due. Counting it sets the next (apply, armClock).
@@ -354,7 +379,7 @@ export class ZoneRoom extends DurableObject<Env> {
       // No time limit on turns (DevOp "timer", or the sandbox): nothing to run out.
       if (zoneUntimed(zone)) return;
       if (deadline && Date.now() < deadline - 500) {
-        await this.ctx.storage.setAlarm(deadline);
+        await this.wakeAt(zone, deadline);
         return;
       }
       if (zone.encounter) await this.apply({ type: "timeout" });
@@ -704,9 +729,7 @@ export class ZoneRoom extends DurableObject<Env> {
 
   /** The alarm that ends the turn at its deadline (setDeadline), or none. */
   private async armTimer(zone: ZoneState) {
-    const deadline = zone.encounter?.deadline ?? null;
-    if (deadline) await this.ctx.storage.setAlarm(deadline);
-    else await this.ctx.storage.deleteAlarm();
+    await this.wakeAt(zone, zone.encounter?.deadline || null);
   }
 
   /**
@@ -716,8 +739,7 @@ export class ZoneRoom extends DurableObject<Env> {
   private async armClock(zone: ZoneState) {
     if (zoneAwaiting(zone)) return;
     const due = nextTick(zone);
-    if (due === null) await this.ctx.storage.deleteAlarm();
-    else await this.ctx.storage.setAlarm(Math.max(due, Date.now() + 100));
+    await this.wakeAt(zone, due === null ? null : Math.max(due, Date.now() + 100));
   }
 
   /** Called when someone connects: restart a clock that lapsed while the zone was empty. */
