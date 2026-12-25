@@ -12,3 +12,4 @@ Take a line off once it is done.
 | Enemies | [enemies.md](docs/todo/enemies.md) | level-named columns; heroes have no ice damage |
 | UI | [ui.md](docs/todo/ui.md) | every window still in the old pixel frame; phones to try on a real device |
 | Charters and old names | [names.md](docs/todo/names.md) | after the id rename: the old-id readers to take out; charter leftovers |
+| Server | [server.md](docs/todo/server.md) | presence rows left behind when the database is away |
