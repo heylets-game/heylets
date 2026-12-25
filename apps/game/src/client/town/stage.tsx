@@ -2,7 +2,8 @@
 // place is drawn in, made once and kept while the place is, and how it is put away and brought back as the player
 // goes from one to the next. What is on the stage (the scene) and what a click on it does belong to the place.
 //
-//   const { mount, renderer, rail } = useStage({ scene, resting, handlers: { onHexClick, onHover } , putAway });
+//   const renderer = useRef<WorldRenderer | null>(null);
+//   const { mount, rail } = useStage({ view: renderer, scene, resting, handlers: { onHexClick, onHover }, putAway });
 //   if (resting) return <PlaceShell className="pub-view" mount={mount} resting />;
 //   return <PlaceShell className="pub-view" mount={mount}>...its panels...</PlaceShell>;
 //
@@ -10,11 +11,13 @@
 // up. It is made that way with the game (App's Buildings), so that walking in is at once. A place that is only made
 // when it is walked into (a hut) leaves it out.
 
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type MutableRefObject, type ReactNode, type RefObject } from "react";
 import { WorldRenderer, type RendererCallbacks, type RenderState } from "../render/WorldRenderer";
 import { throughLatest } from "./latest";
 
 export interface Stage {
+  /** Where the view is kept once it is made. The place's own, for the hooks that need it before there is a scene. */
+  view: MutableRefObject<WorldRenderer | null>;
   /** What the place is drawn from. Null while it is not known yet. */
   scene: RenderState | null;
   resting?: boolean;
@@ -29,42 +32,41 @@ export interface Stage {
 }
 
 export function useStage(stage: Stage) {
-  const { scene, resting = false } = stage;
+  const { view, scene, resting = false } = stage;
   const latest = useRef(stage);
   latest.current = stage;
   const mount = useRef<HTMLDivElement>(null);
-  const renderer = useRef<WorldRenderer | null>(null);
   /** The camera's rail, once the view is made: a phone's emote button goes in it (ChatInput). */
   const [rail, setRail] = useState<HTMLElement | null>(null);
   useEffect(() => {
     const { handlers, resting: born } = latest.current;
-    const view = new WorldRenderer(mount.current!, throughLatest(handlers, () => latest.current.handlers), { resting: born });
-    renderer.current = view;
-    setRail(view.rail);
-    const taken = latest.current.onMade?.(view);
-    if (latest.current.scene) view.setState(latest.current.scene);
+    const made = new WorldRenderer(mount.current!, throughLatest(handlers, () => latest.current.handlers), { resting: born });
+    view.current = made;
+    setRail(made.rail);
+    const taken = latest.current.onMade?.(made);
+    if (latest.current.scene) made.setState(latest.current.scene);
     return () => {
       taken?.();
-      view.dispose();
-      renderer.current = null;
+      made.dispose();
+      view.current = null;
     };
-  }, []);
+  }, [view]);
   useEffect(() => {
-    if (scene) renderer.current?.setState(scene);
-  }, [scene]);
+    if (scene) view.current?.setState(scene);
+  }, [view, scene]);
   // Put away as the player leaves: a layout effect, so before the next place's view is made, in the same pass.
   useLayoutEffect(() => {
     if (!resting) return;
-    renderer.current?.setResting(true);
+    view.current?.setResting(true);
     latest.current.putAway?.();
-  }, [resting]);
+  }, [view, resting]);
   // And brought back as they walk in, fading in over where they came from (render/handover.ts).
   useEffect(() => {
     if (resting) return;
-    renderer.current?.setResting(false);
+    view.current?.setResting(false);
     latest.current.bringBack?.();
-  }, [resting]);
-  return { mount, renderer, rail };
+  }, [view, resting]);
+  return { mount, rail };
 }
 
 /**

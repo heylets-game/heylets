@@ -67,6 +67,7 @@ export function KeeperView({ shop, me, refresh, onLeave, resting = false }: { sh
   const c = me.character!;
   const you = me.player.id;
 
+  const renderer = useRef<WorldRenderer | null>(null);
   const [hover, setHover] = useState<HexPos | null>(null);
   /** Where you stand. You come in at the door. */
   const [pos, setPos] = useState<HexPos>(door);
@@ -183,7 +184,8 @@ export function KeeperView({ shop, me, refresh, onLeave, resting = false }: { sh
     setPos(door);
     queueMicrotask(() => renderer.current?.playEvents([{ t: "moved", heroId: you, path: [] }]));
   };
-  const { mount, renderer } = useStage({
+  const { mount } = useStage({
+    view: renderer,
     scene,
     resting,
     handlers: {

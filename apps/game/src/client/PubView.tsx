@@ -5,7 +5,7 @@
 // Walking up to any of the pub's people starts a conversation, up close
 // (useConversation), and what they deal in opens from it.
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode, type RefObject, useLayoutEffect } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode, type RefObject } from "react";
 import { TOUCH_QUERY, useMedia } from "./useMedia";
 import { useAudioScene } from "./audio/useAudioScene";
 import { hexDistance, hexNeighbors, type HexPos } from "@heylets/core";
@@ -14,7 +14,6 @@ import { toOwned } from "./items";
 import { withLook } from "./render/sprites";
 import { CatchPanel } from "./CatchPanel";
 import { RecordBoard, WallFishCard } from "./CatchBook";
-import { ChatInput } from "./ChatInput";
 import { api, type Me, type PubWall, type RegularsView } from "./api";
 import { PubMenu } from "./PubMenu";
 import { RegularPanel } from "./RegularPanel";
@@ -26,21 +25,21 @@ import { TideTable } from "./TideTable";
 import { WinBanner } from "./WinBanner";
 import { SalesmanPanel } from "./SalesmanPanel";
 import { useSalesman } from "./salesmanClock";
-import { CrewRoster } from "./CrewRoster";
 import { DragPanel } from "./DragPanel";
 import { OptionsMenu } from "./OptionsMenu";
 import { HudBar } from "./ui/Hud";
 import { TopBar, type TopBarItem } from "./ui/TopBar";
 import { BOARD, DOOR as DOOR_ICON, LEAVE, TALK } from "./ui/menuIcons";
-import { InventoryScreen } from "./InventoryScreen";
-import { Logbook } from "./Logbook";
 import { TileAction } from "./TileAction";
+import { nearestBeside } from "./town/beside";
+import { HeroPanelsUp, useHeroPanels } from "./town/heroPanels";
+import { ChatPanel, InsidePanel } from "./town/people";
+import { PlaceRefused, PlaceShell, useStage } from "./town/stage";
 import { WorldRenderer, type RenderState } from "./render/WorldRenderer";
 import { fancy } from "./render/fancy";
 import { harborOutlook, type Outlook } from "./render/harborOutlook";
 import { usePub, type PubConnection, type PubTables } from "./usePub";
 import type { SeatLook, StageHost } from "./useTableStage";
-import { HeroSheet, useHeroSheet } from "./HeroSheet";
 import { xpEvents } from "./xpEvents";
 import { useConversation } from "./useConversation";
 import { regularHero, regularOn, regularUnit, useRegularsAbout } from "./useRegularsAbout";
@@ -119,6 +118,28 @@ const TABLES: PubTable[] = [
 const BOARD_HEXES: HexPos[] = [PUB_LEADERBOARD.pos, { q: PUB_LEADERBOARD.pos.q, r: PUB_LEADERBOARD.pos.r - 1 }, { q: PUB_LEADERBOARD.pos.q + 1, r: PUB_LEADERBOARD.pos.r - 1 }, PUB_LEADERBOARD.stand];
 const onBoard = (pos: HexPos) => BOARD_HEXES.some((h) => same(h, pos));
 
+/** Its windows onto the real Harbor outside, with fancy graphics on: a second view of it, drawn off screen. */
+function windows(r: WorldRenderer) {
+  let outlook: Outlook | null = null;
+  const look = () => {
+    if (fancy.get() && !outlook) {
+      outlook = harborOutlook();
+      r.setOutlook(outlook.view);
+    } else if (!fancy.get() && outlook) {
+      r.setOutlook(null);
+      outlook.dispose();
+      outlook = null;
+    }
+  };
+  look();
+  const unwatch = fancy.subscribe(look);
+  return () => {
+    unwatch();
+    r.setOutlook(null);
+    outlook?.dispose();
+  };
+}
+
 /**
  * `resting`: the player is somewhere else, and the pub is kept, built but put away: not drawn, not connected, none
  * of its panels up. It is made that way with the game (App's Buildings), so that walking in is at once.
@@ -126,11 +147,8 @@ const onBoard = (pos: HexPos) => BOARD_HEXES.some((h) => same(h, pos));
 export function PubView({ me, refresh, onLeave, resting = false }: { me: Me; refresh(): Promise<unknown>; onLeave(): void; resting?: boolean }) {
   const finger = useMedia(TOUCH_QUERY);
   useAudioScene("pub", !resting);
-  const born = useRef(resting);
-  const mount = useRef<HTMLDivElement>(null);
   const renderer = useRef<WorldRenderer | null>(null);
   const [hover, setHover] = useState<HexPos | null>(null);
-  const chatEnd = useRef<HTMLDivElement>(null);
   /** The bar's panel (the board, Tam's fish and the crew's records) is open: asked for in a word with Tam. */
   const [barOpen, setBarOpen] = useState(false);
   /** The salesman's wares are open: asked for in a word with them. */
@@ -143,8 +161,6 @@ export function PubView({ me, refresh, onLeave, resting = false }: { me: Me; ref
   const word = seller ? `${seller.name}, ${seller.trade}, has the corner by the far wall until ${new Date(visitor.here!.endsAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}.`
     : due ? `Nobody in the corner. ${due.name}, ${due.trade}, is due ${dueIn(visitor.next!.startsAt - visitor.now)}.`
     : "Nobody in the corner, and nobody due that I know of.";
-  const sellerHere = useRef(!!seller);
-  sellerHere.current = !!seller;
 
   /** The day the regulars are for: who is in follows from it and the crew, as on the server. */
   const [day, setDay] = useState(() => gatherDay(Date.now()));
@@ -218,15 +234,11 @@ export function PubView({ me, refresh, onLeave, resting = false }: { me: Me; ref
     [pub.you, pub.players, me.character, me.player.id, myLook],
   );
   const self = players.find((p) => p.id === you);
-  const selfPos = useRef(self?.pos);
-  selfPos.current = self?.pos;
   /** How each player is drawn, for their seat at the Shoals table. */
   const looks = useMemo(() => Object.fromEntries(players.map((p) => [p.id, { classId: p.classId, outfit: p.outfit }])), [players]);
 
   // Holding dice: a stray click on the floor would walk away from the table and forfeit, so the floor is ignored until the game is over.
   const holdingDice = TABLES.some((t) => t.holding(pub, you));
-  const pinned = useRef(holdingDice);
-  pinned.current = holdingDice;
   // Gold moves when a dice game starts and when it ends.
   const dicePhase = TABLES.map((t) => String(pub.tables[t.game]?.phase)).join("|");
   useEffect(() => {
@@ -264,18 +276,15 @@ export function PubView({ me, refresh, onLeave, resting = false }: { me: Me; ref
       ],
     };
   }, [players, you, seller, about, wall]);
-  const latest = useRef(scene);
-  latest.current = scene;
-  const send = useRef(pub.send);
-  send.current = pub.send;
 
-  const heroSheet = useHeroSheet(me.player.id);
-
-  /** The camera's rail, once the renderer is made: a phone's emote button goes in it (ChatInput). */
-  const [rail, setRail] = useState<HTMLElement | null>(null);
-  useEffect(() => {
-    const r = new WorldRenderer(mount.current!, { onPropClick: (id) => {
-        if (pinned.current) return false;
+  /** The bag, the logbook and people's sheets. */
+  const panels = useHeroPanels(me.player.id);
+  const { mount, rail } = useStage({
+    view: renderer,
+    scene,
+    resting,
+    handlers: { onPropClick: (id) => {
+        if (holdingDice) return false;
         // A record fish on the wall: read its plaque, from wherever you are.
         const slot = fishSlot(id);
         if (slot !== null) {
@@ -287,91 +296,54 @@ export function PubView({ me, refresh, onLeave, resting = false }: { me: Me; ref
         if (stool) {
           wantTalk.current = null;
           wantBoard.current = false;
-          send.current({ type: "move", to: { q: stool.q, r: stool.r } });
+          pub.send({ type: "move", to: { q: stool.q, r: stool.r } });
           return true;
         }
         // The leaderboard's model, wherever on it the click landed.
         if (id !== "leaderboard") return false;
-        readBoard.current();
+        readBoard();
         return true;
       }, onHexClick: (to) => {
-        if (pinned.current) return;
+        if (holdingDice) return;
         // Clicking a regular walks you up beside them, and opens a word with them once there.
-        const who = regularOn(aboutRef.current, to);
+        const who = regularOn(about, to);
         wantTalk.current = who?.id ?? null;
         setHoldFor(who?.id ?? null);
         if (who) {
           // Beside them already: talk. Else to the floor beside them nearest you (they wait).
-          const from = selfPos.current;
-          if (from && hexDistance(from, who.pos) === 1) return chatRef.current(who.id);
-          const beside = hexNeighbors(who.pos, PUB_GRID).filter((n) => from && (same(n, from) || pubPath(ROOM, from, n))).sort((a, b) => hexDistance(from!, a) - hexDistance(from!, b));
-          if (beside[0]) return send.current({ type: "move", to: beside[0] });
+          const from = self?.pos;
+          if (from && hexDistance(from, who.pos) === 1) return chat(who.id);
+          const beside = from && nearestBeside(who.pos, from, PUB_GRID, (n) => same(n, from) || !!pubPath(ROOM, from, n));
+          if (beside) pub.send({ type: "move", to: beside });
           return;
         }
         // Clicking Old Tam (or the menu board in front of him) walks you up to the bar, and a word with him once there.
         wantBar.current = same(to, PUB_BARKEEP_POS) || same(to, PUB_COUNTER);
-        if (wantBar.current) return send.current({ type: "move", to: PUB_COUNTER });
+        if (wantBar.current) return pub.send({ type: "move", to: PUB_COUNTER });
         // Clicking the leaderboard (its wall, or the floor in front of it) walks you up to it, and opens it once there.
         wantBoard.current = false;
-        if (onBoard(to)) return readBoard.current();
+        if (onBoard(to)) return readBoard();
         // Clicking the salesman walks you up to their table, and a word with them once there.
-        wantTrade.current = sellerHere.current && (same(to, PUB_SALESMAN_POS) || same(to, PUB_TRADER));
-        send.current({ type: "move", to: wantTrade.current ? PUB_TRADER : to });
+        wantTrade.current = !!seller && (same(to, PUB_SALESMAN_POS) || same(to, PUB_TRADER));
+        pub.send({ type: "move", to: wantTrade.current ? PUB_TRADER : to });
       }, onHover: setHover,
       // A record fish under the pointer is outlined, to say it can be clicked.
-      onPropHover: (id) => renderer.current?.setGlow(!pinned.current && fishSlot(id) !== null ? { prop: id! } : null),
-    }, { resting: born.current });
-    renderer.current = r;
-    setRail(r.rail);
-    if (latest.current) r.setState(latest.current);
-    // With fancy graphics, the pub has windows onto the real Harbor outside: a second view of it, drawn off screen.
-    let outlook: Outlook | null = null;
-    const windows = () => {
-      if (fancy.get() && !outlook) {
-        outlook = harborOutlook();
-        r.setOutlook(outlook.view);
-      } else if (!fancy.get() && outlook) {
-        r.setOutlook(null);
-        outlook.dispose();
-        outlook = null;
-      }
-    };
-    windows();
-    const unwatch = fancy.subscribe(windows);
-    return () => {
-      unwatch();
-      r.setOutlook(null);
-      outlook?.dispose();
-      r.dispose();
-      renderer.current = null;
-    };
-  }, []);
-  useEffect(() => {
-    if (scene) renderer.current?.setState(scene);
-  }, [scene]);
-  // Put away as the player leaves (a layout effect: before the next place's view is made, in the same pass), with
-  // whatever was open in here closed.
-  useLayoutEffect(() => {
-    if (!resting) return;
-    renderer.current?.setResting(true);
-    wantTalk.current = null;
-    wantBoard.current = wantBar.current = wantTrade.current = false;
-    setHover(null);
-    setTalkTo(null);
-    setStood(null);
-    for (const close of [setSellingFish, setRecords, setReading, setBag, setBook, setBarOpen, setTrading]) close(false);
-    setReadingFish(null);
-    talk.close();
-    heroSheet.close();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [resting]);
-  // And brought back as they walk in, fading in over where they came from (render/handover.ts).
-  useEffect(() => {
-    if (!resting) renderer.current?.setResting(false);
-  }, [resting]);
-  useEffect(() => {
-    chatEnd.current?.scrollIntoView({ block: "end" });
-  }, [pub.chat.length]);
+      onPropHover: (id) => renderer.current?.setGlow(!holdingDice && fishSlot(id) !== null ? { prop: id! } : null),
+    },
+    onMade: windows,
+    // With whatever was open in here closed.
+    putAway: () => {
+      wantTalk.current = null;
+      wantBoard.current = wantBar.current = wantTrade.current = false;
+      setHover(null);
+      setTalkTo(null);
+      setStood(null);
+      for (const close of [setSellingFish, setRecords, setReading, setBarOpen, setTrading]) close(false);
+      setReadingFish(null);
+      talk.close();
+      panels.shutAll();
+    },
+  });
 
   // Dev-only handle for driving the pub from the console or a test script.
   if (import.meta.env.DEV) (window as unknown as { __pub: unknown }).__pub = { pub };
@@ -452,8 +424,7 @@ export function PubView({ me, refresh, onLeave, resting = false }: { me: Me; ref
   };
   const atBoard = !!self && same(self.pos, PUB_LEADERBOARD.stand);
   /** Clicking the board: open it if you are there, or walk up and open it once there. */
-  const readBoard = useRef(() => {});
-  readBoard.current = () => {
+  const readBoard = () => {
     if (atBoard) return setReading(true);
     wantBoard.current = true;
     pub.send({ type: "move", to: PUB_LEADERBOARD.stand });
@@ -483,9 +454,6 @@ export function PubView({ me, refresh, onLeave, resting = false }: { me: Me; ref
     wantTalk.current = null;
   }, [nearId]);
   const gold = me.character?.gold ?? 0;
-  /** The sea bag and the logbook, opened from the bottom bar. */
-  const [bag, setBag] = useState(false);
-  const [book, setBook] = useState(false);
   const hoverPoi = hover ? poiAt(ROOM, hover) : undefined;
   const hoverTable = hoverPoi && TABLES.find((t) => t.game === hoverPoi.kind);
   const tip = hoverRegular ? `${hoverRegular.name}, ${hoverRegular.trade}. Click to walk up and talk.`
@@ -518,13 +486,9 @@ export function PubView({ me, refresh, onLeave, resting = false }: { me: Me; ref
     { key: "leave", label: "Leave", icon: DOOR_ICON, title: holdingDice ? "You are in a game: finish it, or stand up, first" : "Leave: back to the Harbor", primary: atDoor, disabled: holdingDice, run: onLeave, end: true },
   ];
 
-  // Put away: only the stage is kept, with the view built on it. (The stage is keyed, here and below, so it is the
-  // same element either way and keeps its canvas.)
-  if (resting) return <div className="run hut-view pub-view" style={{ display: "none" }}><div key="stage" className="stage" ref={mount} /></div>;
+  if (resting) return <PlaceShell className="hut-view pub-view" mount={mount} resting />;
   return (
-    <div className={`run hut-view pub-view${seatedAt ? " seated" : ""}`}>
-      <div key="stage" className="stage" ref={mount} />
-
+    <PlaceShell className={`hut-view pub-view${seatedAt ? " seated" : ""}`} mount={mount}>
       {talk.node}
 
       {you && atCounter && barOpen && (
@@ -557,24 +521,8 @@ export function PubView({ me, refresh, onLeave, resting = false }: { me: Me; ref
       })()}
 
       {you && <>
-      <DragPanel id="pub.crew" title="Inside" foldOnPhone className="crew roster-panel">
-        <CrewRoster
-          you={you}
-          heading={<>{players.length} in the pub</>}
-          members={players.map((p) => ({ id: p.id, name: p.name, classId: p.classId, level: p.level, outfit: p.outfit, here: true }))}
-          onOpen={heroSheet.toggle}
-          openId={heroSheet.open}
-        />
-      </DragPanel>
-
-      <DragPanel id="pub.chat" title="Pub chat" foldOnPhone expandable movable className="chat panel harbor-chat timber">
-        <div className="chat-lines">
-          {pub.chat.length === 0 && <div className="muted">Only people inside the pub see what is said here.</div>}
-          {pub.chat.map((l, i) => <div key={i} className="line hero"><strong>{l.name}: </strong>{l.text}</div>)}
-          <div ref={chatEnd} />
-        </div>
-        <ChatInput placeholder="Say something…" onSay={(text) => pub.send({ type: "say", text })} onEmote={(emote) => pub.send({ type: "emote", emote })} rail={rail} />
-      </DragPanel>
+      <InsidePanel id="pub.crew" you={you} heading={<>{players.length} in the pub</>} people={players} sheet={panels.sheet} />
+      <ChatPanel id="pub.chat" title="Pub chat" lines={pub.chat} empty="Only people inside the pub see what is said here." send={pub.send} rail={rail} />
 
       {!seatedAt && !talk.active && <TopBar title="The pub" subtitle={me.crew?.name} items={barItems} className="pub-top" />}
 
@@ -596,8 +544,8 @@ export function PubView({ me, refresh, onLeave, resting = false }: { me: Me; ref
           </>
         }
         chips={pub.status !== "open" && !pub.error ? <span className="hud-chip bad">connecting…</span> : undefined}
-        onBag={() => setBag((open) => !open)}
-        onBook={() => setBook(true)}
+        onBag={() => panels.setBag((open) => !open)}
+        onBook={() => panels.setBook(true)}
         menu={
           <OptionsMenu
             title={"The pub"}
@@ -614,20 +562,13 @@ export function PubView({ me, refresh, onLeave, resting = false }: { me: Me; ref
           />
         }
       />}
-      {bag && me.character && <InventoryScreen key={me.player.id} me={me} refresh={refresh} onClose={() => setBag(false)} onLogbook={() => { setBag(false); setBook(true); }} />}
-      {book && me.character && <Logbook key={me.player.id} me={me} refresh={refresh} onClose={() => setBook(false)} />}
       {atDoor && self && !holdingDice && <TileAction renderer={renderer} pos={self.pos} unitId={self.id} label="Leave" run={onLeave} />}
       {here && !here.disabled && self && !atDoor && !talk.active && <TileAction renderer={renderer} pos={self.pos} unitId={self.id} label={here.label} run={here.run!} />}
       </>}
 
       {tip && <div className="tip">{tip}</div>}
-      {pub.error && (
-        <div className="hut-refused panel">
-          <p>{pub.error}</p>
-          <button className="primary" onClick={onLeave}>Back to the Harbor</button>
-        </div>
-      )}
-      {heroSheet.open && <HeroSheet id={heroSheet.open} you={me.player.id} onClose={heroSheet.close} logbook={me.character ? { hero: me.character, open: () => { heroSheet.close(); setBook(true); } } : undefined} />}
-    </div>
+      {pub.error && <PlaceRefused why={pub.error} onLeave={onLeave} />}
+      <HeroPanelsUp me={me} refresh={refresh} panels={panels} />
+    </PlaceShell>
   );
 }

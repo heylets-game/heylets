@@ -29,21 +29,19 @@ import type { HexPos } from "@heylets/core";
 import { DEFAULT_APPEARANCE, FURNISHINGS, type PublicHero, besideHexes, coveredHexes, hutPath, isBeside, useOf, useProblem, type FurnishingUse, craftProblem, footprintCentre, furnitureSellPrice, sellFurnitureProblem, floorLook, wallLook, footprintOf, hexCentre, hexSpan, hutDoor, hutRoom, hutTier, isFlat, isMounted, isSmall, nextHutTier, placeProblem, placedFurnishings, poiAt, smallPlaceProblem, turnOf, upgradeProblem, wallPlaceProblem, wrapAngle, type Furnishing } from "@heylets/world";
 import { api, type Hut, type Me } from "./api";
 import { ChangeLook, LOOK_CHANGED } from "./ChangeLook";
-import { ChatInput } from "./ChatInput";
-import { CrewRoster } from "./CrewRoster";
 import { DragPanel } from "./DragPanel";
 import { TopBar, type TopBarItem } from "./ui/TopBar";
 import { OptionsMenu } from "./OptionsMenu";
 import { LEAVE } from "./ui/menuIcons";
 import { HudBar, HudCorner } from "./ui/Hud";
-import { InventoryScreen } from "./InventoryScreen";
-import { Logbook } from "./Logbook";
 import { CostChips, ResourceChips } from "./hutDrops";
 import { TileAction } from "./TileAction";
+import { HeroPanelsUp, useHeroPanels } from "./town/heroPanels";
+import { ChatPanel, InsidePanel } from "./town/people";
+import { PlaceRefused, PlaceShell, useStage } from "./town/stage";
 import { ICON, type ToolAction } from "./hutTools";
 import { PixelIcon } from "./PixelIcon";
 import { WorldRenderer, type PlaceTarget, type RenderState } from "./render/WorldRenderer";
-import { HeroSheet, useHeroSheet } from "./HeroSheet";
 import { useHut } from "./useHut";
 import { FinishPicker } from "./FinishPicker";
 import "./hut.css";
@@ -114,7 +112,6 @@ export function HutView({ ownerId, me, refresh, onLeave }: { ownerId: string; me
   const finger = useMedia(TOUCH_QUERY);
   const tapWord = finger ? "Tap" : "Click";
   useAudioScene("hut");
-  const mount = useRef<HTMLDivElement>(null);
   const renderer = useRef<WorldRenderer | null>(null);
   const [hover, setHover] = useState<HexPos | null>(null);
   /** The furnishing selected while decorating: its buttons show until it is let go (X), whether or not it is being carried. */
@@ -164,7 +161,6 @@ export function HutView({ ownerId, me, refresh, onLeave }: { ownerId: string; me
   const [turning, setTurning] = useState<{ id: number; angle: number } | null>(null);
   /** The prop under the pointer, for its tooltip. */
   const [hoverProp, setHoverProp] = useState<number | null>(null);
-  const chatEnd = useRef<HTMLDivElement>(null);
   /** The container whose contents panel is open. */
   const [opened, setOpened] = useState<number | null>(null);
   /** The owner's materials, blueprints and gold. Re-read after anything is spent. */
@@ -258,14 +254,10 @@ export function HutView({ ownerId, me, refresh, onLeave }: { ownerId: string; me
         : null,
     };
   }, [ownerId, tier, room, players, you, placed, holding, held, decorating, turn, turning, lampOff, stamina, finish]);
-  const latest = useRef(scene);
-  latest.current = scene;
   const snapRef = useRef(snap);
   snapRef.current = snap;
 
-  // The renderer is created once; its click handler reads the current state through this ref.
-  const click = useRef<(pos: HexPos) => void>(() => {});
-  click.current = (pos) => {
+  const click = (pos: HexPos) => {
     const piece = placed.find((f) => same({ q: f.q, r: f.r }, pos) && (decorating || !isFlat(f.defId)));
     setPending(null);
     if (!decorating && piece) {
@@ -281,8 +273,7 @@ export function HutView({ ownerId, me, refresh, onLeave }: { ownerId: string; me
   };
 
   /** Why the carried piece may not go at `target`, by the same rules the server checks, or null if it may. */
-  const whyNot = useRef<(target: PlaceTarget) => string | null>(() => null);
-  whyNot.current = (target) => {
+  const whyNot = (target: PlaceTarget): string | null => {
     if (!held || !room) return "Nothing is being carried.";
     const others = furnishings.filter((f) => f.id !== held.id);
     if (isSmall(held.defId)) {
@@ -307,11 +298,10 @@ export function HutView({ ownerId, me, refresh, onLeave }: { ownerId: string; me
     const covered = coveredHexes(piece.defId, pos, spot).filter((h) => !turningInPlace || !same(h, pos));
     return players.some((p) => covered.some((h) => same(h, p.pos))) ? "Someone is standing there." : null;
   };
-  const place = useRef<(target: PlaceTarget) => void>(() => {});
-  place.current = (target) => {
+  const place = (target: PlaceTarget) => {
     if (!held) return;
     // A spot it cannot go: say why, and keep hold of it.
-    const problem = whyNot.current(target);
+    const problem = whyNot(target);
     if (problem) return setRefusal(problem);
     if (target.wall) {
       hut.send({ type: "place", id: held.id, to: target.pos, facing: target.wall.side, x: target.x, y: target.wall.y });
@@ -359,8 +349,7 @@ export function HutView({ ownerId, me, refresh, onLeave }: { ownerId: string; me
   };
   /** The wheel, while carrying: snapped, a notch per click (not too fast on a trackpad); free, as far as it moves. */
   const lastWheel = useRef(0);
-  const wheelTurn = useRef<(dir: 1 | -1, amount: number, alt: boolean) => void>(() => {});
-  wheelTurn.current = (dir, amount, alt) => {
+  const wheelTurn = (dir: 1 | -1, amount: number, alt: boolean) => {
     if (snap !== alt) {
       const now = performance.now();
       if (now - lastWheel.current < 90) return;
@@ -370,8 +359,7 @@ export function HutView({ ownerId, me, refresh, onLeave }: { ownerId: string; me
       turnBy.current(dir, true, amount * (Math.PI / 18));
     }
   };
-  const propClick = useRef<(id: number) => boolean>(() => false);
-  propClick.current = (id) => {
+  const propClick = (id: number): boolean => {
     // Outside edit mode a rug is floor: a click on it walks there, like a click on bare boards.
     if (!decorating && isFlat(placed.find((f) => f.id === id)?.defId ?? "")) return false;
     if (!decorating) {
@@ -385,34 +373,22 @@ export function HutView({ ownerId, me, refresh, onLeave }: { ownerId: string; me
     return true;
   };
 
-  const heroSheet = useHeroSheet(me.player.id);
+  /** The bag, the logbook and people's sheets. A chest always opens the bag beside it, whether or not it was asked for. */
+  const panels = useHeroPanels(me.player.id);
 
-  /** The camera's rail, once the renderer is made: a phone's emote button goes in it (ChatInput). */
-  const [rail, setRail] = useState<HTMLElement | null>(null);
-  useEffect(() => {
-    const r = new WorldRenderer(mount.current!, {
-      onHexClick: (pos) => click.current(pos),
+  const { mount, rail } = useStage({
+    view: renderer,
+    scene,
+    handlers: {
+      onHexClick: click,
       onHover: setHover,
-      onPropClick: (id) => propClick.current(Number(id)),
+      onPropClick: (id) => propClick(Number(id)),
       onPropHover: (id) => setHoverProp(id === null ? null : Number(id)),
-      onPlace: (target) => place.current(target),
-      canPlace: (target) => whyNot.current(target) === null,
-      onTurnHeld: (dir, amount, alt) => wheelTurn.current(dir, amount, alt),
-    });
-    renderer.current = r;
-    setRail(r.rail);
-    if (latest.current) r.setState(latest.current);
-    return () => {
-      r.dispose();
-      renderer.current = null;
-    };
-  }, []);
-  useEffect(() => {
-    if (scene) renderer.current?.setState(scene);
-  }, [scene]);
-  useEffect(() => {
-    chatEnd.current?.scrollIntoView({ block: "end" });
-  }, [hut.chat.length]);
+      onPlace: place,
+      canPlace: (target) => whyNot(target) === null,
+      onTurnHeld: wheelTurn,
+    },
+  });
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null;
@@ -491,9 +467,6 @@ export function HutView({ ownerId, me, refresh, onLeave }: { ownerId: string; me
     return () => clearTimeout(t);
   }, [notice]);
   const [resting, setResting] = useState(false);
-  /** The sea bag and the logbook, opened from the bottom bar. A chest always opens the bag beside it, whether or not it was asked for. */
-  const [bag, setBag] = useState(false);
-  const [book, setBook] = useState(false);
   /** At the wardrobe: the hero as they are now, for the look changer over the room. */
   const [dressing, setDressing] = useState<PublicHero | null>(null);
   // After a new look is saved (here or from the sheet): the hero again, and everyone in the room sees it.
@@ -746,10 +719,10 @@ export function HutView({ ownerId, me, refresh, onLeave }: { ownerId: string; me
   const reloadAll = () => Promise.all([loadOwn(), refresh()]);
   /** The chest that is open, for its owner: it lies in the middle of the view, with the bag always open beside it. */
   const chestOpen = canEdit ? box : null;
-  const bagOpen = bag || !!chestOpen;
+  const bagOpen = panels.bag || !!chestOpen;
   /** Shutting the bag shuts the chest with it. */
   const closeBag = () => {
-    setBag(false);
+    panels.setBag(false);
     setOpened(null);
   };
 
@@ -933,8 +906,7 @@ export function HutView({ ownerId, me, refresh, onLeave }: { ownerId: string; me
   ];
 
   return (
-    <div className={`run hut-view ${canEdit && box ? "box-open" : ""}`}>
-      <div className="stage" ref={mount} />
+    <PlaceShell className={`hut-view ${canEdit && box ? "box-open" : ""}`} mount={mount}>
       {hanging !== null && <HangFish mountId={hanging} current={furnishings.find((f) => f.id === hanging)?.fish ?? null} onClose={() => setHanging(null)} />}
       {/* Before the room has you in it there is no bottom bar: the menu's cog waits in the corner. */}
       {!you && (
@@ -950,24 +922,8 @@ export function HutView({ ownerId, me, refresh, onLeave }: { ownerId: string; me
         : notice && <div key={notice.n} className={`toast fade ${notice.ok ? "note" : ""}`} role="status">{notice.text}</div>}
 
       {you && <>
-      <DragPanel id="hut.crew" title="Inside" foldOnPhone className="crew roster-panel">
-        <CrewRoster
-          you={you}
-          heading={<>{players.length} in the hut</>}
-          members={players.map((p) => ({ id: p.id, name: p.name, classId: p.classId, level: p.level, outfit: p.outfit, here: true, tags: p.id === ownerId && p.id !== you ? ["owner"] : undefined }))}
-          onOpen={heroSheet.toggle}
-          openId={heroSheet.open}
-        />
-      </DragPanel>
-
-      <DragPanel id="hut.chat" title="Hut chat" foldOnPhone expandable movable className="chat panel harbor-chat timber">
-        <div className="chat-lines">
-          {hut.chat.length === 0 && <div className="muted">Only people inside this hut see what is said here.</div>}
-          {hut.chat.map((l, i) => <div key={i} className="line hero"><strong>{l.name}: </strong>{l.text}</div>)}
-          <div ref={chatEnd} />
-        </div>
-        <ChatInput placeholder="Say something…" onSay={(text) => hut.send({ type: "say", text })} onEmote={(emote) => hut.send({ type: "emote", emote })} rail={rail} />
-      </DragPanel>
+      <InsidePanel id="hut.crew" you={you} heading={<>{players.length} in the hut</>} people={players} tags={(id) => (id === ownerId && id !== you ? ["owner"] : undefined)} sheet={panels.sheet} />
+      <ChatPanel id="hut.chat" title="Hut chat" lines={hut.chat} empty="Only people inside this hut see what is said here." send={hut.send} rail={rail} />
 
       <HudBar
         me={me}
@@ -982,35 +938,18 @@ export function HutView({ ownerId, me, refresh, onLeave }: { ownerId: string; me
         meter={canEdit && stamina ? { name: "Energy", note: restIn > 0 ? `gathering outings · rest again in ${restIn} min` : "gathering outings left today", now: stamina.stamina.left, max: stamina.stamina.max, kind: "stamina" } : undefined}
         rest={canEdit ? { run: restFromBar, disabled: resting || !!restBlocked || asleep, hint: restBlocked ?? (bed ? `Walk to your ${bed.label} and sleep: all your gathering outings back, once every twenty minutes` : "Sleep here: all your gathering outings back, once every twenty minutes") } : undefined}
         chips={hut.status !== "open" && !hut.error ? <span className="hud-chip bad">connecting…</span> : undefined}
-        onBag={() => (bagOpen ? closeBag() : setBag(true))}
-        onBook={() => setBook(true)}
+        onBag={() => (bagOpen ? closeBag() : panels.setBag(true))}
+        onBook={() => panels.setBook(true)}
         menu={menu}
       >
         {carryButtons}
       </HudBar>
-      {bagOpen && me.character && (
-        <InventoryScreen
-          key={me.player.id}
-          me={me}
-          refresh={reloadAll}
-          onClose={closeBag}
-          onLogbook={() => { closeBag(); setBook(true); }}
-          // Shutting the chest leaves the bag as it was before the chest opened it.
-          chest={chestOpen ? { box: chestOpen, furnishings, own, send: hut.send, carry: (id) => (setEditing(true), pick(id)), onClose: () => setOpened(null) } : null}
-        />
-      )}
-      {book && me.character && <Logbook key={me.player.id} me={me} refresh={reloadAll} onClose={() => setBook(false)} />}
       {atDoor && self && !decorating && <TileAction renderer={renderer} pos={self.pos} unitId={self.id} label="Leave" run={onLeave} />}
       {!atDoor && self && besideUse && <TileAction renderer={renderer} pos={self.pos} unitId={self.id} label={besideUse.label} run={() => doUse.current(besideUse.piece)} />}
       </>}
 
       {tip && <div className="tip">{tip}</div>}
-      {hut.error && (
-        <div className="hut-refused panel">
-          <p>{hut.error}</p>
-          <button className="primary" onClick={onLeave}>Back to the Harbor</button>
-        </div>
-      )}
+      {hut.error && <PlaceRefused why={hut.error} onLeave={onLeave} />}
       {dressing && (
         <ChangeLook
           hero={dressing}
@@ -1022,8 +961,16 @@ export function HutView({ ownerId, me, refresh, onLeave }: { ownerId: string; me
           }}
         />
       )}
-      {heroSheet.open && <HeroSheet id={heroSheet.open} you={me.player.id} onClose={heroSheet.close} logbook={me.character ? { hero: me.character, open: () => { heroSheet.close(); setBook(true); } } : undefined} />}
-    </div>
+      <HeroPanelsUp
+        me={me}
+        refresh={reloadAll}
+        panels={panels}
+        bagUp={bagOpen}
+        onBagShut={closeBag}
+        // Shutting the chest leaves the bag as it was before the chest opened it.
+        bagWith={{ chest: chestOpen ? { box: chestOpen, furnishings, own, send: hut.send, carry: (id) => (setEditing(true), pick(id)), onClose: () => setOpened(null) } : null }}
+      />
+    </PlaceShell>
   );
 }
 
