@@ -690,7 +690,7 @@ type ZoneActionOf =
    * called off there and this one sets off from it, if nothing came of the last (see ZoneState.strolls). `now`: server
    * time, set by the room.
    */
-  /** `wary`: out of a fight, the way goes round every hex a band that has not noticed anyone would see them on (zone.ts watchedHexes). */
+  /** `wary`: out of a fight, the way goes round every hex a band that has not noticed anyone would see them on (fighting.ts watchedHexes). */
   | { type: "move"; by: string; unit: string; to: HexPos; from?: HexPos; now?: number; wary?: boolean }
   /** `target`: a unit's id, or a crate's (it is a poi on the map) for an ability that does damage. */
   /** `lean`: where in `at` it is aimed, for a shape that turns with the pointer (Aim). `hexes`: those laid one by one, for a `placed` shape. */

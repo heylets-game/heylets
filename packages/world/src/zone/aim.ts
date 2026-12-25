@@ -304,7 +304,7 @@ export const spreads = (spec: AbilitySpec): boolean => !!spreadOf(spec);
 export function checkAbility(state: ZoneState, unit: Unit, ability: string, aim: Aim): string | null {
   const def = ABILITIES[ability];
   if (!def || !unit.abilities.includes(ability)) return "You do not have that ability.";
-  // Out of a fight, one for fights alone (onlyInFights) can still go to a friend in one, and so join it (zone.ts reachIn).
+  // Out of a fight, one for fights alone (onlyInFights) can still go to a friend in one, and so join it (fighting.ts reachIn).
   if (onlyInFights(def) && !inFight(state, unit.id) && !(aim.target && inFight(state, aim.target))) return FIGHTS_ONLY;
   const tactic = tacticFor(unit, ability);
   // A big one is in reach if any of its hexes is: said for the nearest of them if none is.

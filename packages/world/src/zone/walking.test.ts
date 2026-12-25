@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { at, fails, has, must, standEnemy as enemy, unit } from "../test/zoneBoard";
 import { hexDistance, type HexPos } from "@heylets/core";
 import { walk } from "./combat";
-import { onlyWalked, zoneView } from "./zone";
+import { onlyWalked } from "./strolls";
+import { zoneView } from "./zone";
 import type { ZoneAction, ZoneEvent } from "./types";
 import { board, tileEdit, hero } from "./testkit";
 

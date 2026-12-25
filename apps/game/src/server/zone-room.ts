@@ -453,7 +453,7 @@ export class ZoneRoom extends DurableObject<Env> {
    */
   private async apply(action: ZoneAction, pack?: string, from?: Asked): Promise<string | null> {
     const db = this.env.DB;
-    // A walk is timed, so the next may call it off while it is still being played (zone.ts, cutShort).
+    // A walk is timed, so the next may call it off while it is still being played (zone/strolls.ts cutShort).
     if (action.type === "move") action = { ...action, now: Date.now() };
     let prev = await this.load();
     // Time out of a fight has gone by since the last thing done here (zone/clock.ts): it passes first.

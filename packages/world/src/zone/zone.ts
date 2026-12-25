@@ -23,7 +23,7 @@ import { classAbilitiesOf, poolFor, unlockLevelOf, withClassAbilities } from "..
 import { ABILITIES, ENEMIES, HERO_CLASSES, REELING_AP, WEAPONS, abilitiesFor } from "../content";
 import { weaponItem } from "../gear/make";
 import { isTwoHanded } from "../gear/weapons";
-import { auraReachOf, passiveDef, passiveDefs, withClassPassives } from "../classpassives";
+import { auraReachOf, passiveDefs, withClassPassives } from "../classpassives";
 import { tileAt, type Biome } from "../map";
 import type { HeroSheet } from "../hero";
 import { addStats, maxHpFor } from "../progression";
@@ -32,46 +32,47 @@ import { enemyTurn } from "./ai";
 import { pickBellGoer, placeBell } from "./bell";
 import { harms, abilityArea, checkAbility, checkCommon, checkDrink, checkLight, checkThrow, isBlink } from "./aim";
 import { courseFor, goldPrice, moveLeft } from "./movement";
-import { doCommon, drinkItem, enemyAct, fieldsCatch, heroSpec, resolveAbility, strikeUp, throwItem, walk } from "./combat";
+import { doCommon, drinkItem, enemyAct, fieldsCatch, heroSpec, resolveAbility, throwItem, walk } from "./combat";
 import { checkStrike } from "./strikes";
 import { tallyStep } from "./metrics";
 import { ruleOf } from "./conditions";
 import { LOSES_TURN } from "./conditions";
-import { getUp, strideAfter, windFrees, turnLost, UNTIMED_KEEPS, advantageOf, bonusMods, countDown, syncAuras, syncDrainedHp, leaveFight, momentOf, regenOf, removeCondition, unseen, untilOver, usesLeft } from "./unitstate";
-import { addCondition, damage, heal, regenerate, regrow, tickStacks, type Ctx } from "./engine";
+import { getUp, strideAfter, windFrees, turnLost, UNTIMED_KEEPS, bonusMods, syncAuras, syncDrainedHp, leaveFight, regenOf, removeCondition, untilOver, usesLeft } from "./unitstate";
+import { damage, heal, regenerate, regrow, tickStacks, type Ctx } from "./engine";
 import { react } from "./traitreactions";
-import { GEAR_TRAITS, TRAITS } from "../gear/traits";
-import { ALERT_RANGE, freeHexNear, generateZone, groupKinds, zoneOptions } from "./gen";
-import { TROUBLE_N, driftField } from "../voyage/drift";
+import { ALERT_RANGE, freeHexNear, generateZone, zoneOptions } from "./gen";
+import { driftField } from "../voyage/drift";
 import { SEA_THINGS } from "../voyage/seathings";
-import { troublePlan } from "../voyage/trouble";
 import { SEA_TROUBLE } from "../voyage/trouble";
-import { STATIONS, blastAdrift, cannonDamage, founder, layAdrift, type Burst, cannonProblem, deckPlan, holdShare, looseHarpoon, newVoyage, onDeck, openBerth, passSea, patchLeak, putOver, springLeak, seaOf, troubleSeed, shipFrame, stationProblem, stationsOn, stretchRun, type SeaEvent } from "../voyage/voyage";
+import { STATIONS, blastAdrift, cannonDamage, founder, layAdrift, cannonProblem, deckPlan, looseHarpoon, newVoyage, openBerth, patchLeak, putOver, springLeak, seaOf, troubleSeed, shipFrame, stationProblem, stationsOn } from "../voyage/voyage";
 import { generateDelve } from "./delve";
 import { noteClearing, noteWin } from "./clearing";
 import { checkLoot, checkOpen, clearEmptied, leaveBody, look, lootFor, lootGroup, openChest, payBounty, take } from "./loot";
 import { PARTY_SIZES, siteOpen, spaced } from "./sites";
-import { FREE_WALK, big, blast, blockerAt, caught, covers, gap, inFight, isDead, meet, noWayThere, pathIn, traitOf, extraOf, roomAt, sameHex, sees, solid, span, unitAt, unitById, zoneReach } from "./geometry";
-import { ACTION_AP, AP_MAX, AP_TURN, SUMMON_AP_TURN, AURAS, FLEE_RANGE, ITEM_AP, STROLL_GRACE_MS, STROLL_STEP_MS, SUMMONS, STARTING_ITEMS, THROWABLES, THROWABLE_KINDS, cleanItems, commonCostFor } from "./kit";
-import { ENEMY_MOVE_AP, unitStrike, enemyMove, enemyXpShare, MIN_ENEMY_TIER, unitTier } from "./enemystats";
+import { FREE_WALK, big, blast, blockerAt, caught, covers, gap, inFight, isDead, noWayThere, pathIn, traitOf, roomAt, sameHex, solid, span, unitAt, unitById, zoneReach } from "./geometry";
+import { ACTION_AP, AP_MAX, AP_TURN, SUMMON_AP_TURN, AURAS, ITEM_AP, STARTING_ITEMS, THROWABLES, THROWABLE_KINDS, cleanItems, commonCostFor } from "./kit";
+import { ENEMY_MOVE_AP, unitStrike, enemyXpShare, MIN_ENEMY_TIER, unitTier } from "./enemystats";
 import { tacticFor } from "./abilityscale";
 import { ENEMY_ABILITIES } from "./enemyabilities";
-import { HERO_ROLLS, d20, heroMove, rangeFor, rollRange, rollShown, type RollRange } from "./rules";
+import { HERO_ROLLS, rangeFor, rollRange, rollShown, type RollRange } from "./rules";
 import { hiddenEnemies, sentToClient } from "./light";
-import { clearFightWeather, driftAtTurn, quakeAtTurn, tickWeather, weatherAtTurn, weatherAtTurnEnd } from "./weather";
+import { clearFightWeather, driftAtTurn, quakeAtTurn, tickWeather, weatherAtTurn } from "./weather";
 import { isForm } from "./forms";
 import { checkPickup, checkStow, clearSurfaces, lightTorch, pickUpTorch, placeSurface, stowTorch, standInSurface, tickLights, tickSurfaces, tierGround } from "./surfaces";
 import { exploreRound, passTime } from "./clock";
 import { checkUnlock, dropKeys, heardBy, withDoorsOpen, workDoor } from "./doors";
 import { checkForage, forage } from "./forage";
 import { dismiss, enemyMaxHp, enemyUnit } from "./summon";
-import { curseDc, drown, drowningAtStart, drowningOwed, holdBreath } from "./drowning";
+import { drowningAtStart, holdBreath } from "./drowning";
 import { shantyOf, songHeal, songMove, songRegen } from "./song";
 import { courseMarks } from "./stars";
-import { modsOf } from "./mods";
-import { quietly, seatsOf } from "./shown";
+import { quietly } from "./shown";
 import { effectOf } from "./spec";
-import type { Budget, Condition, DevOp, Encounter, JoinCause, LootSpot, Throwable, Unit, ZoneAction, ZoneEffect, ZoneEvent, ZoneHero, ZoneOptions, ZoneState, ZoneStep, ZoneView } from "./types";
+import type { Condition, DevOp, Encounter, LootSpot, Throwable, Unit, ZoneAction, ZoneEffect, ZoneEvent, ZoneHero, ZoneOptions, ZoneState, ZoneStep, ZoneView } from "./types";
+import { mine, sandboxing, topUp, strideOf, budgetOf, spentOut, spending, spend, endTurn } from "./turns";
+import { standing, drawnIn, pullIn, reachIn, opens, shedOutside, reachBack, engage, noticedBy, watchedHexes, flee } from "./fighting";
+import { sail, comeThrough, sunk, burstOut, payBand, board } from "./sea";
+import { cutShort, keepStroll } from "./strolls";
 
 /** Rounds a surface painted from the dev toolbox lasts. */
 const PAINT_ROUNDS = 6;
@@ -390,380 +391,8 @@ export function standInHero(classId: string, id: string, level: number): ZoneHer
 
 // ---------- fights ----------
 
-const standing = (state: ZoneState, side: Unit["side"]) => state.units.filter((u) => u.side === side && !u.down);
-
-/**
- * Two who rolled the same initiative do not share a place in the order: they roll off for it, a plain d20 each, and
- * again should those come up the same. `unit` has just rolled; whoever already holds its number and has not yet had
- * to roll off rolls now too. What each rolled is kept (Encounter.tie): the higher goes first.
- */
-function rollOff(ctx: Ctx, enc: Encounter, unit: Unit): void {
-  // (What a hero called has its caller's number, and no roll of its own: it goes where they go, below.)
-  const same = Object.keys(enc.init).filter((id) => id !== unit.id && enc.init[id] === enc.init[unit.id] && !unitById(ctx.state, id)?.summon);
-  if (same.length === 0) return;
-  const tie = (enc.tie ??= {});
-  const roll = (id: string) => {
-    for (let tries = 0; tries < 30; tries++) {
-      const r = d20(ctx.rng, { kind: "initiative", id, label: "Tie-break", bonus: 0, vs: 0, adv: 0 });
-      ctx.events.push({ t: "roll", roll: r });
-      // The same again as someone it is tied with: once more.
-      if ([...same, unit.id].some((o) => o !== id && tie[o] === r.total)) continue;
-      tie[id] = r.total;
-      return;
-    }
-    tie[id] = 0;
-  };
-  for (const id of same) if (tie[id] === undefined) roll(id);
-  roll(unit.id);
-  // What a hero called stands just behind them still, whatever they rolled off.
-  for (const u of ctx.state.units) {
-    const caller = u.summon?.by;
-    if (caller && enc.init[u.id] !== undefined && tie[caller] !== undefined) tie[u.id] = tie[caller] - 0.01 * (1 + ctx.state.units.filter((o) => o.summon?.by === caller).indexOf(u));
-  }
-}
-
-/**
- * Roll a unit's initiative and slot it into the order: highest first, and on a tie whoever wins the roll-off
- * (rollOff). One coming back into a fight they fled has the place they had: no fresh roll, so no fresh turn out
- * of getting away and back.
- */
-function enter(ctx: Ctx, enc: Encounter, unit: Unit): void {
-  if (enc.order.includes(unit.id)) return;
-  if (enc.init[unit.id] === undefined) {
-    // A Lookout's Cap: quicker off the mark.
-    const bonus = unit.side === "hero" ? HERO_ROLLS.initiative + extraOf(unit, "initiative") : (ENEMIES[unit.kind]?.init ?? 0);
-    // Gear that gives initiative advantage (TraitDef `advantageOn`: Alert).
-    const alert = GEAR_TRAITS.filter((t) => TRAITS[t].advantageOn === "initiative" && traitOf(unit, t) > 0).map((t) => TRAITS[t].name);
-    const { adv, advWhy, extra } = advantageOf(alert, []);
-    const roll = d20(ctx.rng, { kind: "initiative", id: unit.id, label: "Initiative", bonus: bonus + extra.reduce((n, m) => n + m.n, 0), vs: 0, adv, ...momentOf({ mods: extra, advWhy }) });
-    ctx.events.push({ t: "roll", roll });
-    enc.init[unit.id] = roll.total;
-    rollOff(ctx, enc, unit);
-  }
-  const before = (a: string, b: string) => enc.init[b] - enc.init[a] || (enc.tie?.[b] ?? 0) - (enc.tie?.[a] ?? 0) || a.localeCompare(b);
-  const at = enc.order.findIndex((id) => before(unit.id, id) < 0);
-  enc.order.splice(at < 0 ? enc.order.length : at, 0, unit.id);
-  // What their gear has on them from the start of a fight (TraitDef `startsFightWith`: Secret entrance), once in it. Not
-  // for one coming back after fleeing: it is the same fight.
-  if (!enc.fled?.includes(unit.id)) {
-    for (const t of GEAR_TRAITS) {
-      const start = TRAITS[t].startsFightWith;
-      if (start && traitOf(unit, t) > 0) addCondition(ctx, unit, start.condition, start.rounds);
-    }
-    opening(ctx, unit);
-    sideOpening(ctx, enc, unit);
-  }
-  // One who fled it and is back is simply in it again.
-  if (enc.fled?.includes(unit.id)) enc.fled = enc.fled.filter((id) => id !== unit.id);
-}
-
-/**
- * What the passives `unit` holds have it do as it comes into a fight (PassiveDef `opensWith`: Quick with a Tune): the
- * effect of that kind of the first of its abilities with one, free, its cooldown untouched, told as that ability used.
- */
-function opening(ctx: Ctx, unit: Unit): void {
-  if (unit.down) return;
-  for (const kind of new Set(passiveDefs(unit.passives).flatMap((d) => d.opensWith ?? []))) {
-    for (const ability of unit.abilities) {
-      const e = effectOf(tacticFor(unit, ability), kind);
-      if (!e) continue;
-      ctx.events.push({ t: "used", id: unit.id, what: ability, name: ABILITIES[ability]?.name ?? ability });
-      strikeUp(ctx, unit, e);
-      break;
-    }
-  }
-}
-
-/**
- * What the passives of `unit`'s side hand each of it (not a creature someone called) as they come into a fight
- * (PassiveDef `sideOpensWith`: Read the Stars): one of its conditions at random, once a fight for each passive. One
- * coming in hands it to themselves; a holder coming in hands it to everyone of theirs already in it too.
- */
-function sideOpening(ctx: Ctx, enc: Encounter, unit: Unit): void {
-  const side = ctx.state.units.filter((u) => u.side === unit.side && !u.down && enc.order.includes(u.id));
-  for (const holder of side) {
-    for (const p of holder.passives ?? []) {
-      const o = passiveDef(p)?.sideOpensWith;
-      if (!o) continue;
-      for (const u of holder === unit ? side : [unit]) {
-        if (u.summon) continue;
-        const mine = ((enc.firsts ??= {})[u.id] ??= {});
-        if (mine[p] !== undefined) continue;
-        mine[p] = enc.round;
-        addCondition(ctx, u, ctx.rng.pick(o.oneOf), o.rounds);
-      }
-    }
-  }
-}
-
-/**
- * Who in the fight draws a hero out of it into it, if anyone: the nearest standing in it within ALERT_RANGE (the
- * range a band sees and hears from). One who fled it has got clear, and only an enemy in it coming within FLEE_RANGE brings them back.
- */
-function drawnBy(state: ZoneState, enc: Encounter, hero: Unit): Unit | undefined {
-  const fled = !!enc.fled?.includes(hero.id);
-  const near = state.units.filter((f) => enc.order.includes(f.id) && !f.down && (fled ? f.side !== hero.side && gap(f, hero) <= FLEE_RANGE : gap(f, hero) <= ALERT_RANGE));
-  return near.sort((a, b) => gap(a, hero) - gap(b, hero))[0];
-}
-const drawnIn = (state: ZoneState, enc: Encounter, hero: Unit): boolean => !!drawnBy(state, enc, hero);
-
-/** Heroes near anyone in the fight are in it. */
-function pullIn(ctx: Ctx): void {
-  const enc = ctx.state.encounter;
-  if (!enc) return;
-  for (const hero of standing(ctx.state, "hero")) {
-    // Nobody is dragged into a fight while their player is not there to play it.
-    const by = hero.away || enc.order.includes(hero.id) ? undefined : drawnBy(ctx.state, enc, hero);
-    if (!by) continue;
-    enter(ctx, enc, hero);
-    ctx.events.push({ t: "fight_join", id: hero.id, why: { kind: "near", near: by.id }, seats: seatsOf(enc) });
-  }
-}
-
-/**
- * Whatever a hero out of the fight does to someone in it, harm or help, puts them in it: a shot from afar,
- * a bomb, a heal for a friend still fighting. (Walking near it does too: pullIn.) Not one who fled it: see reachBack.
- */
-function reachIn(ctx: Ctx, unit: Unit, touched: Unit[]): void {
-  const enc = ctx.state.encounter;
-  if (!enc || unit.side !== "hero" || unit.down || enc.order.includes(unit.id)) return;
-  const on = touched.find((u) => u.id !== unit.id && enc.order.includes(u.id));
-  if (!on) return;
-  enter(ctx, enc, unit);
-  ctx.events.push({ t: "fight_join", id: unit.id, why: { kind: "acted", on: on.id }, seats: seatsOf(enc) });
-}
-
-/**
- * Whether what a unit does to these (an ability, a throw, a shove) opens a fight or joins one: it reaches a band
- * (`struck`, the groups it is about to rouse), or someone already in a fight. Then what it leaves takes hold
- * (Ctx.opening) on whoever it touches, though the fight begins only once it is done.
- */
-const opens = (state: ZoneState, struck: string[], touched: Unit[]): boolean => struck.length > 0 || touched.some((u) => inFight(state, u.id));
-
-/** After an opening (opens): whoever it touched who is in no fight after all keeps nothing it left them (leaveFight). */
-function shedOutside(state: ZoneState, units: Unit[]): void {
-  for (const u of units) if (!inFight(state, u.id)) leaveFight(u);
-}
-
-/**
- * Why a hero who fled the fight cannot do this, in words, or null. Out of the fight they have no turn to wait for,
- * no Action to spend and no cooldowns running, so nothing they do to anyone in it is allowed until an enemy in it
- * draws them back (drawnIn): else every Flee would buy a free blow, flask or rescue, off the turn order.
- */
-function reachBack(state: ZoneState, unit: Unit, touched: Unit[]): string | null {
-  const enc = state.encounter;
-  if (!enc?.fled?.includes(unit.id) || !touched.some((u) => u.id !== unit.id && enc.order.includes(u.id))) return null;
-  return `You got away from that fight: to act on anyone in it, go back until an enemy in it is within ${FLEE_RANGE} hexes of you.`;
-}
-
-/**
- * A hero gets away (Flee): out of the order and out of the turn, free to walk. The fight goes on for anyone
- * still in it; once no hero is, it is over (settle). Their initiative is kept for if they come back, and they
- * have had this round's turn.
- */
-function flee(ctx: Ctx, unit: Unit): void {
-  const enc = ctx.state.encounter!;
-  const at = enc.order.indexOf(unit.id);
-  enc.order.splice(at, 1);
-  delete enc.budgets[unit.id];
-  if (enc.banked) delete enc.banked[unit.id];
-  const acting = enc.acting.includes(unit.id);
-  enc.acting = enc.acting.filter((id) => id !== unit.id);
-  enc.done = enc.done.filter((id) => id !== unit.id);
-  // The turn was theirs alone: the next goes to whoever came after them.
-  if (acting && enc.acting.length === 0) enc.resume = enc.order[at] ?? null;
-  enc.fled = [...(enc.fled ?? []), unit.id];
-  enc.waits = [...(enc.waits ?? []), unit.id];
-  // Out of the fight: what it left on them does not come with them (bar their luck).
-  quietly(ctx, () => leaveFight(unit));
-  endTurn(ctx, unit);
-  ctx.events.push({ t: "fled", id: unit.id });
-}
-
-/** The most time at sea counted at once: a map left alone has not sailed on without its crew. */
-const SEA_CATCHUP_MS = 12_000;
-/** What sailing a stretch through is worth to each hero, besides the hold: so much, and so much more a level of the water. */
-const VOYAGE_XP = [14, 5];
-/** And so much more for every haul brought home in the hold: the more salvage, the more XP. */
-export const HAUL_XP = 5;
 /** How near where a cannonball lands an enemy in the water must be for it to be hit (hexes, her frame). */
 const CANNON_NEAR = 0.9;
-
-/**
- * Who is aboard the stretch's trouble `n` (voyage/trouble.ts): the band that leads it and the rest made up for the
- * heroes here, as `board` brings them on; none for anything else adrift. The client draws a raft's crew from it.
- */
-export function troubleBand(state: Pick<ZoneState, "voyage" | "options" | "sizedFor">, n: number): string[] {
-  if (!state.voyage || n < TROUBLE_N) return [];
-  const planned = troublePlan(seaOf(state.voyage))[n - TROUBLE_N];
-  return planned ? groupKinds(planned.trouble.lead, Math.max(1, Math.min(6, state.sizedFor ?? state.options.party)), troubleSeed(state.voyage, n)) : [];
-}
-
-/**
- * On a voyage, the room has told the time: time at sea runs on (unless a fight holds the ship fast), with what
- * that brings (voyage/voyage.ts `passSea`): rocks against the hull, boarders over the rail, and in the end the
- * ship through her stretch or on the bottom.
- */
-function sail(ctx: Ctx, now: number): void {
-  const { state } = ctx;
-  const [v, voyage] = [state.options.voyage, state.voyage];
-  if (!v || !voyage) return;
-  const was = voyage.now;
-  voyage.now = now;
-  if (was === null || voyage.outcome || state.encounter) return;
-  const passed = passSea(v, voyage, state.seed, Math.min(SEA_CATCHUP_MS, Math.max(0, now - was)));
-  for (const { thing, hull } of passed.struck) ctx.events.push({ t: "hull_struck", n: thing.n, kind: thing.kind, hull });
-  burstOut(ctx, passed.bursts);
-  if (voyage.outcome === "sunk") {
-    sunk(ctx);
-    return;
-  }
-  // (Counted as come all the same with the dev switch on: turned off again, the sea does not send them all at once.)
-  if (!state.calmSea) for (const event of passed.events) board(ctx, event);
-  if (state.encounter || state.units.some((u) => u.side === "enemy" && !u.down) || !stretchRun(voyage)) return;
-  comeThrough(ctx);
-}
-
-/** Through: the hold is shared out among the heroes aboard, and each is the better for the passage. */
-function comeThrough(ctx: Ctx): void {
-  const { state } = ctx;
-  if (!state.voyage) return;
-  state.voyage.outcome = "through";
-  payHold(ctx, VOYAGE_XP[0] + VOYAGE_XP[1] * state.options.tier + HAUL_XP * state.voyage.hold.length);
-  ctx.events.push({ t: "voyage_over", outcome: "through" });
-}
-
-/** She has gone down: what was saved of the hold is shared out all the same; nobody is the better for the passage. */
-function sunk(ctx: Ctx): void {
-  payHold(ctx, 0);
-  ctx.events.push({ t: "voyage_over", outcome: "sunk" });
-}
-
-/**
- * Powder gone up (voyage.ts `burst`): told, each blast; a raiders' raft caught in one is sunk with all hands, and
- * paid for as a cannon's would be; and she goes down if it holed her through.
- */
-function burstOut(ctx: Ctx, bursts: Burst[]): void {
-  const { state } = ctx;
-  for (const b of bursts) {
-    ctx.events.push({ t: "blew_up", n: b.n, kind: b.kind, x: b.x, y: b.y, hull: b.hull, caught: b.caught, ...(b.broke.length > 0 ? { broke: b.broke.map((p) => p.n) } : {}) });
-    for (const n of b.caught) payBand(ctx, n);
-  }
-  if (bursts.length > 0 && state.voyage && founder(state.voyage)) sunk(ctx);
-}
-
-/** Thing `n` adrift sunk before it met her: if it carried a band (a raiders' raft), each hero is paid what that band would have been worth beaten on the deck. The xp paid. */
-function payBand(ctx: Ctx, n: number): number {
-  const { state } = ctx;
-  const band = troubleBand(state, n);
-  const xp = Math.round(band.reduce((sum, kind) => sum + (ENEMIES[kind]?.xp ?? 0), 0) * (state.options.rings ? enemyXpShare(state.options.tier) : 1));
-  if (xp <= 0) return 0;
-  for (const h of state.units.filter((u) => u.side === "hero" && !u.controller)) {
-    ctx.effects.push({ type: "grant", heroId: h.id, xp, resources: {} });
-    ctx.events.push({ t: "spoils", id: h.id, xp, resources: {} });
-  }
-  return xp;
-}
-
-/** The hold shared out among the heroes aboard, and so much experience each besides. Nothing is paid of nothing. */
-function payHold(ctx: Ctx, xp: number): void {
-  const { state } = ctx;
-  const heroes = state.units.filter((u) => u.side === "hero" && !u.controller && !u.summon);
-  const share = holdShare(state.voyage!, heroes.length);
-  if (xp <= 0 && share.gold <= 0 && Object.keys(share.resources).length === 0) return;
-  for (const hero of heroes) {
-    ctx.effects.push({ type: "grant", heroId: hero.id, xp, resources: share.resources, ...(share.gold > 0 ? { gold: share.gold } : {}) });
-    ctx.events.push({ t: "spoils", id: hero.id, xp, resources: share.resources, ...(share.gold > 0 ? { gold: share.gold } : {}) });
-  }
-}
-
-/**
- * Trouble that met her comes aboard (voyage/trouble.ts): a band over the rail onto the deck where its raft struck; or
- * creatures surfacing in the water beside the hull where they met her, as near the deck as there is room. Either way,
- * a fight with whoever is aboard.
- */
-function board(ctx: Ctx, event: SeaEvent): void {
-  const { state } = ctx;
-  const [v, voyage] = [state.options.voyage!, state.voyage!];
-  const heroes = state.units.filter((u) => u.side === "hero" && !u.down);
-  if (heroes.length === 0) return;
-  const kinds = groupKinds(event.lead, Math.max(1, Math.min(6, state.sizedFor ?? state.options.party)), event.seed);
-  const deck = state.map.tiles.filter((t) => onDeck(v, t)).map((t) => ({ q: t.q, r: t.r }));
-  const nearDeck = (p: HexPos) => Math.min(...deck.map((d) => hexDistance(d, p)));
-  const far = (p: HexPos) => Math.min(...heroes.map((h) => hexDistance(h.pos, p)));
-  // Where it met her, in her frame: they come aboard there, over the rail it struck or up out of the water beside it.
-  const met = (p: HexPos) => {
-    const f = shipFrame(v, p);
-    return Math.hypot(f.x - event.x, f.y - event.y);
-  };
-  const free =
-    event.what === "board"
-      ? deck.filter((t) => !unitAt(state, t)).sort((a, b) => met(a) - met(b) || far(b) - far(a) || a.r - b.r || a.q - b.q)
-      : // Right beside the hull (and, failing room, a hex further out), where it met her.
-        state.map.tiles
-          .filter((t) => t.biome === "water" && !unitAt(state, t) && nearDeck(t) <= Math.max(2, ...kinds.map((k) => ENEMIES[k]?.offshore ?? 1)))
-          .map((t) => ({ q: t.q, r: t.r }))
-          .sort((a, b) => nearDeck(a) - nearDeck(b) || met(a) - met(b) || a.r - b.r || a.q - b.q);
-  const id = `${event.what}${voyage.boarded}`;
-  state.groups[id] = { alerted: false };
-  const came: string[] = [];
-  const taken: HexPos[] = [];
-  for (const kind of kinds) {
-    // Not side by side when they surface: one to a stretch of the rail, where there is room. A great one comes up as far
-    // off her side as it says (EnemyDef `offshore`), or as near that as there is water.
-    const off = event.what === "surface" ? (ENEMIES[kind]?.offshore ?? 1) : 0;
-    const spots = off > 1 ? [...free].sort((a, b) => Math.abs(nearDeck(a) - off) - Math.abs(nearDeck(b) - off) || met(a) - met(b)) : free;
-    const at = spots.find((p) => !taken.some((t) => sameHex(t, p)) && (event.what === "board" || taken.every((t) => hexDistance(t, p) >= 3))) ?? spots.find((p) => !taken.some((t) => sameHex(t, p)));
-    if (!at) break;
-    taken.push(at);
-    const unit = enemyUnit(state, kind, at, id);
-    state.units.push(unit);
-    came.push(unit.id);
-  }
-  if (came.length === 0) return;
-  ctx.events.push({ t: "boarded", group: id, units: came, what: event.what });
-  engage(ctx, [id], { kind: "seen", by: heroes[0].id });
-}
-
-/**
- * Enemy groups have noticed someone: they are in a fight. One starts if none is on, and in the open that rouses the
- * rest of the place (rouse). Each band is told once (`alert`), with who of it comes and why (`why`, a cause per
- * band, or one for them all); a hero who set it off and was not in the fight joins it with them.
- */
-function engage(ctx: Ctx, groups: string[], why: JoinCause | ((group: string) => JoinCause)): void {
-  const { state } = ctx;
-  const fresh = groups.filter((g) => state.groups[g] && !state.groups[g].alerted);
-  if (fresh.length === 0) return;
-  const members = state.units.filter((u) => u.group && fresh.includes(u.group) && !u.down);
-  // What brings someone into the fight says the order they are in, once everyone it brought has a place in it.
-  const bringing: Extract<ZoneEvent, { t: "alert" | "fight_start" }>[] = [];
-  for (const g of fresh) {
-    state.groups[g].alerted = true;
-    const alert: Extract<ZoneEvent, { t: "alert" }> = { t: "alert", group: g, units: members.filter((u) => u.group === g).map((u) => u.id), why: typeof why === "function" ? why(g) : why };
-    bringing.push(alert);
-    ctx.events.push(alert);
-  }
-  if (members.length === 0) return;
-  const starting = !state.encounter;
-  const enc: Encounter = state.encounter ?? { round: 1, order: [], init: {}, acting: [], done: [], budgets: {}, reacted: [], turnNo: 0, deadline: null };
-  state.encounter = enc;
-  const cause = typeof why === "function" ? null : why;
-  const by = cause && cause.kind !== "heard" ? unitById(state, cause.by) : undefined;
-  const joining = [...members, ...(by && by.side === "hero" && !by.down ? [by] : [])];
-  if (starting) {
-    const start: Extract<ZoneEvent, { t: "fight_start" }> = { t: "fight_start", units: joining.map((u) => u.id) };
-    bringing.push(start);
-    ctx.events.push(start);
-  }
-  for (const u of joining) {
-    if (enc.order.includes(u.id)) continue;
-    enter(ctx, enc, u);
-    // The band was told as one (alert); a hero coming in with it is told on their own.
-    if (!starting && u.side === "hero") ctx.events.push({ t: "fight_join", id: u.id, why: { kind: "band", group: fresh[0] }, seats: seatsOf(enc) });
-  }
-  for (const ev of bringing) ev.seats = seatsOf(enc);
-  pullIn(ctx);
-}
 
 /** How far a band will come to a fight it was roused to, in movement: further than any map is across, short of for ever. */
 const ROUSE_REACH = 400;
@@ -832,36 +461,6 @@ function reinforce(ctx: Ctx, only?: readonly string[]): void {
     }
   }
   if (heard.size > 0) engage(ctx, [...heard.keys()], (g) => ({ kind: "heard", near: heard.get(g)!.near }));
-}
-
-/** The groups, not yet alerted, with someone who can see `unit` from close by (standing on `at`, where it stands if not said). */
-function noticedBy(state: ZoneState, unit: Unit, at: HexPos = unit.pos): string[] {
-  const out = new Set<string>();
-  // Nobody notices the Unseen creeping past.
-  if (unseen(unit)) return [];
-  const there = sameHex(at, unit.pos) ? unit : { ...unit, pos: at };
-  for (const e of standing(state, "enemy")) {
-    if (!e.group || state.groups[e.group]?.alerted) continue;
-    if (gap(e, there) <= ALERT_RANGE && sees(state.map, ...meet(e, there))) out.add(e.group);
-  }
-  return [...out];
-}
-
-/**
- * Every hex where `unit` would be noticed by a band that has not noticed anyone yet (noticedBy): what a wary walk
- * (ZoneAction move `wary`) goes round. Keys as posKey. Only the hexes near enough an enemy to be seen from are looked at.
- */
-export function watchedHexes(state: ZoneState, unit: Unit): Set<string> {
-  const out = new Set<string>();
-  if (unseen(unit)) return out;
-  const near = new Map<string, HexPos>();
-  for (const e of standing(state, "enemy")) {
-    if (!e.group || state.groups[e.group]?.alerted) continue;
-    // Big ones reach further than their middle hex: a hex or two of slack, and gap says the rest.
-    for (const t of state.map.tiles) if (hexDistance(e.pos, t) <= ALERT_RANGE + 2) near.set(posKey(t), t);
-  }
-  for (const [key, pos] of near) if (noticedBy(state, unit, pos).length > 0) out.add(key);
-  return out;
 }
 
 /** After each step: has this unit walked into a fight, or brought one to somebody? True stops it where it is. */
@@ -988,27 +587,6 @@ function beginTurn(ctx: Ctx, enc: Encounter, unit: Unit): boolean {
   // Drowning: hold its breath, or lose some of its AP.
   holdBreath(ctx, unit, enc.budgets[unit.id]);
   return !unit.down;
-}
-
-/**
- * End a unit's turn: each cooldown and each condition has one turn less to run, bar conditions put on during this very turn.
- * Then the stacks of Drowning it is owed for how it ended the turn (drowning.ts), each running its full count.
- */
-function endTurn(ctx: Ctx, unit: Unit): void {
-  // What gear does as a turn ends (TraitTrigger `turn_ended`, `foe_turn_ended`), while its AP left is still known: Rest, Immolate.
-  react(ctx, unit, "turn_ended");
-  for (const other of ctx.state.units.filter((u) => u.side !== unit.side)) react(ctx, other, "foe_turn_ended", unit);
-  // A Sea Anemone stings an enemy that ends its turn on it or beside it.
-  weatherAtTurnEnd(ctx, unit);
-  for (const key of Object.keys(unit.cooldowns)) {
-    unit.cooldowns[key] -= 1;
-    if (unit.cooldowns[key] <= 0) delete unit.cooldowns[key];
-  }
-  const owed = drowningOwed(ctx.state, unit);
-  // Read now: a curse on its last turn is gone by the time its stack is laid.
-  const owedDc = { drowning_curse: curseDc(unit, "drowning_curse"), black_spot: curseDc(unit, "black_spot") };
-  quietly(ctx, () => countDown(unit));
-  for (const curse of owed) drown(ctx, unit, 1, owedDc[curse], { condition: curse });
 }
 
 /**
@@ -1252,77 +830,6 @@ function advance(ctx: Ctx): void {
 
 // ---------- actions ----------
 
-/** The unit a player is acting as: their own hero, or a stand-in they control. In the combat sandbox, anyone in its fight. */
-function mine(state: ZoneState, by: string, id: string): Unit | string {
-  const unit = unitById(state, id);
-  const sandboxed = !!unit && sandboxing(state, unit);
-  if (!unit || (!sandboxed && (unit.side !== "hero" || (unit.id !== by && unit.controller !== by)))) return "That is not yours to move.";
-  if (unit.down) return `${unit.name} is down.`;
-  return unit;
-}
-
-/** In the combat sandbox, and in its fight: the dev may act as this unit whenever they like, for nothing. */
-const sandboxing = (state: ZoneState, unit: Unit): boolean => !!state.sandbox && !!state.encounter?.order.includes(unit.id);
-
-/**
- * In the combat sandbox, what everyone in the fight has to spend, every time: as much AP as a turn can hold, movement
- * bought as it would be at the start of a turn (stride, with nothing to hold an enemy to its usual walk), and every
- * ability ready. Put right after every action, so nothing is ever spent.
- */
-function topUp(ctx: Ctx): void {
-  const { state } = ctx;
-  const enc = state.encounter;
-  if (!state.sandbox || !enc) return;
-  for (const u of state.units) {
-    if (!enc.order.includes(u.id) || u.down) continue;
-    const b = (enc.budgets[u.id] ??= { ap: AP_MAX, move: 0, stride: strideOf(state, u), disengaged: false });
-    b.ap = AP_MAX;
-    delete b.walk;
-    u.cooldowns = {};
-  }
-}
-
-/** What 1 AP of movement buys a unit, before anything that hastens or slows it. */
-function strideOf(state: ZoneState, unit: Unit): number {
-  return unit.summon && unit.side === "hero" ? (SUMMONS[unit.kind]?.move ?? 1) : unit.side === "hero" && unit.stats ? heroMove(unit.stats) : enemyMove(unit.kind, modsOf(state.options).move);
-}
-
-/** What `unit` has left this turn, if it is in a fight: an error if it is not its turn, null if it is in no fight. */
-function budgetOf(state: ZoneState, unit: Unit): Budget | null | string {
-  const enc = state.encounter;
-  if (!enc || !enc.order.includes(unit.id)) return null;
-  if (sandboxing(state, unit)) return enc.budgets[unit.id] ?? "It has nothing to spend.";
-  if (!enc.acting.includes(unit.id) || enc.done.includes(unit.id)) return "It is not your turn.";
-  return enc.budgets[unit.id] ?? "It is not your turn.";
-}
-
-/**
- * Spent out: no AP left, and no movement bought with it still to walk. A unit's turn ends on its own once it is, after
- * whatever it did has played out in full (stepZone), so nobody has to press End turn with nothing left to do.
- */
-export const spentOut = (budget: Budget): boolean => budget.ap <= 0 && budget.move < 1 && (budget.course ?? 0) < 1;
-
-/**
- * Run what `id` does (an action, an enemy's turn), noting what it spent of `budget` on it, and where among the step's
- * events it began (Ctx `spent`): for the combat metrics, which read AP spent off budgets, not events. AP lost before a
- * turn's first move (getting up, Reeling, choking: beginTurn) is not in it.
- */
-function spending<T>(ctx: Ctx, id: string, budget: Budget | undefined, fn: () => T): T {
-  const was = budget?.ap;
-  const at = ctx.events.length;
-  const out = fn();
-  if (budget && was !== undefined && was > budget.ap) (ctx.spent ??= []).push({ at, id, ap: was - budget.ap });
-  return out;
-}
-
-/** Take `cost` AP from the budget, if there is one (out of a fight everything is free), or say why not. */
-function spend(budget: Budget | null, cost: number): string | null {
-  if (!budget) return null;
-  if (budget.ap < cost) return `That takes ${cost} AP, and you have ${budget.ap} left.`;
-  budget.ap -= cost;
-  return null;
-}
-
 /** The highest tier the dev tools put an enemy at (DevOp "spawn", "set_tier"). */
 export const ENEMY_DEV_MAX_TIER = 60;
 /** A tier from the dev tools, made safe: MIN_ENEMY_TIER to ENEMY_DEV_MAX_TIER. */
@@ -1552,48 +1059,6 @@ function dev(ctx: Ctx, by: string, op: DevOp): string | null {
     delete state.loot;
   }
   return null;
-}
-
-/**
- * Where a hero's last walk is called off, for a new walk clicked while it is still being played on screen: `from`, the
- * hex the client says they have got to. Only out of a fight, only for a walk that nothing came of and that is the last
- * thing they did, only to a hex on it, and only while it could still be playing. Null leaves them where they are.
- */
-function cutShort(state: ZoneState, unit: Unit, from: HexPos | undefined, now: number | undefined): HexPos | null {
-  const last = state.strolls?.[unit.id];
-  if (!from || !last || last.path.length === 0 || inFight(state, unit.id)) return null;
-  if (!sameHex(unit.pos, last.path[last.path.length - 1])) return null;
-  if (now !== undefined && now > last.at + last.path.length * STROLL_STEP_MS + STROLL_GRACE_MS) return null;
-  const on = sameHex(from, last.from) || last.path.some((p) => sameHex(p, from));
-  if (!on || blockerAt(state, from) || state.units.some((u) => u.id !== unit.id && !isDead(u) && sameHex(u.pos, from))) return null;
-  return { q: from.q, r: from.r };
-}
-
-/** What of a walk by `id` was told, if nothing came of it but the walk (see keepStroll); null if anything did, or it told of none. */
-export function onlyWalked(events: readonly ZoneEvent[], id: string): Extract<ZoneEvent, { t: "moved" }>[] | null {
-  // (A `changed` is what the walk did to what is drawn, an aura's reach say: nothing that came of it.)
-  const told = events.filter((ev) => ev.t !== "changed");
-  return told.length > 0 && told.every((ev) => ev.t === "moved" && ev.id === id) ? (told as Extract<ZoneEvent, { t: "moved" }>[]) : null;
-}
-
-/**
- * Keep a hero's walk, for the next to call off part of the way (cutShort), if nothing came of it but the walk: no
- * notice taken, no fight, nothing underfoot. Anything else they do forgets it.
- */
-function keepStroll(state: ZoneState, action: ZoneAction, events: readonly ZoneEvent[], was: HexPos | undefined): void {
-  if (!("unit" in action)) return;
-  const id = action.unit;
-  const moved = action.type === "move" ? onlyWalked(events, id) : null;
-  const unit = unitById(state, id);
-  if (state.strolls) delete state.strolls[id];
-  if (!moved || !unit || !was || inFight(state, id)) {
-    if (state.strolls && Object.keys(state.strolls).length === 0) delete state.strolls;
-    return;
-  }
-  const from = moved[0].cut ?? was;
-  const path = moved.flatMap((ev) => ev.path).filter((p) => !sameHex(p, from));
-  if (path.length === 0) return;
-  (state.strolls ??= {})[id] = { from, path, at: action.type === "move" ? (action.now ?? 0) : 0 };
 }
 
 /** A player's hero comes onto the map, or back to it. Why it cannot, in words, or null. */
