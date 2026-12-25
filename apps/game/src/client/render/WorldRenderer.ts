@@ -33,8 +33,6 @@ import { FlotsamMarks, type FlotsamMark } from "./flotsam";
 import { OVERLAY_LAYER, PostFx, type Air } from "./post";
 import { fishMount } from "./catchArt";
 import { FRAME, OUTLINE, SITTING_DROP, inflate, makeFigure, swingLands } from "./figures";
-import { ownMove } from "../zone/ownMoves";
-import { POUNCE, groundWave, leapAir, pounceLands, type MoveStage } from "./signatureMoves";
 import { HIDES, hidingMaterial } from "./silhouette";
 import { BOAT_SCALE, OARLOCKS, ROWER_SEAT, aimOar, rowboatModel, shipOar } from "./rowboat";
 import { BoatWake, WAKE_STEP } from "./wake";
@@ -75,54 +73,14 @@ import { bedsSig } from "./places/garden";
 import { SQRT3, UP, hexToWorld, placeOf, yawOf } from "./places/placing";
 import { buildHexGrid, disposeHexGrid } from "./hexGrid";
 import { nearWater, openEar, sounds } from "../audio/gameSounds";
-import type { AttackStyle, Fighter, Outcome } from "../audio/names";
+import type { Fighter, Outcome } from "../audio/names";
 import { worldToHex } from "./footsteps";
-import { badgeTexture, badgesKey, bubbleTexture, markTexture, fxTexture, labelTexture, lookFor, plateFontsReady, plateKey, spriteKey, textTexture, type Badge, type FxKind, type PlateStats, type PlateTone } from "./sprites";
+import { badgeTexture, badgesKey, bubbleTexture, markTexture, labelTexture, lookFor, plateFontsReady, plateKey, spriteKey, textTexture, type Badge, type PlateStats, type PlateTone } from "./sprites";
 import { type TrailingFigure, Effects } from "./world/effects";
+import { type BlowFigure, Blows, type Laying } from "./world/blows";
 
 /** What `setGlow` lights: a place by id, a map's landing by its hex, or a prop by id. */
 type GlowTarget = string | HexPos | { prop: string | number } | { stand: string } | null;
-
-/** Spells fly as a coloured bolt; these are their colours, by ability name. */
-const SPELL_COLOR: Record<string, string> = {
-  Shock: "#c4b5fd",
-  "Slicing Wind": "#dff4ff",
-  Waterbolt: "#38bdf8",
-  "Lightning Strike": "#ffe98a",
-  "Dark Bolt": "#b06cff",
-  "Sundering Curse": "#7fd4c8",
-  "Withering Curse": "#7fc24a",
-  "Evil Eye": "#7fc24a",
-  Immolate: "#ff6a3c",
-  "Frost Mote": "#bfeaff",
-  "Icy Bomb": "#bfeaff",
-  // An Orbweaver's three spells: its own moves are played (signatureMoves.ts), so this is what sounds as they are cast.
-  "Arcane Bolt": "#a58bff",
-  "Venom Orb": "#9dff5a",
-  "Star Lance": "#cfc2ff",
-};
-const ARROW_ABILITIES = new Set(["Shot", "Volley"]);
-/** Thrown things: a rock lobbed in an arc, tumbling, that bursts into dust where it lands. */
-const THROWN: Record<string, string> = { "Hurl Rock": "#77726a" };
-/** Melee blows heavy enough to knock the target back and raise dust at its feet. */
-const SMASHES = new Set(["Club Smash"]);
-/**
- * Melee blows struck as the figure's heavy strike (see Figure.strike), a great two-handed sweep or with a blade
- * in each hand both tossed and jabbed down: the smashes, and the other all-or-nothing swings.
- */
-const HEAVY_SWINGS = new Set([...SMASHES, "Cleave", "Eviscerate", "Stone Fist", "Shockwave"]);
-/** A ground-pound (the ogre's Slam, the guardian's Earthquake): no step in; the ground shakes out from the attacker's feet and jolts whoever it reaches. */
-const QUAKES = new Set(["Slam", "Earthquake"]);
-/** How an attack travels, for its sound: the same split the effects above are drawn by. */
-const attackStyle = (ability: string): AttackStyle => (SPELL_COLOR[ability] ? "magic" : ARROW_ABILITIES.has(ability) || THROWN[ability] ? "ranged" : "melee");
-/**
- * What an enemy's blow lays that lasts, for a move of its own that leads into it (SignatureMove `handsOver`): the hexes the
- * fight laid it on, and where the move gives way to it (MoveCtx `handOver`).
- */
-export interface Laying {
-  hexes: HexPos[];
-  handOver(hide: () => void): void;
-}
 const isBoss = (kind: string) => !!ENEMIES[kind]?.boss;
 /** Rank-and-file drawn a size up: the heavy hitters. */
 const isBig = (kind: string) => kind === "brute" || kind === "dark_knight" || kind === "bear" || kind === "giant_wolverine" || kind === "snow_bear" || kind === "ogre" || kind === "troll" || kind === "shambler";
@@ -439,10 +397,6 @@ const LOOK_SEND_S = 0.15;
 const DOWN_MARK: Badge = { kind: "downed", color: "#ff7a68", rounds: 0 };
 /** How tall a mark is drawn, against a badge's 0.3; and how far it bobs, and how fast it bobs and pulses. */
 const MARK = { tall: 0.64, bob: 0.07, speed: 2.6 };
-/** How long after you click a figure a blow of yours at it still lands where you clicked, in seconds (WorldRenderer.strikePoint). */
-const STRIKE_CLICK_S = 6;
-/** How much nearer than its middle the nearest part of a figure must be for a blow to land there instead, in world units. */
-const STRIKE_REACHED_NEARER = 1.2;
 /** The turn, about y, from `from` to `to` by the shorter way round. */
 const turnBy = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 /** The camera's usual tilt (about 47° above the horizon) and how far it may be tipped. */
@@ -643,7 +597,7 @@ const noise = (q: number, r: number, salt: number) => {
 /** How many hexes an enemy of this kind stands on (ENEMIES `size`): it is drawn in the middle of them all. */
 const hexesOf = (kind: string): number => ENEMIES[kind.split("|")[0]]?.size ?? SUMMONS[kind]?.size ?? 1;
 
-interface Unit extends MovingFigure, TrailingFigure {
+interface Unit extends MovingFigure, TrailingFigure, BlowFigure {
   /** Its name tag goes once it is down and lying (see UnitWant.nameless). */
   nameless?: boolean;
   /** Afloat: the boat under them, which kind it is, and how far it sits them down. */
@@ -704,15 +658,11 @@ interface Unit extends MovingFigure, TrailingFigure {
   markKey?: string;
   label: THREE.Sprite | null;
   labelText: string;
-  /** Lean into an attack, in radians; decays to zero. */
-  lean: number;
   /** What its tag should show, kept so the XP glow can redraw it between updates. */
   labelWant?: { label?: string; plate?: PlateStats; tone?: PlateTone; size: number; asleep?: boolean; stack?: number };
   /** The XP bar glows until this time on the render clock; `glowing` is whether it is drawn so now. */
   glowUntil: number;
   glowing: boolean;
-  /** Arrows that hit it and stayed in, until it goes down or the fight ends. */
-  arrows?: StuckArrow[];
   /** Which of the heroes on its hex it is, so its speech clears every plate stacked there. */
   stack: number;
 }
@@ -735,17 +685,6 @@ const SIDE_GAP = 14;
 /** Seconds a bubble stays up: a little longer for a longer line. */
 const bubbleLife = (text: string) => Math.min(7, 4 + text.length / 40);
 const BUBBLE_FADE = 0.6;
-
-/** An arrow left standing in a combatant: where on the figure it sits, and its tilt. */
-interface StuckArrow {
-  sprite: THREE.Sprite;
-  /** Offset from the unit's feet, in world units. */
-  off: THREE.Vector3;
-  rot: number;
-}
-
-/** No more than this many arrows stay in one combatant; the oldest falls out. */
-const MAX_STUCK_ARROWS = 6;
 
 interface Want {
   kind: string;
@@ -1124,8 +1063,6 @@ export class WorldRenderer {
   private floaters: Floater[] = [];
   /** The player asked for less motion: footsteps are still heard, but kick up no puffs. */
   private still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-  /** When each attacker last shook the ground, on the render clock: a stomp hits everyone, but shakes the ground once. */
-  private quakeAt = new Map<string, number>();
   /** Speech over units' heads, by unit id; kept apart from the unit so a change of gear does not cut it short. */
   private bubbles = new Map<string, Bubble>();
   private pending: { at: number; run: () => void }[] = [];
@@ -1254,6 +1191,24 @@ export class WorldRenderer {
     addTicker: (fn) => this.addTicker(fn),
   });
 
+  /** Blows, shots and spells, and whoever they rock (world/blows.ts). */
+  private readonly blows = new Blows({
+    unit: (id) => this.units.get(id),
+    now: () => this.clock,
+    later: (run, seconds) => this.later(run, seconds),
+    you: () => this.state?.you,
+    clicked: () => this.clickedOn,
+    standAt: (pos) => this.standAt(pos),
+    setOff: (id) => this.fight.setOff(id),
+    face: (unit, x, z) => this.face(unit, x, z),
+    fighter: (id) => this.fighter(id),
+    spot: (id) => this.spot(id),
+    headOf: (id) => this.unitAnchors(id)?.head,
+    shake: (by, seconds) => this.shake(by, seconds),
+    camera: this.camera,
+    effects: this.effects,
+  });
+
   /** How figures get from place to place (world/motion.ts). */
   private readonly motion: Motion<Unit>;
   private motionHost(): MotionHost<Unit> {
@@ -1269,14 +1224,14 @@ export class WorldRenderer {
       setOff: (id) => this.fight.setOff(id),
       face: (unit, x, z) => this.face(unit, x, z),
       wentDown: (unit) => {
-        this.clearArrows(unit);
+        this.blows.clearArrows(unit);
         this.applyLabel(unit);
       },
       spawnFx: (kind, color, flip, opts) => this.effects.spawnFx(kind, color, flip, opts),
       camera: this.camera,
       fighter: (id) => this.fighter(id),
       spot: (id) => this.spot(id),
-      moveStage: (id, name, unit, dir) => this.moveStage(id, id, name, unit, dir, false),
+      moveStage: (id, name, unit, dir) => this.blows.moveStage(id, id, name, unit, dir, false),
     };
   }
 
@@ -1931,19 +1886,8 @@ export class WorldRenderer {
   stopWalkAt(id: string, at: HexPos) {
     this.motion.stopWalkAt(id, at);
   }
-
-  /**
-   * A unit about to do something to a spot, shown the moment it is asked for, while what comes of it is still
-   * being decided elsewhere: it turns to the spot and leans into it. Nothing of the result is shown; the blow,
-   * shot or spell itself is played when it is known (blow, cast). Not while it is walking or off its feet.
-   */
   ready(id: string, x: number, z: number) {
-    const unit = this.units.get(id);
-    if (!unit || unit.lying || unit.path.length > 0) return;
-    this.face(unit, x, z);
-    // Toward the spot as the viewer sees it, as a stomp is leant into (see attack), but slighter.
-    const side = new THREE.Vector3(x, unit.goal.y, z).project(this.camera).x >= unit.goal.clone().project(this.camera).x ? 1 : -1;
-    unit.lean = -side * 0.35;
+    this.blows.ready(id, x, z);
   }
 
   knock(id: string, to: HexPos | readonly HexPos[], fall = true) {
@@ -1990,86 +1934,20 @@ export class WorldRenderer {
     at.y += unit.head - unit.bob;
     return at;
   }
-
-  /**
-   * One blow or shot from one unit at another, named for its look and sound. `onImpact` runs as it lands (or flies
-   * wide). `color` tints a blow's slash (a critical one is gold whatever it is). `how`: how its roll came out, for its sound.
-   */
   blow(actorId: string, targetId: string, name: string, opts: { crit?: boolean; landed?: boolean; onImpact?: () => void; color?: string; how?: Outcome; lays?: Laying } = {}) {
-    const style = attackStyle(name);
-    this.attack(actorId, targetId, name, !!opts.crit, () => {
-      if (opts.landed) {
-        sounds.impact(name, style, !!opts.crit, this.fighter(targetId), this.spot(targetId), this.fighter(actorId), opts.how);
-        this.recoil(targetId, actorId, opts.crit ? 0.6 : 0.38);
-      } else sounds.miss(name, style, this.spot(targetId), opts.how);
-      opts.onImpact?.();
-    }, !!opts.landed, opts.color, opts.lays);
+    this.blows.blow(actorId, targetId, name, opts);
   }
-
-  /** A unit rocked back by a blow: knocked a little away from whoever dealt it (or just jolted), and settling back. */
-  private recoil(targetId: string, fromId: string | null, by: number) {
-    const t = this.units.get(targetId);
-    const a = fromId ? this.units.get(fromId) : undefined;
-    if (!t || t.lying) return;
-    if (a && a !== t) t.kick.copy(t.goal).sub(a.goal).setLength(by);
-    else t.kick.set((Math.random() - 0.5) * by, 0, (Math.random() - 0.5) * by);
-    t.bob = Math.max(t.bob, 0.1);
-    t.figure.hit();
-  }
-
-  /**
-   * A shot or a spell going off, drawn elsewhere (SpellFx): the unit turns to face where it is aimed, makes its
-   * gesture (a bow is drawn, a gun or crossbow fired, an instrument played; anything else is swung round
-   * overhead and pointed), and is heard. `then` is what leaves it (the bolt, the arrow, the flask): it runs as
-   * the string is loosed, the gun goes off, the song takes hold or the hand points, not before. `thrown` is something flung by hand, whatever else is carried.
-   */
   cast(actorId: string, name: string, x: number, z: number, then?: () => void, thrown = false) {
-    const unit = this.units.get(actorId);
-    let wait = 0;
-    if (unit && !unit.lying) {
-      this.face(unit, x, z);
-      wait = (!thrown && (unit.figure.loose() || unit.figure.fire() || unit.figure.play())) || unit.figure.cast();
-    }
-    sounds.attack(name, attackStyle(name), this.fighter(actorId), this.spot(actorId));
-    if (!then) return;
-    if (wait > 0) this.later(then, wait);
-    else then();
+    this.blows.cast(actorId, name, x, z, then, thrown);
   }
 
   /** Turn a unit to look at a spot, unless it is the one it stands on. */
-  private face(unit: Unit, x: number, z: number) {
+  private face(unit: MovingFigure, x: number, z: number) {
     const [dx, dz] = [x - unit.goal.x, z - unit.goal.z];
     if (Math.hypot(dx, dz) > 0.05) unit.turn = unit.turnGoal = Math.atan2(dx, dz);
   }
-
-  /**
-   * An attack all round where the unit stands (a ring): struck as its heavy blow, or, `sung`, played on what it
-   * carries (cast, with no instrument); a ground-pound is leant into, or played as its own move where it has one
-   * (an Ogre's Slam). `then` runs as the blow lands. Returns whether it played its own move, which draws the
-   * ground shaking round it itself (so whoever asked draws no ring of their own).
-   */
   burst(actorId: string, name: string, sung: boolean, then: () => void, again = false, ground?: THREE.Vector3, calls?: THREE.Vector3[]): boolean {
-    const unit = this.units.get(actorId);
-    let wait = 0;
-    if (unit && !unit.lying) {
-      // Any burst with a move of its own plays it, not only a ground-pound (zone/ownMoves.ts); the second part of
-      // one (an Earthquake's heave, `again`) plays that part of it.
-      const own = ownMove(name, unit);
-      if (own) {
-        sounds.attack(name, "melee", this.fighter(actorId), this.spot(actorId));
-        // Should a hit on someone come through attack after all, it is not played a second time.
-        this.quakeAt.set(actorId, this.clock);
-        const play = (again && own.again?.play) || own.play;
-        play(this.moveStage(actorId, actorId, name, unit, 1, false), { figure: unit.figure, hitAt: unit.goal.clone(), dir: 1, crit: false, onImpact: then, alone: true, ...(ground ? { ground } : {}), ...(calls?.length ? { calls } : {}) });
-        return true;
-      }
-      if (QUAKES.has(name)) unit.lean = -0.9;
-      else wait = sung ? unit.figure.play() || unit.figure.cast() : unit.figure.strike("heavy");
-    }
-    sounds.attack(name, sung ? "magic" : "melee", this.fighter(actorId), this.spot(actorId));
-    if (wait > 0) this.later(then, wait);
-    else then();
-    return false;
+    return this.blows.burst(actorId, name, sung, then, again, ground, calls);
   }
   faceOnArrival(id: string, at: { x: number; z: number }) {
     this.motion.faceOnArrival(id, at);
@@ -2104,13 +1982,8 @@ export class WorldRenderer {
     });
     if (!unit.lying) this.face(unit, toward.x, toward.z);
   }
-
-  /** A heal or a blessing given: the giver turns to whoever it is for (if not themselves) and plays it, or casts it. */
   bless(actorId: string, toward: { x: number; z: number } | null) {
-    const unit = this.units.get(actorId);
-    if (!unit || unit.lying) return;
-    if (toward) this.face(unit, toward.x, toward.z);
-    if (!unit.figure.play()) unit.figure.cast();
+    this.blows.bless(actorId, toward);
   }
 
   /** How high a room's floor is in the world: what stands on it stands this far up. */
@@ -2222,12 +2095,8 @@ export class WorldRenderer {
     }
     this.quiet = new Set(ids);
   }
-
-  /** A challenge bellowed (Taunt): the unit throws its arms wide and roars, and is heard. No weapon in it. */
   roar(actorId: string, name: string) {
-    const unit = this.units.get(actorId);
-    if (unit && !unit.lying) unit.figure.taunt();
-    sounds.attack(name, "melee", this.fighter(actorId), this.spot(actorId));
+    this.blows.roar(actorId, name);
   }
 
   /**
@@ -2240,19 +2109,11 @@ export class WorldRenderer {
     unit.floorSat = emote === "sit";
     unit.figure.emote(emote);
   }
-
-  /** A guard put up: the unit braces behind its shield, or what it has in hand. */
   brace(actorId: string) {
-    const unit = this.units.get(actorId);
-    if (unit && !unit.lying) unit.figure.guard();
+    this.blows.brace(actorId);
   }
-
-  /** That shot or spell arriving: the sound of it landing on its target, or going wide. `how`: how its roll came out, for its sound. */
   landed(targetId: string, name: string, hit: boolean, crit = false, fromId: string | null = null, how?: Outcome) {
-    if (hit) {
-      sounds.impact(name, attackStyle(name), crit, this.fighter(targetId), this.spot(targetId), fromId ? this.fighter(fromId) : undefined, how);
-      this.recoil(targetId, fromId, crit ? 0.5 : 0.3);
-    } else sounds.miss(name, attackStyle(name), this.spot(targetId), how);
+    this.blows.landed(targetId, name, hit, crit, fromId, how);
   }
 
   /** Text rising off a unit: damage, healing, a condition's name. */
@@ -2264,29 +2125,11 @@ export class WorldRenderer {
   glint(id: string, color: string) {
     this.effects.sparkle(id, color);
   }
-
-  /** Whether this unit plays `ability` as a move of its own (signatureMoves.ts), not as the usual cast or blow. */
   ownsMove(actorId: string, ability: string, id?: string): boolean {
-    const unit = this.units.get(actorId);
-    return !!unit && !unit.lying && !!ownMove(ability, unit, id);
+    return this.blows.ownsMove(actorId, ability, id);
   }
-
-  /**
-   * A unit's own move thrown at a spot on the ground, not at anyone (a Cultist's Immolate, thrown at a hex): it turns
-   * to the spot and plays it there, and `then` runs as it lands. Whoever it catches flinches as their hit is told.
-   */
   moveAt(actorId: string, ability: string, ground: THREE.Vector3, then: () => void, caught: readonly string[] = []) {
-    const unit = this.units.get(actorId);
-    const move = unit && ownMove(ability, unit);
-    if (!unit || !move || unit.lying) return then();
-    this.face(unit, ground.x, ground.z);
-    const dir = ground.clone().project(this.camera).x >= unit.goal.clone().project(this.camera).x ? 1 : -1;
-    sounds.attack(ability, attackStyle(ability), this.fighter(actorId), this.spot(actorId));
-    // Nobody is jolted by it here: the stage's target is the thrower, and it has not landed on them.
-    const stage = this.moveStage(actorId, actorId, ability, unit, dir, false);
-    // The heads of everyone it catches, for a move that marks each of them as it lands.
-    const heads = caught.flatMap((id) => { const head = this.unitAnchors(id)?.head; return head ? [head] : []; });
-    move.play(stage, { figure: unit.figure, hitAt: ground.clone().setY(ground.y + 0.45), dir, crit: false, onImpact: then, ...(heads.length ? { heads } : {}) });
+    return this.blows.moveAt(actorId, ability, ground, then, caught);
   }
 
   /** Where a unit's feet are this frame (the hop left out), or null if it is not on the map. */
@@ -2321,70 +2164,11 @@ export class WorldRenderer {
   private later(run: () => void, seconds = 0) {
     this.pending.push({ at: this.clock + seconds, run });
   }
-
-  private lunge(actorId: string, targetId: string) {
-    const a = this.units.get(actorId);
-    const t = this.units.get(targetId);
-    if (!a || !t || a === t) return;
-    // Right at them: most of the way across the gap, with a spring off the ground.
-    a.kick.copy(t.goal).sub(a.goal).setLength(Math.min(1.15, a.goal.distanceTo(t.goal) * 0.6));
-    a.bob = 0.2;
-  }
-
-  /**
-   * Leap a creature bodily at its target and home again (signatureMoves.ts pounceAt); or, held where it set off from
-   * (lungeFrom), from there, onto the hex it has taken beside them. Returns the seconds until it lands.
-   */
-  private pounce(actorId: string, targetId: string): number {
-    const a = this.units.get(actorId);
-    const t = this.units.get(targetId);
-    if (!a || !t || a === t) return 0;
-    const from = a.launch?.from;
-    a.launch = undefined;
-    const way = t.goal.clone().sub(from ?? a.goal);
-    const far = way.length();
-    if (far < 1e-4) return 0;
-    const air = from ? leapAir(far) : undefined;
-    a.pounce = { at: this.clock, way: way.divideScalar(far), far, air: air ?? POUNCE.air, ...(from ? { from } : {}) };
-    a.kick.set(0, 0, 0);
-    return pounceLands(a.pounce.air);
-  }
-
-  /**
-   * Leap a unit bodily at `targetId` as a Dire Wolf's Lunge does (pounce): a crouch, a low fast spring that comes down in
-   * the target's face, a moment there, then settling onto `to`, the hex it took beside them (none: back where it set
-   * off, as in the dev toolbox). For a hero's move that carries its user (MoveDef `carries`: Lead the Charge), which is
-   * played before the leap is told (see lungeFrom). `swing`: a blow of the figure's own (a person's), started so that it
-   * comes down as it lands. Returns the seconds until it lands, 0 if it does not leap.
-   */
   leapAt(actorId: string, targetId: string, o: { to?: HexPos | null; swing?: Parameters<typeof swingLands>[0] } = {}): number {
-    const a = this.units.get(actorId);
-    if (!a) return 0;
-    if (o.to) {
-      this.fight.setOff(actorId);
-      const from = a.root.position.clone();
-      from.y -= a.bob;
-      a.launch = { from, since: this.clock };
-      a.goal.copy(this.standAt(o.to));
-    }
-    const lands = this.pounce(actorId, targetId);
-    const swing = o.swing;
-    if (lands > 0 && swing) this.later(() => a.figure.strike(swing), Math.max(0, lands - swingLands(swing)));
-    return lands;
+    return this.blows.leapAt(actorId, targetId, o);
   }
-
-  /**
-   * The leap of a Lunge, given before its blow: the unit is held where it stands, though its hex is now the one
-   * beside its target, and the blow's own animation (signatureMoves.ts wolfLunge, by pounce) carries it there.
-   */
   lungeFrom(id: string) {
-    const unit = this.units.get(id);
-    // Already leaping there (leapAt: a hero's move that carries them, played before the leap was told).
-    if (!unit || unit.pounce) return;
-    this.fight.setOff(id);
-    const from = unit.root.position.clone();
-    from.y -= unit.bob;
-    unit.launch = { from, since: this.clock };
+    this.blows.lungeFrom(id);
   }
 
   /** Who a unit is in the fight, for its voice: looked up when asked, as the fight's line-up can change. */
@@ -2399,198 +2183,6 @@ export class WorldRenderer {
   private spot(id: string): { x: number; z: number } | undefined {
     const p = this.units.get(id)?.root.position;
     return p ? { x: p.x, z: p.z } : undefined;
-  }
-
-  /**
-   * Play one attack: the attacker leans in, then either a melee swipe lands
-   * on the target at once, or a bolt or arrow flies across first. `onImpact`
-   * runs when it lands.
-   */
-  private attack(actorId: string, targetId: string, ability: string, crit: boolean, onImpact: () => void, landed = false, tint?: string, lays?: Laying) {
-    const a = this.units.get(actorId);
-    const t = this.units.get(targetId);
-    if (!a || !t || a === t) return onImpact();
-    // One that sounds its own (a gun's report, where the shot goes off) is not sounded as it begins.
-    if (!ownMove(ability, a)?.ownSound) sounds.attack(ability, attackStyle(ability), this.fighter(actorId), this.spot(actorId));
-    // Left or right as the viewer sees it, whichever way the camera has been turned.
-    const dir = t.goal.clone().project(this.camera).x >= a.goal.clone().project(this.camera).x ? 1 : -1;
-    const flip = dir < 0;
-    const spell = SPELL_COLOR[ability];
-    // A stomp is leant well into, so it is held long enough to be seen. A spell, a shot or a throw is the
-    // figure's own gesture, and a blow in the hand its own strike (see below).
-    // One with an animation of its own (an Ogre's Slam, a seat drop) is not leant: it plays that instead.
-    const ownQuake = QUAKES.has(ability) ? ownMove(ability, a) : undefined;
-    const playsOwn = !!ownQuake;
-    if (QUAKES.has(ability) && !playsOwn) a.lean = -dir * 0.9;
-    // One swing that catches several (a Brute's Great Cleave) is swung once, at the first, and lands on the rest.
-    const signature = ownMove(ability, a);
-    const ownSweep = !!signature?.sweeps;
-    // It faces the first it catches, and stays so for the rest: turning to each would jerk it round mid-move.
-    const caughtAlready = (playsOwn || ownSweep) && this.clock - (this.quakeAt.get(actorId) ?? -Infinity) <= 1;
-    const hitAt = this.strikePoint(actorId, a, targetId, t);
-    if (!a.lying && !caughtAlready) a.turn = a.turnGoal = Math.atan2(hitAt.x - a.goal.x, hitAt.z - a.goal.z);
-    // Where its blow is to land, for a move that reaches out to it (figures.ts Anim.aim).
-    a.figure.aimAt({ across: Math.hypot(hitAt.x - a.goal.x, hitAt.z - a.goal.z), up: hitAt.y - a.goal.y });
-
-    if (QUAKES.has(ability)) {
-      // It stays where it is and brings its weight down: dust rings out from its feet (once for the whole crew),
-      // and each hero it reaches is jolted off their feet.
-      const first = this.clock - (this.quakeAt.get(actorId) ?? -Infinity) > 1;
-      if (first) this.quakeAt.set(actorId, this.clock);
-      // One with an animation of its own (an Ogre's Slam) plays it for each hero caught, drawn round it only once.
-      if (ownQuake && playsOwn) {
-        ownQuake.play(this.moveStage(actorId, targetId, ability, t, dir, landed), { figure: a.figure, hitAt, dir, crit, onImpact, echo: !first });
-        return;
-      }
-      if (first) this.effects.quakeRing(a);
-      if (landed) {
-        t.kick.set(dir * 0.12, 0.22, 0);
-        this.effects.dustAt(t, crit);
-      }
-      onImpact();
-      return;
-    }
-    // An enemy ability with an animation of its own (signatureMoves.ts), the same one the figure lab plays: ahead of the
-    // usual shot, throw or spell, so one from afar is played as its own too (zone/ownMoves.ts).
-    if (signature) {
-      const stage = this.moveStage(actorId, targetId, ability, t, dir, landed);
-      if (ownSweep && !caughtAlready) this.quakeAt.set(actorId, this.clock);
-      signature.play(stage, { figure: a.figure, hitAt, head: this.unitAnchors(targetId)?.head, dir, crit, onImpact, echo: caughtAlready, ...(landed ? {} : { missed: true }), ...(lays ? { lays: lays.hexes, leaves: true, handOver: lays.handOver } : {}) });
-      return;
-    }
-    const rock = THROWN[ability];
-    if (rock) {
-      // Lobbed high, tumbling, and it breaks into dust where it lands.
-      const from = a.goal.clone().add(new THREE.Vector3(dir * 0.5, a.size * 0.7, 0.05));
-      const hurl = () =>
-        this.effects.spawnFx("rock", rock, flip, { from, to: hitAt, life: 0.4, size: [0.85, 1.0], spin: -dir * 9, fade: false, arc: 0.9, onEnd: () => {
-          this.effects.spawnFx("burst", crit ? "#ffd23f" : "#c9c1aa", false, { from: hitAt, to: hitAt, life: 0.22, size: [0.7, 1.6], spin: 0.5, fade: true });
-          if (landed) {
-            this.effects.dustAt(t, crit);
-            t.kick.set(dir * 0.18, 0, 0);
-          }
-          onImpact();
-        } });
-      // Swung round overhead first: it leaves the hand as the hand comes down to point.
-      const wait = a.figure.cast();
-      if (wait > 0) this.later(hurl, wait);
-      else hurl();
-      return;
-    }
-
-    if (spell || ARROW_ABILITIES.has(ability)) {
-      const kind: FxKind = spell ? "bolt" : "arrow";
-      const color = spell ?? "#e8dcc0";
-      const from = a.goal.clone().add(new THREE.Vector3(dir * 0.5, a.size * 0.5, 0.05));
-      const fly = () =>
-        this.effects.spawnFx(kind, color, flip, { from, to: hitAt, life: 0.24, size: [1.0, 1.0], spin: 0, fade: false, onEnd: () => {
-          this.effects.spawnFx("burst", crit ? "#ffd23f" : color, false, { from: hitAt, to: hitAt, life: 0.22, size: [0.7, 1.7], spin: 0.5, fade: true });
-          // An arrow that lands stays in: point first, the shaft toward whoever shot it.
-          if (kind === "arrow" && landed) this.stickArrow(t, dir);
-          onImpact();
-        } });
-      // An archer draws the bow first, and the arrow leaves when the string does; a bard plays, and the spell
-      // goes as the song takes hold; any other spell (or an arrow from no bow) is swung round overhead, and
-      // leaves as the hand points.
-      const wait = (kind === "arrow" && (a.figure.loose() || a.figure.fire())) || (spell && a.figure.play()) || a.figure.cast();
-      if (wait > 0) this.later(fly, wait);
-      else fly();
-      return;
-    }
-    // Melee: the figure winds up, steps half way across its tile and strikes (a creature, with no such
-    // animation, is sprung at the target instead); the swipe across the target, and all that follows from it,
-    // waits for the blow to land.
-    const heavy = SMASHES.has(ability);
-    const wait = a.figure.strike(HEAVY_SWINGS.has(ability) ? "heavy" : "light");
-    const land = () => {
-      // A heavy blow comes down from higher, wider, and knocks the target back with dust thrown up round its feet.
-      this.effects.spawnFx("slash", crit ? "#ffd23f" : (tint ?? "#dfe9ff"), flip, { from: hitAt, to: hitAt, life: heavy ? 0.3 : 0.26, size: heavy ? [1.7, 3] : [1.3, 2.3], spin: -dir * (heavy ? 1.6 : 0.9), fade: true });
-      // An ability's blow throws a burst of its colour off the target as it lands.
-      if (tint && landed) this.effects.spawnFx("burst", tint, flip, { from: hitAt, to: hitAt, life: 0.22, size: [0.7, 1.6], spin: 0.5, fade: true });
-      if (heavy && landed) {
-        t.kick.set(dir * 0.35, -0.08, 0);
-        this.effects.dustAt(t, crit);
-      }
-      onImpact();
-    };
-    if (wait <= 0) {
-      this.lunge(actorId, targetId);
-      return land();
-    }
-    this.later(land, wait);
-  }
-
-  /**
-   * Where a blow from `a` at `t` lands, in the world. On most figures, its middle. On one that reaches far from where it
-   * stands (a Kraken's arm laid over the deck), the part struck: where you clicked it, for a blow of yours just
-   * clicked; else the part of it nearest whoever strikes.
-   */
-  private strikePoint(actorId: string, a: Unit, targetId: string, t: Unit): THREE.Vector3 {
-    const middle = t.goal.clone().add(new THREE.Vector3(0, t.size * 0.4, 0.05));
-    const clicked = this.clickedOn;
-    if (actorId === this.state?.you && clicked?.unit === targetId && this.clock - clicked.clock < STRIKE_CLICK_S) return clicked.at.clone();
-    let near: THREE.Vector3 | null = null;
-    let best = Infinity;
-    const at = new THREE.Vector3();
-    t.root.traverse((o) => {
-      if (!(o instanceof THREE.Mesh) || !o.userData.body || !o.visible) return;
-      const g = o.geometry as THREE.BufferGeometry;
-      if (!g.boundingSphere) g.computeBoundingSphere();
-      at.copy(g.boundingSphere!.center).applyMatrix4(o.matrixWorld);
-      const d = (at.x - a.goal.x) ** 2 + (at.z - a.goal.z) ** 2;
-      if (d < best) [best, near] = [d, at.clone()];
-    });
-    // Only when it is well nearer than its middle: a figure standing whole on its hex is struck in the middle, as ever.
-    const toMiddle = (middle.x - a.goal.x) ** 2 + (middle.z - a.goal.z) ** 2;
-    return near && Math.sqrt(toMiddle) - Math.sqrt(best) > STRIKE_REACHED_NEARER ? near : middle;
-  }
-
-  /** The map lent to an enemy's own animation (signatureMoves.ts) of `ability`, from one unit at another (`t`). */
-  private moveStage(actorId: string, targetId: string, ability: string, t: Unit, dir: number, landed: boolean): MoveStage {
-    return {
-      wave: (opts) => this.effects.waves.push(groundWave(this.effects.fxGroup, opts)),
-      lay: (lay) => this.effects.waves.push(lay(this.effects.fxGroup)),
-      spawnFx: (kind, color, flipped, opts) => this.effects.spawnFx(kind, color, flipped, opts),
-      later: (run, seconds) => this.later(run, seconds),
-      sound: () => sounds.attack(ability, attackStyle(ability), this.fighter(actorId), this.spot(actorId)),
-      lunge: () => this.lunge(actorId, targetId),
-      pounce: () => this.pounce(actorId, targetId),
-      shake: (by, seconds) => this.shake(by, seconds),
-      jolt: (by = 1) => {
-        if (landed) t.kick.set(dir * 0.1 * by, 0, 0);
-      },
-    };
-  }
-
-  /** Leave an arrow standing in `unit`, shot from the `dir` side (1: from the left). */
-  private stickArrow(unit: Unit, dir: number) {
-    const arrows = (unit.arrows ??= []);
-    if (arrows.length >= MAX_STUCK_ARROWS) this.dropArrow(arrows.shift()!);
-    const size = 0.6;
-    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: fxTexture("arrow", "#e8dcc0", dir < 0), transparent: true, depthTest: false }));
-    sprite.scale.set(size, size, 1);
-    sprite.renderOrder = 5;
-    const h = unit.size * 0.8;
-    const w = unit.size * 0.5;
-    // Somewhere on the body, the point a little inside it, the shaft drooping a touch.
-    // Spread over the body: each new one avoids the height of the last so they don't bunch up.
-    const last = arrows.at(-1)?.off.y ?? -1;
-    let y = h * (0.25 + Math.random() * 0.5);
-    if (Math.abs(y - last) < h * 0.12) y = h * 0.25 + ((y - h * 0.25 + h * 0.2) % (h * 0.5));
-    const off = new THREE.Vector3(-dir * (size * 0.3) + (Math.random() - 0.5) * w * 0.3, y, 0.06);
-    const rot = dir * (-0.05 - Math.random() * 0.35);
-    this.effects.fxGroup.add(sprite);
-    arrows.push({ sprite, off, rot });
-  }
-
-  private dropArrow(a: StuckArrow) {
-    this.effects.fxGroup.remove(a.sprite);
-    a.sprite.material.dispose();
-  }
-
-  private clearArrows(unit: Unit) {
-    for (const a of unit.arrows ?? []) this.dropArrow(a);
-    unit.arrows = [];
   }
 
   private float(unitId: string, text: string, color: string, opts: { life?: number; rise?: number; height?: number; at?: THREE.Vector3 } = {}) {
@@ -4865,29 +4457,8 @@ export class WorldRenderer {
     const unit = this.units.get(id);
     if (unit && !unit.lying) unit.hopAt = this.clock + delay;
   }
-
-  /**
-   * A blow struck by hand at a place rather than at a unit (a crate): the unit turns to it, winds up and strikes,
-   * and `onImpact` runs as the blow lands.
-   */
   strikeAt(actorId: string, at: THREE.Vector3, name: string, onImpact: () => void) {
-    const a = this.units.get(actorId);
-    if (!a || a.lying) return onImpact();
-    sounds.attack(name, attackStyle(name), this.fighter(actorId), this.spot(actorId));
-    this.face(a, at.x, at.z);
-    a.figure.aimAt({ across: Math.hypot(at.x - a.goal.x, at.z - a.goal.z), up: at.y - a.goal.y });
-    const dir = at.clone().project(this.camera).x >= a.goal.clone().project(this.camera).x ? 1 : -1;
-    const heavy = SMASHES.has(name);
-    const land = () => {
-      this.effects.spawnFx("slash", "#dfe9ff", dir < 0, { from: at, to: at, life: heavy ? 0.3 : 0.26, size: heavy ? [1.7, 3] : [1.3, 2.3], spin: -dir * (heavy ? 1.6 : 0.9), fade: true });
-      onImpact();
-    };
-    const wait = a.figure.strike(HEAVY_SWINGS.has(name) ? "heavy" : "light");
-    if (wait > 0) return this.later(land, wait);
-    // A creature with no swing of its own springs at it.
-    a.kick.copy(at).sub(a.goal).setY(0).setLength(Math.min(0.6, a.goal.distanceTo(at) * 0.4));
-    a.bob = 0.2;
-    land();
+    return this.blows.strikeAt(actorId, at, name, onImpact);
   }
 
   /** A crate takes a blow: it rocks and jolts, `by` hard (1 a good hit). */
@@ -5075,7 +4646,7 @@ export class WorldRenderer {
       }
       unit.mark = this.markSprite(unit.mark ?? null, undefined);
       unit.orb?.dispose();
-      this.clearArrows(unit);
+      this.blows.clearArrows(unit);
       this.dropLabel(unit);
       this.units.delete(id);
     }
@@ -5130,7 +4701,7 @@ export class WorldRenderer {
       // A hero always, and an enemy once it is in a fight, is shown through the tree or wall it is behind.
       unit.figure.setSilhouette(this.seeThrough ? (w.through ?? null) : null);
       // Arrows stay in until the one they hit goes down, or the fight is over.
-      if (fell || w.hp === undefined) this.clearArrows(unit);
+      if (fell || w.hp === undefined) this.blows.clearArrows(unit);
 
       if (w.ring && !unit.ring) {
         // Round all three hexes of one that stands on three.
