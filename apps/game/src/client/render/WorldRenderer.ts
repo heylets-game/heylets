@@ -14,7 +14,6 @@ import { reportEnv } from "../ui/env";
 import { makeRenderer } from "./graphics";
 import { Ambience, type RoomLight, TILE_RADIUS, TORCH_LIFT } from "./ambience";
 import "./camera.css";
-import { PINCH_PAN_SLACK } from "./cameraFollow";
 import type { HexPos } from "@heylets/core";
 import { lookStep, lookYaw, BIG_REACH, ENEMIES, HEX_DIRS, SEATS, spanAt, tileCost, hexAt, reachable, tileAt, wallSheets, type WallSheet, type Emote, type Outfit, type Pit, type Poi, type Tile, type WorldMap, type FloorLook, type WallLook } from "@heylets/world";
 import { fancy, fancyGrass } from "./fancy";
@@ -38,7 +37,7 @@ import { Rise } from "./rise";
 import { gaze } from "../gaze";
 import { emotes } from "../emotes";
 import { NIGHT, VEIL_CLEAR_S, Veil } from "./veil";
-import { SEEN_MS, type FingerPress } from "../holdTap";
+import { type FingerPress } from "../holdTap";
 import { HOLD_MS, notShowing, nowShowing, takeOver, type Carried } from "./handover";
 import { placeLoading, placeReady, placesLoading } from "./preload";
 import { loadNote, loadShown } from "./loadLog";
@@ -72,6 +71,7 @@ import { Places } from "./world/places";
 import { CameraRig } from "./world/cameraRig";
 import { HexMarker } from "./world/marker";
 import { Picker } from "./world/picker";
+import { Input } from "./world/input";
 
 /** What `setGlow` lights: a place by id, a map's landing by its hex, or a prop by id. */
 type GlowTarget = string | HexPos | { prop: string | number } | { stand: string } | null;
@@ -338,20 +338,8 @@ const STAND_S = 0.2;
  * pixels, PIXEL screen pixels each, so it keeps its size.
  */
 const PIXEL = 2;
-/** Below 1 makes a pinch zoom less than the fingers move. */
-const PINCH_DAMPING = 0.55;
-/** With hold-to-confirm on (setFingerPress "hold"), how long a finger stays still on a hex for that to count as a tap. */
-const TAP_HOLD_MS = 400;
-/** How far a finger may wander, in pixels, and still have tapped (a mouse: 6). As a drag of a thing allows (dragDrop.ts). */
-const TOUCH_SLOP = 10;
-/** Keys that slide the view, as [right, forward]. */
 /** A backdrop's place in the sound: none. It hears nothing and is not heard. */
 const DEAF: ReturnType<typeof openEar> = { listener() {}, sky() {}, lights() {}, ground() {}, sea() {}, close() {} };
-
-const PAN_KEYS: Record<string, [number, number]> = {
-  w: [0, 1], s: [0, -1], a: [-1, 0], d: [1, 0],
-  arrowup: [0, 1], arrowdown: [0, -1], arrowleft: [-1, 0], arrowright: [1, 0],
-};
 /** Seconds between tellings of which way your own hero looks. */
 const LOOK_SEND_S = 0.15;
 /** The mark (Want.mark) over a hero who is down: out of the fight until helped up, not merely knocked flat (Prone). */
@@ -548,8 +536,6 @@ export class WorldRenderer {
   private camera = new THREE.PerspectiveCamera(35, 1, 0.1, 200);
   private renderer: THREE.WebGLRenderer;
   private raycaster = new THREE.Raycaster();
-  /** The point on the ground under the pointer, when it was last over the map. */
-  private gaze: THREE.Vector3 | null = null;
   /** Your hero faces the camera rather than the pointer. */
   private faceFront = false;
   /** Your hero keeps looking where they last looked, not toward the pointer: someone else is being played. */
@@ -651,10 +637,6 @@ export class WorldRenderer {
   /** While a piece is carried, the floor's hexes drawn faintly under it (hexGrid.ts), so the hex it is placed by can be seen. */
   private holdGrid: THREE.LineSegments | null = null;
   private holdGridKey = "";
-  /** The prop under the pointer, for its tooltip. */
-  private hoverProp: string | number | null = null;
-  /** The place whose model is under the pointer, as last told to `onHoverPlace`. */
-  private hoveredPlace: string | null = null;
   /** The glow round a structure the view says can be gone into with a click (see `setGlow`), and which structure that is. */
   private hoverGlow = new HoverGlow();
   private glowWhat: GlowTarget = null;
@@ -706,36 +688,8 @@ export class WorldRenderer {
 
   private state: RenderState | null = null;
   private reach = new Map<string, { cost: number; prev: string | null; pos: HexPos; way?: HexPos[] }>();
-  private hovered: HexPos | null = null;
-  /** Active pointers on the canvas, by id. Two of them make a pinch. */
-  private touches = new Map<number, { x: number; y: number }>();
-  private pinch: { dist: number; x: number; y: number; zoom: number; angle: number } | null = null;
-  /** The current drag turns the camera instead of panning it. */
-  private rotating = false;
-  /** Movement keys held down right now (W A S D and the arrows), for sliding the view. */
-  private heldKeys = new Set<string>();
   /** How many hexes the map had when the ground was last drawn (-1: draw it again whatever it has). */
   private hexCount = -1;
-  /**
-   * While following, where a pinch started (its midpoint), or where the finger left down after one is: touches
-   * near it only zoom and turn. Once they wander PINCH_PAN_SLACK away it is a pan, and following stops.
-   */
-  private panFrom: { x: number; y: number } | null = null;
-  /** `button`: which mouse button the press began with (0 the main one, as a finger or pen always is). */
-  private pointer = { x: 0, y: 0, downX: 0, downY: 0, down: false, dragged: false, dirty: false, inside: false, button: 0 };
-  /** How a finger's press on the map acts (setFingerPress). */
-  private fingerPress: FingerPress = "tap";
-  /** When the press now down began, by the browser's own stamp: a slow frame between down and up does not lengthen a tap. */
-  private pressedAt = 0;
-  /**
-   * What the press now down will do on letting go: "tap" acts as ever; "hold" (a finger, with hold-to-confirm on)
-   * only shows the hex unless it is held long enough, when it acts there and then and becomes "held"; "release" (a
-   * finger, aiming in a fight) acts on letting go if it was down long enough to see what it would do.
-   */
-  private press: FingerPress | "held" = "tap";
-  private holdTimer = 0;
-  /** The ring that fills round a held finger. */
-  private holdRing: HTMLDivElement;
   /** Called every frame before drawing, after the camera is placed, by things a view has added to the scene (see addTicker). */
   private tickers = new Set<(dt: number, camera: THREE.PerspectiveCamera, clock: number) => void>();
 
@@ -749,12 +703,15 @@ export class WorldRenderer {
     unit: (id) => this.units.get(id),
     standAt: (pos) => this.standAt(pos),
     reach: () => this.reach,
-    pointedHex: () => this.pointedHex,
+    pointedHex: () => this.input.hex,
     revealed: () => this.revealed,
   });
 
   /** The mark on the hex under the pointer, and the way to it (world/marker.ts). */
   private readonly marker: HexMarker;
+
+  /** The player's hands on the map: pointer, touches, wheel and keys (world/input.ts). */
+  private readonly input: Input;
 
   /** Effect sprites, waves, puffs and afterimages (world/effects.ts). */
   private readonly effects = new Effects({
@@ -817,7 +774,7 @@ export class WorldRenderer {
     you: () => this.state?.you,
     fighting: () => this.rig.combat.fighting,
     acting: (id) => this.pulsing.has(id),
-    pointedAt: () => (this.hovered ? key(this.hovered) : null),
+    pointedAt: () => (this.input.hovered ? key(this.input.hovered) : null),
     quiet: (id) => this.quiet.has(id),
     reached: (x, z) => !this.rise || this.rise.reached(x, z),
     seatedAt: (id) => this.minigame?.game.bubbleAnchor?.(id) ?? null,
@@ -850,7 +807,7 @@ export class WorldRenderer {
     now: () => this.clock,
     later: (run, seconds) => this.later(run, seconds),
     you: () => this.state?.you,
-    clicked: () => this.clickedOn,
+    clicked: () => this.input.clickedOn,
     standAt: (pos) => this.standAt(pos),
     setOff: (id) => this.rig.fight.setOff(id),
     face: (unit, x, z) => this.face(unit, x, z),
@@ -961,31 +918,32 @@ export class WorldRenderer {
       state: () => this.state,
       clock: () => this.clock,
       standAt: (pos) => this.standAt(pos),
-      hovered: () => this.hovered,
+      hovered: () => this.input.hovered,
       reach: () => this.reach,
     });
 
     this.scene.add(this.ground.decor, this.places.group, this.propGroup, this.marker.path, this.marker.ring, this.unitGroup, this.effects.fxGroup, this.wake.group, this.groundTorches);
 
-    canvas.addEventListener("pointerdown", this.onPointerDown);
-    canvas.addEventListener("pointermove", this.onPointerMove);
-    canvas.addEventListener("pointerup", this.onPointerUp);
-    canvas.addEventListener("pointercancel", this.onPointerUp);
-    canvas.addEventListener("pointerleave", this.onPointerLeave);
-    canvas.addEventListener("wheel", this.onWheel, { passive: false });
-    canvas.addEventListener("contextmenu", this.onContextMenu);
-    if (!opts.backdrop && !this.resting) {
-      addEventListener("keydown", this.onKeyDown);
-      addEventListener("keyup", this.onKeyUp);
-      addEventListener("blur", this.onBlur);
-    }
+    this.input = new Input({
+      canvas,
+      camera: this.camera,
+      rig: this.rig,
+      picker: this.picker,
+      callbacks: this.callbacks,
+      clock: () => this.clock,
+      state: () => this.state,
+      game: () => this.minigame?.game ?? null,
+      hoverMoved: () => this.marker.show(),
+      propUnder: () => this.pickProp(),
+      aim: () => this.aim(),
+      placeGhost: () => this.placeGhost(),
+      togglePost: () => this.setPost(!this.post),
+    });
+    if (!opts.backdrop && !this.resting) this.input.listen();
 
     container.appendChild(this.rig.buttons.root);
-    this.holdRing = document.createElement("div");
-    this.holdRing.className = "hold-ring";
-    this.holdRing.style.setProperty("--hold-ms", `${TAP_HOLD_MS}ms`);
-    this.holdRing.innerHTML = '<svg viewBox="0 0 40 40" aria-hidden="true"><circle class="track" cx="20" cy="20" r="17"/><circle class="fill" cx="20" cy="20" r="17" pathLength="1"/></svg>';
-    container.appendChild(this.holdRing);
+    container.appendChild(this.input.holdRing);
+    container.appendChild(this.input.holdRing);
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(container);
     // Name plates, speech bubbles and health bars sit on their own layer, so the finishing pass can leave them alone.
@@ -1106,11 +1064,8 @@ export class WorldRenderer {
       notShowing(this);
       this.resting = true;
       cancelAnimationFrame(this.raf);
-      removeEventListener("keydown", this.onKeyDown);
-      removeEventListener("keyup", this.onKeyUp);
-      removeEventListener("blur", this.onBlur);
-      this.heldKeys.clear();
-      this.pointer.down = this.pointer.inside = false;
+      this.input.unlisten();
+      this.input.letGo();
       // Whoever has the screen now is the one heard.
       this.ear.close();
       this.ear = DEAF;
@@ -1128,9 +1083,7 @@ export class WorldRenderer {
     this.noWait();
     nowShowing(this);
     if (import.meta.env.DEV) (globalThis as { __gqWorld?: WorldRenderer }).__gqWorld = this;
-    addEventListener("keydown", this.onKeyDown);
-    addEventListener("keyup", this.onKeyUp);
-    addEventListener("blur", this.onBlur);
+    this.input.listen();
     this.ear = openEar();
     this.ear.lights(this.earLights);
     this.resize();
@@ -1162,18 +1115,7 @@ export class WorldRenderer {
     this.resizeObserver.disconnect();
     this.rig.dispose();
     const canvas = this.renderer.domElement;
-    canvas.removeEventListener("pointerdown", this.onPointerDown);
-    canvas.removeEventListener("pointermove", this.onPointerMove);
-    canvas.removeEventListener("pointerup", this.onPointerUp);
-    canvas.removeEventListener("pointercancel", this.onPointerUp);
-    canvas.removeEventListener("pointerleave", this.onPointerLeave);
-    canvas.removeEventListener("wheel", this.onWheel);
-    canvas.removeEventListener("contextmenu", this.onContextMenu);
-    removeEventListener("keydown", this.onKeyDown);
-    removeEventListener("keyup", this.onKeyUp);
-    removeEventListener("blur", this.onBlur);
-    this.cancelHold();
-    this.holdRing.remove();
+    this.input.dispose();
     this.unwatchFancy();
     this.unwatchGrass();
     this.nightLife.dispose();
@@ -1952,7 +1894,7 @@ export class WorldRenderer {
     // Bring the usual view over the hex first, so the swing in starts from somewhere near.
     const { x, z } = hexToWorld(at);
     this.rig.glideTo(x, 0.14, z);
-    this.heldKeys.clear();
+    this.input.dropKeys();
     return game;
   }
 
@@ -2667,8 +2609,8 @@ export class WorldRenderer {
   /** Where the pointer would set the carried piece down, or null if it is off the room. */
   private aim(): PlaceTarget | null {
     const holding = this.state?.holding;
-    if (!holding || !this.ground.terrain || !this.pointer.inside) return null;
-    this.picker.castFrom(this.pointer.x, this.pointer.y);
+    if (!holding || !this.ground.terrain || !this.input.pointer.inside) return null;
+    this.picker.castFrom(this.input.pointer.x, this.input.pointer.y);
     if (holding.mount) return this.walls.aimAtWall(holding.mount);
     if (holding.small) {
       // A top first: aimed at, the thing stands on it, kept inside its edges. Not one hidden with its wall.
@@ -2719,7 +2661,7 @@ export class WorldRenderer {
     const ghost = this.ghost;
     const holding = this.state?.holding;
     if (!ghost || !holding) return;
-    if (this.pointer.inside) this.ghostAt = this.aim();
+    if (this.input.pointer.inside) this.ghostAt = this.aim();
     const target = this.ghostAt;
     ghost.visible = !!target;
     if (!target) return;
@@ -2745,7 +2687,7 @@ export class WorldRenderer {
 
   /** The prop under the pointer, if any. */
   private pickProp(): string | number | null {
-    this.picker.castFrom(this.pointer.x, this.pointer.y);
+    this.picker.castFrom(this.input.pointer.x, this.input.pointer.y);
     const hit = this.raycaster.intersectObject(this.propGroup, true).find((h) => h.object.userData.propId !== undefined && !h.object.userData.sheetOf);
     return hit ? (hit.object.userData.propId as string | number) : null;
   }
@@ -2976,58 +2918,6 @@ export class WorldRenderer {
       }
     }
   }
-  /** The last figure clicked, where on it, and when: a blow of yours at it lands where you clicked (see `strikePoint`). */
-  private clickedOn: { unit: string; at: THREE.Vector3; clock: number } | null = null;
-
-  // Pointer handling covers mouse and touch. One pointer pans (or taps a
-  // hex if it barely moves); two pointers pinch to zoom and pan together.
-
-  private onPointerDown = (e: PointerEvent) => {
-    const canvas = this.renderer.domElement;
-    if (this.minigame) {
-      e.preventDefault();
-      this.minigame.game.press?.(this.picker.onCanvas(e.clientX, e.clientY), this.camera);
-      return;
-    }
-    try {
-      canvas.setPointerCapture(e.pointerId);
-    } catch {
-      // Capture is a nicety (keeps a drag alive off the canvas); carry on without it.
-    }
-    this.touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    // A tap on a touch screen comes with no move before it, so the press itself says the pointer is over the canvas.
-    // Without this, placing a carried piece by tapping (aim() needs it) did nothing on a phone.
-    this.pointer.inside = true;
-    if (this.touches.size === 1) {
-      // Right button, or Shift or Alt with the left, turns the view instead of sliding it.
-      this.rotating = e.button === 2 || e.shiftKey || e.altKey;
-      this.pointer.down = true;
-      this.pointer.dragged = false;
-      this.pointer.button = e.button;
-      this.pointer.downX = this.pointer.x = e.clientX;
-      this.pointer.downY = this.pointer.y = e.clientY;
-      // A finger has no hover before it: the hex it comes down on is worked out now, as a pointer's move would have it.
-      if (e.pointerType === "touch") this.pointer.dirty = true;
-      this.press = e.pointerType === "touch" && !this.rotating ? this.fingerPress : "tap";
-      this.pressedAt = e.timeStamp;
-      if (this.press === "hold") this.armHold(e.clientX, e.clientY);
-      else if (this.press === "release") this.showPressed();
-    } else if (this.touches.size === 2) {
-      // A second finger: this is a pinch, never a tap.
-      this.cancelHold();
-      this.pointer.dragged = true;
-      this.rotating = false;
-      this.pinch = { ...this.pinchState(), zoom: this.rig.userDist };
-      this.panFrom = { x: this.pinch.x, y: this.pinch.y };
-    }
-  };
-
-  /** Distance between the two touches and their midpoint. */
-  /** Distance between the two touches, their midpoint, and the angle of the line between them. */
-  private pinchState(): { dist: number; x: number; y: number; angle: number } {
-    const [a, b] = [...this.touches.values()];
-    return { dist: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, angle: Math.atan2(b.y - a.y, b.x - a.x) };
-  }
   tiltBy(radians: number, ease = false) {
     this.rig.tiltBy(radians, ease);
   }
@@ -3037,51 +2927,8 @@ export class WorldRenderer {
   get cutaway(): number {
     return this.rig.cutaway;
   }
-
-  /** The hex under the pointer, while the pointer is over the map. */
-  private get pointedHex(): HexPos | null {
-    return this.pointer.inside ? this.hovered : null;
-  }
   rotateBy(steps: number) {
     this.rig.rotateBy(steps);
-  }
-
-  private onContextMenu = (e: Event) => e.preventDefault();
-
-  private onKeyDown = (e: KeyboardEvent) => {
-    const el = e.target as HTMLElement | null;
-    if (e.metaKey || e.ctrlKey || e.altKey || (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)))) return;
-    if (this.minigame) {
-      if (this.minigame.game.key?.(e)) e.preventDefault();
-      return;
-    }
-    if (e.key === "q" || e.key === "Q") this.rig.rotateBy(-1);
-    else if (e.key === "e" || e.key === "E") this.rig.rotateBy(1);
-    else if (e.key === "r" || e.key === "R") this.rig.tiltBy(0.18, true);
-    else if (e.key === "f" || e.key === "F") this.rig.tiltBy(-0.18, true);
-    else if (e.key === "c" || e.key === "C") this.rig.toggleFollow();
-    else if ((e.key === "v" || e.key === "V") && this.rig.combat.enabled && !e.repeat) this.rig.combat.toggle();
-    else if (import.meta.env.DEV && (e.key === "o" || e.key === "O")) this.setPost(!this.post);
-    else if (PAN_KEYS[e.key.toLowerCase()]) {
-      this.heldKeys.add(e.key.toLowerCase());
-      // Arrow keys would otherwise scroll whatever panel has focus.
-      if (e.key.startsWith("Arrow")) e.preventDefault();
-    }
-  };
-
-  private onKeyUp = (e: KeyboardEvent) => {
-    this.heldKeys.delete(e.key.toLowerCase());
-  };
-
-  /** A key released while the window is elsewhere never sends keyup; do not keep sliding. */
-  private onBlur = () => this.heldKeys.clear();
-
-  /** True while a touch is still within the slack of where a pinch began (see `panFrom`): it does not pan. */
-  private holdPan(x: number, y: number): boolean {
-    if (!this.panFrom) return false;
-    if (this.rig.onSomeone && Math.hypot(x - this.panFrom.x, y - this.panFrom.y) < PINCH_PAN_SLACK) return true;
-    this.panFrom = null;
-    return false;
   }
 
   /** A place in the camera's buttons for a view's own (a map's combat log and emotes, on a phone): see cameraButtons.ts. */
@@ -3093,218 +2940,11 @@ export class WorldRenderer {
   get pinned(): HTMLDivElement {
     return this.rig.buttons.pinned;
   }
-
-  private onPointerMove = (e: PointerEvent) => {
-    if (this.minigame) {
-      this.minigame.game.hover?.(this.picker.onCanvas(e.clientX, e.clientY), this.camera);
-      return;
-    }
-    const touch = this.touches.get(e.pointerId);
-    if (touch) {
-      touch.x = e.clientX;
-      touch.y = e.clientY;
-    }
-    if (this.pinch && this.touches.size >= 2) {
-      const now = this.pinchState();
-      // Fingers apart zooms in: the camera distance shrinks as the spread grows.
-      // Damped: doubling the spread zooms by about a half, not by two.
-      this.rig.zoomTo(this.pinch.zoom * Math.pow(this.pinch.dist / now.dist, PINCH_DAMPING));
-      // While following, a pinch only zooms: the little drift of spreading fingers is not a pan.
-      if (!this.holdPan(now.x, now.y)) this.rig.panBy(now.x - this.pinch.x, now.y - this.pinch.y);
-      // Twisting the two fingers turns the view with them.
-      let twist = now.angle - this.pinch.angle;
-      if (twist > Math.PI) twist -= 2 * Math.PI;
-      if (twist < -Math.PI) twist += 2 * Math.PI;
-      this.rig.turn(-twist);
-      this.pinch.x = now.x;
-      this.pinch.y = now.y;
-      this.pinch.angle = now.angle;
-      return;
-    }
-    const dx = e.clientX - this.pointer.x;
-    const dy = e.clientY - this.pointer.y;
-    this.pointer.x = e.clientX;
-    this.pointer.y = e.clientY;
-    this.pointer.inside = true;
-    if (this.pointer.down) {
-      // (A finger rolls a little as it presses: a tap may wander further than a click before it is a drag.)
-      if (Math.hypot(e.clientX - this.pointer.downX, e.clientY - this.pointer.downY) > (e.pointerType === "touch" ? TOUCH_SLOP : 6)) {
-        this.pointer.dragged = true;
-        this.cancelHold();
-      }
-      if (this.pointer.dragged) {
-        if (this.rotating) {
-          this.rig.turn(-dx * 0.008);
-          // Dragging down lifts the camera to look more steeply; up drops it toward the horizon.
-          this.rig.tiltBy(dy * 0.006);
-        }
-        else if (!this.holdPan(e.clientX, e.clientY)) this.rig.panBy(dx, dy);
-      }
-    } else {
-      this.pointer.dirty = true;
-    }
-  };
-
-  private onPointerUp = (e: PointerEvent) => {
-    const canvas = this.renderer.domElement;
-    if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId);
-    if (this.minigame) {
-      this.touches.delete(e.pointerId);
-      return;
-    }
-    this.touches.delete(e.pointerId);
-    if (this.touches.size >= 1) {
-      // One finger of a pinch lifted: carry on panning with the other, without a jump.
-      this.pinch = null;
-      const [rest] = [...this.touches.values()];
-      this.pointer.x = rest.x;
-      this.pointer.y = rest.y;
-      if (this.panFrom) this.panFrom = { x: rest.x, y: rest.y };
-      return;
-    }
-    this.pinch = null;
-    this.panFrom = null;
-    // A right-click, or a Shift/Alt click, is the start of a turn, not an order to walk; a middle click only pans.
-    // Only the main button (or a finger) gives an order: to walk, strike, aim or place.
-    const wasClick = this.pointer.down && !this.pointer.dragged && !this.rotating && this.pointer.button === 0 && e.type === "pointerup";
-    const wasRightClick = this.pointer.down && !this.pointer.dragged && this.pointer.button === 2 && e.type === "pointerup";
-    this.pointer.down = false;
-    if (wasRightClick) this.callbacks.onRightClick?.();
-    const press = this.press;
-    this.press = "tap";
-    this.cancelHold();
-    // Held long enough, it has already acted; let go too soon, it only showed the hex (see armHold).
-    if (!wasClick || press === "hold" || press === "held") return;
-    if (press === "release") {
-      if (e.timeStamp - this.pressedAt < SEEN_MS) return;
-      // On the hex it came down on, which is the one shown, however the fingertip rolled since.
-      this.pointer.x = this.pointer.downX;
-      this.pointer.y = this.pointer.downY;
-    }
-    this.tap();
-  };
-
-  /**
-   * With hold-to-confirm on, a finger has come down on the map: the hex under it shows (its path, its highlight)
-   * and a ring fills round the finger. Still there and unmoved when it is full, the press is a tap on that hex.
-   */
-  private armHold(x: number, y: number) {
-    this.cancelHold();
-    this.showPressed();
-    const rect = this.renderer.domElement.getBoundingClientRect();
-    const ring = this.holdRing;
-    ring.style.left = `${x - rect.left}px`;
-    ring.style.top = `${y - rect.top}px`;
-    // Off and on again, with a layout between, so the fill starts over from empty.
-    ring.classList.remove("on");
-    void ring.offsetWidth;
-    ring.classList.add("on");
-    this.holdTimer = window.setTimeout(() => {
-      this.holdTimer = 0;
-      ring.classList.remove("on");
-      if (this.press !== "hold" || !this.pointer.down || this.pointer.dragged || this.touches.size !== 1) return;
-      this.press = "held";
-      try {
-        navigator.vibrate?.(12);
-      } catch {
-        // No buzz on this device; the ring said enough.
-      }
-      this.tap();
-    }, TAP_HOLD_MS);
-  }
-
-  /** The hex a finger has just come down on shows at once: its path, or what is aimed there. */
-  private showPressed() {
-    this.setHovered(this.picker.pick(this.pointer.x, this.pointer.y));
-    this.tellSpot(this.picker.onGround);
-  }
-
-  private cancelHold() {
-    if (this.holdTimer) clearTimeout(this.holdTimer);
-    this.holdTimer = 0;
-    this.holdRing?.classList.remove("on");
-  }
-
-  /**
-   * How a finger's press on the map acts (see holdTap.ts). In a fight, one that is held or let go of to act only shows
-   * the hex on a quick tap, so a finger can drag the view about without spending anything.
-   */
   setFingerPress(how: FingerPress) {
-    if (how === this.fingerPress) return;
-    this.fingerPress = how;
-    if (how !== "hold") {
-      // The press now down began as a hold: it goes on as one that shows, never as a tap that acts unseen.
-      if (this.press === "hold") this.press = "release";
-      this.cancelHold();
-    }
+    this.input.setFingerPress(how);
   }
-
-  /** A tap (or click) on the map, where the pointer is: placing what is carried, a prop, or a hex. */
-  private tap() {
-    if (this.state?.holding && this.callbacks.onPlace) {
-      const target = this.aim();
-      if (target) this.callbacks.onPlace(target);
-      return;
-    }
-    if (this.callbacks.onPropClick) {
-      const prop = this.pickProp();
-      if (prop !== null && this.callbacks.onPropClick(prop)) return;
-    }
-    const pos = this.picker.pick(this.pointer.x, this.pointer.y);
-    if (pos && this.picker.unit && this.picker.point) this.clickedOn = { unit: this.picker.unit, at: this.picker.point.clone(), clock: this.clock };
-    if (pos) this.callbacks.onHexClick(pos, this.picker.place ?? undefined, this.picker.unit ?? undefined);
-  }
-
-  private onPointerLeave = (e: PointerEvent) => {
-    // A lifted finger leaves the canvas too: the hex it touched stays shown until the next (with hold-to-confirm, the one
-    // it would act on; and what the map's panel on what is there, opened by the magnifier on a phone, is about).
-    if (this.touches.size > 0 || e.pointerType === "touch") return;
-    this.pointer.inside = false;
-    this.setHovered(null);
-    this.setHoveredPlace(null);
-    if (this.hoverProp !== null) this.callbacks.onPropHover?.((this.hoverProp = null));
-  };
-
-  private onWheel = (e: WheelEvent) => {
-    e.preventDefault();
-    if (this.minigame) return;
-    // Shift and the wheel turn whatever is being carried: a notch at a time, or (snapping off) as far as the wheel moves.
-    if (e.shiftKey && this.state?.holding && this.callbacks.onTurnHeld) {
-      const delta = e.deltaY || e.deltaX;
-      if (delta !== 0) this.callbacks.onTurnHeld(delta > 0 ? 1 : -1, Math.min(1, Math.abs(delta) / 100), e.altKey);
-      return;
-    }
-    // Proportional to how far the wheel moved, capped so one notch is about 6%.
-    // A trackpad sends many small deltas and a mouse wheel a few big ones; both end up gentle.
-    const step = Math.max(-50, Math.min(50, e.deltaY)) * 0.0012;
-    this.rig.zoomTo(this.rig.userDist * Math.exp(step));
-  };
-
-  /** Tells onHoverSpot where on the ground the pointer is (the inverse of hexToWorld, not rounded). */
-  private tellSpot(ground: THREE.Intersection | undefined) {
-    if (!this.callbacks.onHoverSpot) return;
-    if (!ground) return this.callbacks.onHoverSpot(null);
-    const r = ground.point.z / 1.5;
-    this.callbacks.onHoverSpot({ q: ground.point.x / SQRT3 - r / 2, r });
-  }
-
-  private setHovered(pos: HexPos | null) {
-    if ((pos && this.hovered && key(pos) === key(this.hovered)) || (!pos && !this.hovered)) return;
-    this.hovered = pos;
-    this.marker.show();
-    this.callbacks.onHover(pos);
-  }
-
-  /** Point at a hex from outside the map (a face in the turn order, tapped): it shows as the one a finger last touched. */
   pointAt(pos: HexPos) {
-    this.pointer.inside = true;
-    this.setHovered(pos);
-  }
-
-  private setHoveredPlace(place: string | null) {
-    if (place === this.hoveredPlace) return;
-    this.hoveredPlace = place;
-    this.callbacks.onHoverPlace?.(place);
+    this.input.pointAt(pos);
   }
   setCover(el: HTMLElement | null) {
     this.rig.setCover(el);
@@ -3380,37 +3020,14 @@ export class WorldRenderer {
     const dry = this.warming === "wait" && !!this.ground.terrain;
     this.marker.step();
 
-    if (this.pointer.dirty && this.pointer.inside && !this.minigame) {
-      this.pointer.dirty = false;
-      this.setHovered(this.picker.pick(this.pointer.x, this.pointer.y));
-      this.setHoveredPlace(this.picker.place);
-      // Where on the ground the pointer is, for your hero to look toward.
-      const ground = this.picker.groundUnder();
-      if (ground) this.gaze = (this.gaze ?? new THREE.Vector3()).copy(ground.point);
-      this.tellSpot(ground);
-      if (this.state?.holding) this.placeGhost();
-      if (this.callbacks.onPropHover) {
-        const prop = this.pickProp();
-        if (prop !== this.hoverProp) this.callbacks.onPropHover((this.hoverProp = prop));
-      }
-    }
+    this.input.lookUnder();
 
     for (let i = this.pending.length - 1; i >= 0; i--) {
       if (this.pending[i].at <= this.clock) this.pending.splice(i, 1)[0].run();
     }
     this.motion.step();
 
-    // Held movement keys slide the view.
-    if (this.heldKeys.size > 0) {
-      let x = 0;
-      let y = 0;
-      for (const key of this.heldKeys) {
-        x += PAN_KEYS[key]?.[0] ?? 0;
-        y += PAN_KEYS[key]?.[1] ?? 0;
-      }
-      this.rig.slide(x, y, dt);
-    }
-
+    this.input.slideByKeys(dt);
     let focus = this.rig.step(dt, !!this.minigame);
     // A game in the world has its own view, which the camera swings into (see frameGame).
     if (this.minigame) {
@@ -3576,9 +3193,9 @@ export class WorldRenderer {
         // (Nothing more: the station has them.)
       } else if (id === this.state?.you && unit.path.length === 0 && !unit.asleep && !flat && !this.minigame) {
         if (this.faceFront) unit.turnGoal = this.rig.yaw;
-        else if (this.gaze && this.pointer.inside && !this.gazeHeld) {
-          const dx = this.gaze.x - p.x;
-          const dz = this.gaze.z - p.z;
+        else if (this.input.gaze && this.input.pointer.inside && !this.gazeHeld) {
+          const dx = this.input.gaze.x - p.x;
+          const dz = this.input.gaze.z - p.z;
           if (dx * dx + dz * dz > 0.09) {
             unit.turnGoal = Math.atan2(dx, dz);
             // And so everyone else here sees them look that way too.
