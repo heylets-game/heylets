@@ -5,6 +5,9 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { band, play, VIEWER, type Seen } from "../../../packages/world/src/test/replay";
 import { fakeClock, nothingLeft, oddUpdates, playsOut, queued, standIn, walkedAhead } from "./playStandIn";
+import { ABILITIES, tacticOf } from "@heylets/world";
+import { moveFor } from "../src/client/render/moves";
+import { lookFor } from "../src/client/render/moves/looks";
 import { waitsItsTurn, type Queued } from "../src/client/zone/playHelpers";
 
 /** Each fight's steps, one after another as they happened. */
@@ -53,6 +56,28 @@ describe("playing out updates with no screen", { timeout: 60_000 }, () => {
       await playsOut(s, q);
       await nothingLeft(s);
     }
+  });
+
+  it("draws something for every ability with a shared look, used as the rules tell it", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    // New Moon puts out whoever is lit, and nobody here is.
+    const nothingToDo = ["new_moon"];
+    const dark: string[] = [];
+    for (const what of Object.keys(ABILITIES)) {
+      // (A move file's own is not played on the stand-ins, and a blow by hand is the figures' to show.)
+      if (moveFor(what) || lookFor(what).move.gesture === "blow") continue;
+      const full = odd.find((q) => q.events[0].t === "used" && q.events[0].what === what)!;
+      const [used] = full.events;
+      if (used.t !== "used") throw new Error("not a use");
+      // One aimed at someone is told with who and no hex; one aimed at the ground with the hex and nobody.
+      const { target, at, ...bare } = used;
+      const atSomeone = (tacticOf(what).shape ?? "single") === "single" || tacticOf(what).reach === "ally";
+      const s = standIn({ lands: true });
+      await playsOut(s, { ...full, events: [atSomeone ? { ...bare, target } : { ...bare, at }, ...(ABILITIES[what].heal ? full.events.filter((e) => e.t === "heal") : full.events.filter((e) => e.t === "hit").slice(0, 1))] });
+      if (s.effects.length === 0) dark.push(what);
+      await nothingLeft(s);
+    }
+    expect(dark).toEqual(nothingToDo);
   });
 
   it("plays the move of every use in an update, not only the last one's", async () => {

@@ -79,13 +79,14 @@ export const chorus = flung((ctx) => {
 /** A thunderclap at the one aimed at: crescents of sound and light racing out to them. */
 export const thunderclap = flung((ctx) => (ctx.whom ? ctx.fx.thunder(ctx.caster.shotFrom, ctx.whom.shotAt, ctx.color, ctx.strikeAll) : ctx.strikeAll()), { faces: atAim });
 
-/** A beam along the line. */
+/** A beam along the line; or, with no line to run down, to the one aimed at. */
 export const beam = cast(
   (ctx) => {
     const end = last(ctx.covered);
-    if (end) ctx.fx.beam(ctx.caster.shotFrom, ctx.hexPoint(end, 0.9), ctx.color);
+    const to = end ? ctx.hexPoint(end, 0.9) : ctx.whom?.shotAt;
+    if (to) ctx.fx.beam(ctx.caster.shotFrom, to, ctx.color);
   },
-  { faces: atLast },
+  { faces: (o) => atLast(o) ?? atAim(o) },
 );
 
 /**

@@ -128,7 +128,7 @@ export interface FigureCtx {
   head?: THREE.Vector3;
   /**
    * The tops of the heads of everyone it catches, from their anchors, for a move played at a spot over an area (a cone,
-   * a clump: WorldRenderer.moveAt) that marks each of them as it lands, all together. None in the lab or where unknown.
+   * a clump: WorldRenderer.perform) that marks each of them as it lands, all together. None in the lab or where unknown.
    */
   heads?: THREE.Vector3[];
   /** Which way the target is from the attacker as the viewer sees it: 1 right, -1 left. */
@@ -147,7 +147,7 @@ export interface FigureCtx {
    * told them (a wall may rise on fewer than the move would have drawn). Not in the lab, nor on a miss.
    */
   lays?: HexPos[];
-  /** As a hero's FigureCtx `leaves` and `handOver`: the lasting thing follows, and the move says when to give way to it. */
+  /** As MoveCtx `leaves` and `handOver`: the lasting thing follows, and the move says when to give way to it. */
   leaves?: boolean;
   handOver?(hide: () => void): void;
   /**

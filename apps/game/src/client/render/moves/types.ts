@@ -350,6 +350,8 @@ export interface MoveDef {
   faces?(o: MoveAim): THREE.Vector3 | null;
   /** How a shot of it is drawn as it is being aimed: "flat", as an arrow flies. Left out: an arc, as a spell does. */
   flight?: "flat";
+  /** An `each` move the view does not draw back to take in, however far off the one it reaches (barbs bursting out of its user). */
+  unframed?: boolean;
   /** What heals by it rises in: "own", motes of the ability's colour; "sung", music notes of it. Left out: plain green motes. */
   heals?: "own" | "sung";
   /** Cast and burst gestures: whether the caster draws on magic (a spell's hands) rather than a blow's. Default true for a cast, false for a burst. */

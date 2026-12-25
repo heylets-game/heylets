@@ -124,7 +124,7 @@ export const chain = flies(
 );
 
 /** Barbs bursting out of someone's armor into whoever struck them (Barnacle Mail's Thorns): nobody swings. */
-export const barbs = (look: BarbLook) => flies((ctx, t) => ctx.fx.barbs(ctx.caster.shotFrom, t.shotAt, look, ctx.strikeAll), { gesture: "none" });
+export const barbs = (look: BarbLook) => flies((ctx, t) => ctx.fx.barbs(ctx.caster.shotFrom, t.shotAt, look, ctx.strikeAll), { gesture: "none", unframed: true });
 
 /** A blow turned aside (Deflect): a glinting spark bouncing off the one it glanced off onto the one it lands on. */
 export const ricochet = (look: RicochetLook) => flies((ctx, t) => ctx.fx.ricochet(ctx.caster.shotFrom, t.shotAt, look, ctx.strikeAll), { gesture: "none" });

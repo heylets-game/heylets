@@ -79,7 +79,21 @@ export function standIn(o: { lands: boolean; view?: boolean }) {
     { canvas: undefined },
   );
 
-  const spells = ref(nothing("spells"));
+  /** What was asked of the effects, by name, in order. */
+  const effects: string[] = [];
+  const drawn = nothing("spells");
+  const spells = ref(
+    new Proxy(drawn, {
+      get: (target, prop) => {
+        const does = target[prop];
+        if (typeof does !== "function") return does;
+        return (...args: unknown[]) => {
+          effects.push(String(prop));
+          return does(...args);
+        };
+      },
+    }),
+  );
   const movers = nothing("movers", {
     deliver: (ev: ZoneEvent) => shown.push(ev),
     prepare: (def: MoveDef, input: MoveInput) => {
@@ -104,6 +118,7 @@ export function standIn(o: { lands: boolean; view?: boolean }) {
               fx: spells.current,
               renderer: view,
               area: input.covered.map((h) => input.hexPoint(h)),
+              pointed: input.pointed ?? input.aimed,
               pointedGround: input.pointed ? input.hexPoint(input.pointed) : input.aimed ? input.hexPoint(input.aimed) : null,
               whom: input.whom ?? null,
               links: input.links ?? [],
@@ -159,6 +174,7 @@ export function standIn(o: { lands: boolean; view?: boolean }) {
     ctx,
     shown,
     moves,
+    effects,
     picture: () => picture,
     /** Start on an update, as the view does. */
     play(q: Queued) {

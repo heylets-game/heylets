@@ -83,7 +83,7 @@ function blow(ev: Extract<ZoneEvent, { t: "hit" | "miss" }>, p: Playing) {
   if (mine && to) mine.last = to;
   // Anything that flies to them from further off than a hand reaches: the view takes in both ends till it lands.
   const swung = def?.gesture === "blow";
-  const shot = ev.actor && def && !own && !swung ? shotFrom(ev.actor, target?.pos, ev.target) : null;
+  const shot = ev.actor && def && !own && !swung && !def.unframed ? shotFrom(ev.actor, target?.pos, ev.target) : null;
   // One already playing, begun as it was used; or one of its own, for this one alone, made ready now.
   let run: MoveRun | undefined = def && def === mine?.def && ev.what === mine.what ? mine.run : undefined;
   const fresh = !!def?.each;

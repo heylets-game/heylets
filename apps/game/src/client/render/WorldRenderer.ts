@@ -896,7 +896,6 @@ export class WorldRenderer {
 
     container.appendChild(this.rig.buttons.root);
     container.appendChild(this.input.holdRing);
-    container.appendChild(this.input.holdRing);
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(container);
     // Name plates, speech bubbles and health bars sit on their own layer, so the finishing pass can leave them alone.
