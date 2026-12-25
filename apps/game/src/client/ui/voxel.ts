@@ -9,7 +9,8 @@
 
 import * as THREE from "three";
 import { ART_PIXELS, hasIconOverride, iconArtListeners, itemArtPixels, itemArtUrl } from "../itemArt";
-import { buildLowPoly, disposeLowPoly } from "../render/gearModels";
+import { buildLowPoly, disposeLowPoly, hasLowPoly } from "../render/gearModels";
+import { isEmptyPicture, makeRenderer, pictureRenderer } from "../render/graphics";
 
 /** Pixels a picture is drawn at: shown at 36 to 54, so there is always detail to spare. */
 const PX = 128;
@@ -22,7 +23,6 @@ const INK_COLOR = "#1b1830";
 const MARGIN = (INK + 3) / PX;
 
 interface Studio {
-  renderer: THREE.WebGLRenderer;
   scene: THREE.Scene;
   camera: THREE.OrthographicCamera;
   stand: THREE.Group;
@@ -33,12 +33,17 @@ interface Studio {
   out: CanvasRenderingContext2D;
 }
 
-let studio: Studio | null | undefined;
+let studio: Studio | undefined;
+const pictures = pictureRenderer(() => {
+  const renderer = makeRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true, powerPreference: "low-power" });
+  renderer.setPixelRatio(1);
+  renderer.setSize(PX, PX, false);
+  renderer.setClearColor(0x000000, 0);
+  return renderer;
+});
 // Changed while developing, this file is run afresh and makes a studio of its own: give this one's WebGL context
 // back now, or every change holds one more, and the browser drops the oldest to make room.
-import.meta.hot?.dispose(() => {
-  if (studio && !studio.renderer.getContext().isContextLost()) studio.renderer.forceContextLoss();
-});
+import.meta.hot?.dispose(() => pictures.release());
 const cache = new Map<string, string>();
 iconArtListeners.add(() => cache.clear());
 
@@ -46,29 +51,20 @@ const scratch = () => {
   const c = document.createElement("canvas");
   c.width = PX;
   c.height = PX;
-  return c.getContext("2d")!;
+  return c.getContext("2d", { willReadFrequently: true })!;
 };
 
-function open(): Studio | null {
-  if (studio !== undefined) return studio;
-  try {
-    const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true, powerPreference: "low-power" });
-    renderer.setPixelRatio(1);
-    renderer.setSize(PX, PX, false);
-    renderer.setClearColor(0x000000, 0);
-    const scene = new THREE.Scene();
-    scene.add(new THREE.HemisphereLight("#ffffff", "#5a6a8a", 1.5));
-    const sun = new THREE.DirectionalLight("#fff1d8", 2.2);
-    sun.position.set(-6, 9, 10);
-    scene.add(sun);
-    const stand = new THREE.Group();
-    scene.add(stand);
-    const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 400);
-    studio = { renderer, scene, camera, stand, box: new THREE.BoxGeometry(1, 1, 1), material: new THREE.MeshLambertMaterial(), shape: scratch(), out: scratch() };
-  } catch {
-    // No WebGL: the flat icons do.
-    studio = null;
-  }
+function open(): Studio {
+  if (studio) return studio;
+  const scene = new THREE.Scene();
+  scene.add(new THREE.HemisphereLight("#ffffff", "#5a6a8a", 1.5));
+  const sun = new THREE.DirectionalLight("#fff1d8", 2.2);
+  sun.position.set(-6, 9, 10);
+  scene.add(sun);
+  const stand = new THREE.Group();
+  scene.add(stand);
+  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 400);
+  studio = { scene, camera, stand, box: new THREE.BoxGeometry(1, 1, 1), material: new THREE.MeshLambertMaterial(), shape: scratch(), out: scratch() };
   return studio;
 }
 
@@ -84,10 +80,12 @@ function aim(camera: THREE.OrthographicCamera, x: number, y: number, half: numbe
   camera.updateProjectionMatrix();
 }
 
+/** What is on the scratch canvas as a URL, or null when it came out empty. */
+const pictureUrl = (out: CanvasRenderingContext2D) => (isEmptyPicture(out.getImageData(0, 0, PX, PX)) ? null : out.canvas.toDataURL());
+
 /** The picture just rendered with a dark line round its edge, as a URL. */
-function inked(s: Studio): string {
+function inked(s: Studio, src: HTMLCanvasElement): string | null {
   const { shape, out } = s;
-  const src = s.renderer.domElement;
   shape.globalCompositeOperation = "source-over";
   shape.clearRect(0, 0, PX, PX);
   shape.drawImage(src, 0, 0);
@@ -100,10 +98,10 @@ function inked(s: Studio): string {
     out.drawImage(shape.canvas, Math.cos(a) * INK, Math.sin(a) * INK);
   }
   out.drawImage(src, 0, 0);
-  return out.canvas.toDataURL();
+  return pictureUrl(out);
 }
 
-/** The low-poly picture for an icon, or null when it has no model. */
+/** The low-poly picture for an icon, or null when it could not be drawn just now (or it has no model: see hasLowPoly). */
 function lowPolyUrl(s: Studio, name: string, accent: string): string | null {
   const built = buildLowPoly(name, accent);
   if (!built) return null;
@@ -123,13 +121,10 @@ function lowPolyUrl(s: Studio, name: string, accent: string): string | null {
   const mid = box.getCenter(new THREE.Vector3());
   const half = Math.max(size.x, size.y) / 2 / (1 - 2 * (MARGIN + (def.pad ?? 0)));
   aim(s.camera, mid.x, mid.y, half, box.max.z);
-  let url: string | null = null;
-  try {
-    s.renderer.render(s.scene, s.camera);
-    url = inked(s);
-  } catch {
-    // A lost context: the flat icon this time.
-  }
+  const url = pictures.draw((renderer) => {
+    renderer.render(s.scene, s.camera);
+    return inked(s, renderer.domElement);
+  });
   s.stand.remove(lean);
   disposeLowPoly(model);
   return url;
@@ -158,13 +153,12 @@ function blockUrl(s: Studio, name: string, accent: string): string | null {
   s.stand.rotation.set(0.32, -0.5, 0);
   s.stand.add(mesh);
   aim(s.camera, 0, 0, ART_PIXELS * 0.72, 0);
-  let url: string | null = null;
-  try {
-    s.renderer.render(s.scene, s.camera);
-    url = s.renderer.domElement.toDataURL();
-  } catch {
-    // A lost context: the flat icon this time.
-  }
+  const url = pictures.draw((renderer) => {
+    renderer.render(s.scene, s.camera);
+    s.out.clearRect(0, 0, PX, PX);
+    s.out.drawImage(renderer.domElement, 0, 0);
+    return pictureUrl(s.out);
+  });
   s.stand.remove(mesh);
   mesh.dispose();
   return url;
@@ -176,8 +170,8 @@ export function voxelIconUrl(name: string, accent: string): string {
   const hit = cache.get(key);
   if (hit) return hit;
   const s = open();
-  if (!s) return itemArtUrl(name, accent);
-  const url = (!hasIconOverride(name) && lowPolyUrl(s, name, accent)) || blockUrl(s, name, accent);
+  const url = hasIconOverride(name) || !hasLowPoly(name) ? blockUrl(s, name, accent) : lowPolyUrl(s, name, accent);
+  // No WebGL just now: the flat icon does, and is not kept, so the next ask tries again.
   if (!url) return itemArtUrl(name, accent);
   cache.set(key, url);
   return url;
