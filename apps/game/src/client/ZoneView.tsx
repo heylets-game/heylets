@@ -423,7 +423,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   // The dev toolbox's way in: while this zone is on screen it can send dev actions and arm a tool.
   const send = zone.send;
   // A ship at sea: its drift field, its stations and its strip (zone/Voyage.tsx). Nothing, on any other map.
-  // How the voyage strip leaves the map: the map's own way home (`leave`, below), once it is known.
+  // How the voyage strip leaves the map: the map's own way home (`way.leave`, below), once it is known.
   const goHome = useRef<() => void>(() => {});
   const voyage = useVoyage(renderer, state, self, send, code, () => goHome.current());
   // (The update handler is made once: it reaches the voyage's latest through this.)
@@ -522,7 +522,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   const elsewhere = !!foe || (!!act && !!state && act.id !== state.you);
   useEffect(() => renderer.current?.setGazeHeld(elsewhere), [elsewhere]);
   const aimer = makeAimer({ state, z, act, selfId });
-  const { unitOn, crateOn, within, inArm, unitFor, carriable, aimsAt, bodyOn, lootOn } = aimer;
+  const { unitOn } = aimer;
 
   useAimShown({ state, shown, z, act, pick, hover, dev, foe, courseOnly, mover, reach, picking, selfId, tacticNow, leanIn, aimer, pointerSpot, setPointerSpot, spotSeen, hoverNow, mapNow, point, renderer, layer });
 
@@ -580,10 +580,10 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
     const onKey = (e: KeyboardEvent) => {
       // Escape shuts the which-one menu first, and only then lets go of the pick.
       if (e.key === "Escape" && whichOne) {
-        e.stopPropagation();
+        e.stopImmediatePropagation();
         setWhichOne(null);
       } else if (e.key === "Escape" && pick) {
-        e.stopPropagation();
+        e.stopImmediatePropagation();
         setPick(null);
       } else if (e.key === "Enter" && pick?.kind === "ability" && pick.placed?.length) {
         // Hexes laid one at a time: it goes off on those laid so far.
@@ -669,7 +669,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   const stowTorch = act && act.torch && !act.down && canPay(ITEM_AP.stow) ? () => reachFor({ type: "stow", unit: act.id }, ITEM_AP.stow, null) : undefined;
   // What is within reach: a torch burning on the ground, a locked door, a chest, a crate, mushrooms, a cave's way out.
   const atHand = besideHero(state, act);
-  const { door: doorBeside, chest: chestBeside, crate: crateBeside, atMouth } = atHand;
+  const { crate: crateBeside, atMouth } = atHand;
   // What of yours would break at the crate.
   const crateHit = crateBeside ? crateBlow(asState(state), act, crateBeside.id) : null;
   const keys = state.keys ?? 0;

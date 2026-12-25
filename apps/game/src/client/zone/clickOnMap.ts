@@ -1,6 +1,6 @@
 // What a click on the map means: whose hex it is, what is being aimed, and what stands there. With nothing picked it walks
 // the hero, or walks them up to a thing and uses it once beside it; with something picked it aims that. Made of the state
-// as it stands at the click, and does nothing itself but ask: the hands (zone/actOn.ts) send, and the view's own setters.
+// as it stands at the click, and does nothing itself but ask: the hands (zone/actOn.ts), the view's own setters, and the dev toolbox.
 
 import type { Acting, Hands } from "./actOn";
 import type { useLeaving } from "./useLeaving";

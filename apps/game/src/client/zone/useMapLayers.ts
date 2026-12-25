@@ -51,5 +51,5 @@ export function useMapLayers(mount: RefObject<HTMLDivElement | null>, heard: Mut
       view.dispose();
     };
   }, []);
-  return { renderer, layer, spells, particles, movers, looks, rail };
+  return { renderer, layer, spells, movers, looks, rail };
 }

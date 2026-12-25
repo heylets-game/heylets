@@ -3,6 +3,8 @@ import type { HexPos } from "@heylets/core";
 import { zoneReach, type Unit } from "@heylets/world";
 import type { clickOnMap as Click } from "../src/client/zone/clickOnMap";
 
+const setZoneDev = vi.hoisted(() => vi.fn());
+vi.mock("../src/client/zone/zoneDev", async (real) => ({ ...(await real<object>()), setZoneDev }));
 // (The aim's own pieces reach the page they are on as they load.)
 vi.stubGlobal("location", new URL("http://game.test/"));
 const { makeAimer } = await import("../src/client/zone/aiming");
@@ -85,5 +87,20 @@ describe("a click on the map", () => {
     const { said, click } = field({ ending: true });
     click(2, 0);
     expect(said.walkTo).not.toHaveBeenCalled();
+  });
+
+  it("is the dev's in the sandbox: picks an enemy to play, walks it, and goes back to a hero", () => {
+    const foe = unit("foe", "enemy", 2, 0);
+    const box = field({ units: [foe] });
+    Object.assign(box.now.state!, { sandbox: true });
+    const now = { ...box.now, enc: { order: ["ann", "foe"] } } as unknown as Now;
+    clickOnMap({ q: 2, r: 0 }, undefined, undefined, now);
+    expect(setZoneDev).toHaveBeenLastCalledWith({ picked: "foe", tool: null });
+    clickOnMap({ q: 1, r: 1 }, undefined, undefined, { ...now, foe });
+    expect(box.said.send).toHaveBeenCalledWith({ type: "move", unit: "foe", to: { q: 1, r: 1 } });
+    clickOnMap({ q: 0, r: 0 }, undefined, undefined, { ...now, foe });
+    expect(setZoneDev).toHaveBeenLastCalledWith({ picked: null });
+    expect(box.said.pickHero).toHaveBeenCalledWith("ann");
+    expect(box.said.walkTo).not.toHaveBeenCalled();
   });
 });

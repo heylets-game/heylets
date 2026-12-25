@@ -55,5 +55,5 @@ export function usePlayedOut(shownNow: MutableRefObject<Shown | null>) {
       while (backlog.current.length > 0) playOut(backlog.current.shift()!, play);
     } else playing.current?.rate(paceBehind(backlog.current.length));
   };
-  return { names, playing, owed, take, queue: { names, asides: beside, playing, handOvers, settled, replaying, backlog, owed, unwalked } };
+  return { names, owed, take, queue: { names, asides: beside, playing, handOvers, settled, replaying, backlog, owed, unwalked } };
 }

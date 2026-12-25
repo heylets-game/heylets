@@ -447,7 +447,7 @@ export type MoveTip = ReturnType<typeof moveTipFor>;
 
 /** What to click next, for an ability aimed in several clicks (a blink, an aimed push, hexes laid one at a time). `finger`: in a touch screen's words. */
 export function aimHintFor(pick: Pick | null, tacticNow: (ability: string) => Tactic, state: ZoneViewState | null, finger = false) {
-  // By finger there are buttons for going with what is laid and for taking the last back (ZoneView's aim keys).
+  // By finger there are buttons for going with what is laid and for taking the last back (zone/AimKeys.tsx).
   const rest = (name: string) => (finger ? "" : `. Enter or ${name} again to go with these; right-click takes the last back`);
   if (pick?.kind === "ability" && tacticNow(pick.id).shape === "placed") {
     const left = (tacticNow(pick.id).places ?? 1) - (pick.placed?.length ?? 0);
