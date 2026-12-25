@@ -3565,6 +3565,9 @@ function place(o: THREE.Object3D, p: Place = {}) {
   if (p.scale !== undefined) typeof p.scale === "number" ? o.scale.setScalar(p.scale) : o.scale.set(...p.scale);
 }
 
+/** Whether an icon has a model (what buildLowPoly builds). */
+export const hasLowPoly = (name: string) => !!(LOW_POLY[name] ?? garbModel(name));
+
 /**
  * The model for an icon, in the accent colour, or null when the icon has none. `inHand` builds what one hand
  * holds of it instead (see LowPolyDef.inHand), where that differs.

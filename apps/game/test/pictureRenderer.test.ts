@@ -40,6 +40,27 @@ describe("pictureRenderer", () => {
     expect(pictures.draw(() => ((made.at(-1)!.lost = true), "empty"))).toBeNull();
   });
 
+  it("draws again when drawing throws because the context went, and gives no picture when it throws for another reason", () => {
+    const { made, make } = fakes();
+    const pictures = pictureRenderer(make);
+    const said = vi.spyOn(console, "error").mockImplementation(() => {});
+    const goes = () => {
+      if (made.length > 1) return "drawn anew";
+      made[0].lost = true;
+      throw new TypeError("no uniform");
+    };
+    expect(pictures.draw(goes)).toBe("drawn anew");
+    expect(said).not.toHaveBeenCalled();
+    expect(
+      pictures.draw(() => {
+        throw new Error("a bad model");
+      }),
+    ).toBeNull();
+    expect(said).toHaveBeenCalledTimes(1);
+    expect(make).toHaveBeenCalledTimes(2);
+    said.mockRestore();
+  });
+
   it("gives no picture for one that came out empty, and tries again when next asked", () => {
     const { make } = fakes();
     const pictures = pictureRenderer(make);

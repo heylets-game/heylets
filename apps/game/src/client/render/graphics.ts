@@ -82,7 +82,14 @@ export function pictureRenderer(make: () => THREE.WebGLRenderer): PictureRendere
             return null;
           }
         }
-        const picture = shoot(renderer);
+        let picture: ReturnType<typeof shoot> = null;
+        try {
+          picture = shoot(renderer);
+        } catch (e) {
+          // three.js throws when the context goes while a shader is first used. Anything else is a fault of the picture's
+          // own: said, but not worth the whole screen it is on.
+          if (!lost()) console.error("A picture could not be drawn", e);
+        }
         if (!lost()) return picture;
       }
       return null;

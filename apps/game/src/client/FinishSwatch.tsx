@@ -4,6 +4,7 @@
 
 import { finishById, type FinishKind } from "@heylets/world";
 import { finishFloorTexture, floorTexture, wallpaperTexture } from "./render/groundArt";
+import { canvasOf, penFor, type PaintedTexture } from "./render/paintedTexture";
 
 // toDataURL is not free: cut each swatch once.
 const cut = new Map<string, string>();
@@ -13,13 +14,14 @@ function swatchUrl(id: string | null, kind: FinishKind): string | null {
   const had = cut.get(key);
   if (had) return had;
   const def = finishById(id);
-  let source: CanvasImageSource | null = null;
-  if (def?.kind === "wall") source = wallpaperTexture(def.id, def.look).image as HTMLCanvasElement;
-  else if (def?.kind === "floor") source = finishFloorTexture(def.id, def.look).image as HTMLCanvasElement;
-  else if (kind === "floor") source = floorTexture().image as HTMLCanvasElement;
-  if (!source) return null;
+  let sheet: PaintedTexture | null = null;
+  if (def?.kind === "wall") sheet = wallpaperTexture(def.id, def.look);
+  else if (def?.kind === "floor") sheet = finishFloorTexture(def.id, def.look);
+  else if (kind === "floor") sheet = floorTexture();
+  if (!sheet) return null;
+  const source = canvasOf(sheet.image);
   const canvas = document.createElement("canvas");
-  const ctx = canvas.getContext("2d")!;
+  const ctx = penFor(canvas);
   if (kind === "wall") {
     // The whole height of the wall, beam to skirting, a little over a third of a sheet across.
     canvas.width = 48;

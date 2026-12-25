@@ -53,6 +53,7 @@ import { audio } from "../audio/engine";
 import { TOUCH_QUERY, useMedia } from "../useMedia";
 import { hexToWorld } from "../render/places/placing";
 import { sounds } from "../audio/gameSounds";
+import { PaintedTexture, penFor } from "../render/paintedTexture";
 
 const SQRT3 = Math.sqrt(3);
 const SEA_TOP = tileTop({ q: 0, r: 0, biome: "water", h: 0 });
@@ -106,14 +107,14 @@ const GLOW_MAP = (() => {
   if (typeof document === "undefined") return null;
   const c = document.createElement("canvas");
   c.width = c.height = 32;
-  const g = c.getContext("2d")!;
+  const g = penFor(c);
   const r = g.createRadialGradient(16, 16, 0, 16, 16, 16);
   r.addColorStop(0, "rgba(255,250,220,1)");
   r.addColorStop(0.35, "rgba(255,190,80,0.9)");
   r.addColorStop(1, "rgba(255,90,20,0)");
   g.fillStyle = r;
   g.fillRect(0, 0, 32, 32);
-  return new THREE.CanvasTexture(c);
+  return new PaintedTexture(c);
 })();
 const SPARK_LOOK = new THREE.SpriteMaterial({ map: GLOW_MAP, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
 const EMBER_LOOK = new THREE.SpriteMaterial({ map: GLOW_MAP, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, color: "#ffb060" });

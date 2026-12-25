@@ -17,6 +17,8 @@ See [TODO.md](../../TODO.md) for how these lists are kept.
 - With a dev kit on (Maps tab), the hero bar's level badge still shows the sheet's level while the name plate shows
   the kit's.
 - Talking to a townsperson who stands behind a tree can put the camera inside its leaves.
+- A 2D canvas shown on the page itself and drawn only when something changes (`ui/DollChart.tsx`, `InkEditor.tsx`) stays blank after the browser
+  drops the page's graphics memory, until it is next drawn: draw it again on the canvas's `contextrestored`.
 - Hero portraits (`render/portraits.ts`) remake a lost renderer but can still keep an empty picture in the half second
   after the browser's graphics process dies: draw them through `pictureRenderer` and `isEmptyPicture` (`render/graphics.ts`).
 - Glass, cloth and precious metal have no low-poly model (`render/gearModels.ts`), so they show as blocks beside the

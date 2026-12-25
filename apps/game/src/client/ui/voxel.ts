@@ -9,7 +9,7 @@
 
 import * as THREE from "three";
 import { ART_PIXELS, hasIconOverride, iconArtListeners, itemArtPixels, itemArtUrl } from "../itemArt";
-import { buildLowPoly, disposeLowPoly } from "../render/gearModels";
+import { buildLowPoly, disposeLowPoly, hasLowPoly } from "../render/gearModels";
 import { isEmptyPicture, makeRenderer, pictureRenderer } from "../render/graphics";
 
 /** Pixels a picture is drawn at: shown at 36 to 54, so there is always detail to spare. */
@@ -101,7 +101,7 @@ function inked(s: Studio, src: HTMLCanvasElement): string | null {
   return pictureUrl(out);
 }
 
-/** The low-poly picture for an icon, or null when it has no model. */
+/** The low-poly picture for an icon, or null when it could not be drawn just now (or it has no model: see hasLowPoly). */
 function lowPolyUrl(s: Studio, name: string, accent: string): string | null {
   const built = buildLowPoly(name, accent);
   if (!built) return null;
@@ -170,7 +170,7 @@ export function voxelIconUrl(name: string, accent: string): string {
   const hit = cache.get(key);
   if (hit) return hit;
   const s = open();
-  const url = (!hasIconOverride(name) && lowPolyUrl(s, name, accent)) || blockUrl(s, name, accent);
+  const url = hasIconOverride(name) || !hasLowPoly(name) ? blockUrl(s, name, accent) : lowPolyUrl(s, name, accent);
   // No WebGL just now: the flat icon does, and is not kept, so the next ask tries again.
   if (!url) return itemArtUrl(name, accent);
   cache.set(key, url);
