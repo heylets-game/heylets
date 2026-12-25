@@ -101,7 +101,7 @@ export class Input {
   /**
    * What the press now down will do on letting go: "tap" acts as ever; "hold" (a finger, with hold-to-confirm on)
    * only shows the hex unless it is held long enough, when it acts there and then and becomes "held"; "release" (a
-   * finger, aiming in a fight) acts on letting go if it was down long enough to see what it would do.
+   * finger, aiming in a fight) acts on letting go, with the hex shown while it is down.
    */
   private press: FingerPress | "held" = "tap";
   private holdTimer = 0;

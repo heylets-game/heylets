@@ -1,7 +1,7 @@
 // The ground of a map as it is drawn: its hexes, how they are painted, and what grows and stands on them (the Harbor's
 // dressing, the woods, a cave's moss and spikes, a zone's walls and ladders). A part of WorldRenderer (see "The renderer's
 // parts" in the README): it is given what it needs of the renderer as a GroundHost, and the renderer keeps the public
-// methods. A room's walls are walls.ts's; the places on it (a hut, a well) are the renderer's.
+// methods. A room's walls are walls.ts's; the places on it (a hut, a well) are places.ts's.
 import * as THREE from "three";
 import { type Clime, type Biome, type Tile, HEX_DIRS, tileAt } from "@heylets/world";
 import { GROUND_KIND, addFancyWater, setGroundFine, waterAttribute, shoreSide } from "../water";

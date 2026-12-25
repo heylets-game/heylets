@@ -3,7 +3,7 @@
 // settles into an orbit and fades as the Deflecting look (render/conditions/deflecting.ts) takes over.
 //
 // A blow glancing off the Warden onto the nearest enemy (a `hit` with what "deflect" by the Warden) is not drawn here:
-// the fight's playback bounces a glint off the Warden onto that enemy (RICOCHETS in zone/abilityFx.ts).
+// the shared look does it, a glint bounced off the Warden onto that enemy (looks/index.ts).
 import * as THREE from "three";
 import { defineSounds } from "../../audio/moveSounds";
 import { defineMove } from "./types";
