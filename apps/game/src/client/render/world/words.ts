@@ -567,13 +567,6 @@ export class Words {
     return label.position.y + (top * row * depth) / tilt;
   }
 
-  /** The world height that clears a unit and everything hung over it as drawn now: its plate, its badges, its mark. For something drawn above them all. */
-  topOf(unit: WordedFigure, head: number): number {
-    let top = Math.max(head, this.plateTop(unit) ?? head);
-    for (const hung of [unit.badges, unit.mark]) if (hung?.visible) top = Math.max(top, hung.position.y + hung.scale.y * (1 - hung.center.y));
-    return top;
-  }
-
   /**
    * Which plates are drawn this frame, and where. Out of a fight, everyone's. In one, a plate would only clutter
    * the field: it shows for whoever's turn it is, and for whoever is on the hex under the pointer (or the one a tap

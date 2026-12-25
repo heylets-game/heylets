@@ -310,11 +310,11 @@ export type Effect =
   | { kind: "ripple"; base: number; growth?: number }
   /** Every ally within `range` of its user healed by its heal. */
   | { kind: "soothe"; range: number }
-  /** Every foe beside the one it is for struck by one roll of its damage and lit for `guide`; then the North Star on them for `rounds`, its Burning at `tick`. */
+  /** Every foe beside the one it is for struck by one roll of its damage and lit for `guide`; then Starfire (`north_star`) on them for `rounds`, its Burning at `tick`. */
   | { kind: "northStar"; rounds: number; guide: number; tick?: number }
   /** Its heal over again each turn for `rounds`, as regeneration, not a heal (Aqueous Regeneration). */
   | { kind: "regen"; rounds: number }
-  /** The North Star on the one it is for, for `rounds`, its Burning at `tick` (St. Elmo's Fire). */
+  /** Starfire (`north_star`) on the one it is for, for `rounds`, its Burning at `tick` (St. Elmo's Fire). */
   | { kind: "starlit"; rounds: number; tick?: number }
   /** Its user Poisoned for `rounds` (Drink Deeply). */
   | { kind: "sicken"; rounds: number }

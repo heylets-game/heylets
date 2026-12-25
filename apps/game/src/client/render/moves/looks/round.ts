@@ -1,6 +1,7 @@
 // What bursts, is sung or is laid round its user, and what is given to an ally: guards, blessings, auras and heals.
 
 import * as THREE from "three";
+import { CONDITION_INFO } from "@heylets/world";
 import type { SongMood } from "../../SpellFx";
 import { defineMove, type MoveCtx, type MoveDef } from "../types";
 
@@ -83,19 +84,40 @@ export const wards = given((ctx) => {
 /** A path of light laid to the ally helped; the heal itself shows as it lands. */
 export const way = given((ctx) => ctx.whom && ctx.fx.way(ctx.caster.ground, ctx.hexPoint(ctx.whom.hex, 0.05), ctx.color), { heals: "own" });
 
-/** Starfire on whoever it is for, for as long as they carry it: a `great` star over them, whose light rolls out over every hex beside them and flares on each foe there, or only licks of it. */
-export const starfire = (o: { great: boolean }) =>
-  given(
-    (ctx) => {
-      const holder = forWhom(ctx);
-      ctx.fx.starfire({ key: `star:${holder}`, follow: () => ctx.renderer.unitHead(holder), holding: () => ctx.holds(holder, "north_star") }, ctx.color, o.great ? () => ctx.renderer.unitTop(holder) : undefined);
-      if (!o.great) return;
-      const hex = theirHex(ctx);
-      ctx.fx.ring(ctx.hexPoint(hex, 0.05), 2.6, ctx.color, 0.6);
-      for (const u of ctx.around(hex, 1)) if (u.side !== ctx.caster.side) ctx.fx.flash(ctx.hexPoint(u.hex, 0.6), ctx.color, 1.4);
-    },
-    { heals: "own" },
-  );
+/** Starfire on whoever it is for, for as long as they carry it: one look and one colour, whichever ability gave it. */
+const lit = (ctx: MoveCtx) => {
+  const holder = forWhom(ctx);
+  ctx.fx.starfire({ key: `star:${holder}`, follow: () => ctx.renderer.unitHead(holder), holding: () => ctx.holds(holder, "north_star") }, CONDITION_INFO.north_star.color);
+};
+/** It catches on them in a flare of the ability's own colour. */
+export const starfire = given(
+  (ctx) => {
+    ctx.fx.flash(ctx.hexPoint(theirHex(ctx), 1.1), ctx.color, 2);
+    lit(ctx);
+  },
+  { heals: "own" },
+);
+
+/** How high over whoever it is for a star's rays come down from, how long after it flares there, and how thick they are. */
+const RAYS = { high: 3.2, after: 0.3, width: 0.42 };
+/** The same, given by a star flaring high over them, and a ray of its light coming down on each foe it strikes, all of them at once. */
+export const starrays = given(
+  (ctx) => {
+    lit(ctx);
+    const star = ctx.hexPoint(theirHex(ctx), RAYS.high);
+    ctx.fx.flash(star, ctx.color, 2.6);
+    ctx.after(RAYS.after, () => {
+      for (const foe of ctx.targets) {
+        if (foe.side === ctx.caster.side) continue;
+        ctx.fx.beam(star, foe.chest, ctx.color, RAYS.width);
+        ctx.fx.burst(foe.chest, ctx.color, 10);
+        ctx.fx.ring(foe.ground, 1.3, ctx.color, 0.45);
+      }
+      ctx.strikeAll();
+    });
+  },
+  { heals: "own", strikes: "manual", inTurn: false },
+);
 
 /** A guard put up: a wall of light round whoever does. `then`: what else is seen of it. */
 export const guard = (then?: (ctx: MoveCtx, on: THREE.Vector3) => void, gesture: "brace" | "bless" = "brace") =>

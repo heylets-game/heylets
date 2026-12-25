@@ -1,7 +1,7 @@
 // The Sage's stars. Guiding Light is a condition on an enemy: whoever
 // attacks it has advantage (engine.ts attackContext). Falling Star,
 // Constellation and North Star leave it; New Moon puts every one of them
-// out at once, for a heavy blow each. North Star is a condition on an ally:
+// out at once, for a heavy blow each. Starfire (`north_star`) is a condition on an ally:
 // the blows they land set fires (engine.ts damage). A course charted is a
 // condition on the Sage that holds the hex marked: the Sage's side moves
 // further on steps that bring them nearer it (Budget.course, spent in

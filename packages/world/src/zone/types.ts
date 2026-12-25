@@ -31,7 +31,7 @@ export type Side = "hero" | "enemy";
  * the Druid's: regeneration each turn (Aqueous Regeneration), and a shell of coral (Coral Armor);
  * the Bard's: a shanty sung (song.ts), Inspired (from joining one, or Lead by Example: the next roll to hit has advantage),
  * and Vigor (Go for it!, Imbue Vigor: AP more as each of its turns starts, `amount` of them, from its `parts`);
- * and the Sage's (stars.ts): Guiding Light on an enemy (whoever attacks it has advantage), North Star on an ally (their blows
+ * and the Sage's (stars.ts): Guiding Light on an enemy (whoever attacks it has advantage), Starfire (`north_star`) on an ally (their blows
  * set what they hit Burning), and a course charted (on the Sage: the mark their allies move faster toward);
  * and the Warden's: Taunted, on an enemy (it attacks no one but the Warden who taunted it);
  * and the Warlock's (drowning.ts), all on an enemy: Drowning (stacks, `amount`), the Curse of Drowning, the Black Spot and Red Sky at Morning.

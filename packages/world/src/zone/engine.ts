@@ -537,7 +537,7 @@ export function damage(ctx: Ctx, target: Unit, amount: number, opts: { actor: st
   }
   // What the passives its dealer holds do for it (PassiveHooks `dealtDamage`: Piper's Call).
   if (by && by.side !== target.side && dealt > 0) for (const { hook } of hooksOf(by, "dealtDamage")) hook(ctx, by, target, opts.what, dealt);
-  // North Star: whatever its bearer strikes on the other side catches fire (ConditionRule `strikeLeaves`).
+  // Starfire (`north_star`): whatever its bearer strikes on the other side catches fire (ConditionRule `strikeLeaves`).
   if (by && by.side !== target.side && !weakly) for (const c of by.conditions) if (ruleOf(c.kind).strikeLeaves) addStacks(ctx, target, ruleOf(c.kind).strikeLeaves!, 1, { tick: c.carried?.tick });
   // What its bearer's attacks are spurred on with (SPURS: a Frenzy's Bleeding) is left on whoever they draw blood from.
   if (by && by.side !== target.side && dealt > 0 && !weakly) for (const [, spur] of spursOn(by)) if (spur.leaves) addStacks(ctx, target, spur.leaves, 1, { tick: by.side === "enemy" ? enemyTick(spur.leaves, unitTier(by)) : undefined });
