@@ -725,6 +725,9 @@ function board(ctx: Ctx, event: SeaEvent): void {
   engage(ctx, [id], { kind: "seen", by: heroes[0].id });
 }
 
+/** The initiative of one felled by the blow that opened the fight: below any roll, so it is last in the order. */
+const FALLEN_INIT = -99;
+
 /**
  * Enemy groups have noticed someone: they are in a fight. One starts if none is on, and in the open that rouses the
  * rest of the place (rouse). Each band is told once (`alert`), with who of it comes and why (`why`, a cause per
@@ -732,7 +735,7 @@ function board(ctx: Ctx, event: SeaEvent): void {
  */
 function engage(ctx: Ctx, groups: string[], why: JoinCause | ((group: string) => JoinCause)): void {
   const { state } = ctx;
-  const fresh = groups.filter((g) => state.groups[g] && !state.groups[g].alerted);
+  const fresh = [...new Set(groups)].filter((g) => state.groups[g] && !state.groups[g].alerted);
   if (fresh.length === 0) return;
   const members = state.units.filter((u) => u.group && fresh.includes(u.group) && !u.down);
   // What brings someone into the fight says the order they are in, once everyone it brought has a place in it.
@@ -743,17 +746,28 @@ function engage(ctx: Ctx, groups: string[], why: JoinCause | ((group: string) =>
     bringing.push(alert);
     ctx.events.push(alert);
   }
-  if (members.length === 0) return;
+  const cause = typeof why === "function" ? null : why;
+  const by = cause && cause.kind !== "heard" ? unitById(state, cause.by) : undefined;
+  const bringer = by && by.side === "hero" && !by.down ? by : undefined;
+  // Those of them the opening blow has already felled (not yet cleared away: sweep). They are in the fight as any that
+  // fall in it are, so they are paid for as it is won, and back on their feet if it is lost. None left standing: it is
+  // a fight all the same, begun and won there and then (settle).
+  const fallen = state.units.filter((u) => u.group && fresh.includes(u.group) && u.down);
+  if (members.length === 0 && (fallen.length === 0 || !bringer)) return;
   const starting = !state.encounter;
   const enc: Encounter = state.encounter ?? { round: 1, order: [], init: {}, acting: [], done: [], budgets: {}, reacted: [], turnNo: 0, deadline: null };
   state.encounter = enc;
-  const cause = typeof why === "function" ? null : why;
-  const by = cause && cause.kind !== "heard" ? unitById(state, cause.by) : undefined;
-  const joining = [...members, ...(by && by.side === "hero" && !by.down ? [by] : [])];
+  const joining = [...members, ...(bringer ? [bringer] : [])];
   if (starting) {
     const start: Extract<ZoneEvent, { t: "fight_start" }> = { t: "fight_start", units: joining.map((u) => u.id) };
     bringing.push(start);
     ctx.events.push(start);
+  }
+  // Last in the order, with no roll: they never have a turn.
+  for (const u of fallen) {
+    if (enc.order.includes(u.id)) continue;
+    enc.order.push(u.id);
+    enc.init[u.id] = FALLEN_INIT;
   }
   for (const u of joining) {
     if (enc.order.includes(u.id)) continue;
@@ -1893,7 +1907,7 @@ function act(ctx: Ctx, action: ZoneAction): string | null {
     const rolled = rollShown(ctx.rng, cannonDamage(state.options.tier));
     damage(ctx, target, rolled.total, { actor: unit.id, what: "Cannon", dice: rolled });
     // A shot out of a fight starts one with whatever it was fired at.
-    if (!state.encounter && target.group && !target.down) engage(ctx, [target.group], { kind: "struck", by: unit.id });
+    if (!state.encounter && target.group) engage(ctx, [target.group], { kind: "struck", by: unit.id });
     return null;
   }
   if (action.type === "patch") {

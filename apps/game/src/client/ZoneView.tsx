@@ -273,8 +273,8 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   /** Moves waiting to give way to what they leave on the ground (zone/playOut.tsx). */
   const handOvers = useRef(new Set<HandOver>());
   const settled = useRef<Shown | null>(null);
-  /** An update is being played out, its last step (the picture it ends on) still to come. */
-  const replaying = useRef(false);
+  /** The events of the update being played out, its last step (the picture it ends on) still to come; false: none is. */
+  const replaying = useRef<false | readonly ZoneEvent[]>(false);
   /** Updates that came while another was being played out, in the order they came: each is played out in turn (playNext). */
   const backlog = useRef<Queued[]>([]);
   /** Units with a move still to be shown from the update being played out: nothing is shown ahead for them until it has been. */
@@ -366,7 +366,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
     // shown goes a little faster for each waiting: turns are seen one after another. Out of one, nothing waits its
     // turn (a group walking together is a walk each, and all set off at once): each cuts short the one before, as
     // does each when too many are behind, or in a hidden tab that draws nothing; only the last is played out in full.
-    const waits = waitsItsTurn({ next, prev }, shownNow.current);
+    const waits = waitsItsTurn({ next, prev }, shownNow.current, replaying.current);
     backlog.current.push({ next, events, prev, told });
     if (!replaying.current || !waits || document.hidden || backlog.current.length > BACKLOG_MAX) {
       while (backlog.current.length > 0) playOut(backlog.current.shift()!, play);

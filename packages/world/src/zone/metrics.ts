@@ -473,7 +473,8 @@ export function tallyStep(prev: ZoneState, next: ZoneState, events: ZoneEvent[],
     if (e.t === "fight_start") {
       finish("unfinished");
       start();
-      for (const id of e.units) unit(id);
+      // (Those the opening blow felled are not among its units, only in its order.)
+      for (const id of [...e.units, ...(e.seats?.order ?? [])]) unit(id);
       continue;
     }
     if (!t) continue;
