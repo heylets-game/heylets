@@ -2,8 +2,6 @@
 
 See [TODO.md](../../TODO.md) for how these lists are kept.
 
-- Set every profile before migration 0075 reaches production: old gear is re-rolled from whatever profiles are in
-  the build that first runs it.
 - The trait pools are a first pass, untried in play: the role pools by shape (`TRAIT_ROLES`, `SHAPE_TRAIT_ROLE` in
   `gear/profile.ts`), what each slot adds (`SLOT_TRAITS` in `gear/bases.ts`, the named pieces' traits among them) and each class's weapon pool
   (`WEAPON_TRAITS` in `gear/weapons.ts`). Weapons and rings draw from only two or three at uncommon (Healer, Wary, Resolute, Group Therapy).

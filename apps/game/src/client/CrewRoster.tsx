@@ -20,6 +20,7 @@
 // be done with them (play them, their sheet, and the right-click's offers).
 
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { PartyPicker } from "./PartyPicker";
 import type { Outfit } from "@heylets/world";
 import { label } from "./labels";
@@ -288,7 +289,7 @@ export function CrewRoster({ members, you, heading, onOpen, openId, menu, party,
   };
 
   const card = asked?.card && askedOf ? (
-    <div className="cm-card timber" role="menu" aria-label={askedOf.name} style={{ right: asked.right, top: Math.max(6, Math.min(asked.y, innerHeight / (uiZoom() || 1) - 60 - cardActions.length * 40 - 90)) }} onPointerDown={(e) => e.stopPropagation()}>
+    <div className="cm-card timber" role="menu" aria-label={askedOf.name} style={{ right: asked.right, top: Math.max(6, Math.min(asked.y, innerHeight / (uiZoom() || 1) - 76 - cardActions.length * 48)) }} onPointerDown={(e) => e.stopPropagation()}>
       <div className="cm-card-head">
         <span className="cm-face"><img className="pixel-icon" src={face(askedOf.classId, askedOf.outfit)} width={36} height={44} alt="" /></span>
         <span className="cm-text">
@@ -318,6 +319,13 @@ export function CrewRoster({ members, you, heading, onOpen, openId, menu, party,
     </div>
   ) : null;
 
+  // Drawn into the view itself: the roster's corner is a layer of its own, under the chat and the bar, and would hold the
+  // picker (and a phone's card, below) under them too.
+  const picker = picking && party?.change && createPortal(
+    <PartyPicker leader={party.change.leader} onClose={() => setPicking(false)} onChanged={party.change.onChanged} />,
+    list.current?.closest(".run") ?? document.body,
+  );
+
   if (avatars) {
     return (
       <div ref={list} className={`crew-roster roster-avatars${givingClass}`} style={givingStyle}>
@@ -327,8 +335,8 @@ export function CrewRoster({ members, you, heading, onOpen, openId, menu, party,
           {away.map(avatar)}
         </ul>
         {party?.change && <button type="button" className="roster-add" title="Add a hero of yours to the party, or take one out" aria-label="Change the party" onClick={() => setPicking(true)}>+</button>}
-        {picking && party?.change && <PartyPicker leader={party.change.leader} onClose={() => setPicking(false)} onChanged={party.change.onChanged} />}
-        {card}
+        {picker}
+        {card && createPortal(card, list.current?.closest(".run") ?? document.body)}
       </div>
     );
   }
@@ -350,7 +358,7 @@ export function CrewRoster({ members, you, heading, onOpen, openId, menu, party,
           {party?.change && <button type="button" className="roster-add" title="Add a hero of yours to the party, or take one out" aria-label="Change the party" onClick={() => setPicking(true)}>+</button>}
         </>
       )}
-      {picking && party?.change && <PartyPicker leader={party.change.leader} onClose={() => setPicking(false)} onChanged={party.change.onChanged} />}
+      {picker}
       {card}
       {asked && !asked.card && askedOf && offered.length > 0 && (
         <div className="cm-menu panel" role="menu" aria-label={askedOf.name} style={{ left: Math.min(asked.x, innerWidth - 230), top: Math.min(asked.y, innerHeight - 40 - offered.length * 44) }} onPointerDown={(e) => e.stopPropagation()}>

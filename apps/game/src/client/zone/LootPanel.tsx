@@ -293,7 +293,12 @@ export function LootPanel({ title, subtitle, kind, items, sources, share, blocke
                   onPointerEnter={() => setHover(i)}
                   onFocus={() => setHover(i)}
                   onBlur={() => setHover(null)}
-                  onClick={() => { if (!blocked) onTake(i); }}
+                  onClick={() => {
+                    if (blocked) return;
+                    onTake(i);
+                    // (By finger nothing is pointed at once it is taken: no card for whatever moves into its square.)
+                    if (touch) setHover(null);
+                  }}
                 >
                   <LootIcon item={item} size={46} />
                   {n !== undefined && <span className="badge br qty">{n}</span>}

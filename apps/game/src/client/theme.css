@@ -63,7 +63,6 @@ h3 { color: var(--brass-hi); }
 }
 .overlay { background: rgba(8, 6, 4, 0.62); }
 /* States that used to recolour a panel's border now light it from inside. */
-.trade-notice.incoming { box-shadow: inset 0 0 0 2px var(--gold), 0 5px 0 6px rgba(0, 0, 0, 0.42); }
 .hut-refused { box-shadow: inset 0 0 0 2px var(--bad), 0 5px 0 6px rgba(0, 0, 0, 0.42); }
 
 /* A window's name on a strip of parchment, its ends notched like a pennant, tacked over the top edge. */
@@ -135,6 +134,10 @@ input[type="range"]::-webkit-slider-thumb {
   background: linear-gradient(135deg, var(--brass-hi), var(--brass) 55%, var(--brass-lo)); border: 2px solid var(--out);
 }
 input[type="range"]::-moz-range-thumb { width: 10px; height: 10px; rotate: 45deg; border-radius: 0; background: var(--brass); border: 2px solid var(--out); }
+@media (pointer: coarse) {
+  input[type="range"]::-webkit-slider-thumb { width: 18px; height: 18px; }
+  input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; }
+}
 input[type="range"]:disabled { opacity: 0.45; cursor: default; }
 
 /* A tick box: a small brass-rimmed well with a gold tick. */
@@ -178,6 +181,8 @@ input[type="checkbox"]:checked {
 /* The fold button sits on the title's own line, at the panel's right-hand padding. */
 .panel-tools { background: none; border: none; top: 9px; right: 10px; gap: 2px; align-items: center; }
 .grip, .min-btn { width: 20px; height: 20px; line-height: 20px; }
+/* By finger: the same small mark on the title's line, with room round it to press. */
+@media (pointer: coarse) { .grip, .min-btn { position: relative; } :is(.grip, .min-btn)::after { content: ""; position: absolute; inset: -9px; } }
 .folded > .panel-tools { top: 3px; right: 8px; }
 .chat.panel > .panel-tools { top: 5px; right: 6px; }
 .chat.panel.folded > .panel-tools { top: 3px; }
@@ -266,7 +271,6 @@ button.primary, button.big { font-family: var(--font-head); font-size: 16px; let
 .chat.panel { border-image: var(--frame-thin) 18 / 9px / 4px round; background: rgba(42, 18, 20, 0.55); }
 .chat.panel:hover, .chat.panel:focus-within { background: rgba(42, 18, 20, 0.78); }
 .crew > .panel-title { border-image: var(--frame-thin) 18 / 9px / 4px round; }
-.trade-notice.incoming { box-shadow: inset 0 0 0 3px var(--gold), 0 6px 0 10px rgba(0, 0, 0, 0.4); }
 .hut-refused { box-shadow: inset 0 0 0 3px var(--bad), 0 6px 0 10px rgba(0, 0, 0, 0.4); }
 
 /* A button is a block of the same timber: lit along its top, shadowed along its foot, pressed in when used. */
@@ -390,7 +394,6 @@ input::placeholder { color: #a5765a; }
 .crew-cards .roster li.cm { background: var(--panel); border: 3px solid var(--out); box-shadow: inset 0 3px 0 rgba(209, 138, 85, 0.25), 0 3px 0 rgba(0, 0, 0, 0.4); }
 .crew-cards .roster li.cm:last-child { border-bottom: 3px solid var(--out); }
 .hud-corner > span, .hud-corner > strong { border: 3px solid var(--out); box-shadow: none; }
-.split-prompt { padding: 12px 14px; }
 
 /* Slots everywhere else (a chest's grid, an offer, the stall, a hero's sheet) are the sea bag's squares: flat
    and dark with a quiet edge and the same slim sunk outline, the thing's rarity as a fine line round it. The
@@ -506,3 +509,18 @@ input::placeholder { color: #a5765a; }
 .chat.panel.timber.folded { background: none; backdrop-filter: none; }
 .chat.panel.timber.folded > .panel-title { border-bottom: none; padding-right: 36px; white-space: nowrap; }
 .chat.panel.timber.folded > .panel-tools { top: 3px; }
+/* A touch screen: everything on it as tall as a finger. Its strip is what moves it, so the small grip goes. */
+@media (pointer: coarse) {
+  .chat.panel.timber > .panel-title, .chat.panel.timber.movable > .panel-title, .chat.panel.timber.folded > .panel-title { min-height: 40px; padding-right: 48px; }
+  .chat.panel.timber > .panel-tools, .chat.panel.timber.folded > .panel-tools { top: 0; right: 0; }
+  .chat.panel.timber .min-btn { width: 44px; height: 40px; font-size: 20px; }
+  .chat.panel.timber .grip { display: none; }
+  .chat.panel.timber .row input, .chat.panel.timber .row button { min-height: 40px; }
+  .chat.panel.timber .row button { min-width: 44px; }
+  .chat.panel.timber .tall-handle { top: -14px; height: 20px; }
+}
+/* A tapped link keeps no hover behind its words: the finger has gone. */
+@media (hover: none) { button.link:hover:not(:disabled) { background: none; box-shadow: none; } }
+/* Folded, the crew's column is only as wide as its name, with the fold button inside the end of it. */
+.crew.folded { width: fit-content; min-width: 0; padding: 0; }
+.crew.folded > .panel-title { padding-right: 38px; }

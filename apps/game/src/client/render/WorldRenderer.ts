@@ -47,6 +47,7 @@ import { Rise } from "./rise";
 import { gaze } from "../gaze";
 import { emotes } from "../emotes";
 import { NIGHT, VEIL_CLEAR_S, Veil } from "./veil";
+import { type FingerPress } from "../holdTap";
 import { HOLD_MS, notShowing, nowShowing, takeOver, type Carried } from "./handover";
 import { placeLoading, placeReady, placesLoading } from "./preload";
 import { loadNote, loadShown } from "./loadLog";
@@ -410,8 +411,10 @@ const FAR_ZOOM = 40;
 const FAR_FINE = 2.6;
 /** Below 1 makes a pinch zoom less than the fingers move. */
 const PINCH_DAMPING = 0.55;
-/** With hold-to-confirm on (setHoldToTap), how long a finger stays still on a hex for that to count as a tap. */
+/** With hold-to-confirm on (setFingerPress "hold"), how long a finger stays still on a hex for that to count as a tap. */
 const TAP_HOLD_MS = 400;
+/** How far a finger may wander, in pixels, and still have tapped (a mouse: 6). As a drag of a thing allows (dragDrop.ts). */
+const TOUCH_SLOP = 10;
 /** The angle equal to `to` (mod a full turn) that is closest to `from`, so easing takes the short way round. */
 function nearestTurn(from: number, to: number): number {
   const full = Math.PI * 2;
@@ -1023,6 +1026,12 @@ export class WorldRenderer {
   private coverObserver: ResizeObserver | null = null;
   /** The view offset last set on the camera for the cover, to skip setting it again unchanged. */
   private coverShift = "";
+  /**
+   * How far up the picture is moved, as a share of its height, so that the middle of it is the middle of what the
+   * bars leave clear (setClear); it eases toward `riseGoal`.
+   */
+  private riseNow = 0;
+  private riseGoal = 0;
   private lentFlash = 0;
   /** A room's windows: the backdrop seen through them, its picture as a texture, and the panes on the wall. */
   private outlook: WorldRenderer | null = null;
@@ -1310,13 +1319,14 @@ export class WorldRenderer {
   private panFrom: { x: number; y: number } | null = null;
   /** `button`: which mouse button the press began with (0 the main one, as a finger or pen always is). */
   private pointer = { x: 0, y: 0, downX: 0, downY: 0, down: false, dragged: false, dirty: false, inside: false, button: 0 };
-  /** Whether a finger's tap on the map must be held to count (setHoldToTap). */
-  private holdToTap = false;
+  /** How a finger's press on the map acts (setFingerPress). */
+  private fingerPress: FingerPress = "tap";
   /**
    * What the press now down will do on letting go: "tap" acts as ever; "hold" (a finger, with hold-to-confirm on)
-   * only shows the hex unless it is held long enough, when it acts there and then and becomes "held".
+   * only shows the hex unless it is held long enough, when it acts there and then and becomes "held"; "release" (a
+   * finger, aiming in a fight) acts on letting go if it was down long enough to see what it would do.
    */
-  private press: "tap" | "hold" | "held" = "tap";
+  private press: FingerPress | "held" = "tap";
   private holdTimer = 0;
   /** The ring that fills round a held finger. */
   private holdRing: HTMLDivElement;
@@ -3954,9 +3964,31 @@ export class WorldRenderer {
     this.fight.landAll();
   }
 
+  /** Open the lens to `fov`, and move the picture left and up by these shares of its width and height. */
+  private aimLens(fov: number, left: number, up: number) {
+    const shift = left > 0.0005 || up > 0.0005 ? `${left.toFixed(4)},${up.toFixed(4)}` : "";
+    if (Math.abs(fov - this.camera.fov) <= 0.01 && shift === this.coverShift) return;
+    this.camera.fov = fov;
+    // In the view's own pixels: setViewOffset also sets the camera's aspect from them (fullWidth / fullHeight).
+    const w = Math.max(1, this.container.clientWidth);
+    const h = Math.max(1, this.container.clientHeight);
+    if (shift) this.camera.setViewOffset(w, h, left * w, up * h, w, h);
+    else this.camera.clearViewOffset();
+    this.coverShift = shift;
+    this.camera.updateProjectionMatrix();
+  }
+
+  /**
+   * What lies over the top and the foot of the view, in screen pixels: whatever is looked at is kept in the middle of
+   * the rest. For a phone, where the bars take half the screen and the middle of the whole is hard by their edge.
+   */
+  setClear(top: number, foot: number) {
+    this.riseGoal = Math.max(0, Math.min(0.3, (foot - top) / 2 / Math.max(1, this.container.clientHeight)));
+  }
+
   /** How the camera is set to look, apart from where and from how far (for framing a shot). */
   private lens(): Lens {
-    return { fov: this.camera.fov, aspect: this.camera.aspect, yaw: this.yawGoal, pitch: this.pitchGoal, reach: CAMERA_REACH, box: this.shotBox };
+    return { fov: this.camera.fov, aspect: this.camera.aspect, yaw: this.yawGoal, pitch: this.pitchGoal, reach: CAMERA_REACH, box: this.shotBox, rise: this.riseGoal };
   }
 
   /**
@@ -5835,8 +5867,9 @@ export class WorldRenderer {
       this.pointer.downY = this.pointer.y = e.clientY;
       // A finger has no hover before it: the hex it comes down on is worked out now, as a pointer's move would have it.
       if (e.pointerType === "touch") this.pointer.dirty = true;
-      this.press = this.holdToTap && e.pointerType === "touch" && !this.rotating ? "hold" : "tap";
+      this.press = e.pointerType === "touch" && !this.rotating ? this.fingerPress : "tap";
       if (this.press === "hold") this.armHold(e.clientX, e.clientY);
+      else if (this.press === "release") this.showPressed();
     } else if (this.touches.size === 2) {
       // A second finger: this is a pinch, never a tap.
       this.cancelHold();
@@ -6039,7 +6072,8 @@ export class WorldRenderer {
     this.pointer.y = e.clientY;
     this.pointer.inside = true;
     if (this.pointer.down) {
-      if (Math.hypot(e.clientX - this.pointer.downX, e.clientY - this.pointer.downY) > 6) {
+      // (A finger rolls a little as it presses: a tap may wander further than a click before it is a drag.)
+      if (Math.hypot(e.clientX - this.pointer.downX, e.clientY - this.pointer.downY) > (e.pointerType === "touch" ? TOUCH_SLOP : 6)) {
         this.pointer.dragged = true;
         this.cancelHold();
       }
@@ -6084,8 +6118,13 @@ export class WorldRenderer {
     const press = this.press;
     this.press = "tap";
     this.cancelHold();
-    // Held long enough, it has already acted; let go too soon, it only showed the hex (see armHold).
-    if (!wasClick || press !== "tap") return;
+    // With Hold to confirm: held long enough, it has already acted; let go too soon, it only showed the hex (armHold).
+    if (!wasClick || press === "hold" || press === "held") return;
+    if (press === "release") {
+      // On the hex it came down on, which is the one shown, however the fingertip rolled since.
+      this.pointer.x = this.pointer.downX;
+      this.pointer.y = this.pointer.downY;
+    }
     this.tap();
   };
 
@@ -6095,8 +6134,7 @@ export class WorldRenderer {
    */
   private armHold(x: number, y: number) {
     this.cancelHold();
-    this.setHovered(this.pick());
-    this.tellSpot(this.pickedGround);
+    this.showPressed();
     const rect = this.renderer.domElement.getBoundingClientRect();
     const ring = this.holdRing;
     ring.style.left = `${x - rect.left}px`;
@@ -6119,6 +6157,12 @@ export class WorldRenderer {
     }, TAP_HOLD_MS);
   }
 
+  /** The hex a finger has just come down on shows at once: its path, or what is aimed there. */
+  private showPressed() {
+    this.setHovered(this.pick());
+    this.tellSpot(this.pickedGround);
+  }
+
   private cancelHold() {
     if (this.holdTimer) clearTimeout(this.holdTimer);
     this.holdTimer = 0;
@@ -6126,14 +6170,20 @@ export class WorldRenderer {
   }
 
   /**
-   * In a fight on a touch screen, whether a tap on the map must be held a moment to act (the player's choice, see
-   * holdTap.ts): a quick tap only shows the hex, so a finger can drag the view about without walking anyone off.
+   * How a finger's press on the map acts (see holdTap.ts): on any tap; on letting go, however quick, with the hex shown
+   * while it is down; or only once held.
    */
-  setHoldToTap(on: boolean) {
-    if (on === this.holdToTap) return;
-    this.holdToTap = on;
-    if (!on && this.press === "hold") this.press = "tap";
-    if (!on) this.cancelHold();
+  setFingerPress(how: FingerPress) {
+    if (how === this.fingerPress) return;
+    this.fingerPress = how;
+    // What the press now down was aiming has been put away under it (the fight ended, the turn passed): letting go of it
+    // does nothing, and never walks there instead.
+    if (this.press === "release") this.press = "held";
+    if (how !== "hold") {
+      // The press now down began as a hold and was never held long enough: letting go of it does nothing.
+      if (this.press === "hold") this.press = "held";
+      this.cancelHold();
+    }
   }
 
   /** A tap (or click) on the map, where the pointer is: placing what is carried, a prop, or a hex. */
@@ -6191,6 +6241,12 @@ export class WorldRenderer {
     this.hovered = pos;
     this.updatePath();
     this.callbacks.onHover(pos);
+  }
+
+  /** Point at a hex from outside the map (a face in the turn order, tapped): it shows as the one a finger last touched. */
+  pointAt(pos: HexPos) {
+    this.pointer.inside = true;
+    this.setHovered(pos);
   }
 
   private setHoveredPlace(place: string | null) {
@@ -6417,6 +6473,9 @@ export class WorldRenderer {
     // A game in the world swings the camera from the usual view round and down into its own: the bearing, distance
     // and height about the game's look point all ease over together, so it orbits in rather than sliding.
     let focus = this.camera.position.distanceTo(this.target);
+    // The picture, moved up clear of the bars over its foot (setClear); a game, below, frames itself in its own way.
+    this.riseNow = Math.abs(this.riseGoal - this.riseNow) < 0.0005 ? this.riseGoal : this.riseNow + (this.riseGoal - this.riseNow) * (1 - Math.exp(-dt * 6));
+    if (!this.minigame) this.aimLens(this.baseFov, 0, this.riseNow);
     if (this.minigame) {
       // The game's controls cover part of the view: it is framed in the rest, as if that were the whole window.
       const ease = 1 - Math.exp(-dt * 6);
@@ -6452,17 +6511,7 @@ export class WorldRenderer {
       const lr = this.cover.right * b;
       const want = THREE.MathUtils.lerp(this.baseFov, v.fov ?? this.baseFov, b);
       const fov = lb > 0.001 ? THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(want) / 2) / (1 - lb))) : want;
-      const shift = lb > 0.001 || lr > 0.001 ? `${lr.toFixed(4)},${lb.toFixed(4)}` : "";
-      if (Math.abs(fov - this.camera.fov) > 0.01 || shift !== this.coverShift) {
-        this.camera.fov = fov;
-        // In the view's own pixels: setViewOffset also sets the camera's aspect from them (fullWidth / fullHeight).
-        const w = Math.max(1, this.container.clientWidth);
-        const h = Math.max(1, this.container.clientHeight);
-        if (shift) this.camera.setViewOffset(w, h, (lr * w) / 2, (lb * h) / 2, w, h);
-        else this.camera.clearViewOffset();
-        this.coverShift = shift;
-        this.camera.updateProjectionMatrix();
-      }
+      this.aimLens(fov, lr / 2, lb / 2 + this.riseNow * (1 - b));
       this.hideOwnHero();
       // Unless the game is still waiting for your hero to walk up: till then the room draws them as ever.
       const mine = this.state?.you ? this.units.get(this.state.you) : undefined;

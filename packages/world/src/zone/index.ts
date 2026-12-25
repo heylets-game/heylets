@@ -44,7 +44,7 @@ export { CHEST_PAY, PARTY_SPOILS_PER_HERO, SPOILS_ID, bountyPay, checkOpen, chec
 export { ENEMY_FAMILY, FAMILY_LOOT, BOSS_LOOT, rollBody, rollChest, rollSpoils, type Family } from "./spoils";
 export { ENEMY_DEV_MAX_TIER, KIT_MAX_LEVEL } from "./zone";
 export { packUsedBy, zoneActionFrom } from "./actions";
-export { watchedHexes } from "./fighting";
+export { FALLEN_INIT, watchedHexes } from "./fighting";
 export { HAUL_XP, troubleBand } from "./sea";
 export { onlyWalked } from "./strolls";
 export { FORCE_DC, NOISE_RANGE, checkUnlock, doorAt, tilesShown } from "./doors";

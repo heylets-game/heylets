@@ -363,6 +363,8 @@ export function HarborView({ me, refresh, resting = false, inside = null }: { me
   latest.current = scene;
   const heroSheet = useHeroSheet(me.player.id);
 
+  /** The camera's rail, once the renderer is made: a phone's emote button goes in it (ChatInput). */
+  const [rail, setRail] = useState<HTMLElement | null>(null);
   useEffect(() => {
     // A click anywhere on a place (its model, the ground it stands on, a building's doorstep) is a walk to its
     // door and the going in: nothing more to press on arriving (see `want`). A click anywhere else is only a walk.
@@ -385,6 +387,7 @@ export function HarborView({ me, refresh, resting = false, inside = null }: { me
       onHoverPlace: setHoverPlace,
     }, { resting: born.current });
     renderer.current = r;
+    setRail(r.rail);
     if (latest.current) r.setState(latest.current);
     return () => {
       r.dispose();
@@ -1078,7 +1081,7 @@ export function HarborView({ me, refresh, resting = false, inside = null }: { me
           {harbor.chat.map((l, i) => <div key={i} className="line hero"><strong>{l.name}: </strong>{l.text}</div>)}
           <div ref={chatEnd} />
         </div>
-        <ChatInput placeholder="Say something to the crew…" onSay={(text) => harbor.send({ type: "say", text })} onEmote={(emote) => harbor.send({ type: "emote", emote })} />
+        <ChatInput placeholder="Say something to the crew…" onSay={(text) => harbor.send({ type: "say", text })} onEmote={(emote) => harbor.send({ type: "emote", emote })} rail={rail} />
       </DragPanel>
 
       {/* Put away while a gathering outing (fishing, felling, the quarry) has the view: nothing on it is any use

@@ -32,6 +32,6 @@
   width: 320px; max-height: none; margin: 0; z-index: 8; pointer-events: none;
 }
 .party-window > .party-card.inside { right: auto; left: 8px; top: 8px; width: calc(100% - 16px); }
-@media (max-width: 760px) {
-  .overlay.bag-overlay > .party-window { position: fixed; left: 8px; right: 8px; top: 8px; width: auto; max-height: 40%; margin: 0; z-index: 7; }
-}
+/* No room beside the bag: the two are a pair (ui/slots.css `.paired`), and the boxes scroll in what the bag leaves. */
+.overlay.bag-overlay.paired > .party-window { width: calc(var(--u) * 12 + 26px); min-width: 0; margin: 0; flex: 0 1 auto; padding: 14px 8px 8px; }
+.paired .party-how { padding-right: 38px; }

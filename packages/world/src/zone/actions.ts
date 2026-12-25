@@ -466,7 +466,7 @@ const PLAYER_ACTIONS: { readonly [K in PlayerActionType]: AnyEntry<K> } = {
       const rolled = rollShown(ctx.rng, cannonDamage(state.options.tier));
       damage(ctx, target, rolled.total, { actor: unit.id, what: "Cannon", dice: rolled });
       // A shot out of a fight starts one with whatever it was fired at.
-      if (!state.encounter && target.group && !target.down) engage(ctx, [target.group], { kind: "struck", by: unit.id });
+      if (!state.encounter && target.group) engage(ctx, [target.group], { kind: "struck", by: unit.id });
     },
     usesPack: false,
   }),

@@ -9,6 +9,8 @@
 //   shift + click  move the whole thing across (wear it, stow it, offer it)
 //   right click    move part of a stack: asks how many
 //   drag           gear onto the figure, or back to the pack
+// A finger has neither shift nor a right click: it holds a thing for its card,
+// which has a button for each (InventoryScreen's CardSheet).
 // A view decides what "across" means and passes the handlers in.
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
@@ -17,6 +19,7 @@ import { Icon, type OwnedItem } from "../items";
 import { ITEM_ICON, CHARTER_ICON } from "../zone/actionIcons";
 import { itemName, label } from "../labels";
 import { ThingIcon, resourceIcon } from "../thingIcons";
+import { uiZoom } from "../uiScale";
 import "./slots.css";
 
 export type Stack =
@@ -67,6 +70,9 @@ export function StackIcon({ stack, size }: { stack: Exclude<Stack, { t: "gear" }
   return stack.t === "use" ? <Icon name={ITEM_ICON[stack.kind].name} color={ITEM_ICON[stack.kind].color} size={size} /> : <ThingIcon icon={resourceIcon(stack.kind)} size={size} />;
 }
 
+/** The most room the split prompt takes, in CSS pixels (slots.css): it is kept that far inside the screen. */
+const PROMPT = { w: 290, h: 150 };
+
 /** How many of a stack to move: a slider from 1 to `max`, with Half and All. Opens at the pointer; Enter moves, Escape or a press outside closes. */
 export function SplitPrompt({ name, max, at, verb = "Move", onPick, onClose }: { name: string; max: number; at: { x: number; y: number }; verb?: string; onPick(n: number): void; onClose(): void }) {
   const [n, setN] = useState(Math.max(1, Math.ceil(max / 2)));
@@ -87,9 +93,11 @@ export function SplitPrompt({ name, max, at, verb = "Move", onPick, onClose }: {
       removeEventListener("keydown", key, { capture: true });
     };
   }, [n, onPick, onClose]);
-  const style: CSSProperties = { left: Math.max(8, Math.min(at.x - 110, innerWidth - 236)), top: Math.max(8, Math.min(at.y + 10, innerHeight - 150)) };
+  // `at` is in screen pixels; the prompt is laid out in the view's own, which may be zoomed (uiScale.ts).
+  const z = uiZoom();
+  const style: CSSProperties = { left: Math.max(8, Math.min(at.x / z - 110, innerWidth / z - PROMPT.w - 8)), top: Math.max(8, Math.min(at.y / z + 10, innerHeight / z - PROMPT.h - 8)) };
   return (
-    <div ref={box} className="split-prompt panel" style={style} role="dialog" aria-label={`How many ${name.toLowerCase()}`}>
+    <div ref={box} className="split-prompt timber" style={style} role="dialog" aria-label={`How many ${name.toLowerCase()}`}>
       <strong>{verb} {n} <span className="muted">of {max} {name.toLowerCase()}</span></strong>
       <input autoFocus type="range" min={1} max={max} step={1} value={n} style={{ "--fill": `${max > 1 ? ((n - 1) / (max - 1)) * 100 : 100}%` } as CSSProperties} onChange={(e) => setN(Number(e.target.value))} />
       <div className="row">
