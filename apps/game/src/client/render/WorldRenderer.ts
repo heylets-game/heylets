@@ -6176,6 +6176,9 @@ export class WorldRenderer {
   setFingerPress(how: FingerPress) {
     if (how === this.fingerPress) return;
     this.fingerPress = how;
+    // What the press now down was aiming has been put away under it (the fight ended, the turn passed): letting go of it
+    // does nothing, and never walks there instead.
+    if (this.press === "release") this.press = "held";
     if (how !== "hold") {
       // The press now down began as a hold and was never held long enough: letting go of it does nothing.
       if (this.press === "hold") this.press = "held";

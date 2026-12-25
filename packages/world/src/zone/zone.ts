@@ -726,7 +726,7 @@ function board(ctx: Ctx, event: SeaEvent): void {
 }
 
 /** The initiative of one felled by the blow that opened the fight: below any roll, so it is last in the order. */
-const FALLEN_INIT = -99;
+export const FALLEN_INIT = -99;
 
 /**
  * Enemy groups have noticed someone: they are in a fight. One starts if none is on, and in the open that rouses the
