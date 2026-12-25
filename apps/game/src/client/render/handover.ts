@@ -134,6 +134,17 @@ export function leaveFor(go: () => void) {
   setTimeout(run, 150);
 }
 
+/**
+ * Keep the last view's picture up while the next screen is still being fetched (later.tsx), instead of putting it
+ * away after a moment. Returns what lets go of it: the next view then has the usual moment to take it up.
+ */
+export function holdPicture(): () => void {
+  clearTimeout(forget);
+  return () => {
+    if (over && !over.taken) untaken();
+  };
+}
+
 /** The last view's picture under a view while its place is built. */
 export interface Carried {
   /** performance.now() when the view took it up. */

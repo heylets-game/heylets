@@ -15,6 +15,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { audio, type Audition } from "./audio/engine";
 import { AUDIO } from "./audio/manifest";
+import { FIGHT_SOUNDS } from "./audio/fightSounds";
 import { FADERS, FADER_LABELS } from "./audio/mixer";
 import { expandFiles } from "./audio/select";
 import type { Group, Loop } from "./audio/types";
@@ -64,10 +65,13 @@ const sectionOf = (event: string): string => {
 const list = (v: string | string[] | undefined) => (v === undefined ? [] : Array.isArray(v) ? v : [v]);
 const db = (n: number | undefined) => (n ? `${n > 0 ? "+" : ""}${n} dB` : "");
 
-/** Every event, loop and loop part in the manifest, as rows. */
+// Whether or not a map has been opened yet.
+audio.add(FIGHT_SOUNDS);
+
+/** Every event, loop and loop part there is, as rows. */
 function manifestEntries(): Entry[] {
   const out: Entry[] = [];
-  for (const [name, ev] of Object.entries(AUDIO.events)) {
+  for (const [name, ev] of Object.entries(audio.events())) {
     const parts = [list(ev.files).join(", "), ev.fallback ? `else ${list(ev.fallback).join(", ")}` : "", db(ev.gainDb), ev.pitch ? `pitch ${ev.pitch.join(" to ")}` : "", ev.group && ev.group !== "sfx" ? ev.group : ""];
     out.push({ id: `event:${name}`, section: sectionOf(name), name, detail: parts.filter(Boolean).join(" · "), group: ev.group ?? "sfx", event: name });
   }
@@ -97,7 +101,7 @@ function unusedEntries(entries: Entry[]): Entry[] {
     if (e.event) for (const k of audio.takesFor(e.event)) used.add(k);
   }
   // A recording an event names but does not play (it plays its built-in sound instead) still counts as used.
-  for (const k of expandFiles(Object.values(AUDIO.events).flatMap((ev) => list(ev.files)), audio.fileKeys())) used.add(k);
+  for (const k of expandFiles(Object.values(audio.events()).flatMap((ev) => list(ev.files)), audio.fileKeys())) used.add(k);
   return audio
     .fileKeys()
     .filter((k) => !used.has(k) && !k.startsWith("synth/") && !k.startsWith("ir/"))

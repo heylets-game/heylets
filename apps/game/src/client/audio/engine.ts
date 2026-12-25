@@ -13,7 +13,9 @@
 import { AUDIO } from "./manifest";
 import { Library } from "./library";
 import { MixStore, dbToGain, faderGain } from "./mixer";
+import type { SoundSet } from "./moveSounds";
 import { TakePicker, chooseTakes, curveAt, distanceGain, inRange, nextGap, placeSound, resolveName, untilNextLine, type Placed } from "./select";
+import { addRecipes } from "./synth";
 import type { AudioFile, AudioManifest, Emitter, EmitterKind, Follow, Group, Loop, ParamName, Scene, SceneName, SoundEvent } from "./types";
 
 const GROUPS: Group[] = ["music", "atmosphere", "sfx"];
@@ -270,6 +272,8 @@ export class AudioEngine {
   private lib: Library | null = null;
   private bus: Bus | null = null;
   private indexed = false;
+  /** The events of every set added so far (see `add`): kept through a change of manifest. */
+  private added: Record<string, SoundEvent> = {};
   /** The index loading at boot, for anything that must wait until it is known what can be played. */
   private indexing: Promise<void> | null = null;
   private voices: Voice[] = [];
@@ -482,6 +486,21 @@ export class AudioEngine {
     this.indexing = this.lib.loadIndex().then(() => {
       this.indexed = true;
       this.applyScene();
+      this.preloadEffects();
+    });
+  }
+
+  /**
+   * More sounds, come with the screen that plays them. Added at any time: before the engine has started, they are
+   * simply there when it does. A set added twice, or a newer copy of it (a saved file, while developing), is fine.
+   */
+  add(set: SoundSet) {
+    this.added = { ...this.added, ...set.events };
+    this.manifest = { ...this.manifest, events: { ...this.manifest.events, ...set.events } };
+    addRecipes(set.recipes);
+    void this.indexing?.then(() => {
+      this.lib?.listBuiltIn();
+      this.expanded.clear();
       this.preloadEffects();
     });
   }
@@ -1186,7 +1205,7 @@ export class AudioEngine {
 
   /** Swap in an edited manifest without reloading the page. */
   setManifest(next: AudioManifest) {
-    this.manifest = next;
+    this.manifest = { ...next, events: { ...next.events, ...this.added } };
     Object.assign(this.mix.defaults, next.mix);
     this.expanded.clear();
     this.reported.clear();
@@ -1245,6 +1264,11 @@ export class AudioEngine {
   fileKind(key: string): "recording" | "built-in" | "placeholder" | "missing" {
     const f = this.lib?.file(key);
     return !f ? "missing" : f.synth ? "built-in" : f.placeholder ? "placeholder" : "recording";
+  }
+
+  /** Every event there is now: the manifest's and those added since. */
+  events(): Readonly<Record<string, SoundEvent>> {
+    return this.manifest.events;
   }
 
   /**

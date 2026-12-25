@@ -7,25 +7,21 @@
 
 import { AskHost } from "./ui/Ask";
 import { Suspense, isValidElement, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { dismissBoot } from "./boot";
+import { afterBoot, dismissBoot } from "./boot";
 import { leaveFor } from "./render/handover";
 import { compilesAhead } from "./render/graphics";
 import { placesStaging } from "./render/preload";
 import { KEEPER_HOUSES, isKeeperHouse, type KeeperHouse } from "@heylets/world";
 import { loadMe, type Me } from "./api";
 import { loadContent } from "./content";
-// The admin page is loaded on demand (below), but its stylesheet is still read here, where the page used to be
-// imported: loaded late, the sheet would come after every other and win where it now loses. (The other two
-// screens loaded on demand have no sheet of their own.)
-import "./admin/admin.css";
-import { AtlasView } from "./atlas/AtlasView";
+import "./sheets";
 import { MainMenu } from "./MainMenu";
 import { HarborView } from "./HarborView";
 import { HutView } from "./HutView";
 import { KeeperView } from "./KeeperView";
 import { MAIN_MENU_HASH, NEW_HERO_HASH } from "./OptionsMenu";
 import { PubView } from "./PubView";
-import { ZoneView } from "./ZoneView";
+import { later } from "./later";
 import { onActing } from "./party";
 import { HeroGearContext, heroGearOf } from "./heroGear";
 
@@ -46,6 +42,10 @@ const catchesFromHash = () => location.hash === "#catches";
 const labFromHash = () => /^#lab\/([a-z]+)$/.exec(location.hash)?.[1] ?? null;
 const hutFromHash = () => /^#hut\/([A-Za-z0-9-]{1,64})$/.exec(location.hash)?.[1] ?? null;
 const inviteFromHash = () => /^#crew\/([A-Za-z]{6})$/.exec(location.hash)?.[1].toUpperCase() ?? null;
+/** The map screen (with every fight's moves and their sounds) and the atlas: the town does without them, so it does not wait for them. */
+const ZoneView = later(() => import("./ZoneView").then((m) => m.ZoneView));
+const AtlasView = later(() => import("./atlas/AtlasView").then((m) => m.AtlasView));
+afterBoot(() => void ZoneView.ahead().then(AtlasView.ahead));
 /** Never shown to an ordinary player (the admin page, the catch gallery, the dev toolbox), so fetched only when one is opened. */
 const AdminView = lazy(() => import("./admin/AdminView").then((m) => ({ default: m.AdminView })));
 const CatchGallery = lazy(() => import("./CatchGallery").then((m) => ({ default: m.CatchGallery })));

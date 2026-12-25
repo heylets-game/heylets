@@ -8,6 +8,7 @@ import * as THREE from "three";
 import type { HexPos } from "@heylets/core";
 import type { ZoneEvent } from "@heylets/world";
 import { audio } from "../../audio/engine";
+import { FIGHT_SOUNDS } from "../../audio/fightSounds";
 import { hasCue } from "../moves";
 import type { MoveCaster, MoveCtx, MoveDef, MoveGround, MoveNeighbour, MoveSummon, MoveTarget } from "../moves/types";
 import type { SpellFx } from "../SpellFx";
@@ -53,6 +54,9 @@ export interface MoveInput {
   /** Who is struck when: the playback waits on these (a fresh one if not given). */
   strikes?: Strikes;
 }
+
+// Whatever plays moves has their sounds, and the conditions' too: they are not among the game's own (audio/manifest.ts).
+audio.add(FIGHT_SOUNDS);
 
 /** A move being played, and how to wait on it. */
 export interface MoveRun {

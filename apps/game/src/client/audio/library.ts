@@ -93,6 +93,12 @@ export class Library {
     this.sortedKeys = Object.keys(files).sort();
   }
 
+  /** List the built-in sounds again: more recipes have been added to them. */
+  listBuiltIn() {
+    this.index = { version: 1, files: { ...synthIndex(), ...this.index.files } };
+    this.sortedKeys = Object.keys(this.index.files).sort();
+  }
+
   keys(): string[] {
     return this.sortedKeys;
   }

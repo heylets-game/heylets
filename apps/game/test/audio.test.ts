@@ -5,14 +5,20 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { AUDIO } from "../src/client/audio/manifest";
+import { soundNames } from "../src/client/audio/allNames";
+import { AudioEngine } from "../src/client/audio/engine";
+import { FIGHT_SOUNDS } from "../src/client/audio/fightSounds";
+import { AUDIO as MANIFEST } from "../src/client/audio/manifest";
 import { MixStore, faderDb, faderGain, parseSettings } from "../src/client/audio/mixer";
-import { soundName, soundNames } from "../src/client/audio/names";
+import { soundName } from "../src/client/audio/names";
 import { nearWater } from "../src/client/audio/gameSounds";
 import { TakePicker, chooseTakes, curveAt, distanceGain, expandFiles, nextGap, placeSound, resolveName, slug, untilNextLine } from "../src/client/audio/select";
-import { synthIndex } from "../src/client/audio/synth";
+import { addRecipes, synthIndex } from "../src/client/audio/synth";
 import { readWav } from "../scripts/audio/wav";
 import { memoryStorage } from "./browser";
+
+/** The manifest with the fights' sounds added, as it is once a map has been opened. */
+const AUDIO = { ...MANIFEST, events: { ...MANIFEST.events, ...FIGHT_SOUNDS.events } };
 
 describe("sounds placed in the world", () => {
   it("pan by where they are on screen, whichever way the camera is turned", () => {
@@ -244,8 +250,25 @@ describe("reading masters", () => {
   });
 });
 
+describe("sounds that come later than the game's own", () => {
+  const [name] = Object.keys(FIGHT_SOUNDS.events);
+  it("are added to the manifest's, and stay when it is swapped for an edited one", () => {
+    const engine = new AudioEngine(MANIFEST);
+    expect(engine.events()[name]).toBeUndefined();
+    engine.add(FIGHT_SOUNDS);
+    expect(engine.events()[name]).toBe(FIGHT_SOUNDS.events[name]);
+    expect(engine.events().heal).toBe(MANIFEST.events.heal);
+    engine.setManifest({ ...MANIFEST });
+    expect(engine.events()[name]).toBe(FIGHT_SOUNDS.events[name]);
+  });
+  it("leave the manifest itself as it was", () => {
+    expect(MANIFEST.events[name]).toBeUndefined();
+  });
+});
+
 describe("built-in sounds", () => {
   // A stand-in for the library: what synth.ts lists, beside a recording and a placeholder.
+  addRecipes(FIGHT_SOUNDS.recipes);
   const index = synthIndex();
   const keys = Object.keys(index);
 

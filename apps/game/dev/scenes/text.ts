@@ -9,13 +9,18 @@ export { pageFor };
 export async function lookUp(name: string): Promise<{ found: Found; also: Found[] } | { near: Found[] }> {
   const first = find(name, catalogue());
   if ("found" in first) return first;
-  const { AUDIO } = await import("../../src/client/audio/manifest");
-  return find(name, catalogue(Object.keys(AUDIO.events)));
+  return find(name, catalogue(await soundEvents()));
+}
+
+/** The name of every sound event: the manifest's own, and the fights'. */
+async function soundEvents(): Promise<string[]> {
+  const [{ AUDIO }, { FIGHT_SOUNDS }] = await Promise.all([import("../../src/client/audio/manifest"), import("../../src/client/audio/fightSounds")]);
+  return Object.keys({ ...AUDIO.events, ...FIGHT_SOUNDS.events });
 }
 
 /** Everything of one kind. */
 export async function listed(kind: Kind): Promise<string[]> {
-  const sounds = kind === "sound" ? Object.keys((await import("../../src/client/audio/manifest")).AUDIO.events) : [];
+  const sounds = kind === "sound" ? await soundEvents() : [];
   return catalogue(sounds).filter((f) => f.kind === kind).map((f) => (f.id === f.name ? f.id : `${f.id} (${f.name})`));
 }
 
