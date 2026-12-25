@@ -23,7 +23,7 @@ function migrationSql(): string[] {
 
 /** One prepared statement, as D1 hands one out. `answered`, if given, is waited on before it runs (see `openDb`). */
 export class Stmt {
-  constructor(private sql: DatabaseSync, private text: string, private args: unknown[] = [], private answered?: () => Promise<void>) {}
+  constructor(private sql: DatabaseSync, readonly text: string, private args: unknown[] = [], private answered?: () => Promise<void>) {}
   bind(...args: unknown[]) {
     return new Stmt(this.sql, this.text, args, this.answered);
   }
@@ -81,6 +81,21 @@ export function openDb(opts: { answered?: () => Promise<void> } = {}): { sql: Da
     },
   };
   return { sql, db: db as unknown as D1Database };
+}
+
+/**
+ * One batch fails: the `nth` (the first, unless said) with a statement in it that starts `with` this. It is not written,
+ * or (`wrote`) it is and only the answer is lost, as can happen over the network.
+ */
+export function failBatch(db: D1Database, o: { with: string; nth?: number; wrote?: boolean }): void {
+  const batch = db.batch.bind(db);
+  let left = o.nth ?? 1;
+  db.batch = (async (stmts: D1PreparedStatement[]) => {
+    if (!stmts.some((s) => (s as unknown as Stmt).text.startsWith(o.with)) || --left > 0) return batch(stmts);
+    db.batch = batch;
+    if (o.wrote) await batch(stmts);
+    throw new Error("D1 is away");
+  }) as typeof db.batch;
 }
 
 export interface HeroSeed {

@@ -3,11 +3,11 @@
 // (and for nobody else's hero), and marks them all away when it closes.
 
 import type { DatabaseSync } from "node:sqlite";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { hexDistance } from "@heylets/core";
 import { goldPrice, zoneOptions, type ZoneView } from "@heylets/world";
 import { createZoneRow } from "../src/server/zones";
-import { addHero, openDb } from "./d1";
+import { addHero, failBatch, openDb } from "./d1";
 import { FakeSocket as RoomSocket, fakeRoomState, fakeUpgrades } from "./rooms";
 
 const serveNext = fakeUpgrades();
@@ -74,6 +74,16 @@ describe("a party on a map", () => {
     // A hero of their own, not a stand-in someone plays.
     expect(annika.controller).toBeUndefined();
     expect(hexDistance(ann.pos, annika.pos)).toBeLessThanOrEqual(2);
+  });
+
+  it("lets nobody in without one of their party only because a write failed", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const code = await createZoneRow(db, "ann", options, "party-lost");
+    failBatch(db, { with: "UPDATE zones SET state_json", nth: 2 });
+    await expect(connect(code, "ann", ["ann2"])).rejects.toThrow(/could not be saved/);
+    // Asked for again, both come.
+    expect((await connect(code, "ann", ["ann2"])).state.party).toEqual(["ann2"]);
+    logged.mockRestore();
   });
 
   it("leaves behind a party member a muster left behind, unless they are on the map already", async () => {

@@ -12,14 +12,11 @@ import { renameOldIds, FERRY, MAX_PARTY, PASSAGES, atlasNodeById, atlasOpen, atl
 import { crewShipState, shipOf, wearShip } from "./db/ships";
 import { payStatements } from "./db/spending";
 import { partyOf } from "./party";
-import { partyGold } from "./purse";
+import { partyGold, purseOf } from "./purse";
 import { CAVE_IDLE_MS, createZoneRow, crewPlaces, getZoneRow, letGoZone, type ZoneRow } from "./zones";
 
 /** The seed of a crew's chart. */
 export const atlasSeed = (crewId: string): string => crewId;
-
-/** What a hero's party has in gold between them (purse.ts). */
-const goldOf = (db: D1Database, playerId: string): Promise<number> => partyGold(db, playerId);
 
 /** What the ferry says when the gold is not there: a fare is a fixed price a hero. */
 const fareRefusal = (fare: number, heroes: number, gold: number | null): string =>
@@ -267,8 +264,11 @@ export async function openNode(db: D1Database, crewId: string, playerId: string,
   const stake = set && !paid ? set : null;
   const code = await makeMap(db, { crewId, playerId, node: node.id, options, attempt, charter: set }, { gold: fare, charter: stake });
   if (!code) {
-    const gold = fare ? await goldOf(db, playerId) : 0;
-    return gold < fare ? { error: fareRefusal(fare, going, gold), status: 409 } : noCharter(stake!);
+    const have = await purseOf(db, playerId, "all");
+    if (have.gold < fare) return { error: fareRefusal(fare, going, have.gold), status: 409 };
+    if (stake && !have.items[charterItem(stake)]) return noCharter(stake);
+    // Both are there now, so what was split between the party's packs moved about in the very moment it was taken.
+    return { error: "What it costs changed hands just then. Try again.", status: 409 };
   }
   return { code, fresh: true, ...(ferry ? {} : runsSilent(seed, rows, node, set)) };
 }
@@ -306,7 +306,7 @@ export async function scoutNode(db: D1Database, crewId: string, nodeId: unknown,
   if (ferry && first) return { error: FERRY_NO_PASSAGE, status: 409 };
   // The caller must at least have the fare for themselves: found out here, not once a muster has waited on them.
   if (ferry) {
-    const gold = await goldOf(db, ferry.by);
+    const gold = await partyGold(db, ferry.by);
     if ((gold ?? 0) < ferryFare(1)) return { error: fareRefusal(ferryFare(1), 1, gold), status: 409 };
   }
   if (!set && needsCharter(node)) return { error: `${node.name} needs a charter in its slot before anyone can set out for it.`, status: 409 };

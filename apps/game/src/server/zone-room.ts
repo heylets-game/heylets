@@ -58,8 +58,8 @@ export const ZONE_TURN_MS = 90_000;
 /** How soon the room's clock tries again after a step it took could not be saved. */
 const SAVE_RETRY_MS = 5_000;
 
-/** Said when a step could not be written down: it did not happen. */
-const NOT_SAVED = "That could not be saved, so it did not happen. Try again.";
+/** Said when a step could not be written down, as far as can be told. */
+const NOT_SAVED = "That could not be saved. Look at the map as it stands, and try again.";
 
 interface Attachment {
   playerId: string;
@@ -207,6 +207,8 @@ export class ZoneRoom extends DurableObject<Env> {
   private emotedAt = new Map<string, number>();
   /** The vote on this map, if one is open and who called it (by name). In memory only: a hibernation drops it, and it is called again. */
   private vote: { vote: Vote; name: string } | null = null;
+  /** Players who left while the map could not be saved, so their heroes still stand on it as if they were here: the alarm sees to them (leave). */
+  private gone = new Set<string>();
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -314,7 +316,10 @@ export class ZoneRoom extends DurableObject<Env> {
       // So is one a muster left behind, unless they are on the map already.
       for (const id of asked) {
         if (bench.has(id) && !onMap(zone, id)) continue;
-        if (!(await this.walkOn(id, playerId, key))) party.push(id);
+        const left = await this.walkOn(id, playerId, key);
+        // (Not a hero who may not come, but a write that failed: nobody goes in without the rest of their party for that.)
+        if (left === NOT_SAVED) return left;
+        if (!left) party.push(id);
       }
       return null;
     });
@@ -393,8 +398,7 @@ export class ZoneRoom extends DurableObject<Env> {
       // Each hero on it (the player's, and their party's) is gone from the zone, unless another tab has them here.
       for (const playerId of [seat.playerId, ...(seat.party ?? [])]) {
         if (!playerId || this.ctx.getWebSockets(playerId).some((other) => other !== ws)) continue;
-        // Their hero (and any stand-in they play) stays where it is, but nothing draws it into a fight while they are gone.
-        if (zone.units.some((u) => u.side === "hero" && (u.id === playerId || u.controller === playerId) && !u.away)) await this.apply({ type: "away", player: playerId, away: true });
+        await this.leave(playerId);
         this.fighting.delete(playerId);
         await clearPresence(this.env.DB, playerId, zone.code);
         this.tellHarbor([playerId]);
@@ -405,12 +409,24 @@ export class ZoneRoom extends DurableObject<Env> {
     });
   }
 
+  /** A player has gone: their hero (and any stand-in they play) stays where it is, but nothing draws it into a fight while they are away. */
+  private async leave(playerId: string): Promise<void> {
+    this.gone.delete(playerId);
+    const zone = await this.load();
+    if (!zone.units.some((u) => u.side === "hero" && (u.id === playerId || u.controller === playerId) && !u.away)) return;
+    if ((await this.apply({ type: "away", player: playerId, away: true })) === NOT_SAVED) this.gone.add(playerId);
+  }
+
   async webSocketError(ws: WebSocket): Promise<void> {
     await this.webSocketClose(ws, 1011);
   }
 
   async alarm(): Promise<void> {
     await this.serial(async () => {
+      for (const playerId of [...this.gone]) {
+        if (this.online().includes(playerId)) this.gone.delete(playerId);
+        else await this.leave(playerId);
+      }
       const zone = await this.load();
       // Nobody here: pause. resumeTimer restarts the clock when someone comes back.
       if (this.ctx.getWebSockets().length === 0) return;
@@ -562,9 +578,9 @@ export class ZoneRoom extends DurableObject<Env> {
   }
 
   /**
-   * Write a step down and move the room on to it: `next` is what the room holds only once D1 does. False if it could not
-   * be written, and then the room holds whatever D1 has (a write can be reported failed and have gone in all the same),
-   * which everyone here is shown again.
+   * Write a step down and move the room on to it: `next` is what the room holds only once D1 does. A write can be
+   * reported failed and have gone in all the same (its answer was lost), so D1 is asked. False if it did not go in: then
+   * the room goes back to what D1 has, which everyone here is shown again.
    */
   private async save(next: ZoneState, statements: D1PreparedStatement[]): Promise<boolean> {
     try {
@@ -573,16 +589,28 @@ export class ZoneRoom extends DurableObject<Env> {
       return true;
     } catch (err) {
       console.error("zone-room:save-failed", { err: err instanceof Error ? err.message : String(err) });
+      if (await this.wentIn(next)) {
+        this.zone = next;
+        return true;
+      }
       this.zone = null;
       await this.load().then(
         () => this.broadcast([]),
         // Not to be read either: the next thing done here tries again.
         (e) => console.error("zone-room:reload-failed", { err: e instanceof Error ? e.message : String(e) }),
       );
-      // If it was the clock that woke the room, its alarm is spent: without another the turn would never end.
-      if ((await this.ctx.storage.getAlarm()) === null) await this.ctx.storage.setAlarm(Date.now() + SAVE_RETRY_MS);
+      // If it was the clock that woke the room, its alarm is spent, and without another the turn would never end. (One
+      // that goes off early does no harm: it is set again for when it was due.)
+      const [due, soon] = [await this.ctx.storage.getAlarm(), Date.now() + SAVE_RETRY_MS];
+      if (due === null || due > soon) await this.ctx.storage.setAlarm(soon);
       return false;
     }
+  }
+
+  /** Whether D1 holds exactly this state of the map. */
+  private async wentIn(state: ZoneState): Promise<boolean> {
+    const row = await getZoneRow(this.env.DB, state.code).catch(() => null);
+    return row?.state_json === JSON.stringify(state);
   }
 
   /**

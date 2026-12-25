@@ -15,7 +15,7 @@ import { hexDistance } from "@heylets/core";
 import { ALERT_RANGE, ATLAS_HOME, EXPLORE_ROUND_MS, atlasNodeById, zoneOptions, type ZoneEvent, type ZoneState, type ZoneView } from "@heylets/world";
 import { atlasSeed, chartFor, openNode } from "../src/server/atlas";
 import { CAVE_IDLE_MS, createZoneRow, crewPlaces, openCave, teleportTo } from "../src/server/zones";
-import { addHero, openDb } from "./d1";
+import { addHero, failBatch, openDb } from "./d1";
 import { FakeSocket as RoomSocket, fakeUpgrades } from "./rooms";
 
 /** Says which socket the room is handed as the server's end of the next upgrade. */
@@ -635,16 +635,7 @@ describe("ZoneRoom", () => {
   });
 
   describe("when a step cannot be saved", () => {
-    /** The next write of a zone fails: before it goes in, or (`wrote`) only after, as when the answer is lost on the way back. */
-    function failNextSave(wrote = false) {
-      const batch = db.batch.bind(db);
-      const spy = vi.spyOn(db, "batch").mockImplementation((async (stmts: D1PreparedStatement[]) => {
-        if (!stmts.some((s) => (s as unknown as { text: string }).text.startsWith("UPDATE zones SET state_json"))) return batch(stmts);
-        spy.mockRestore();
-        if (wrote) await batch(stmts);
-        throw new Error("D1 is away");
-      }) as typeof db.batch);
-    }
+    const failNextSave = (wrote = false) => failBatch(db, { with: "UPDATE zones SET state_json", wrote });
     const xp = () => (sql.prepare("SELECT xp FROM characters WHERE player_id = 'ann'").get() as { xp: number }).xp;
     const quiet = () => vi.spyOn(console, "error").mockImplementation(() => {});
 
@@ -677,6 +668,9 @@ describe("ZoneRoom", () => {
       failNextSave(true);
       await act(zone, ann, { type: "dev", dev: { op: "end_fight" } });
       const once = xp();
+      // It is told as any win is: nothing was lost.
+      expect(ann.sent.at(-1)?.type).toBe("update");
+      expect(ann.sent.some((m) => m.type === "update" && m.events.some((e) => e.t === "spoils"))).toBe(true);
       expect(once).toBeGreaterThan(0);
       expect(ann.state.encounter).toBeNull();
       await act(zone, ann, { type: "dev", dev: { op: "end_fight" } });
@@ -684,11 +678,25 @@ describe("ZoneRoom", () => {
       logged.mockRestore();
     });
 
+    it("marks a hero away a moment later when their leaving was lost", async () => {
+      const logged = quiet();
+      const { code, zone, ann } = await arrive();
+      const bo = await connect(zone, code, "bo");
+      bo.close();
+      failNextSave();
+      await zone.webSocketClose(bo as unknown as WebSocket, 1000);
+      expect(hero(ann.state, "bo")).toBeDefined();
+      expect(alarm).toBeLessThanOrEqual(Date.now() + 5_000);
+      await zone.alarm();
+      expect(saved(code).parked?.map((u) => u.id)).toEqual(["bo"]);
+      logged.mockRestore();
+    });
+
     it("tries the clock again when it was the clock's own step that was lost", async () => {
       const logged = quiet();
       const { zone, ann } = await arrive();
       await pickFight(zone, ann);
-      const turn = ann.state.encounter!.turn;
+      const turn = ann.state.encounter!.turnNo;
       vi.useFakeTimers({ toFake: ["Date"] });
       try {
         vi.setSystemTime(ann.state.encounter!.deadline! + 1);
@@ -696,7 +704,7 @@ describe("ZoneRoom", () => {
         alarm = null;
         failNextSave();
         await zone.alarm();
-        expect(ann.state.encounter!.turn).toBe(turn);
+        expect(ann.state.encounter!.turnNo).toBe(turn);
         expect(alarm).toBeGreaterThan(Date.now());
         vi.setSystemTime(alarm!);
         alarm = null;
