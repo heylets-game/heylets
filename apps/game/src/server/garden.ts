@@ -28,7 +28,7 @@ import {
   type Resources,
   type SowWith,
 } from "@heylets/world";
-import { getCharacter, getHut, homeCrewOf, homeOf, payStatements, resourceStatements } from "./db";
+import { getCharacter, getHut, giveStatements, homeCrewOf, homeOf, IF_DONE, payStatements } from "./db";
 import { prepareXp, xpOutcome, type XpResult } from "./harbor-xp";
 import { purseOf } from "./purse";
 
@@ -105,7 +105,7 @@ export async function plantBed(db: D1Database, playerId: string, bed: unknown, w
   if (!took) return "You no longer have that to plant.";
   if (!planted) {
     // Planted already, by a request a moment before this one: this one's seed goes back.
-    await db.batch(resourceStatements(db, playerId, { [sow]: 1 }));
+    await db.batch(giveStatements(db, playerId, { resources: { [sow]: 1 } }));
     return "Something is already growing there.";
   }
   return null;
@@ -191,7 +191,7 @@ export async function feedBed(db: D1Database, playerId: string, ownerId: string,
   ]).then((res) => [res[0], res[spend.length]].map((r) => r.meta.changes));
   if (!took) return "You no longer have any bonemeal.";
   if (!fed) {
-    await db.batch(resourceStatements(db, playerId, { bonemeal: 1 }));
+    await db.batch(giveStatements(db, playerId, { resources: { bonemeal: 1 } }));
     return "Someone has just fed it.";
   }
   return null;
@@ -208,6 +208,7 @@ export async function pickGarden(db: D1Database, playerId: string): Promise<stri
   if (ready.length === 0) return "Nothing is ready to pick yet.";
   const harvest = gardenHarvest(playerId, ready);
   const crops = CROPS.filter((c) => (harvest[c] ?? 0) > 0);
+  const [first, ...rest] = crops;
   const xp = await prepareXp(db, playerId, HARBOR_XP.gardenBed * ready.length);
   // The beds are cleared in one statement, only as they were read (the same plantings), and each crop given only if
   // every one of them was (the first) or the crop before it was (the rest): a second pick at the same moment clears
@@ -215,11 +216,8 @@ export async function pickGarden(db: D1Database, playerId: string): Promise<stri
   const plantings = ready.map((b) => `'${b.bed}:${b.plantedAt}'`).join(",");
   const results = await db.batch([
     db.prepare(`DELETE FROM garden_beds WHERE player_id = ?1 AND crew_id = ?3 AND ready_at <= ?2 AND (bed || ':' || planted_at) IN (${plantings})`).bind(playerId, t, world),
-    ...crops.map((crop, i) =>
-      db
-        .prepare("INSERT INTO resources (player_id, kind, qty) SELECT ?1, ?2, ?3 WHERE changes() = ?4 ON CONFLICT(player_id, kind) DO UPDATE SET qty = qty + ?3")
-        .bind(playerId, crop, harvest[crop]!, i === 0 ? ready.length : 1),
-    ),
+    ...giveStatements(db, playerId, { resources: { [first]: harvest[first] } }, `changes() = ${ready.length}`),
+    ...giveStatements(db, playerId, { resources: Object.fromEntries(rest.map((c) => [c, harvest[c]])) }, IF_DONE),
     ...(xp?.statements() ?? []),
   ]);
   if (results[0].meta.changes !== ready.length || crops.some((_, i) => results[1 + i].meta.changes === 0)) return "Someone picked it just now.";
@@ -234,9 +232,7 @@ export async function grindBone(db: D1Database, playerId: string, qty: unknown):
   const n = qty as number;
   const [took] = await db.batch([
     ...(await payStatements(db, playerId, { resources: { bone: n } })),
-    db
-      .prepare("INSERT INTO resources (player_id, kind, qty) SELECT ?1, 'bonemeal', ?2 WHERE changes() > 0 ON CONFLICT(player_id, kind) DO UPDATE SET qty = qty + ?2")
-      .bind(playerId, n * BONEMEAL_PER_BONE),
+    ...giveStatements(db, playerId, { resources: { bonemeal: n * BONEMEAL_PER_BONE } }, IF_DONE),
   ]);
   return took.meta.changes > 0 ? { bonemeal: n * BONEMEAL_PER_BONE } : "You no longer have those bones.";
 }
@@ -251,9 +247,7 @@ export async function buySeeds(db: D1Database, playerId: string, qty: unknown): 
   const cost = n * SEED_PRICE;
   const [paid] = await db.batch([
     ...(await payStatements(db, playerId, { gold: cost })),
-    db
-      .prepare("INSERT INTO resources (player_id, kind, qty) SELECT ?1, 'seeds', ?2 WHERE changes() > 0 ON CONFLICT(player_id, kind) DO UPDATE SET qty = qty + ?2")
-      .bind(playerId, n),
+    ...giveStatements(db, playerId, { resources: { seeds: n } }, IF_DONE),
   ]);
   return paid.meta.changes > 0 ? { seeds: n, gold: cost } : "Not enough gold.";
 }

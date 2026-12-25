@@ -4,7 +4,7 @@
 // client names only an index, never an item or a price.
 
 import { FURNISHINGS, SALESMAN_SLOT_MS, carryProblem, itemCells, nextSalesmanVisit, salesProblem, salesman, salesmanStock, salesmanVisitAt, type SalesEntry, type SalesmanId, type SalesmanVisit } from "@heylets/world";
-import { carryState, crewFor, getCharacter, getHut, packHasRoomSql, paidFurnishingStatement, paidItemStatement, payStatements } from "./db";
+import { carryState, crewFor, getCharacter, getHut, giveStatements, type Goods, IF_DONE, packHasRoomSql, payStatements } from "./db";
 import { purseOf } from "./purse";
 
 export interface SalesmanView {
@@ -80,12 +80,12 @@ export async function buyFromSalesman(db: D1Database, playerId: string, index: u
   const cells = goods.kind === "item" ? itemCells(goods.item) : 1;
   const full = isGear && carry ? carryProblem(carry, cells) : null;
   if (full) return full;
-  const give =
-    goods.kind === "item" ? paidItemStatement(db, playerId, goods.item)
-    : goods.kind === "blueprint" ? db.prepare("INSERT OR IGNORE INTO blueprints (player_id, blueprint_id) SELECT ?, ? WHERE changes() > 0").bind(playerId, goods.defId)
-    : goods.kind === "furnishing" ? (FURNISHINGS[goods.defId] ? paidFurnishingStatement(db, playerId, goods.defId) : null)
-    : db.prepare("UPDATE characters SET gold = gold + ?2 WHERE player_id = ?1 AND status = 'active' AND changes() > 0").bind(playerId, goods.gold);
-  if (!give) return "There is nothing like that on the table.";
+  const got: Goods | null =
+    goods.kind === "item" ? { gear: { item: goods.item } }
+    : goods.kind === "blueprint" ? { blueprint: goods.defId }
+    : goods.kind === "furnishing" ? (FURNISHINGS[goods.defId] ? { furnishing: { defId: goods.defId } } : null)
+    : { gold: goods.gold };
+  if (!got) return "There is nothing like that on the table.";
 
   // The price and materials come from the derived stock, never from the request.
   const spend = await payStatements(db, playerId, { gold: entry.price, resources: entry.materials }, isGear && carry ? packHasRoomSql(carry.limit, cells) : "1");
@@ -93,7 +93,7 @@ export async function buyFromSalesman(db: D1Database, playerId: string, index: u
   try {
     // The purchase row's primary key makes a second buy fail the whole batch.
     // Each statement after the spend runs only if the one before it changed a row.
-    const res = await db.batch([mark, ...spend, give]);
+    const res = await db.batch([mark, ...spend, ...giveStatements(db, playerId, got, IF_DONE)]);
     if (res[1].meta.changes === 0) {
       // Gold or materials went elsewhere between the check and the batch: nothing changed hands.
       await db.prepare("DELETE FROM salesman_purchases WHERE player_id = ? AND crew_id = ? AND visit = ? AND salesman = ? AND idx = ?").bind(playerId, crew.id, visit.visit, visit.salesmanId, entry.index).run();

@@ -57,7 +57,7 @@ beforeEach(() => {
 });
 
 const options = zoneOptions({ size: "small", biome: "meadow", groups: 1, kinds: ["wolf"], elevation: 0, obstacles: 0, clear: 3, party: 4 });
-const made = (seed: string) => createZoneRow(db, "h1", options, seed, "atlas", CREW, "1,0");
+const made = (seed: string) => createZoneRow(db, "h1", options, seed, { kind: "atlas", crewId: CREW, node: "1,0" });
 
 describe("going ashore from the crew's ship", () => {
   it("lets as many ashore as the Sloop carries, and turns the next away with why", async () => {
@@ -107,7 +107,7 @@ describe("going ashore from the crew's ship", () => {
   });
 
   it("holds a map no ship took them to (a cave) only to what a map takes", async () => {
-    const code = await createZoneRow(db, "h1", options, "cave-six", "caves", CREW);
+    const code = await createZoneRow(db, "h1", options, "cave-six", { kind: "caves", crewId: CREW });
     let ws: FakeSocket | undefined;
     for (const id of HEROES.slice(0, 6)) ws = await on(code, id);
     expect(ashore(ws!)).toHaveLength(6);

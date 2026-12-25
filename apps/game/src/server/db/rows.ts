@@ -118,25 +118,16 @@ const gearBinds = (item: ItemDef): [string | null, number] => {
   return [c.traits_json, c.rarity_raised];
 };
 
-export function insertItem(db: D1Database, playerId: string, item: ItemDef, equipped: boolean, storedIn: number | null = null): D1PreparedStatement {
+/**
+ * An item into a hero's keeping: worn, kept in the container `storedIn`, or (neither) loose in the pack, and only if
+ * `when` holds (SQL in which ?1 is the hero). Nothing here looks at the pack's limit.
+ */
+export function insertItemStatement(db: D1Database, playerId: string, item: ItemDef, { equipped = false, storedIn = null, when = "1" }: { equipped?: boolean; storedIn?: number | null; when?: string } = {}): D1PreparedStatement {
   return db
     .prepare(
-      "INSERT INTO inventory (player_id, kind, ref, name, rarity, slot, tier, icon, stat_bonus_json, equipped, stored_in, created_at, traits_json, rarity_raised) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      `INSERT INTO inventory (player_id, kind, ref, name, rarity, slot, tier, icon, stat_bonus_json, equipped, stored_in, created_at, traits_json, rarity_raised) SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14 WHERE ${when}`,
     )
     .bind(playerId, item.kind, item.ref, item.name, item.rarity, item.slot, item.tier, item.icon, JSON.stringify(item.statBonus), equipped ? 1 : 0, storedIn, Date.now(), ...gearBinds(item));
-}
-
-/**
- * A new unequipped item into the pack, but only if the statement before it
- * in the batch changed a row. Put the pack's room check in that statement
- * (see `buyShopItem`): this one does not look at the limit.
- */
-export function paidItemStatement(db: D1Database, playerId: string, item: ItemDef): D1PreparedStatement {
-  return db
-    .prepare(
-      "INSERT INTO inventory (player_id, kind, ref, name, rarity, slot, tier, icon, stat_bonus_json, equipped, created_at, traits_json, rarity_raised) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ? WHERE changes() > 0",
-    )
-    .bind(playerId, item.kind, item.ref, item.name, item.rarity, item.slot, item.tier, item.icon, JSON.stringify(item.statBonus), Date.now(), ...gearBinds(item));
 }
 
 export async function getItem(db: D1Database, playerId: string, itemId: number): Promise<InventoryRow | null> {

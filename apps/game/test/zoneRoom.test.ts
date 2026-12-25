@@ -12,16 +12,16 @@
 import type { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { hexDistance } from "@heylets/core";
-import { ALERT_RANGE, ATLAS_HOME, EXPLORE_ROUND_MS, atlasNodeById, zoneOptions, type ZoneEvent, type ZoneState, type ZoneView } from "@heylets/world";
+import { ALERT_RANGE, ATLAS_HOME, EXPLORE_ROUND_MS, atlasNodeById, zoneActionFrom, zoneOptions, type ZoneEvent, type ZoneState, type ZoneView } from "@heylets/world";
 import { atlasSeed, chartFor, openNode } from "../src/server/atlas";
 import { CAVE_IDLE_MS, createZoneRow, crewPlaces, openCave, teleportTo } from "../src/server/zones";
-import { addHero, openDb } from "./d1";
+import { addHero, dbDown, failBatch, openDb } from "./d1";
 import { FakeSocket as RoomSocket, fakeUpgrades } from "./rooms";
 
 /** Says which socket the room is handed as the server's end of the next upgrade. */
 const serveNext = fakeUpgrades();
 
-const { ZoneRoom, ZONE_TURN_MS, zoneActionFrom } = await import("../src/server/zone-room");
+const { ZoneRoom, ZONE_TURN_MS } = await import("../src/server/zone-room");
 
 type Update = { type: "update"; state: ZoneView; events: ZoneEvent[]; online: string[]; ack?: number } | { type: "error"; message: string; ack?: number };
 class FakeSocket extends RoomSocket<Update> {
@@ -403,7 +403,7 @@ describe("ZoneRoom", () => {
   });
 
   it("leaves a delve's chest open to be taken from, pays what is taken into the character, and calls the delve cleared only once its foes are gone and its chests open", async () => {
-    const code = await createZoneRow(db, "ann", zoneOptions({ biome: "caves", delve: true, party: 1 }), "room-delve", "caves", "crew1");
+    const code = await createZoneRow(db, "ann", zoneOptions({ biome: "caves", delve: true, party: 1 }), "room-delve", { kind: "caves", crewId: "crew1" });
     let zone = room();
     await connect(zone, code, "ann");
     // Nobody left below but Ann, standing beside the first chest.
@@ -460,7 +460,7 @@ describe("ZoneRoom", () => {
   });
 
   it("gives what is in a chest to whoever takes it first: two players are sent the same things, and each thing reaches exactly one of their packs", async () => {
-    const code = await createZoneRow(db, "ann", zoneOptions({ biome: "caves", delve: true, party: 2 }), "room-shared", "caves", "crew1");
+    const code = await createZoneRow(db, "ann", zoneOptions({ biome: "caves", delve: true, party: 2 }), "room-shared", { kind: "caves", crewId: "crew1" });
     let zone = room();
     await connect(zone, code, "ann");
     await connect(zone, code, "bo");
@@ -525,13 +525,13 @@ describe("ZoneRoom", () => {
   it("finds a crew's cave still being fought through, and not a cleared, stale or other crew's one", async () => {
     const options = zoneOptions({ size: "small", biome: "caves", groups: 1 });
     expect(await openCave(db, "crew1")).toBeNull();
-    const cave = await createZoneRow(db, "ann", options, "c1", "caves", "crew1");
-    await createZoneRow(db, "ann", options, "d1", "dev", "crew1");
+    const cave = await createZoneRow(db, "ann", options, "c1", { kind: "caves", crewId: "crew1" });
+    await createZoneRow(db, "ann", options, "d1", { kind: "dev", crewId: "crew1" });
     expect(await openCave(db, "crew1")).toBe(cave);
     expect(await openCave(db, "crew2")).toBeNull();
     sql.prepare("UPDATE zones SET status = 'cleared' WHERE code = ?").run(cave);
     expect(await openCave(db, "crew1")).toBeNull();
-    const stale = await createZoneRow(db, "ann", options, "c2", "caves", "crew1");
+    const stale = await createZoneRow(db, "ann", options, "c2", { kind: "caves", crewId: "crew1" });
     sql.prepare("UPDATE zones SET updated_at = ? WHERE code = ?").run(Date.now() - CAVE_IDLE_MS - 1000, stale);
     expect(await openCave(db, "crew1")).toBeNull();
   });
@@ -614,7 +614,7 @@ describe("ZoneRoom", () => {
   });
 
   it("gives a cave saved without a mouth one as it is loaded, so it can be left", async () => {
-    const code = await createZoneRow(db, "ann", zoneOptions({ biome: "caves", size: "small", groups: 1 }), "old-cave", "caves", "crew1");
+    const code = await createZoneRow(db, "ann", zoneOptions({ biome: "caves", size: "small", groups: 1 }), "old-cave", { kind: "caves", crewId: "crew1" });
     await connect(room(), code, "ann");
     const state = saved(code);
     state.map.pois = [];
@@ -632,6 +632,123 @@ describe("ZoneRoom", () => {
     expect(res.status).toBe(200);
     expect(bo.sent.slice(before[1])).toEqual([{ type: "trades" }]);
     expect(ann.sent.length).toBe(before[0]);
+  });
+
+  describe("when a step cannot be saved", () => {
+    const failNextSave = (wrote = false) => failBatch(db, { with: "UPDATE zones SET state_json", wrote });
+    const xp = () => (sql.prepare("SELECT xp FROM characters WHERE player_id = 'ann'").get() as { xp: number }).xp;
+    const quiet = () => vi.spyOn(console, "error").mockImplementation(() => {});
+
+    it("pays nothing, says so, stays in the fight, and pays once when it is won again", async () => {
+      const logged = quiet();
+      const { code, zone, ann } = await arrive();
+      await pickFight(zone, ann);
+      failNextSave();
+      await act(zone, ann, { type: "dev", dev: { op: "end_fight" } }, 7);
+      expect(ann.sent.at(-1)).toMatchObject({ type: "error", ack: 7, message: expect.stringMatching(/could not be saved/) });
+      expect(xp()).toBe(0);
+      expect(ann.state.encounter).not.toBeNull();
+      expect(saved(code).encounter).not.toBeNull();
+      await act(zone, ann, { type: "dev", dev: { op: "end_fight" } });
+      const once = xp();
+      expect(once).toBeGreaterThan(0);
+      expect(ann.state.encounter).toBeNull();
+      // And a room woken afresh has nothing more to pay.
+      const again = room();
+      const back = await connect(again, code, "ann");
+      await act(again, back, { type: "dev", dev: { op: "end_fight" } });
+      expect(xp()).toBe(once);
+      logged.mockRestore();
+    });
+
+    it("pays once when the write went in after all: the room goes on from what was written", async () => {
+      const logged = quiet();
+      const { zone, ann } = await arrive();
+      await pickFight(zone, ann);
+      failNextSave(true);
+      await act(zone, ann, { type: "dev", dev: { op: "end_fight" } });
+      const once = xp();
+      // It is told as any win is: nothing was lost.
+      expect(ann.sent.at(-1)?.type).toBe("update");
+      expect(ann.sent.some((m) => m.type === "update" && m.events.some((e) => e.t === "spoils"))).toBe(true);
+      expect(once).toBeGreaterThan(0);
+      expect(ann.state.encounter).toBeNull();
+      await act(zone, ann, { type: "dev", dev: { op: "end_fight" } });
+      expect(xp()).toBe(once);
+      logged.mockRestore();
+    });
+
+    it("marks a hero away a moment later when their leaving was lost", async () => {
+      const logged = quiet();
+      const { code, zone, ann } = await arrive();
+      const bo = await connect(zone, code, "bo");
+      bo.close();
+      failNextSave();
+      await zone.webSocketClose(bo as unknown as WebSocket, 1000);
+      expect(hero(ann.state, "bo")).toBeDefined();
+      expect(alarm).toBeLessThanOrEqual(Date.now() + 5_000);
+      await zone.alarm();
+      expect(saved(code).parked?.map((u) => u.id)).toEqual(["bo"]);
+      logged.mockRestore();
+    });
+
+    it("does not forget a lost leaving because someone else does something first", async () => {
+      const logged = quiet();
+      const { code, zone, ann } = await arrive();
+      const bo = await connect(zone, code, "bo");
+      bo.close();
+      failNextSave();
+      await zone.webSocketClose(bo as unknown as WebSocket, 1000);
+      const at = hero(ann.state, "ann").pos;
+      const to = ann.state.map.tiles.find((t) => hexDistance(t, at) === 1 && t.biome === "plains" && !ann.state.units.some((u) => u.pos.q === t.q && u.pos.r === t.r))!;
+      await act(zone, ann, { type: "move", unit: "ann", to: { q: to.q, r: to.r } });
+      expect(alarm).toBeLessThanOrEqual(Date.now() + 5_000);
+      await pickFight(zone, ann);
+      expect(alarm).toBeLessThanOrEqual(Date.now() + 5_000);
+      logged.mockRestore();
+    });
+
+    it("marks a hero away once the database is back, however long it is gone", async () => {
+      const logged = quiet();
+      const { code, zone } = await arrive();
+      const bo = await connect(zone, code, "bo");
+      bo.close();
+      const back = dbDown(db);
+      await zone.webSocketClose(bo as unknown as WebSocket, 1000).catch(() => {});
+      for (let i = 0; i < 3; i++) {
+        alarm = null;
+        await zone.alarm().catch(() => {});
+        expect(alarm).toBeLessThanOrEqual(Date.now() + 5_000);
+      }
+      back();
+      await zone.alarm();
+      expect(saved(code).parked?.map((u) => u.id)).toEqual(["bo"]);
+      logged.mockRestore();
+    });
+
+    it("tries the clock again when it was the clock's own step that was lost", async () => {
+      const logged = quiet();
+      const { zone, ann } = await arrive();
+      await pickFight(zone, ann);
+      const turn = ann.state.encounter!.turnNo;
+      vi.useFakeTimers({ toFake: ["Date"] });
+      try {
+        vi.setSystemTime(ann.state.encounter!.deadline! + 1);
+        // The runtime clears an alarm as it goes off.
+        alarm = null;
+        failNextSave();
+        await zone.alarm();
+        expect(ann.state.encounter!.turnNo).toBe(turn);
+        expect(alarm).toBeGreaterThan(Date.now());
+        vi.setSystemTime(alarm!);
+        alarm = null;
+        await zone.alarm();
+        expect(ann.state.encounter?.deadline ?? Infinity).toBeGreaterThan(Date.now());
+      } finally {
+        vi.useRealTimers();
+      }
+      logged.mockRestore();
+    });
   });
 
   it("marks a landfall cleared on the crew's chart when its map is, once, and opens the ones beyond it", async () => {

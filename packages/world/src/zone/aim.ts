@@ -304,7 +304,7 @@ export const spreads = (spec: AbilitySpec): boolean => !!spreadOf(spec);
 export function checkAbility(state: ZoneState, unit: Unit, ability: string, aim: Aim): string | null {
   const def = ABILITIES[ability];
   if (!def || !unit.abilities.includes(ability)) return "You do not have that ability.";
-  // Out of a fight, one for fights alone (onlyInFights) can still go to a friend in one, and so join it (zone.ts reachIn).
+  // Out of a fight, one for fights alone (onlyInFights) can still go to a friend in one, and so join it (fighting.ts reachIn).
   if (onlyInFights(def) && !inFight(state, unit.id) && !(aim.target && inFight(state, aim.target))) return FIGHTS_ONLY;
   const tactic = tacticFor(unit, ability);
   // A big one is in reach if any of its hexes is: said for the nearest of them if none is.
@@ -547,7 +547,7 @@ export const foesWithin = (state: ZoneState, unit: Unit, range: number): Unit[] 
 
 /** Why `unit` cannot take this common action, in words, or null if it can. `budget` is null out of a fight. */
 export function checkCommon(state: ZoneState, unit: Unit, what: CommonAction, aim: Aim, budget: Budget | null): string | null {
-  if (!COMMON_ACTIONS[what]) return "No such action.";
+  if (!Object.hasOwn(COMMON_ACTIONS, what)) return "No such action.";
   if (what === "disengage") {
     if (!budget) return "That is for a fight.";
     return state.encounter?.disengaged?.includes(unit.id) ? "You have already disengaged this fight." : null;
@@ -619,7 +619,7 @@ export const itemsHeld = (unit: Pick<Unit, "items" | "conditions">, item: Throwa
 
 /** Why `unit` cannot throw this there, in words, or null if it can. */
 export function checkThrow(state: ZoneState, unit: Unit, item: Throwable, at: HexPos): string | null {
-  if (!THROWABLES[item]) return "No such thing to throw.";
+  if (!Object.hasOwn(THROWABLES, item)) return "No such thing to throw.";
   // A torch already lit in the hand can be thrown with none left in the pack.
   if (itemsHeld(unit, item) <= 0 && !(THROWABLES[item].light && (unit.torch ?? 0) > 0)) return `You have no ${THROWABLES[item].name.toLowerCase()} left.`;
   if (!tileAt(state.map, at)) return "Pick a hex.";
@@ -627,7 +627,6 @@ export function checkThrow(state: ZoneState, unit: Unit, item: Throwable, at: He
   return sees(state.map, unit.pos, at) ? null : "There is no clear line to it.";
 }
 
-/** Why `unit` cannot drink this, in words, or null if it can. */
 /** Why `unit` cannot light a torch to hold, or null if it can. */
 export function checkLight(unit: Unit): string | null {
   if ((unit.torch ?? 0) > 0) return "You already hold a lit torch.";
@@ -635,9 +634,10 @@ export function checkLight(unit: Unit): string | null {
   return carried(unit, "torch") > 0 ? null : "You have no torch left.";
 }
 
+/** Why `unit` cannot drink this, in words, or null if it can. */
 export function checkDrink(unit: Unit, item: Throwable): string | null {
+  if (!Object.hasOwn(THROWABLES, item)) return "No such thing to drink.";
   const def = THROWABLES[item];
-  if (!def) return "No such thing to drink.";
   if (!def.drink) return `A ${def.name.toLowerCase()} is not for drinking.`;
   return itemsHeld(unit, item) > 0 ? null : `You have no ${def.name.toLowerCase()} left.`;
 }

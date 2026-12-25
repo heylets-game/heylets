@@ -4,12 +4,11 @@
 // The check at the top refuses every one of them outside a development
 // deployment.
 
-import { makeRng, rollCharter, zoneOptions } from "@heylets/world";
+import { charterItem, makeRng, rollCharter, zoneOptions } from "@heylets/world";
 import { chartFor, devClearNode, devResetChart } from "../atlas";
-import { crewFor, getCharacter, refreshHarbor } from "../db";
+import { crewFor, getCharacter, giveStatements, refreshHarbor } from "../db";
 import { isDev, seedGear, seedGold, seedLevel, seedMaterial, seedUnlockAll } from "../dev";
 import { partyOf } from "../party";
-import { gainCharter } from "../charters";
 import { BUILD_COMMIT } from "virtual:build-commit";
 import { listFights, metricsCommits } from "../metrics";
 import { createZoneRow } from "../zones";
@@ -99,7 +98,7 @@ export function devRoutes(app: GameApp): void {
     const body = await c.req.json<{ op?: unknown; node?: unknown }>().catch(() => ({}) as { op?: unknown; node?: unknown });
     if (body.op === "reset") await devResetChart(c.env.DB, crew.id);
     // A charter as one is found a good way out, into the asker's own pack.
-    else if (body.op === "stone") await gainCharter(c.env.DB, c.get("player").id, rollCharter(makeRng(Math.floor(Math.random() * 2 ** 31)), 4 + Math.floor(Math.random() * 8))).run();
+    else if (body.op === "stone") await c.env.DB.batch(giveStatements(c.env.DB, c.get("player").id, { items: { [charterItem(rollCharter(makeRng(Math.floor(Math.random() * 2 ** 31)), 4 + Math.floor(Math.random() * 8)))]: 1 } }));
     else if (body.op === "clear") {
       const problem = await devClearNode(c.env.DB, crew.id, body.node);
       if (problem) return c.json({ error: problem }, 409);

@@ -7,7 +7,7 @@
 // line here. The modules in db/ import from each other directly, never from
 // this file.
 
-export { getItem, insertItem, paidItemStatement, rowToItem, statsOf, type CharacterRow, type Env, type InventoryRow, type Player } from "./db/rows";
+export { getItem, insertItemStatement, rowToItem, statsOf, type CharacterRow, type Env, type InventoryRow, type Player } from "./db/rows";
 export {
   classAppearance,
   cleanHeroName,
@@ -18,7 +18,7 @@ export {
   ensureLook,
   fillAbilitySlots,
   getCharacter,
-  raiseIslandTier,
+  islandTierStatements,
   renameCharacter,
   saveAppearance,
   saveDraft,
@@ -31,10 +31,11 @@ export { buyShopItem, getShop, sellItem, sellMaterial, type ShopView } from "./d
 export { heroInitFor, publicHero } from "./db/heroes";
 export { rerollOldGear } from "./db/reroll";
 export { orderAtPub } from "./db/pub";
-export { crewShipState, mendShip, shipOf, wearShip } from "./db/ships";
-export { applyZoneGrant } from "./db/rewards";
+export { crewShipState, mendShip, shipOf, wearShip, wearStatements } from "./db/ships";
+export { IF_DONE, giveStatements, sqlText, type Goods } from "./db/goods";
+export { grantStatements, type Granted, type HeroGrant } from "./db/rewards";
 export { createCrew, crewFor, getCrew, harborBoard, joinCrew, leaveCrew, refreshHarbor, worldsOfAccount, type AccountWorld, type Crew } from "./db/crews";
 export { buyPlot, fillBin, hasShack, homeOf, plotOf } from "./db/plots";
-export { blueprintStatement, furnishingStatement, getHut, homeCrewOf, hutHeaders, hutRoomOf, refreshHut, resourceStatements } from "./db/huts";
+export { getHut, homeCrewOf, hutHeaders, hutRoomOf, refreshHut } from "./db/huts";
 export { containerUsed, stashMaterial, stowGear, unstowGear } from "./db/containers";
-export { atHome, atHomeWithParty, buyFurniture, craftFurnishing, paidFurnishingStatement, payGold, payStatements, sellFromParty, sellFromPartyStatements, sellFurniture, sharesHeldSql, spendStatements, takeSharesStatements, upgradeHut } from "./db/spending";
+export { atHome, atHomeWithParty, buyFurniture, craftFurnishing, goldRefusal, orNothing, payStatements, sellFromParty, sellFromPartyStatements, sellFurniture, sharesHeldSql, spendStatements, takeSharesStatements, upgradeHut } from "./db/spending";

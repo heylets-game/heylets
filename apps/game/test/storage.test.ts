@@ -4,7 +4,8 @@
 import type { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
 import { CARRY_BASE, FURNISHINGS, itemCells, GATHER_DAILY_OUTINGS, STORAGE_CHEST, gatherDay, type ItemDef } from "@heylets/world";
-import { applyZoneGrant, buyShopItem, carryState, craftFurnishing, equipItem, getInventory, getShop, sellItem, setAbilitySlot, stashMaterial, storeItem, stowGear, unstowGear } from "../src/server/db";
+import { buyShopItem, carryState, craftFurnishing, equipItem, getInventory, getShop, grantStatements, sellItem, setAbilitySlot, stashMaterial, storeItem, stowGear, unstowGear } from "../src/server/db";
+import { applyZoneGrant } from "./grants";
 import { rest } from "../src/server/gather";
 import { rowToItem } from "../src/server/db/rows";
 import { setPresence } from "../src/server/zones";
@@ -17,7 +18,7 @@ let db: D1Database;
 /** Every pack is the same grid. The rings these tests fill it with take a square each. */
 const LIMIT = CARRY_BASE;
 
-const loot: ItemDef = { kind: "trinket", ref: "ring", name: "Sea Ring", rarity: "rare", slot: "ring", power: 0, statBonus: {}, tier: 1, icon: "ring" };
+const loot: ItemDef = { kind: "trinket", ref: "ring", name: "Sea Ring", rarity: "rare", slot: "ring", statBonus: {}, tier: 1, icon: "ring" };
 /** What a map pays a hero who found `item` on it; says where the item went. */
 const grant = async (item: ItemDef | null = loot) => (await applyZoneGrant(db, "ann", { xp: 0, resources: {}, gold: 0, item })).place;
 const one = <T = Row>(text: string, ...args: (string | number)[]) => sql.prepare(text).get(...args) as T;
@@ -43,6 +44,29 @@ beforeEach(() => {
   for (const [id, name, str] of [["ann", "Ann", 2], ["bo", "Bo", 9]] as const) addHero(sql, { id, name, str, gold: 5000, crew: "CREWAA", at });
   // Ann wears a mace; worn gear does not count against the pack.
   sql.prepare("INSERT INTO inventory (player_id, kind, ref, name, rarity, slot, equipped, created_at) VALUES ('ann', 'weapon', 'mace', 'Mace', 'common', 'main_hand', 1, ?)").run(at);
+});
+
+describe("several things found at once", () => {
+  it("each takes its room in the pack, then in the chest, then over the limit, and the XP of all of them counts", async () => {
+    const chest = buildShack();
+    fillPack(LIMIT - 1);
+    const fill = sql.prepare("INSERT INTO inventory (player_id, kind, ref, name, rarity, slot, equipped, created_at, stored_in) VALUES ('ann', 'trinket', 'ring', 'Kept', 'common', 'ring', 0, 0, ?)");
+    for (let i = 0; i < CHEST_SLOTS - 1; i++) fill.run(chest);
+    const found = { heroId: "ann", xp: 5, resources: {}, gold: 2, item: loot };
+    const had = gold();
+    const { statements, granted } = await grantStatements(db, [found, found, found]);
+    expect(granted.map((g) => g.place)).toEqual(["pack", "storage", "overfull"]);
+    await db.batch(statements);
+    expect([carried(), stored()]).toEqual([LIMIT + 1, CHEST_SLOTS]);
+    expect(gold()).toBe(had + 6);
+    expect(one<{ xp: number }>("SELECT xp FROM characters WHERE player_id = 'ann'").xp).toBe(15);
+  });
+
+  it("a stack of materials fills a square of its own before the next piece of gear", async () => {
+    fillPack(LIMIT - 1);
+    const { granted } = await grantStatements(db, [{ heroId: "ann", xp: 0, resources: { wood: 3 } }, { heroId: "ann", xp: 0, resources: {}, item: loot }]);
+    expect(granted[1].place).toBe("overfull");
+  });
 });
 
 describe("a piece with a trait", () => {

@@ -3,7 +3,7 @@
 // packages/world/src/fishfight.ts.
 
 import { BAIT_SALE, BOAT_SALE, RODS, baitBuyProblem, boatBuyProblem, bestRod, isBaitId, isBoatId, isRodId, rodBuyProblem, type BaitCounts, type BaitId, type RodId, type Vessel } from "@heylets/world";
-import { getCharacter, paidFurnishingStatement, payStatements } from "./db";
+import { getCharacter, giveStatements, IF_DONE, payStatements } from "./db";
 import { ownedVessel } from "./fishmarket";
 import { partyGold } from "./purse";
 
@@ -52,7 +52,7 @@ export async function buyBoat(db: D1Database, playerId: string, kind: unknown): 
   // `kind` is one of the boats (isBoatId), so it can be written into the guard.
   const [paid] = await db.batch([
     ...(await payStatements(db, playerId, { gold: price }, `NOT EXISTS (SELECT 1 FROM furnishings WHERE player_id = ?1 AND (def_id = '${kind}' OR def_id = 'rowboat'))`)),
-    paidFurnishingStatement(db, playerId, kind),
+    ...giveStatements(db, playerId, { furnishing: { defId: kind } }, IF_DONE),
   ]);
   if (paid.meta.changes === 0) return "That didn't go through. Try again.";
   return baitCounter(db, playerId);

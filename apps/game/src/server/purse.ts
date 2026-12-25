@@ -122,6 +122,11 @@ export function totalOf(holdings: readonly Share[]): Purse {
   return out;
 }
 
+/** Shares of several prices put together: one for each hero, of all they pay. */
+export function sumShares(shares: readonly Share[]): Share[] {
+  return [...new Set(shares.map((s) => s.id))].map((id) => ({ id, ...totalOf(shares.filter((s) => s.id === id)) }));
+}
+
 /** What `playerId`'s party has between them to spend: gold, materials, and the consumables of `items` (or "all"). */
 export async function purseOf(db: D1Database, playerId: string, items: readonly string[] | "all" = []): Promise<Purse> {
   return totalOf(await holdingsOf(db, playerId, items));

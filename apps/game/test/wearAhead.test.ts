@@ -7,14 +7,14 @@
 import type { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
 import { makeRng, outfitKey, outfitOf, weaponItem, type ItemDef, type Outfit } from "@heylets/world";
-import { equipItem, getInventory, insertItem, setGearHidden, unequipItem } from "../src/server/db";
+import { equipItem, getInventory, insertItemStatement, setGearHidden, unequipItem } from "../src/server/db";
 import { LOOK_HOLD_MS, lookToDraw, wornAhead, type LookAhead, type WearChange } from "../src/client/wearAhead";
 import { addHero, openDb } from "./d1";
 
 let sql: DatabaseSync;
 let db: D1Database;
 
-const piece = (ref: string, slot: ItemDef["slot"], extra: Partial<ItemDef> = {}): ItemDef => ({ kind: "armor", ref, name: ref, rarity: "common", slot, power: 1, statBonus: {}, tier: 1, icon: ref, ...extra });
+const piece = (ref: string, slot: ItemDef["slot"], extra: Partial<ItemDef> = {}): ItemDef => ({ kind: "armor", ref, name: ref, rarity: "common", slot, statBonus: {}, tier: 1, icon: ref, ...extra });
 /** What the pack says of each piece, as the bag compares it: worn or not, hidden or not. */
 const state = (rows: { id: number; equipped: number; hidden?: number }[]) => rows.map((r) => [r.id, r.equipped ? 1 : 0, r.hidden ? 1 : 0]);
 
@@ -23,7 +23,7 @@ beforeEach(async () => {
   addHero(sql, { id: "ann", name: "Ann", level: 3, str: 9, int: 4, vit: 9, agi: 4, dex: 4 });
   // Two helms (one worn, and hidden), two pairs of boots (neither worn), a coat (worn), and a helm of a tier too high for her.
   for (const [item, worn] of [[piece("hat", "helmet"), true], [piece("helm", "helmet"), false], [piece("shoes", "boots"), false], [piece("seaboots", "boots"), false], [piece("coat", "body"), true], [piece("crown", "helmet", { tier: 9 }), false]] as const) {
-    await insertItem(db, "ann", item, worn).run();
+    await insertItemStatement(db, "ann", item, { equipped: worn }).run();
   }
   const hat = (await getInventory(db, "ann")).find((r) => r.ref === "hat")!;
   expect(await setGearHidden(db, "ann", hat.id, true)).toBeNull();
@@ -88,7 +88,7 @@ describe("gear shown worn before the server answers", () => {
 
 describe("a weapon held in both hands", () => {
   it("takes the off hand's piece off, and an off-hand piece takes it off, on the server and in the bag alike", async () => {
-    for (const [item, worn] of [[weaponItem("blunderbuss"), false], [weaponItem("mace"), true], [piece("buckler", "off_hand"), true]] as const) await insertItem(db, "ann", item, worn).run();
+    for (const [item, worn] of [[weaponItem("blunderbuss"), false], [weaponItem("mace"), true], [piece("buckler", "off_hand"), true]] as const) await insertItemStatement(db, "ann", item, { equipped: worn }).run();
     const start = await getInventory(db, "ann");
     const [gun, mace, shield] = ["blunderbuss", "mace", "buckler"].map((ref) => start.find((r) => r.ref === ref)!);
     const changes: WearChange[] = [];

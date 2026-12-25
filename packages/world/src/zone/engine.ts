@@ -44,7 +44,7 @@ export interface Ctx {
    */
   onStep?: (unit: Unit, flush: () => void) => boolean;
   /**
-   * Set while an action that starts a fight, or joins one, is done (zone.ts opening): what it leaves takes hold on
+   * Set while an action that starts a fight, or joins one, is done (fighting.ts opens): what it leaves takes hold on
    * whoever it touches, as the fight it opens begins, though nobody is in it yet (takesHold).
    */
   opening?: boolean;

@@ -4,6 +4,7 @@
 // hero walks in and before each one is used, and takes away what was used.
 
 import { STARTING_ITEMS, THROWABLE_KINDS, cleanItems, type Throwable } from "@heylets/world";
+import { giveStatements } from "./db/goods";
 
 export type Consumables = Partial<Record<Throwable, number>>;
 
@@ -22,9 +23,7 @@ export function spendConsumables(db: D1Database, playerId: string, used: Consuma
 
 /** Statements that put what was picked up on a map into the pack. */
 export function gainConsumables(db: D1Database, playerId: string, gained: Consumables): D1PreparedStatement[] {
-  return THROWABLE_KINDS.filter((k) => (gained[k] ?? 0) > 0).map((k) =>
-    db.prepare("INSERT INTO consumables (player_id, kind, qty) VALUES (?1, ?2, ?3) ON CONFLICT(player_id, kind) DO UPDATE SET qty = qty + ?3").bind(playerId, k, gained[k]!),
-  );
+  return giveStatements(db, playerId, { items: gained });
 }
 
 /**

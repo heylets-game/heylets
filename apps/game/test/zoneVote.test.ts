@@ -45,7 +45,7 @@ beforeEach(() => {
 });
 
 const options = zoneOptions({ size: "small", biome: "meadow", groups: 1, kinds: ["wolf"], elevation: 0, obstacles: 0, clear: 3, party: 3, name: "Kelp Down" });
-const made = () => createZoneRow(db, "ann", options, "vote", "atlas", CREW, "1,0");
+const made = () => createZoneRow(db, "ann", options, "vote", { kind: "atlas", crewId: CREW, node: "1,0" });
 
 describe("a vote to abandon a map", () => {
   it("lets someone alone on the map abandon it at once: they are sent home and the map is let go", async () => {
@@ -104,7 +104,7 @@ describe("a vote to abandon a map", () => {
 
   it("is for the crew whose map it is: a stranger who walked into a cave cannot call it", async () => {
     addHero(sql, { id: "dee", name: "Dee", crew: "OTHERR", at: Date.now() });
-    const cave = await createZoneRow(db, "ann", { ...options, biome: "caves" }, "cave", "caves", CREW);
+    const cave = await createZoneRow(db, "ann", { ...options, biome: "caves" }, "cave", { kind: "caves", crewId: CREW });
     const dee = await connect(cave, "dee");
     await ballot(dee, "call");
     expect(dee.of("error").at(-1)!.message).toMatch(/Only the crew/);

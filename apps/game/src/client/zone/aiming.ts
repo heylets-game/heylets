@@ -149,7 +149,7 @@ export function noticeOverlays(shown: Shown, around: ShownAround): Overlay[] {
   }
   // A fight under way that the hero being played is out of: how near it they can come before it draws them in, in the
   // same red as a band's sight. Within ALERT_RANGE of anyone standing in it; for one who fled it, only an enemy in it
-  // within FLEE_RANGE brings them back (zone.ts drawnIn).
+  // within FLEE_RANGE brings them back (fighting.ts drawnIn).
   const fight = shown.encounter;
   if (fight && !fight.order.includes(hero.id) && !shown.units.some((u) => u.id === hero.id && u.down)) {
     const fled = !!fight.fled?.includes(hero.id);

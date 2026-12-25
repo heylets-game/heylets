@@ -31,7 +31,7 @@ export class FakeSocket<Message = unknown, Attachment = unknown> {
   send(data: string) {
     this.sent.push(JSON.parse(data));
   }
-  close(code = 1000) {
+  close(code = 1000, _reason?: string) {
     this.closed = code;
   }
 }

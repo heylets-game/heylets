@@ -528,7 +528,7 @@ export interface ZoneState {
   /** On a voyage's map: the sea, the hull and the hold (voyage/voyage.ts). */
   voyage?: VoyageState;
   /**
-   * Each hero's last walk out of a fight, while nothing has come of it (zone.ts, move): where it set off, the hexes
+   * Each hero's last walk out of a fight, while nothing has come of it (strolls.ts): where it set off, the hexes
    * it went through, and when (server time). A walk clicked while it is still being played on screen may call it off
    * part of the way along and set off from there instead. Kept only by the server.
    */
@@ -678,6 +678,7 @@ export type DevOp =
  */
 export type ZoneAction = ZoneActionOf & { calm?: true };
 
+/** Those with a `by` and a `unit` are a player's: each has an entry in PLAYER_ACTIONS (actions.ts), or it does not compile. */
 type ZoneActionOf =
   /**
    * `near`: arrive beside this unit (a crewmate teleported to) and not at the start, unless they are in a fight.
@@ -690,7 +691,7 @@ type ZoneActionOf =
    * called off there and this one sets off from it, if nothing came of the last (see ZoneState.strolls). `now`: server
    * time, set by the room.
    */
-  /** `wary`: out of a fight, the way goes round every hex a band that has not noticed anyone would see them on (zone.ts watchedHexes). */
+  /** `wary`: out of a fight, the way goes round every hex a band that has not noticed anyone would see them on (fighting.ts watchedHexes). */
   | { type: "move"; by: string; unit: string; to: HexPos; from?: HexPos; now?: number; wary?: boolean }
   /** `target`: a unit's id, or a crate's (it is a poi on the map) for an ability that does damage. */
   /** `lean`: where in `at` it is aimed, for a shape that turns with the pointer (Aim). `hexes`: those laid one by one, for a `placed` shape. */
@@ -723,7 +724,7 @@ type ZoneActionOf =
   /** On a voyage: fire a cannon the hero stands at, at something in the water on its side. In a fight it costs an action. */
   /**
    * At an enemy in the water (`target`, in a fight), at something adrift (`adrift`, its number in the sea, out of one),
-   * or at a spot (`aim`, from the gun in her frame): whatever is there, if anything, is what it hits.
+   * or at a spot (`aim`, from the gun in her frame): whatever is there, if anything, is what it hits. (A client's message is read as one of them alone: actions.ts.)
    */
   | { type: "cannon"; by: string; unit: string; station: string; target?: string; adrift?: number; aim?: { x: number; y: number } }
   /** Below deck, at the hatch: patch leak `leak` with wood from the hold (voyage.ts patchLeak). */
@@ -739,9 +740,6 @@ type ZoneActionOf =
   /** The server's own, never a client's: what a hero carries to drink or throw, as their pack holds it now. */
   | { type: "stock"; unit: string; items: Partial<Record<Throwable, number>> }
   | { type: "dev"; by: string; dev: DevOp };
-
-/** Action types a player's client may send. `dev` is let through only on a development deployment. */
-export const ZONE_CLIENT_ACTIONS: ReadonlySet<ZoneAction["type"]> = new Set(["move", "use", "common", "throw", "drink", "light", "pickup", "stow", "open", "loot", "take", "unlock", "forage", "harpoon", "steer", "cannon", "patch", "end_turn", "dev"]);
 
 /** One d20 roll, as shown on the roll card. */
 export interface Roll {
@@ -814,7 +812,7 @@ export interface Rolled {
 }
 
 /**
- * Why a band that had noticed nobody is now in the fight (zone.ts engage). Each names the unit that set it off:
+ * Why a band that had noticed nobody is now in the fight (fighting.ts engage). Each names the unit that set it off:
  * `seen`: a hero walked into its sight. `heard`: someone in the fight (either side) came near enough to hear.
  * `struck`: a hero's blow, shove or throw reached it. `noise`: a hero forced a door, and it heard the crash.
  * `bell`: the enemy that rang the alarm bell.
@@ -822,7 +820,7 @@ export interface Rolled {
 export type JoinCause = { kind: "seen" | "struck" | "noise" | "bell"; by: string } | { kind: "heard"; near: string };
 
 /**
- * Why a hero is now in a fight already on (zone.ts pullIn, reachIn, engage). `near`: they came within ALERT_RANGE of
+ * Why a hero is now in a fight already on (fighting.ts pullIn, reachIn, engage). `near`: they came within ALERT_RANGE of
  * this one in it (or, having fled it, an enemy in it came within FLEE_RANGE of them). `acted`: they did something,
  * harm or help, to this one in it from outside. `band`: a band they set off came into it, and they with it (its
  * `alert` says why).

@@ -6,8 +6,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
 import { SEED_PRICE, charterItem } from "@heylets/world";
 import { buySeeds, plantBed } from "../src/server/garden";
-import { spendCharter } from "../src/server/charters";
-import { payStatements } from "../src/server/db";
+import { goldRefusal, orNothing, payStatements } from "../src/server/db";
 import { purseOf, splitCost, type Share } from "../src/server/purse";
 import { addHero, openDb } from "./d1";
 
@@ -80,9 +79,20 @@ describe("the party's purse", () => {
   it("lays a charter from any pack of the party", async () => {
     give("consumables", "bo", charterItem([]), 1);
     give("consumables", "cy", charterItem([]), 5);
-    expect(await spendCharter(db, "ann", [])).toBe(true);
+    const lay = async () => (await db.batch(await payStatements(db, "ann", { items: { [charterItem([])]: 1 } })))[0].meta.changes > 0;
+    expect(await lay()).toBe(true);
     expect(qty("consumables", "bo", charterItem([]))).toBe(0);
-    expect(await spendCharter(db, "ann", [])).toBe(false);
+    expect(await lay()).toBe(false);
     expect(qty("consumables", "cy", charterItem([]))).toBe(5);
+  });
+
+  it("writes nothing of a batch whose price was not paid (orNothing), and all of one whose was", async () => {
+    const buy = async (price: number) => db.batch([...(await payStatements(db, "ann", { gold: price })), orNothing(db), db.prepare("INSERT INTO resources (player_id, kind, qty) VALUES ('ann', 'wood', 3)")]);
+    await expect(buy(35)).rejects.toThrow();
+    expect([gold("ann"), gold("bo"), qty("resources", "ann", "wood")]).toEqual([4, 30, 0]);
+    expect(await goldRefusal(db, "ann", 35)).toBe("That costs 35 gold, and you have 34.");
+    await buy(34);
+    expect([gold("ann"), gold("bo"), qty("resources", "ann", "wood")]).toEqual([0, 0, 3]);
+    expect(await goldRefusal(db, "ann", 0)).toBeNull();
   });
 });

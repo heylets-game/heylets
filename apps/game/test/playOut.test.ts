@@ -71,7 +71,7 @@ describe("playing out updates with no screen", { timeout: 60_000 }, () => {
       if (used.t !== "used") throw new Error("not a use");
       // One aimed at someone is told with who and no hex; one aimed at the ground with the hex and nobody.
       const { target, at, ...bare } = used;
-      const atSomeone = (tacticOf(what).shape ?? "single") === "single" || tacticOf(what).reach === "ally";
+      const atSomeone = (tacticOf(what).shape ?? "single") === "single" || ABILITIES[what].target === "ally";
       const s = standIn({ lands: true });
       await playsOut(s, { ...full, events: [atSomeone ? { ...bare, target } : { ...bare, at }, ...(ABILITIES[what].heal ? full.events.filter((e) => e.t === "heal") : full.events.filter((e) => e.t === "hit").slice(0, 1))] });
       if (s.effects.length === 0) dark.push(what);
@@ -131,7 +131,9 @@ describe("playing out updates with no screen", { timeout: 60_000 }, () => {
     const s = standIn({ lands: true });
     const spells = s.ctx.spells.current! as unknown as Record<string, unknown>;
     const [spark, strike] = [vi.fn(), vi.fn()];
-    s.ctx.spells.current = new Proxy(spells, { get: (of, prop) => (prop === "spark" ? spark : prop === "strike" ? strike : of[prop as string]) }) as unknown as typeof s.ctx.spells.current;
+    // (The game only reads it.)
+    const held: { current: typeof s.ctx.spells.current } = s.ctx.spells;
+    held.current = new Proxy(spells, { get: (of, prop) => (prop === "spark" ? spark : prop === "strike" ? strike : of[prop as string]) }) as unknown as typeof s.ctx.spells.current;
     s.play({ ...q, events: [q.events[0], ...foes.map((u) => ({ t: "hit" as const, actor: VIEWER, target: u.id, amount: 3, what: "chain_lightning", crit: false }))] });
     expect(await s.finish()).toBe(true);
     expect(strike).not.toHaveBeenCalled();
