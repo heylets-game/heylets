@@ -823,7 +823,7 @@
   .ft-song-text { align-items: flex-start; }
   .ft-song-text strong { font-size: 18px; }
 }
-/* What a finger has in place of Enter, the right button and Esc while something is aimed (ZoneView's aim keys): what
+/* What a finger has in place of Enter, the right button and Esc while something is aimed (zone/AimKeys.tsx): what
    it is, what to tap next, and a button for each. Over the turn bar in a fight, over the hero's bar out of one. */
 .aim-keys {
   display: flex; align-items: center; gap: 6px; box-sizing: border-box; width: 100%; padding: 4px 5px 4px 10px; pointer-events: auto; text-align: left; color: var(--text, #fbe6c8);

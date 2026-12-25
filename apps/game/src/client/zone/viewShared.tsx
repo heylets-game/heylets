@@ -1,6 +1,6 @@
 // What the fight screen's pieces share: the picture the view shows, and the small readings of the state they all make.
 
-import { REELING_AP, UNTIMED, usesLeft, CONDITION_INFO, THROWABLES, span, type LootSpot, type Unit, type ZoneState, type ZoneView as ZoneViewState, modName, charterName } from "@heylets/world";
+import { REELING_AP, UNTIMED, usesLeft, CONDITION_INFO, THROWABLES, type LootSpot, type Unit, type ZoneState, type ZoneView as ZoneViewState, modName, charterName } from "@heylets/world";
 import { label } from "../labels";
 
 export const asState = (view: ZoneViewState) => view as unknown as ZoneState;

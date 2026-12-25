@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { hexDistance, type HexPos } from "@heylets/core";
 import { nearestBeside } from "../src/client/town/beside";
-import { throughLatest } from "../src/client/town/latest";
+import { throughLatest } from "../src/client/latest";
 
 describe("walking up beside someone in town", () => {
   const grid = { cols: 12, rows: 12 };

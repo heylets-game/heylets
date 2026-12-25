@@ -13,7 +13,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type MutableRefObject, type ReactNode, type RefObject } from "react";
 import { WorldRenderer, type RendererCallbacks, type RenderState } from "../render/WorldRenderer";
-import { throughLatest } from "./latest";
+import { throughLatest } from "../latest";
 
 export interface Stage {
   /** Where the view is kept once it is made. The place's own, for the hooks that need it before there is a scene. */
