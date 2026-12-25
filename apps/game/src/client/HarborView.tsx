@@ -3,9 +3,9 @@
 // and the notice board carries the news of each release of the game (with
 // a bouncing "!" over it until you have read the newest).
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useAudioScene } from "./audio/useAudioScene";
-import { hexDistance, hexNeighbors, type HexPos } from "@heylets/core";
+import { hexDistance, type HexPos } from "@heylets/core";
 import { GATHER_SPOTS, GATHER_SPOT_IDS, HARBOR_APOTHECARY, HARBOR_CHARTMAKER, HARBOR_BOARD, HARBOR_BUILDINGS, footing, HARBOR_CAVE, HARBOR_FOUNTAIN, HARBOR_SHIP, SHIPS, STARTING_SHIP, ashoreProblem, shipById, cleanHull, mendCost, HARBOR_CHEST, HARBOR_GALLEY, HARBOR_LIGHTHOUSE, HARBOR_SMITHY, HARBOR_GATHER, HARBOR_NAME, HARBOR_PLOTS, HARBOR_PLOT_FACING, HARBOR_PUB, HARBOR_RING, HARBOR_SHOP, HARBOR_SPAWN, HARBOR_WORKS, PLOT_PRICE, RESOURCE_KINDS, SHACK_COST, binFill, binNeeds, builtProjects, BOOK_TITLE, fishFrom, harborDoor, tileAt, type FishSpot, FISH_SPOTS, HOLE_NAMES, holeFishNames, generateHarbor, projectById, projectProgress, harborPoi, hutTier, poiAt, salesman, gardenBeds, gardenCorner, gardenLooks, plotAt, gardenSpotAt, GARDEN_SPOTS, HARBOR_WELL, HARBOR_WELL_AT, bedProgress, nextReady, readyCount, growText, type GardenBed, type GatherSpot, type Resources, regular as regularOf, regularTalk, type RegularId, roofColor, DECORATOR, DECORATOR_SHUT, FINISHES_STALL, HARBOR_FINISHES, decoratorOpen, decoratorOpensAt, decoratorTalk, FISHMONGER, FISHMONGER_FACES, FISHMONGER_POS, isFishmongerAt, fishmongerAdvice, fishmongerTalk, fishmongerTip, bestHole } from "@heylets/world";
 import { FURNISHINGS as FURNITURE, MAX_PARTY, flotsamName, flotsamWithin } from "@heylets/world";
 import type { Poi, Vessel, WorldMap } from "@heylets/world";
@@ -13,7 +13,6 @@ import { MusterPanel, useMuster } from "./atlas/Muster";
 import { api, type Me, type RegularsView } from "./api";
 import { BaitPanel } from "./BaitPanel";
 import { CatchPanel } from "./CatchPanel";
-import { ChatInput } from "./ChatInput";
 import { AccountPanel } from "./Account";
 import { CrewRoster, type RosterMember } from "./CrewRoster";
 import { useLooks } from "./useLooks";
@@ -25,9 +24,7 @@ import { hasUnseen } from "../releases";
 import { OptionsMenu } from "./OptionsMenu";
 import { ANCHOR, LEAVE, LINK, PERSON, WRENCH } from "./ui/menuIcons";
 import { TopBar } from "./ui/TopBar";
-import { DragPanel } from "./DragPanel";
 import { HudBar } from "./ui/Hud";
-import { Logbook } from "./Logbook";
 import { GatherPanel } from "./GatherPanel";
 import { useFishingHoles } from "./useFishingHoles";
 import { useFlotsam } from "./useFlotsam";
@@ -36,11 +33,13 @@ import { Garden } from "./Garden";
 import { WellMenu } from "./WellMenu";
 import { GardenMarks, type GardenMarkInfo } from "./GardenMarks";
 import { IndoorMarks, insidePoi, insideWords } from "./IndoorMarks";
-import { HeroSheet, useHeroSheet } from "./HeroSheet";
 import { LOOK_CHANGED } from "./ChangeLook";
-import { InventoryScreen } from "./InventoryScreen";
 import { ShopScreen } from "./ShopScreen";
 import { TileAction } from "./TileAction";
+import { nearestBeside } from "./town/beside";
+import { HeroPanelsUp, useHeroPanels } from "./town/heroPanels";
+import { ChatPanel } from "./town/people";
+import { PlaceShell, useStage } from "./town/stage";
 import { Trading } from "./TradePanel";
 import { WorldRenderer, hexToWorld, type RenderHero, type RenderState } from "./render/WorldRenderer";
 import { useHarbor } from "./useHarbor";
@@ -165,13 +164,8 @@ function boatOf(map: WorldMap, p: { pos: HexPos; vessel?: Vessel | null }): Vess
 
 export function HarborView({ me, refresh, resting = false, inside = null }: { me: Me; refresh(): Promise<unknown>; resting?: boolean; inside?: string | null }) {
   useAudioScene("harbor", !resting);
-  /** Whether the Harbor was made put away (the game was opened somewhere else: on a map, in a building). */
-  const born = useRef(resting);
-  const mount = useRef<HTMLDivElement>(null);
   const renderer = useRef<WorldRenderer | null>(null);
   const [hover, setHover] = useState<HexPos | null>(null);
-  const [sheet, setSheet] = useState(false);
-  const [book, setBook] = useState(false);
   const [shop, setShop] = useState(false);
   const [notices, setNotices] = useState(false);
   const [gather, setGather] = useState<GatherSpot | null>(null);
@@ -213,7 +207,6 @@ export function HarborView({ me, refresh, resting = false, inside = null }: { me
   }, []);
   const [tradeWith, setTradeWith] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-  const chatEnd = useRef<HTMLDivElement>(null);
 
   /** Whether a conversation is on, for the walk to tell (useHarbor's walkLeft). */
   const talkingNow = useRef(false);
@@ -230,8 +223,6 @@ export function HarborView({ me, refresh, resting = false, inside = null }: { me
   const muster = useMuster(harbor.you ?? me.player.id, { pushed: harbor.muster, onStart: () => void refresh() });
   // A traveling salesman in the pub is worth a mention out here.
   const salesmanNow = useSalesman(me.crew?.id);
-  const send = useRef(harbor.send);
-  send.current = harbor.send;
   const base = useMemo(generateHarbor, []);
   // The day's regulars, out in the town by day (packages/world/src/wander.ts). Whoever you are walking up to or
   // talking to waits for you.
@@ -241,8 +232,6 @@ export function HarborView({ me, refresh, resting = false, inside = null }: { me
   // What the sea has brought in: flotsam on the beach and the water, less what the crew has taken.
   const flotsam = useFlotsam(renderer, me.crew?.id, !resting, harbor.flotsam.gone, harbor.flotsam.sync);
   const [bottle, setBottle] = useState<{ note: string; line: string } | null>(null);
-  const aboutRef = useRef(about);
-  aboutRef.current = about;
   /** Your gathering outings left today, drawn as lightning bolts on your plate. Read on the way in and after anything that spends or restores them. */
   const [stamina, setStamina] = useState<{ left: number; max: number } | null>(null);
   const { board, players, indoors, you } = harbor;
@@ -359,72 +348,52 @@ export function HarborView({ me, refresh, resting = false, inside = null }: { me
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [base, board, players, you, stamina, ownOutfit, clock, about, nellIn]);
-  const latest = useRef(scene);
-  latest.current = scene;
-  const heroSheet = useHeroSheet(me.player.id);
+  /** The bag, the logbook and people's sheets. */
+  const panels = useHeroPanels(me.player.id);
 
-  /** The camera's rail, once the renderer is made: a phone's emote button goes in it (ChatInput). */
-  const [rail, setRail] = useState<HTMLElement | null>(null);
-  useEffect(() => {
-    // A click anywhere on a place (its model, the ground it stands on, a building's doorstep) is a walk to its
-    // door and the going in: nothing more to press on arriving (see `want`). A click anywhere else is only a walk.
-    const r = new WorldRenderer(mount.current!, {
+  const { mount, rail } = useStage({
+    view: renderer,
+    scene,
+    resting,
+    handlers: {
+      // A click anywhere on a place (its model, the ground it stands on, a building's doorstep) is a walk to its
+      // door and the going in: nothing more to press on arriving (see `want`). A click anywhere else is only a walk.
       onHexClick: (to, place) => {
         // Bram, at his shack: walk up beside him, and a word with him there.
-        if (isFishmongerAt(to)) return walkUpMonger.current();
+        if (isFishmongerAt(to)) return walkUpMonger();
         setWantMonger(false);
         // One of the regulars, out and about: walk up beside them, and a word with them there.
-        const who = regularOn(aboutRef.current, to);
-        if (who) return walkUp.current(who.id, who.pos);
+        const who = regularOn(about, to);
+        if (who) return walkUp(who.id, who.pos);
         setWantRegular(null);
-        const aimed = latest.current ? placeUnder(latest.current.map.pois, to, place) : undefined;
+        const aimed = scene ? placeUnder(scene.map.pois, to, place) : undefined;
         // A garden is drawn in a corner of its hut's doorstep, but tended from a spot of its own beside it.
         const at = aimed?.kind === "garden" ? GARDEN_SPOTS[plotAt(aimed.pos)] : aimed?.pos;
         setWant(at ? { ...at } : null);
-        send.current({ type: "move", to: at ?? doorOf(to) ?? to });
+        harbor.send({ type: "move", to: at ?? doorOf(to) ?? to });
       },
       onHover: setHover,
       onHoverPlace: setHoverPlace,
-    }, { resting: born.current });
-    renderer.current = r;
-    setRail(r.rail);
-    if (latest.current) r.setState(latest.current);
-    return () => {
-      r.dispose();
-      renderer.current = null;
-    };
-  }, []);
-  useEffect(() => {
-    if (scene) renderer.current?.setState(scene);
-  }, [scene]);
-  // Put away while a building has the screen. (A layout effect: before the building's own view is made, in the same pass.)
-  useLayoutEffect(() => {
-    if (!resting) return;
-    renderer.current?.setResting(true);
-    // Whatever was open or under way out here is over.
-    setWant(null);
-    setHover(null);
-    setHoverPlace(null);
-    setGather(null);
-    for (const close of [setSheet, setBook, setShop, setNotices, setFishmonger, setBaitOpen, setWantMonger, setWorks, setChest, setAccount]) close(false);
-    setTradeWith(null);
-    setGardenOf(null);
-    setWellOpen(false);
-    setWantRegular(null);
-    talk.close();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [resting]);
-  // And brought back on stepping out of it, fading in over the building's last picture (render/handover.ts).
-  useEffect(() => {
-    if (!resting) renderer.current?.setResting(false);
-  }, [resting]);
+    },
+    // A building has the screen, or a map: whatever was open or under way out here is over.
+    putAway: () => {
+      setWant(null);
+      setHover(null);
+      setHoverPlace(null);
+      setGather(null);
+      for (const close of [setShop, setNotices, setFishmonger, setBaitOpen, setWantMonger, setWorks, setChest, setAccount]) close(false);
+      setTradeWith(null);
+      setGardenOf(null);
+      setWellOpen(false);
+      setWantRegular(null);
+      talk.close();
+      panels.shutAll();
+    },
+  });
   // With the bag open your hero turns to face you, so you can see what they are wearing.
   useEffect(() => {
-    renderer.current?.setFacingFront(sheet);
-  }, [sheet]);
-  useEffect(() => {
-    chatEnd.current?.scrollIntoView({ block: "end" });
-  }, [harbor.chat.length]);
+    renderer.current?.setFacingFront(panels.bag);
+  }, [panels.bag]);
 
   // Dev-only handle for driving the Harbor from the console or a test script.
   if (import.meta.env.DEV) (window as unknown as { __harbor: unknown }).__harbor = { harbor, view: renderer.current };
@@ -469,22 +438,23 @@ export function HarborView({ me, refresh, resting = false, inside = null }: { me
     const t = setTimeout(() => renderer.current?.turnUnit(FISHMONGER.id, hexToWorld(FISHMONGER_FACES)), 0);
     return () => clearTimeout(t);
   }, [bramDrawn, talking]);
+  /** Whether a hero can stand here: dry, open ground with nothing on it. */
+  const openGround = (at: HexPos) => {
+    const t = tileAt(base, at);
+    return !!t && t.biome !== "water" && t.biome !== "rampart" && !t.built && !t.blocker;
+  };
   /** Walk up beside a regular (they wait), or, beside them already, talk. */
-  const walkUp = useRef((_id: RegularId, _at: HexPos) => {});
-  walkUp.current = (id, at) => {
+  const walkUp = (id: RegularId, at: HexPos) => {
     if (!self || talk.active) return;
     setWant(null);
     setWantMonger(false);
     loadRegs();
     if (hexDistance(self.pos, at) <= 1 && !same(self.pos, at)) return chat(id);
     // The open ground beside them nearest you.
-    const beside = hexNeighbors(at, base.grid).filter((n) => {
-      const t = tileAt(base, n);
-      return !!t && t.biome !== "water" && t.biome !== "rampart" && !t.built && !t.blocker;
-    }).sort((a, b) => hexDistance(self.pos, a) - hexDistance(self.pos, b));
-    if (!beside[0]) return;
+    const beside = nearestBeside(at, self.pos, base.grid, openGround);
+    if (!beside) return;
     setWantRegular(id);
-    send.current({ type: "move", to: beside[0] });
+    harbor.send({ type: "move", to: beside });
   };
   const chat = (id: RegularId) => {
     const who = regularOf(id);
@@ -499,23 +469,17 @@ export function HarborView({ me, refresh, resting = false, inside = null }: { me
     const crew = me.crew?.id;
     talk.begin(fishmongerTalk(fishmongerTip(crew ? bestHole(crew, Date.now(), true) : null), () => fishmongerAdvice(nextAdvice())));
   };
-  const talkToMongerRef = useRef(talkToMonger);
-  talkToMongerRef.current = talkToMonger;
   /** Walk up beside Bram, or, beside him already, talk. */
-  const walkUpMonger = useRef(() => {});
-  walkUpMonger.current = () => {
+  const walkUpMonger = () => {
     if (!self || talk.active) return;
     setWant(null);
     setWantRegular(null);
     if (hexDistance(self.pos, FISHMONGER_POS) === 1) return talkToMonger();
     // The open ground beside him nearest you.
-    const beside = hexNeighbors(FISHMONGER_POS, base.grid).filter((n) => {
-      const t = tileAt(base, n);
-      return !!t && t.biome !== "water" && t.biome !== "rampart" && !t.built && !t.blocker;
-    }).sort((a, b) => hexDistance(self.pos, a) - hexDistance(self.pos, b));
-    if (!beside[0]) return;
+    const beside = nearestBeside(FISHMONGER_POS, self.pos, base.grid, openGround);
+    if (!beside) return;
     setWantMonger(true);
-    send.current({ type: "move", to: beside[0] });
+    harbor.send({ type: "move", to: beside });
   };
   const besideMonger = !!self && hexDistance(self.pos, FISHMONGER_POS) === 1;
   useEffect(() => {
@@ -932,10 +896,10 @@ export function HarborView({ me, refresh, resting = false, inside = null }: { me
         // A click on the fish shack is a word with Bram, whose shack it is: he stands at its east end. A click on the
         // tree line or the quarry opens its card, where setting out (and the energy it costs) has a button of its own.
         // A pier head or a boat is no structure to click: there the button floats over the hero, as it always has.
-        enter: atShack ? () => talkToMongerRef.current() : undefined,
+        enter: atShack ? talkToMonger : undefined,
         press: gatherHere === "fishing" && !atShack,
         // At the shack's door, Bram is a step away.
-        also: atShack ? [{ label: `Talk to ${FISHMONGER.short}`, run: () => talkToMongerRef.current() }] : undefined,
+        also: atShack ? [{ label: `Talk to ${FISHMONGER.short}`, run: talkToMonger }] : undefined,
       }
     : atPub ? { title: visitor ? <>The pub <span className="pub-visitor">· {visitor.name}, {visitor.trade}, is in</span></> : "The pub", label: "Go in", run: () => goInside("pub", "pub") }
     : atWorks ? { title: "The works", label: "See the crew's projects", run: () => setWorks(true) }
@@ -990,7 +954,7 @@ export function HarborView({ me, refresh, resting = false, inside = null }: { me
     : null;
   hereNow.current = here;
   // Anything laid over the Harbor takes the floating button away.
-  const panelOpen = sheet || book || shop || notices || !!gather || fishmonger || baitOpen || works || account || !!tradeWith || !!gardenOf || talking || finishesOpen || !!bottle;
+  const panelOpen = panels.bag || panels.book || shop || notices || !!gather || fishmonger || baitOpen || works || account || !!tradeWith || !!gardenOf || talking || finishesOpen || !!bottle;
   // Over your own garden, how its next bed is coming on; over a crewmate's near you, a drop while it wants water.
   const gardenMarks: GardenMarkInfo[] = [];
   for (const m of board.members) {
@@ -1015,14 +979,11 @@ export function HarborView({ me, refresh, resting = false, inside = null }: { me
   }, [glowId]);
   const error = harbor.error;
 
-  // Put away: only the stage is kept, with the view built on it. No panel, bar or key of the Harbor's is up.
-  // (The stage is keyed, here and below, so it is the same element either way and keeps its canvas.)
-  if (resting) return <div className="run harbor-view" style={{ display: "none" }}><div key="stage" className="stage" ref={mount} /></div>;
+  if (resting) return <PlaceShell className="harbor-view" mount={mount} resting />;
   return (
-    <div className="run harbor-view">
+    <PlaceShell className="harbor-view" mount={mount}>
       {/* Someone of the crew is setting out for a place on the atlas, and asks who is coming. */}
       {muster.muster && <MusterPanel muster={muster.muster} me={harbor.you ?? me.player.id} onSay={muster.say} busy={muster.busy} error={muster.error} />}
-      <div key="stage" className="stage" ref={mount} />
       {/* Top left: the Harbor's name on the new UI's bar, and its guide to the docks as a drop, shut until asked for. */}
       <TopBar
         className="harbor-top"
@@ -1057,14 +1018,14 @@ export function HarborView({ me, refresh, resting = false, inside = null }: { me
           you={you}
           heading={<>{hereCount} here · {roster.length} online</>}
           members={roster}
-          onOpen={heroSheet.toggle}
-          openId={heroSheet.open}
+          onOpen={panels.sheet.toggle}
+          openId={panels.sheet.open}
           foldId="harbor"
           avatarsOnPhone
           party={party ? { ids: party.ids, acting: party.acting, onPick: party.pick, change: { leader: party.ids[0], onChanged: party.reload } } : undefined}
           menu={(m) => {
             // One of your party: a click plays them, and their sheet is here.
-            if (party?.ids.includes(m.id)) return m.id === party.acting ? [] : [{ label: "Hero sheet", run: () => heroSheet.toggle(m.id) }];
+            if (party?.ids.includes(m.id)) return m.id === party.acting ? [] : [{ label: "Hero sheet", run: () => panels.sheet.toggle(m.id) }];
             if (m.id === you) return [];
             const away = board.members.find((x) => x.id === m.id)?.zone;
             return [
@@ -1075,14 +1036,7 @@ export function HarborView({ me, refresh, resting = false, inside = null }: { me
         />
       </div>
 
-      <DragPanel id="harbor.chat" title="Crew chat" foldOnPhone expandable movable className="chat panel harbor-chat timber">
-        <div className="chat-lines">
-          {harbor.chat.length === 0 && <div className="muted">Crew chat. Only people in the Harbor right now see it.</div>}
-          {harbor.chat.map((l, i) => <div key={i} className="line hero"><strong>{l.name}: </strong>{l.text}</div>)}
-          <div ref={chatEnd} />
-        </div>
-        <ChatInput placeholder="Say something to the crew…" onSay={(text) => harbor.send({ type: "say", text })} onEmote={(emote) => harbor.send({ type: "emote", emote })} rail={rail} />
-      </DragPanel>
+      <ChatPanel id="harbor.chat" title="Crew chat" lines={harbor.chat} empty="Crew chat. Only people in the Harbor right now see it." placeholder="Say something to the crew…" send={harbor.send} rail={rail} />
 
       {/* Put away while a gathering outing (fishing, felling, the quarry) has the view: nothing on it is any use
           there, and the game's own controls drop to the bottom of the screen (--hud-h goes with it). */}
@@ -1105,8 +1059,8 @@ export function HarborView({ me, refresh, resting = false, inside = null }: { me
         meter={stamina ? { name: "Energy", note: "gathering outings left today", now: stamina.left, max: stamina.max, kind: "stamina" } : undefined}
         chips={harbor.status === "paused" ? <span className="hud-chip">away</span> : harbor.status !== "open" ? <span className="hud-chip bad">connecting…</span> : undefined}
         // While the trade table is open it has the bag beside it already.
-        onBag={() => !tradeWith && (chest ? setChest(false) : setSheet((open) => !open))}
-        onBook={() => setBook(true)}
+        onBag={() => !tradeWith && (chest ? setChest(false) : panels.setBag((open) => !open))}
+        onBook={() => panels.setBook(true)}
         menu={
           <OptionsMenu
             title={HARBOR_NAME}
@@ -1144,8 +1098,6 @@ export function HarborView({ me, refresh, resting = false, inside = null }: { me
       {title && hoverPoi && !panelOpen && <PlaceTitle renderer={renderer} poiId={hoverPoi.id} title={title} />}
       {error && <div className="toast">{error}</div>}
       {note && !error && <div className="toast note">{note}</div>}
-      {sheet && !tradeWith && !chest && me.character && <InventoryScreen key={me.player.id} me={me} refresh={refreshAll} onClose={() => setSheet(false)} onLogbook={() => { setSheet(false); setBook(true); }} />}
-      {book && me.character && <Logbook key={me.player.id} me={me} refresh={refreshAll} onClose={() => setBook(false)} />}
       {account && <AccountPanel me={me} refresh={refresh} onClose={() => setAccount(false)} />}
       {notices && <NoticeBoard seen={me.seenRelease} onSeen={() => void refresh()} onClose={() => setNotices(false)} />}
       {unseen && !panelOpen && !atBoard && <AttentionMark renderer={renderer} pos={BOARD_STANDS} lift={2.35} label="Something new on the notice board" />}
@@ -1177,7 +1129,8 @@ export function HarborView({ me, refresh, resting = false, inside = null }: { me
       })()}
       {shop && me.character && <ShopScreen me={me} refresh={refreshAll} onClose={() => setShop(false)} />}
       {me.character && <Trading me={me} partners={board.members.filter((m) => m.id !== you)} withId={tradeWith} onWith={setTradeWith} refresh={refresh} nudge={harbor.trades} />}
-      {heroSheet.open && <HeroSheet id={heroSheet.open} you={me.player.id} onClose={heroSheet.close} logbook={me.character ? { hero: me.character, open: () => { heroSheet.close(); setBook(true); } } : undefined} />}
-    </div>
+      {/* The trade table and the town chest bring a bag of their own. */}
+      <HeroPanelsUp me={me} refresh={refreshAll} panels={panels} bagUp={panels.bag && !tradeWith && !chest} />
+    </PlaceShell>
   );
 }
