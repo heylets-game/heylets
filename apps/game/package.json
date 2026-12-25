@@ -10,7 +10,7 @@
     "scene": "node --experimental-strip-types scripts/scene.ts",
     "look": "node --experimental-strip-types scripts/scene.ts --look",
     "metrics": "node --experimental-strip-types scripts/metrics.ts",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
     "test": "vitest run --passWithNoTests",
     "audio:build": "node scripts/audio/build.ts",
     "audio:placeholders": "node scripts/audio/placeholders.ts"

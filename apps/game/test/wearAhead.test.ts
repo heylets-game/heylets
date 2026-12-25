@@ -14,7 +14,7 @@ import { addHero, openDb } from "./d1";
 let sql: DatabaseSync;
 let db: D1Database;
 
-const piece = (ref: string, slot: ItemDef["slot"], extra: Partial<ItemDef> = {}): ItemDef => ({ kind: "armor", ref, name: ref, rarity: "common", slot, power: 1, statBonus: {}, tier: 1, icon: ref, ...extra });
+const piece = (ref: string, slot: ItemDef["slot"], extra: Partial<ItemDef> = {}): ItemDef => ({ kind: "armor", ref, name: ref, rarity: "common", slot, statBonus: {}, tier: 1, icon: ref, ...extra });
 /** What the pack says of each piece, as the bag compares it: worn or not, hidden or not. */
 const state = (rows: { id: number; equipped: number; hidden?: number }[]) => rows.map((r) => [r.id, r.equipped ? 1 : 0, r.hidden ? 1 : 0]);
 

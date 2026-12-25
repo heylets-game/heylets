@@ -7,10 +7,12 @@
 // too. Otherwise the bag goes on showing what it held before the outing, and
 // the stone, wood or gold only turns up after a reload.
 
+import type { GatherStatus } from "./api";
+
 /**
  * Whether this answer says an outing has just ended and been paid: by the
  * step that closed it (`paid`), or by a fishing sitting left alone too long
  * and closed the next time anyone looked (`sitting`). Either way the hero has
  * to be read again.
  */
-export const outingPaid = (answer: { paid?: unknown; sitting?: unknown }): boolean => answer.paid != null || answer.sitting != null;
+export const outingPaid = (answer: Partial<GatherStatus> & { paid?: unknown; sitting?: unknown }): boolean => answer.paid != null || answer.sitting != null;

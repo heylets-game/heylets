@@ -400,14 +400,14 @@ describe("the ferry, while her hull is holed through", () => {
     setGold("ann", 500);
     // The six landfalls beside the Harbor, cleared: the islands past them lie across water with something on it.
     const seed = atlasSeed(CREW);
-    const ring1 = atlasView(seed, new Set()).filter((n) => n.kind !== "harbor" && n.ring === 1).map((n) => n.id);
+    const ring1 = atlasView(seed, new Set()).filter((n) => n.state !== "harbor" && n.ring === 1).map((n) => n.id);
     for (const id of ring1) await clearNode(db, CREW, id);
     const cleared = new Set([ATLAS_HOME, ...ring1]);
     const water = atlasPassages(seed, cleared).find((p) => p.kind !== "calm" && p.state === "open");
     expect(water, "a sea passage with something on it").toBeDefined();
     expect(await byFerry("ann", water!.id, 1)).toMatchObject({ status: 409, error: expect.stringMatching(/open water/) });
     const island = atlasView(seed, cleared).find((n) => {
-      if (n.kind === "harbor" || n.ring < 2 || n.ring > FERRY.reach!) return false;
+      if (n.state === "harbor" || n.ring < 2 || n.ring > FERRY.reach!) return false;
       const way = atlasWay(seed, cleared, n.id, []);
       return way?.way === "beyond" && !!way.by && way.by.kind !== "calm";
     });
