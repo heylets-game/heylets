@@ -241,12 +241,14 @@ export function Trading({ me, partners, withId, onWith, refresh, nudge }: Props)
     <>
       {!withId && (open.length > 0 || notice) && (
         <div className="trade-notices" role="status">
-          {notice && <div className="trade-notice panel">{notice}</div>}
+          {notice && <div className="trade-notice timber">{notice}</div>}
           {open.map((t) => (
-            <div key={t.id} className="trade-notice panel incoming">
+            <div key={t.id} className="trade-notice timber incoming">
               <span>{t.opened ? <>Your trade with <strong>{t.with.name}</strong> is still open.</> : <><strong>{t.with.name}</strong> wants to trade.</>}</span>
-              <button className="small primary" onClick={() => onWith(t.with.id)}>Look</button>
-              <button className="small" onClick={() => cancel(t)}>{t.opened ? "Cancel" : "No thanks"}</button>
+              <div className="trade-notice-acts">
+                <button className="small primary" onClick={() => onWith(t.with.id)}>Look</button>
+                <button className="small" onClick={() => cancel(t)}>{t.opened ? "Cancel" : "No thanks"}</button>
+              </div>
             </div>
           ))}
         </div>
@@ -272,7 +274,7 @@ export function Trading({ me, partners, withId, onWith, refresh, nudge }: Props)
         />
       ) : (
         <div className="trade-notices" role="status">
-          <div className="trade-notice panel">Opening the trade with {partnerName}…</div>
+          <div className="trade-notice timber">Opening the trade with {partnerName}…</div>
         </div>
       ))}
     </>

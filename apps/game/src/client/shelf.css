@@ -287,6 +287,10 @@
 .shop-shelf button.sc-act { min-width: 118px; min-height: 38px; padding: 4px 14px; font-family: var(--font-head); font-size: 16px; letter-spacing: 0.04em; }
 .shop-shelf button.sc-act:not(:disabled) { animation: sc-act 2.4s ease-in-out infinite; }
 @keyframes sc-act { 50% { box-shadow: 0 0 14px rgba(155, 224, 138, 0.45); } }
+/* On a touch screen, all there is to know about a piece of gear, in place of the card beside the cabinet. */
+.sc-detail { grid-column: 1 / -1; max-height: calc(24vh / var(--ui-z, 1)); overflow-y: auto; overscroll-behavior: contain; padding: 6px 8px; font-size: 13px; line-height: 1.35; color: #f6ead2; background: rgba(12, 5, 4, 0.45); border: 1px solid rgba(201, 162, 74, 0.3); }
+.sc-detail .detail { margin: 0; }
+.sc-detail .detail p { margin: 4px 0; }
 .sc-more { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .sc-more:empty { display: none; }
 .sc-more .keeper-asks { width: 100%; margin-top: 2px; }
@@ -325,7 +329,7 @@
 @media (hover: none) { .shelf-card { display: none; } }
 /* Narrow: the cabinet is docked along the bottom, clear of the way back to the conversation. */
 @media (max-width: 760px) {
-  .story.pub-bar.shop-shelf:not(.folded) { top: auto; left: 6px; bottom: 58px; width: calc(100vw / var(--ui-z, 1) - 12px); max-height: calc(64vh / var(--ui-z, 1)); z-index: 14; animation-name: shelf-up; }
+  .story.pub-bar.shop-shelf:not(.folded) { top: auto; left: 6px; bottom: 62px; width: calc(100vw / var(--ui-z, 1) - 12px); max-height: max(calc(64vh / var(--ui-z, 1)), min(520px, calc(100dvh / var(--ui-z, 1) - 76px))); z-index: 14; animation-name: shelf-up; }
   /* Opened over the Harbor (the market stall), there is no conversation to keep clear: nearly the full height. */
   .story.pub-bar.shop-shelf.centred:not(.folded) { left: 6px; bottom: 8px; max-height: calc(100dvh / var(--ui-z, 1) - 24px); }
   @keyframes shelf-up { from { opacity: 0; translate: 0 30px; } }
@@ -340,6 +344,10 @@
   .ss-art > img.voxel-icon { width: 96px; height: 96px; margin: -22px -20px -18px; }
   .ss-glow { width: 80px; height: 80px; }
   .shelf-slot.gap { padding-top: 74px; }
+  /* What does not fit under the shelves scrolls, button and all, and never runs off the cabinet. */
+  .shelf-counter { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .shelf-counter:not(.idle) { min-height: 130px; }
+  .shelf-cabinet { min-height: 100px; }
   .shelf-counter { grid-template-columns: 50px minmax(0, 1fr) auto; padding: 8px 10px 10px; gap: 3px 10px; }
   .sc-art { width: 50px; height: 50px; }
   .sc-art > :not(.finish-swatch) { width: 44px; height: 44px; }
@@ -351,8 +359,22 @@
   .shelf-card { display: none; }
 }
 /* Short (a phone on its side): down the left side, top to bottom, with the keeper's line left out. */
-@media (max-height: 520px) and (min-width: 761px) {
-  .story.pub-bar.shop-shelf:not(.folded) { top: 6px; left: 6px; bottom: 6px; width: min(460px, calc(54vw / var(--ui-z, 1))); max-height: none; }
+@media (max-height: 520px) {
+  .story.pub-bar.shop-shelf:not(.folded) { top: 6px; left: 6px; bottom: 6px; width: min(760px, calc(100vw / var(--ui-z, 1) - 12px)); max-height: none; }
+  .story.pub-bar.shop-shelf.centred:not(.folded) { left: max(6px, calc(50% - 380px)); max-height: none; }
+  /* The shelves on the left, and what is picked beside them with its button, each scrolling on its own. */
+  .shelf-root { display: grid; grid-template: "crown purse" auto "jump jump" auto "cabinet counter" minmax(0, 1fr) / minmax(0, 1.5fr) minmax(220px, 1fr); }
+  .shelf-crown { grid-area: crown; } .shelf-purse { grid-area: purse; } .shelf-jump { grid-area: jump; } .shelf-cabinet { grid-area: cabinet; }
+  .shelf-purse { padding-right: 50px; min-width: 0; }
+  .shelf-hold, .shelf-hold .cost-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .shop-shelf .shelf-counter { grid-area: counter; min-height: 0 !important; overflow-y: auto; overscroll-behavior: contain; align-content: start; grid-template-columns: 50px minmax(0, 1fr); }
+  .shop-shelf .shelf-counter.idle { align-self: stretch; }
+  .sc-buy { grid-column: 1 / -1; flex-direction: row; align-items: center; justify-content: space-between; }
+  .shop-shelf .sc-art { width: 50px; height: 50px; }
+  .shop-shelf .sc-art > img.voxel-icon { width: 76px; height: 76px; margin: -16px; }
+  .sc-detail { max-height: none; overflow: visible; }
+  /* (Its own way out is by the purse.) */
+  body:has(.shop-shelf:not(.folded)) .talk-back { display: none; }
   .shelf-crown { padding: 6px 48px 6px 10px; }
   .shelf-face { width: 38px; height: 38px; }
   .shelf-face img { width: 44px; }

@@ -303,10 +303,10 @@
 /* A phone, held either way: narrow, or (on its side) short. */
 @media (max-width: 760px), (max-height: 520px) {
   .hud { bottom: 8px; max-width: calc(100% - 12px); }
-  /* The whole board is drawn smaller, and smaller still where even that is too wide: 732 is a map's board across,
-     590 about a slim one's, each with a 16px margin. */
-  .hud.full { --u: min(0.67px, calc((100vw - 16px) / 732)); }
-  .hud.slim { --u: min(0.8px, calc((100vw - 16px) / 590)); }
+  /* The whole board is drawn smaller, and is as wide as the screen gives it: the meters take what the rest leaves. */
+  .hud.slim { --u: 0.8px; width: min(calc(100vw / var(--ui-z, 1) - 12px), 500px); }
+  .hud.slim .hud-rack { width: 100%; }
+  .hud.slim .hud-core { width: auto; }
   /* Terse on a phone: the muted explainer after where you stand goes; the place itself stays. */
   .hud-place .muted { display: none; }
   /* Where you stand gets a line of its own over the buttons, rather than a narrow column beside them. */
@@ -321,9 +321,27 @@
   .run:has(.bag-overlay > .bag.panel:not(.folded)) .camera-rotate { display: none; }
   /* The talk sits just above the bar and the strip over it, wherever their top is (--hud-all-h, measured in
      Hud.tsx), and never taller than the room left above that. */
-  .run:has(> .hud) .harbor-chat, .run:has(> .hud) .chat { bottom: calc(var(--hud-all-h, 150px) / var(--ui-z, 1) + 6px); }
+  .run:has(> .hud) .harbor-chat, .run:has(> .hud) .chat { left: 8px; bottom: calc(var(--hud-all-h, 150px) / var(--ui-z, 1) + 6px); }
   .run:has(> .hud) .chat.panel:not(.folded) .chat-lines { max-height: max(40px, calc((100dvh - var(--hud-all-h, 150px)) / var(--ui-z, 1) - 120px)); }
   .hud-left { bottom: calc(var(--hud-all-h, 150px) / var(--ui-z, 1) + 48px); }
+}
+/* The tabs (the logbook, rest, the menu) under a finger: a button each, side by side, as tall as the bag beside them. */
+@media (pointer: coarse), (max-width: 760px), (max-height: 520px) {
+  .hud-tabs { flex-direction: row; align-items: center; gap: 4px; }
+  .hud .hud-tab { width: 38px; height: 44px; }
+  .hud-tab .pixel-glyph { width: 18px; }
+  .hud-tab.cog .hud-btn svg { width: 22px; height: 22px; }
+}
+@media (pointer: coarse) and (min-width: 761px) and (min-height: 521px) {
+  /* A tablet: the bar at its full size, with the map's tabs down beside the tall bag as ever. */
+  .hud.full .hud-tabs { flex-direction: column; }
+  .hud.full .hud-tab { height: 40px; }
+}
+@media (max-width: 560px) {
+  /* A phone held upright, anywhere but on a map: no room for the hands beside buttons big enough to press, and nothing
+     to fight with them. The bag shows what they hold. */
+  .hud.slim .hud-side:not(.end) { display: none; }
+  .hud.slim .hud-core { border-left: none; padding-left: 0; box-shadow: inset -1px 0 0 rgba(201, 162, 74, 0.3), 1px 0 0 rgba(214, 150, 96, 0.15); }
 }
 /* A map's bar on a phone (Hud.tsx `phone`): laid out afresh rather than shrunk, and across the whole width of the
    screen. One row across the top, of the hands, the meters under the crest, the bag and its tabs; experience under it;
@@ -332,7 +350,7 @@
    contents) so their pieces sit in the board's one grid. */
 @media (max-width: 760px), (max-height: 520px) {
   .hud.full {
-    --u: 0.8px; --hud-w: min(calc(100vw - 12px), 640px); --hand-w: 40px; --slot-h: 44px;
+    --u: 0.8px; --hud-w: min(calc(100vw / var(--ui-z, 1) - 12px), 640px); --hand-w: 40px; --slot-h: 44px;
     --m-h: 18px; --m-thin: 6px; --m-slope: 40px;
     width: var(--hud-w);
   }
@@ -348,13 +366,10 @@
   .hud.full .hud-xp { grid-column: 1 / -1; grid-row: 2; }
   .hud.full .hud-slots { grid-column: 1 / -1; grid-row: 3; }
   /* The bag, square here, with the gold along its foot as it is on the slim bar. */
-  .hud.full .hud-slot.bag { --w: var(--hand-w); grid-column: 4; grid-row: 1; width: 54px; height: var(--hand-w); display: grid; place-items: center; }
+  .hud.full .hud-slot.bag { --w: var(--hand-w); grid-column: 4; grid-row: 1; width: 48px; height: var(--hand-w); display: grid; place-items: center; }
   .hud.full .hud-slot.bag > .voxel-icon { width: calc(var(--w) * 0.9); height: calc(var(--w) * 0.9); margin: 0; translate: 0 calc(var(--w) * -0.12); }
   .hud.full .hud-gold { position: absolute; padding: 0; background: none; box-shadow: none; }
-  /* Its tabs (the logbook and the menu) as tall as the row between them, and wide enough to tap. */
-  .hud.full .hud-side.end .hud-tabs { grid-column: 5; grid-row: 1; align-self: stretch; justify-content: stretch; padding-block: 0; gap: 4px; }
-  .hud.full .hud-tab { width: 30px; height: auto; flex: 1 1 0; }
-  .hud.full .hud-tab .pixel-glyph { width: 12px; }
+  .hud.full .hud-side.end .hud-tabs { grid-column: 5; grid-row: 1; align-self: stretch; padding-block: 0; }
   /* One row of the bar: five across, two lines, each slot as wide as its share and --slot-h tall (its picture sized by
      the height), and the switch the height of both beside them. */
   .hud.full .hud-slots.one-row { grid-template-columns: repeat(5, minmax(0, 1fr)) 32px; grid-auto-rows: var(--slot-h); gap: 4px; }
@@ -371,6 +386,8 @@
   .hud-row-switch > i.on { background: var(--h-gold); box-shadow: 0 0 0 1px var(--h-brass-hi), 0 0 6px rgba(244, 198, 78, 0.6); }
   .hud-row-arrows { width: 12px; height: 18px; background: currentColor; clip-path: polygon(50% 0, 100% 35%, 64% 35%, 64% 65%, 100% 65%, 50% 100%, 0 65%, 36% 65%, 36% 35%, 0 35%); }
 
+  /* A slot's card: over the turn bar, and the aim's buttons on it or on the bar, which are wanted with the card still up. */
+  .hud.full .hud-tip { bottom: calc(100% + 12px + max(0px, var(--turn-all-h, 0px) - var(--hud-h, 0px), var(--hud-all-h, 0px) - var(--hud-h, 0px)) / var(--ui-z, 1)); }
   /* No keys to press on a phone: none are shown. */
   .hud-key, .hud-tip-text kbd, .loot-all kbd { display: none; }
   /* The strip over the bar with nothing left in it (its place hidden above, the emotes moved to the camera's rail): gone. */
@@ -379,21 +396,32 @@
 /* A phone on its side: height is what is short, so the slots are one line of ten, with the meters and experience over
    them, and the hands and the bag either side of all three. */
 @media (max-height: 520px) and (min-width: 561px) {
-  .hud.full { --hud-w: min(calc(100vw - 12px), 900px); --hand-w: 40px; --slot-h: 42px; }
+  .hud.full { --hud-w: min(calc(100vw / var(--ui-z, 1) - 12px), 900px); --hand-w: 40px; --slot-h: 42px; }
   .hud.full .hud-rack { row-gap: 4px; }
   .hud.full :is(.hud-slot.hand, .hud-slot.bag) { grid-row: 1 / span 3; }
-  .hud.full .hud-side.end .hud-tabs { grid-row: 1 / span 3; align-self: center; height: calc(var(--hand-w) + 8px); }
+  .hud.full .hud-side.end .hud-tabs { grid-row: 1 / span 3; align-self: center; }
   .hud.full :is(.hud-xp, .hud-slots) { grid-column: 3; }
   .hud.full .hud-slots.one-row { grid-template-columns: repeat(10, minmax(0, 1fr)) 30px; }
   .hud .hud-row-switch { grid-column: 11; grid-row: 1; gap: 3px; }
   .hud-row-switch > i { width: 8px; height: 8px; }
   .hud-row-arrows { height: 14px; }
 }
-@media (max-height: 520px) and (min-width: 761px) {
-  /* A phone on its side: the talk stands beside the column down the left (the docks, the crew), not over it. */
-  .run:has(> .hud) .harbor-chat, .run:has(> .hud) .chat { left: calc(min(330px, calc(40vw / var(--ui-z, 1))) + 16px); }
+@media (max-height: 520px) and (min-width: 561px) {
+  /* A phone on its side: open, the talk stops short of the bar across the top, and leaves the view beside it. */
+  .run:has(> .hud) .harbor-chat:not(.folded), .run:has(> .hud) .chat:not(.folded) { left: 8px; right: auto; width: min(400px, calc(100% - 78px)); }
+  .run:has(> .hud) .chat.panel:not(.folded) .chat-lines { max-height: max(40px, calc((100dvh - var(--hud-all-h, 90px)) / var(--ui-z, 1) - 176px)); }
 }
-@media (max-width: 760px) {
+@media (max-height: 520px) and (min-width: 820px) {
+  /* A phone on its side: folded, the talk sits in the bottom left corner beside the slim bar, where there is room for it. */
+  .run:has(> .hud.slim) .chat.folded { bottom: 8px; }
+}
+@media (max-height: 300px) and (pointer: coarse) {
+  /* Typing with the keyboard up leaves a strip of the screen: the bar steps aside for the talk. */
+  .run:has(.chat input:focus) > .hud { display: none; }
+  .run:has(> .hud) .chat.panel:has(input:focus) { bottom: 6px; }
+  .run:has(> .hud) .chat.panel:has(input:focus) .chat-lines { max-height: max(40px, calc(100dvh / var(--ui-z, 1) - 116px)); }
+}
+@media (max-width: 560px), (max-width: 760px) and (min-height: 521px) {
   /* Opened across a phone held upright, the talk stops short of the camera's buttons down the right edge. */
   .run:has(> .hud):has(.camera-rotate) .harbor-chat:not(.folded), .run:has(> .hud):has(.camera-rotate) .chat:not(.folded) { left: 6px; right: 62px; width: auto; }
 }
@@ -429,7 +457,7 @@
 /* Every entry is the same row: dark wood, one height, one face, its glyph and its words. Only an accent tells them
    apart: Resume in green, a nudge (save your progress) in gold, the open page lit brass as the top bar's open tab. */
 .game-menu.timber .menu-rail button.menu-entry {
-  width: 100%; height: 38px; display: flex; align-items: center; gap: 10px; padding: 0 10px; text-align: left;
+  flex: none; width: 100%; height: 38px; display: flex; align-items: center; gap: 10px; padding: 0 10px; text-align: left;
   font-family: inherit; font-size: 15px; letter-spacing: 0; color: var(--text, #fbe6c8); text-shadow: 0 1px 0 rgba(0, 0, 0, 0.7);
   background: linear-gradient(180deg, rgba(255, 220, 180, 0.08), rgba(0, 0, 0, 0.14)), rgba(61, 35, 29, 0.92);
   border: 1px solid var(--t-out); border-radius: 3px;
@@ -548,6 +576,16 @@
 }
 .set-kbd-to { font-size: 11px; color: #a98b6c; }
 .set-foot { display: flex; justify-content: flex-end; padding: 2px 4px 0; }
+/* A finger's height for what is pressed or slid. */
+@media (pointer: coarse) {
+  .game-menu.timber .menu-rail button.menu-entry { height: 42px; }
+  .timber button.menu-back { width: 44px; height: 40px; }
+  .set-slider input[type="range"] { height: 32px; }
+  .set-sliders { gap: 4px; }
+  .set-stepper button { width: 42px; height: 40px; }
+  .set-choice button { min-height: 40px; }
+  .set-foot button { min-height: 36px; padding: 6px 8px; }
+}
 @media (max-width: 420px) {
   .set-page .set-row { gap: 9px; padding: 8px 9px; }
   .set-note { font-size: 11px; }
@@ -575,7 +613,7 @@ body.mining .hud-left, body.fishing .hud-left, .harbor-view.felling .hud-left { 
    the "+" under them, which stay where they are. */
 .run .party-roster { position: absolute; top: 16px; right: 16px; left: auto; bottom: auto; width: 250px; z-index: 10; padding: 2px; }
 .run .party-roster .roster {
-  max-height: max(100px, calc(50vh / var(--ui-z, 1) - 220px)); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
+  max-height: max(100px, calc(50dvh / var(--ui-z, 1) - 220px)); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
   /* Room inside the scrolling box for the outlines and glows drawn just outside each card. */
   padding: 4px;
 }
@@ -590,7 +628,7 @@ body.mining .hud-left, body.fishing .hud-left, .harbor-view.felling .hud-left { 
   .run .party-roster .roster-avatars .roster { max-height: max(60px, calc((100dvh - var(--view-foot, 0px)) / var(--ui-z, 1) - 80px)); padding: 4px 8px 10px; }
 }
 
-/* A finger held on a slot used by holding it (HudSlot.hold): brass rises up its well until it goes. */
+/* A finger held on a slot used by holding it (HudSlot.press): brass rises up its well until it goes. */
 .hud .hud-slot.act.holding::after {
   content: ""; position: absolute; inset: 2px; pointer-events: none; border-radius: inherit;
   background: linear-gradient(to top, rgba(255, 210, 63, 0.45) 50%, transparent 50%) bottom / 100% 200% no-repeat;

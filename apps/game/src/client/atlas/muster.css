@@ -55,6 +55,12 @@
 .muster-buttons button.primary { font-size: 15px; padding: 6px 16px 7px; }
 .muster-said { font-family: var(--font-head); font-size: 15px; letter-spacing: 0.05em; color: var(--m-good); }
 
+@media (pointer: coarse) {
+  .muster-buttons button { min-height: 40px; }
+  .muster-pick label { min-height: 36px; }
+}
+/* A phone on its side: as tall as the screen allows, over the top bar, and it scrolls. */
+@media (max-height: 520px) { .muster.panel { top: 10px; max-height: calc(100% - 20px); overflow-y: auto; overscroll-behavior: contain; } }
 @media (max-width: 640px) {
   .muster.panel { top: 50px; padding: 10px; gap: 9px; }
   .muster-clock { width: 46px; height: 46px; }

@@ -1102,6 +1102,46 @@ describe("fleeing", () => {
     expect(unit(state, "cy").abilities).toEqual(weapon);
   });
 
+  describe("enemies felled by the blow that opens the fight", () => {
+    /** Ann about to throw fire at skeletons who have not noticed her, each with this much HP. */
+    function ambush(...hps: number[]) {
+      const state = board();
+      state.aiOff = true;
+      hero(state, "ann", "paladin", at(2, 6)).items = { fire: 2 };
+      unit(state, "ann").hp -= 5;
+      const foes = hps.map((hp, i) => Object.assign(enemy(state, "skeleton", at(5, 5 + i)), { hp }).id);
+      const events: ZoneEvent[] = [];
+      const paid: ZoneEffect[] = [];
+      const after = must(state, { type: "throw", by: "ann", unit: "ann", item: "fire", at: at(5, 6) }, events, paid);
+      return { state: after, foes, events, paid };
+    }
+
+    it("pay their XP when it fells them all: a fight begun and won at once", () => {
+      const { state, foes, events, paid } = ambush(1, 1);
+      expect(state.encounter).toBeNull();
+      expect(events.filter((e) => e.t === "fight_start" || e.t === "fight_end").map((e) => e.t)).toEqual(["fight_start", "fight_end"]);
+      expect(paid).toEqual([{ type: "grant", heroId: "ann", xp: 2 * ENEMIES.skeleton.xp, resources: {} }]);
+      expect(events.some((e) => e.t === "cleared")).toBe(true);
+      expect(unit(state, "ann").hp).toBe(unit(state, "ann").maxHp);
+      // The band is told of once, however many of it were struck.
+      expect(events.filter((e) => e.t === "alert")).toHaveLength(1);
+      // Nobody dead rolled for a turn, and each lies there to be searched, once.
+      expect(events.some((e) => e.t === "roll" && e.roll.kind === "initiative" && foes.includes(e.roll.id))).toBe(false);
+      expect(state.loot?.filter((l) => foes.includes(l.id))).toHaveLength(2);
+    });
+
+    it("are paid for with the rest when it fells only some, and never have a turn", () => {
+      const first = ambush(1, 400);
+      expect(first.paid).toEqual([]);
+      expect(first.state.encounter!.order.at(-1)).toBe(first.foes[0]);
+      const paid: ZoneEffect[] = [];
+      const events: ZoneEvent[] = [];
+      const state = must(first.state, { type: "dev", by: "ann", dev: { op: "end_fight" } }, events, paid);
+      expect(state.encounter).toBeNull();
+      expect(paid).toEqual([{ type: "grant", heroId: "ann", xp: 2 * ENEMIES.skeleton.xp, resources: {} }]);
+    });
+  });
+
   it("keeps a hero at full HP when a level or better gear raises their max after a won fight, and one who is hurt as hurt as they were", () => {
     const sheet = standInHero("paladin", "ann", 3)!;
     const better = { ...sheet, level: 4, maxHp: sheet.maxHp + 9 };
