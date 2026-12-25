@@ -261,6 +261,13 @@ describe("sounds that come later than the game's own", () => {
     engine.setManifest({ ...MANIFEST });
     expect(engine.events()[name]).toBe(FIGHT_SOUNDS.events[name]);
   });
+  it("say which recipes have changed when a set is added again (a saved file), and none when it is the same", () => {
+    addRecipes(FIGHT_SOUNDS.recipes);
+    expect(addRecipes(FIGHT_SOUNDS.recipes)).toEqual([]);
+    const [cue, recipe] = Object.entries(FIGHT_SOUNDS.recipes)[0];
+    expect(addRecipes({ [cue]: { ...recipe } })).toEqual([cue]);
+    addRecipes(FIGHT_SOUNDS.recipes);
+  });
   it("leave the manifest itself as it was", () => {
     expect(MANIFEST.events[name]).toBeUndefined();
   });

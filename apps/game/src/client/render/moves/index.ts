@@ -38,7 +38,7 @@ const gathered = gatherMoveSounds(sounds, (id) => ABILITIES[id]?.name);
 /** Every move's sound recipes, by `<id>__<cue>`, for the built-in synth to render (audio/synth.ts). */
 export const moveRecipes: Record<string, MoveRecipe> = gathered.recipes;
 
-/** Every move's sound events, for the audio manifest to merge in (audio/manifest.ts). */
+/** Every move's sound events, for the audio engine to add to its own (audio/fightSounds.ts). */
 export const moveEvents = gathered.events;
 
 /** Whether a sound cue was declared by a move (for a warning from `ctx.sound`). */

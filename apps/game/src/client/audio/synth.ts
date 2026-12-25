@@ -933,9 +933,11 @@ const takesOf = (sound: SynthCombat) => (STINGS.has(sound) ? STING_TAKES : COMBA
 /** Every move's and condition look's own sound recipes, by `<id>__<cue>` (the key after `synth/move/`): none until they are added. */
 const moveRecipes: Record<string, MoveRecipe> = {};
 
-/** More recipes to render from: those of a SoundSet. */
-export function addRecipes(more: Record<string, MoveRecipe>) {
+/** More recipes to render from: those of a SoundSet. Returns the cues that had another recipe until now (a saved file, while developing). */
+export function addRecipes(more: Record<string, MoveRecipe>): string[] {
+  const changed = Object.keys(more).filter((cue) => cue in moveRecipes && moveRecipes[cue] !== more[cue]);
   Object.assign(moveRecipes, more);
+  return changed;
 }
 
 /** What a key renders: a footstep, a combat sound, a table sound or a sound of the sea, and which take. */

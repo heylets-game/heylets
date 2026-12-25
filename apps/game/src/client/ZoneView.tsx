@@ -578,6 +578,8 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // A window opened over the map while aiming (the game menu, a question) has Escape to itself.
+      if (e.key === "Escape" && document.querySelector(".overlay, .ask-back")) return;
       // Escape shuts the which-one menu first, and only then lets go of the pick.
       if (e.key === "Escape" && whichOne) {
         e.stopImmediatePropagation();

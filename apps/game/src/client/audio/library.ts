@@ -93,9 +93,15 @@ export class Library {
     this.sortedKeys = Object.keys(files).sort();
   }
 
-  /** List the built-in sounds again: more recipes have been added to them. */
-  listBuiltIn() {
-    this.index = { version: 1, files: { ...synthIndex(), ...this.index.files } };
+  /** List the built-in sounds again: more recipes have been added to them. What was rendered from a recipe since `changed` is let go. */
+  listBuiltIn(changed: readonly string[] = []) {
+    const stale = new Set(changed);
+    for (const [url, c] of [...this.cache]) {
+      if (!stale.has(/^synth\/move\/(.+)_\d+$/.exec(c.key)?.[1] ?? "")) continue;
+      this.cache.delete(url);
+      this.bytes -= c.bytes;
+    }
+    this.index = { version: 1, files: { ...this.index.files, ...synthIndex() } };
     this.sortedKeys = Object.keys(this.index.files).sort();
   }
 

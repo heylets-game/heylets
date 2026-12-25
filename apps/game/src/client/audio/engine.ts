@@ -497,20 +497,20 @@ export class AudioEngine {
   add(set: SoundSet) {
     this.added = { ...this.added, ...set.events };
     this.manifest = { ...this.manifest, events: { ...this.manifest.events, ...set.events } };
-    addRecipes(set.recipes);
+    const changed = addRecipes(set.recipes);
     void this.indexing?.then(() => {
-      this.lib?.listBuiltIn();
+      this.lib?.listBuiltIn(changed);
       this.expanded.clear();
-      this.preloadEffects();
+      this.preloadEffects(Object.keys(set.events));
     });
   }
 
-  /** Decode every one-shot in the background, a few at a time, so the first footstep is not late. */
-  private preloadEffects() {
+  /** Decode one-shots in the background, a few at a time, so the first footstep is not late: every event's, or those of `events`. */
+  private preloadEffects(events = Object.keys(this.manifest.events)) {
     const lib = this.lib;
     if (!lib) return;
     const keys = new Set<string>();
-    for (const name of Object.keys(this.manifest.events)) for (const k of this.takesOf(name)) keys.add(k);
+    for (const name of events) for (const k of this.takesOf(name)) keys.add(k);
     const queue = [...keys];
     let active = 0;
     const pump = () => {
