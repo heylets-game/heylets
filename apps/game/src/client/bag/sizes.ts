@@ -19,7 +19,7 @@ export const DOLL_ROWS = 8.3;
  */
 const NARROW_SIDES = 2 * 6 + 2 * 3 + 2 * 6 + 2 * 4;
 /** A screen no taller than this is short (slots.css says the same): the bag fills its height and scrolls. */
-export const SHORT_H = 520;
+const SHORT_H = 520;
 /** What a short screen's bag needs above what is worn, in CSS pixels: the overlay's padding, the bag's, and its top row. */
 const SHORT_CHROME = 34 + 10 + 18 + 10 + 44 + 10;
 /**
@@ -75,7 +75,7 @@ function pairLayout(viewW: number, viewH: number, side: { chrome: number; rows: 
 /** The window open beside the bag: a chest has as many rows as it holds, the others always the same. */
 export type Beside = { kind: "chest"; rows: number } | { kind: "trade" | "town" | "party" };
 
-export interface BagLayout {
+interface BagLayout {
   /** The two are laid out as a pair, for want of room for one beside the other (pairLayout). */
   pair: ReturnType<typeof pairLayout> | null;
   /** On a short screen, the bag lies open: what is worn on the left, the pack beside it. */

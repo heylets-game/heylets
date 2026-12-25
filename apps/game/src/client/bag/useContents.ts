@@ -130,8 +130,8 @@ export function useContents({ me, chest, town, trade, act, setRefused }: Opened)
 
   /** The squares of the pack that are filled, as it is shown (the server's count runs behind while moves are under way). */
   const packUsed = shapes.reduce((n, s) => n + s.w * s.h, 0);
-  const { fixed, fitsIn, inProblem, outProblem } = bagRules({ side: trade ? "trade" : town ? "town" : "chest", tab: tab?.kind ?? null, name: box?.label ?? "chest", kept, used: chestUsed, free: chestFree, packHeld, packUsed, limit: carry?.limit ?? null });
-  const rules = { fixed, fitsIn, inProblem, outProblem };
+  const rules = bagRules({ side: trade ? "trade" : town ? "town" : "chest", tab: tab?.kind ?? null, name: box?.label ?? "chest", kept, used: chestUsed, free: chestFree, packHeld, packUsed, limit: carry?.limit ?? null });
+  const { fixed, fitsIn, inProblem, outProblem } = rules;
 
   /** Show a move at once, send it when the ones before it are done, and stop showing it over the server's lists once its own answer and the lists after it are in. */
   const send = (show: (op: number) => void, run: () => Promise<unknown>) => {

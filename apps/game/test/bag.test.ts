@@ -41,6 +41,34 @@ describe("how big the bag is drawn", () => {
       expect(side.wide).toBe(false);
     }
   });
+
+  it("is drawn at these sizes: slots.css counts the same pixels, so a change here is a change there", () => {
+    const sizes = (view: typeof DESK, beside: Parameters<typeof bagLayout>[1]) => {
+      const { bagU, sideU } = bagLayout(view, beside, { open: true });
+      return [bagU, sideU];
+    };
+    expect({ desk: sizes(DESK, { kind: "trade" }), phone: sizes(PHONE, { kind: "trade" }), sideways: sizes(SIDEWAYS, { kind: "trade" }), chest: sizes(PHONE, { kind: "chest", rows: 4 }), alone: sizes(PHONE, null)[0] }).toMatchInlineSnapshot(`
+      {
+        "alone": 29,
+        "chest": [
+          29,
+          29,
+        ],
+        "desk": [
+          51,
+          42,
+        ],
+        "phone": [
+          29,
+          29,
+        ],
+        "sideways": [
+          32,
+          25,
+        ],
+      }
+    `);
+  });
 });
 
 describe("what may go between the bag and the window beside it", () => {
