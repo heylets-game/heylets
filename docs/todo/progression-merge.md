@@ -9,7 +9,7 @@ and the whole file once the branch has shipped and phase 5 has its own lines els
 ## Where it stands (2026-12-12)
 
 - 742 commits ahead of `main`, none behind. 681 files: +52k, −103k lines (94k of that is the golden snapshot,
-  deleted on purpose: see [combat.md](combat.md)).
+  deleted on purpose).
 - `@heylets/world` and `@heylets/game` typecheck clean. Code hygiene is good: no `console.log`, almost no `any`.
 - All 66 worktree branches are merged into it and none has uncommitted changes, so nothing is waiting outside it.
 - 11 new migrations (0071–0081, folded down from 16 and renumbered after `origin/main`'s 0070_bestiary). Several rewrite player data and cannot be undone (see phase 3).
