@@ -7,6 +7,7 @@
 import * as THREE from "three";
 import { defineSounds } from "../../audio/moveSounds";
 import { defineMove } from "./types";
+import { PaintedTexture, penFor } from "../paintedTexture";
 
 const SEA = "#2f9fd8";
 const DEEP = "#14628f";
@@ -18,13 +19,11 @@ const FAST_END = 1.2; // after this it slows and flattens
 const LIFE = 2;
 
 /** Paints the whirlpool's surface: `foam` gives white spiral arms, else banded dark-to-light blue water. Hollow at the middle, soft at the rim. */
-function paint(foam: boolean): THREE.CanvasTexture {
+function paint(foam: boolean): PaintedTexture {
   const size = 256;
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = size;
-  const g = canvas.getContext("2d");
-  const tex = new THREE.CanvasTexture(canvas);
-  if (!g) return tex;
+  const g = penFor(canvas);
   const img = g.createImageData(size, size);
   const half = size / 2;
   for (let y = 0; y < size; y++) {
@@ -59,8 +58,7 @@ function paint(foam: boolean): THREE.CanvasTexture {
     }
   }
   g.putImageData(img, 0, 0);
-  tex.needsUpdate = true;
-  return tex;
+  return new PaintedTexture(canvas);
 }
 
 export const move = defineMove({

@@ -6,6 +6,7 @@
 // gives way), one flash sprite and one light reused for every shot.
 
 import * as THREE from "three";
+import { PaintedTexture, penFor } from "./paintedTexture";
 
 /** The most puffs alive at once, over every shot: past it, the oldest is taken for the newest. */
 const PUFFS = 64;
@@ -36,7 +37,7 @@ function flashMap(): THREE.Texture {
   if (flashTexture) return flashTexture;
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 64;
-  const g = canvas.getContext("2d")!;
+  const g = penFor(canvas);
   const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
   grad.addColorStop(0, "rgba(255,255,240,1)");
   grad.addColorStop(0.35, "rgba(255,210,120,0.95)");
@@ -44,7 +45,7 @@ function flashMap(): THREE.Texture {
   grad.addColorStop(1, "rgba(255,80,20,0)");
   g.fillStyle = grad;
   g.fillRect(0, 0, 64, 64);
-  flashTexture = new THREE.CanvasTexture(canvas);
+  flashTexture = new PaintedTexture(canvas);
   return flashTexture;
 }
 

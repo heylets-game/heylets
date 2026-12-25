@@ -37,6 +37,7 @@ import { OVERLAY_LAYER } from "./post";
 import { catchModel } from "./catchArt";
 import { addWaterRipple } from "./water";
 import type { WorldMinigame, WorldRenderer } from "./WorldRenderer";
+import { PaintedTexture, penFor } from "./paintedTexture";
 
 export type FishPhase = "arrive" | "idle" | "charging" | "casting" | "waiting" | "fighting" | "landing" | "landed" | "leaving";
 
@@ -928,7 +929,7 @@ export class FishingStage implements WorldMinigame {
 function glowPoint(): THREE.Points {
   const c = document.createElement("canvas");
   c.width = c.height = 64;
-  const g = c.getContext("2d")!;
+  const g = penFor(c);
   const r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
   r.addColorStop(0, "rgba(220, 255, 235, 1)");
   r.addColorStop(0.12, "rgba(120, 255, 190, 0.95)");
@@ -938,7 +939,7 @@ function glowPoint(): THREE.Points {
   g.fillRect(0, 0, 64, 64);
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array(3), 3));
-  const material = new THREE.PointsMaterial({ map: new THREE.CanvasTexture(c), size: 64, sizeAttenuation: false, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, toneMapped: false });
+  const material = new THREE.PointsMaterial({ map: new PaintedTexture(c), size: 64, sizeAttenuation: false, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, toneMapped: false });
   const p = new THREE.Points(geometry, material);
   p.frustumCulled = false;
   p.visible = false;

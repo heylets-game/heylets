@@ -12,6 +12,7 @@
 
 import * as THREE from "three";
 import anchorSvg from "../../../public/favicon.svg?raw";
+import { PaintedTexture, penFor } from "./paintedTexture";
 
 /** The dark the veil is made of: the page's own background, so the panels over it sit as they always do. */
 export const NIGHT = "#23304f";
@@ -19,16 +20,16 @@ export const NIGHT = "#23304f";
 export const VEIL_CLEAR_S = 0.25;
 
 /** The anchor from the favicon, without its tile: sixteen pixels square, one texel a pixel. */
-function anchorTexture(): THREE.CanvasTexture {
+function anchorTexture(): PaintedTexture {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 16;
-  const ctx = canvas.getContext("2d")!;
+  const ctx = penFor(canvas);
   // Each path is one colour and a run of one-pixel squares: "M3 4h1v1h-1z".
   for (const path of anchorSvg.matchAll(/<path fill="(#[0-9a-fA-F]{3,8})" d="([^"]*)"/g)) {
     ctx.fillStyle = path[1];
     for (const cell of path[2].matchAll(/M(\d+) (\d+)h1v1h-1z/g)) ctx.fillRect(Number(cell[1]), Number(cell[2]), 1, 1);
   }
-  const tex = new THREE.CanvasTexture(canvas);
+  const tex = new PaintedTexture(canvas);
   tex.magFilter = THREE.NearestFilter;
   tex.minFilter = THREE.NearestFilter;
   tex.generateMipmaps = false;

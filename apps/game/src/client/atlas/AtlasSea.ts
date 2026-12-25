@@ -30,6 +30,7 @@ import { hexToWorld, type WorldRenderer } from "../render/WorldRenderer";
 import { FERRY_SCALE, ferryModel, type FerryModel } from "../render/ferry";
 import { shipModel, type ShipModel } from "../render/ship";
 import { sway } from "../render/shipHull";
+import { PaintedTexture, penFor } from "../render/paintedTexture";
 
 /** How a passage's buoy is painted, how its light burns, and how much floats round it. One entry for each kind of passage. */
 export interface SeaMarkLook {
@@ -81,17 +82,17 @@ function hashOf(text: string): number {
 }
 
 /** A soft round glow, for a buoy's light and the ship's lantern. */
-function glowTexture(): THREE.CanvasTexture {
+function glowTexture(): PaintedTexture {
   const c = document.createElement("canvas");
   c.width = c.height = 64;
-  const g = c.getContext("2d")!;
+  const g = penFor(c);
   const fade = g.createRadialGradient(32, 32, 0, 32, 32, 32);
   fade.addColorStop(0, "rgba(255,255,255,1)");
   fade.addColorStop(0.3, "rgba(255,255,255,0.5)");
   fade.addColorStop(1, "rgba(255,255,255,0)");
   g.fillStyle = fade;
   g.fillRect(0, 0, 64, 64);
-  return new THREE.CanvasTexture(c);
+  return new PaintedTexture(c);
 }
 
 interface Buoy {

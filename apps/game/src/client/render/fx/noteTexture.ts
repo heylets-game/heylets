@@ -2,6 +2,7 @@
 // the first time it is wanted, so a particle's colour tints it. `single` is a quaver, `pair` two joined notes.
 
 import * as THREE from "three";
+import { PaintedTexture, penFor } from "../paintedTexture";
 
 const made = new Map<string, THREE.Texture>();
 
@@ -11,7 +12,7 @@ export function noteTexture(kind: "single" | "pair" = "single"): THREE.Texture {
   const n = 64;
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = n;
-  const c = canvas.getContext("2d")!;
+  const c = penFor(canvas);
   c.fillStyle = c.strokeStyle = "#fff";
   c.lineWidth = 5;
   c.lineCap = "round";
@@ -42,7 +43,7 @@ export function noteTexture(kind: "single" | "pair" = "single"): THREE.Texture {
     c.lineTo(50, 9);
     c.stroke();
   }
-  const tex = new THREE.CanvasTexture(canvas);
+  const tex = new PaintedTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   made.set(kind, tex);
   return tex;
