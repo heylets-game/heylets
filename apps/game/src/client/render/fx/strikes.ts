@@ -20,6 +20,11 @@ export class Strikes {
     return this.any;
   }
 
+  /** Whether every target has been. */
+  get all(): boolean {
+    return this.everyone;
+  }
+
   /** Whether `id` has been struck (all of them having been struck counts). */
   struck(id: string): boolean {
     return this.everyone || this.done.has(id);

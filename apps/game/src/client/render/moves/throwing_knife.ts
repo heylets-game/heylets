@@ -39,6 +39,7 @@ const makeKnife = () => {
 
 export const move = defineMove({
   gesture: "cast",
+  flight: "flat",
   magic: false,
   strikes: "manual",
   lasts: 1.2,

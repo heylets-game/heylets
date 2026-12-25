@@ -9,7 +9,7 @@ import type { HexPos } from "@heylets/core";
 import type { ZoneEvent } from "@heylets/world";
 import { audio } from "../../audio/engine";
 import { hasCue } from "../moves";
-import type { MoveCaster, MoveCtx, MoveDef, MoveGround, MoveSummon, MoveTarget } from "../moves/types";
+import type { MoveCaster, MoveCtx, MoveDef, MoveGround, MoveNeighbour, MoveSummon, MoveTarget } from "../moves/types";
 import type { SpellFx } from "../SpellFx";
 import type { WorldRenderer } from "../WorldRenderer";
 import type { HandOver } from "./handOver";
@@ -23,6 +23,14 @@ export interface MoveInput {
   color: string;
   caster: MoveCaster;
   targets: readonly MoveTarget[];
+  /** The one it was aimed at, if that is someone other than its user. */
+  whom?: MoveTarget | null;
+  /** Everyone up within so many hexes of a hex, as they stood. */
+  around?(hex: HexPos, within: number): readonly MoveNeighbour[];
+  links?: MoveCtx["links"];
+  leaptFrom?: THREE.Vector3 | null;
+  again?: THREE.Vector3 | null;
+  laid?: readonly HexPos[];
   aimed: HexPos | null;
   /** The raw hex the player pointed at (a push's direction, a blink's destination), which may differ from `aimed`. */
   pointed?: HexPos | null;
@@ -130,14 +138,15 @@ export class MovePlayer {
     const strikes = input.strikes ?? new Strikes();
     const mark = this.seq;
     let run: Run | null = null;
+    if (def.strikes === "never") strikes.strikeAll();
     const start = () => {
       if (run) return;
       run = { age: 0, timers: [], frames: [], objects: [], over: false, ...(input.handOver ? { handOver: input.handOver } : {}) };
       this.runs.add(run);
       const ctx = this.contextFor(run, input, strikes, mark);
       // Struck on the move's own say; anything it leaves is struck at the end, so nothing waits on it for ever.
-      const lands = def.strikes === "manual" ? (def.lasts ?? DEFAULT_LASTS) : (def.lands ?? DEFAULT_LANDS);
-      ctx.after(lands, () => strikes.strikeAll());
+      if (def.strikes === "begins") strikes.strikeAll();
+      if (!strikes.all) ctx.after(def.strikes === "manual" ? (def.lasts ?? DEFAULT_LASTS) : (def.lands ?? DEFAULT_LANDS), () => strikes.strikeAll());
       const cut = this.guard(() => def.play(ctx));
       if (typeof cut === "function") run.stop = cut;
     };
@@ -191,6 +200,12 @@ export class MovePlayer {
       particles: this.particles,
       caster: input.caster,
       targets: input.targets,
+      whom: input.whom ?? null,
+      around: input.around ?? (() => []),
+      links: input.links ?? [],
+      leaptFrom: input.leaptFrom ?? null,
+      again: input.again ?? null,
+      laid: input.laid ?? [],
       aimed: input.aimed,
       aimedGround,
       pointed: input.pointed ?? input.aimed,

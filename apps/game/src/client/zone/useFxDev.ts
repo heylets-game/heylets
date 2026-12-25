@@ -7,7 +7,7 @@ import { hexDistance, posKey, type HexPos } from "@heylets/core";
 import { ABILITIES, CONDITION_INFO, effectOf, SUMMON_CALLS, summonSpots, abilityArea, sameHex, lineThrough, HEX_DIRS, tacticOf, tileAt, type Shown, type Unit, type ZoneView as ZoneViewState } from "@heylets/world";
 import * as THREE from "three";
 import { WorldRenderer } from "../render/WorldRenderer";
-import { fxFor } from "./abilityFx";
+import { lookFor } from "../render/moves/looks";
 import { MovePlayer } from "../render/fx/movePlayer";
 import { ConditionLooks } from "../render/fx/lookFx";
 import { moveFor } from "../render/moves";
@@ -93,7 +93,7 @@ export function useFxDev({ state, act, renderer, movers, looks, lastHover, shown
         moveInputFor({
           renderer: view,
           point,
-          ability: { id, name, color: fxFor(id, false).color },
+          ability: { id, name, color: lookFor(id).color },
           user,
           units: reached,
           results,

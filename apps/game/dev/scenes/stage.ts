@@ -26,11 +26,9 @@ import { stage, type Scene } from "./board";
 const ref = <T,>(current: T) => ({ current });
 const nobody = () => {};
 
-/** What this reaches into the renderer for: whether to draw a frame it works through, and where the camera stands off to. */
+/** What this reaches into the renderer for: whether to draw a frame it works through. */
 interface Inside {
   renderer: THREE.WebGLRenderer;
-  camDist: number;
-  userDist: number;
 }
 
 /** Where the time goes, for a scene that is slow to take: real ms spent in each part, and frames gone through and drawn. */
@@ -132,7 +130,7 @@ export async function setUp(scene: Scene, mount: HTMLElement): Promise<Stage> {
   view.setGazeHeld(true);
   const stand = () => {
     view.lookAt(scene.look);
-    inside.camDist = inside.userDist = scene.far ?? 12;
+    view.standOff(scene.far ?? 12);
   };
 
   const step = async (on: boolean) => {
