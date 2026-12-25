@@ -12,7 +12,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { hexDistance } from "@heylets/core";
-import { ALERT_RANGE, ATLAS_HOME, EXPLORE_ROUND_MS, atlasNodeById, zoneOptions, type ZoneEvent, type ZoneState, type ZoneView } from "@heylets/world";
+import { ALERT_RANGE, ATLAS_HOME, EXPLORE_ROUND_MS, atlasNodeById, zoneActionFrom, zoneOptions, type ZoneEvent, type ZoneState, type ZoneView } from "@heylets/world";
 import { atlasSeed, chartFor, openNode } from "../src/server/atlas";
 import { CAVE_IDLE_MS, createZoneRow, crewPlaces, openCave, teleportTo } from "../src/server/zones";
 import { addHero, dbDown, failBatch, openDb } from "./d1";
@@ -21,7 +21,7 @@ import { FakeSocket as RoomSocket, fakeUpgrades } from "./rooms";
 /** Says which socket the room is handed as the server's end of the next upgrade. */
 const serveNext = fakeUpgrades();
 
-const { ZoneRoom, ZONE_TURN_MS, zoneActionFrom } = await import("../src/server/zone-room");
+const { ZoneRoom, ZONE_TURN_MS } = await import("../src/server/zone-room");
 
 type Update = { type: "update"; state: ZoneView; events: ZoneEvent[]; online: string[]; ack?: number } | { type: "error"; message: string; ack?: number };
 class FakeSocket extends RoomSocket<Update> {

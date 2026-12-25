@@ -198,7 +198,7 @@ export interface PassiveDef {
   advantageDice?: { dice: number; per: "round" | "turn" };
   /**
    * Each of the holder's side (not a creature someone called) starts each fight with one of `oneOf`, at random, for
-   * `rounds` turns (zone/zone.ts sideOpening).
+   * `rounds` turns (zone/fighting.ts sideOpening).
    */
   sideOpensWith?: { oneOf: readonly Condition[]; rounds: number };
   /**

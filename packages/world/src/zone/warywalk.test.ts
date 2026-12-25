@@ -1,10 +1,10 @@
 // A wary walk (ZoneAction move `wary`: one of a group following its lead, out of a fight) goes round every hex a band
-// that has noticed nobody would see the walker on (zone.ts watchedHexes); a plain walk goes straight through.
+// that has noticed nobody would see the walker on (fighting.ts watchedHexes); a plain walk goes straight through.
 
 import { describe, expect, it } from "vitest";
 import { posKey } from "@heylets/core";
 import { at, flatBoard, must, standEnemy, standHero, unit } from "../test/zoneBoard";
-import { watchedHexes } from "./zone";
+import { watchedHexes } from "./fighting";
 import type { ZoneEvent, ZoneState } from "./types";
 
 const hero = { classId: "paladin", level: 3, abilities: ["bash"], items: {} };

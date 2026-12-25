@@ -6,7 +6,7 @@
 // dark shape under the water that is a squid. Each drifts astern down its
 // own lane, aimed at her course; put the helm over and it goes by. Only if it
 // meets her hull does it come: raiders over the rail onto the deck, a squid
-// up out of the water beside her (zone/zone.ts `board`).
+// up out of the water beside her (zone/sea.ts `board`).
 //
 // A trip meets a little or one big thing: one or two minor troubles, or a
 // single major one (a kraken), in waters dangerous enough. A new kind of

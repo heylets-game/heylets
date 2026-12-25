@@ -41,7 +41,7 @@
 // written on the socket itself, which outlives the room's hibernation.
 
 import { DurableObject } from "cloudflare:workers";
-import { renameOldIds, bestiaryMarks, boardingProblem, callVote, castVote, shipById, voteResult, EMOTE_MIN_MS, HARBOR_MAX_SAY, THROWABLE_KINDS, ZONE_CLIENT_ACTIONS, createZone, eventsSent, hiddenEnemies, loadZone, nextTick, stepZone, zoneAwaiting, zoneHero, zoneOptions, zoneUntimed, zoneView, validEmote, type FightRecord, type SeaThingId, type Vote, type ZoneAction, type ZoneEvent, type ZoneState } from "@heylets/world";
+import { renameOldIds, bestiaryMarks, boardingProblem, callVote, castVote, shipById, voteResult, EMOTE_MIN_MS, HARBOR_MAX_SAY, THROWABLE_KINDS, createZone, eventsSent, hiddenEnemies, loadZone, nextTick, packUsedBy, stepZone, zoneAwaiting, zoneHero, zoneOptions, zoneUntimed, zoneView, validEmote, zoneActionFrom, type FightRecord, type Vote, type ZoneAction, type ZoneEvent, type ZoneState } from "@heylets/world";
 import { consumablesOf, gainConsumables, kitStatements, spendConsumables, type Consumables } from "./consumables";
 import { returnLuck, takeLuck } from "./well";
 import { crewFor, goldRefusal, grantStatements, heroInitFor, islandTierStatements, orNothing, payStatements, refreshHarbor, wearStatements, type Env } from "./db";
@@ -77,108 +77,8 @@ interface Asked {
   n?: number;
 }
 
-const isHex = (v: unknown): v is { q: number; r: number } => !!v && typeof v === "object" && Number.isInteger((v as { q: unknown }).q) && Number.isInteger((v as { r: unknown }).r);
 /** Whether a hero is on the map already: standing on it, or parked there while their player was gone (ZoneState.parked). */
 const onMap = (zone: ZoneState, id: string): boolean => zone.units.some((u) => u.id === id) || !!zone.parked?.some((u) => u.id === id);
-const text = (v: unknown): v is string => typeof v === "string" && v.length > 0 && v.length <= 64;
-const SURFACES = ["poison", "fire", "oil", "water", "ice", "slime"];
-
-/**
- * A client's message as an action, or null if it is not one. Who it is from comes from the socket,
- * never from the message, and anything misshapen is dropped here so the reducer only sees whole actions.
- * Dev actions pass only on a development deployment.
- */
-export function zoneActionFrom(raw: unknown, by: string, dev: boolean): ZoneAction | null {
-  const action = actionFrom(raw, by, dev);
-  // Asked for out of a fight: the reducer refuses it if one has taken them in since (ZoneAction `calm`).
-  return action && (raw as { calm?: unknown } | null)?.calm === true ? { ...action, calm: true } : action;
-}
-
-function actionFrom(raw: unknown, by: string, dev: boolean): ZoneAction | null {
-  const a = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
-  if (!ZONE_CLIENT_ACTIONS.has(a.type as ZoneAction["type"])) return null;
-  const hex = (v: unknown) => (isHex(v) ? { q: v.q, r: v.r } : undefined);
-  const target = text(a.target) ? a.target : undefined;
-  if (a.type === "dev") {
-    const d = (a.dev && typeof a.dev === "object" ? a.dev : {}) as Record<string, unknown>;
-    if (!dev) return null;
-    if (d.op === "spawn" && Array.isArray(d.kinds) && isHex(d.at)) return { type: "dev", by, dev: { op: "spawn", kinds: d.kinds.filter(text).slice(0, 6), at: hex(d.at)!, ...(Number.isFinite(d.tier) ? { tier: Number(d.tier) } : {}) } };
-    if (d.op === "set_tier" && text(d.unit) && Number.isFinite(d.tier)) return { type: "dev", by, dev: { op: "set_tier", unit: d.unit, tier: Number(d.tier) } };
-    if (d.op === "hero_levels" && Number.isFinite(d.level)) return { type: "dev", by, dev: { op: "hero_levels", level: Number(d.level) } };
-    if (d.op === "paint" && Array.isArray(d.hexes) && (d.kind === null || SURFACES.includes(d.kind as string))) {
-      return { type: "dev", by, dev: { op: "paint", kind: d.kind as never, hexes: d.hexes.filter(isHex).slice(0, 60).map((p) => hex(p)!) } };
-    }
-    if (d.op === "standin" && text(d.classId)) return { type: "dev", by, dev: { op: "standin", classId: d.classId } };
-    if (d.op === "ai") return { type: "dev", by, dev: { op: "ai", off: !!d.off } };
-    if (d.op === "strike" && text(d.unit) && text(d.ability)) {
-      return { type: "dev", by, dev: { op: "strike", unit: d.unit, ability: d.ability, ...(text(d.target) ? { target: d.target } : {}), ...(isHex(d.at) ? { at: hex(d.at)! } : {}), ...(d.anywhere ? { anywhere: true } : {}) } };
-    }
-    if (d.op === "place" && text(d.unit) && isHex(d.at)) return { type: "dev", by, dev: { op: "place", unit: d.unit, at: hex(d.at)! } };
-    if (d.op === "set_turn" && text(d.unit)) return { type: "dev", by, dev: { op: "set_turn", unit: d.unit } };
-    if (d.op === "sandbox") return { type: "dev", by, dev: { op: "sandbox", on: !!d.on } };
-    if (d.op === "next_turn") return { type: "dev", by, dev: { op: "next_turn", ...(d.round ? { round: true } : {}) } };
-    if (d.op === "undying") return { type: "dev", by, dev: { op: "undying", on: !!d.on } };
-    if (d.op === "adrift" && text(d.kind) && Number.isFinite(d.x) && Number.isFinite(d.y)) return { type: "dev", by, dev: { op: "adrift", kind: d.kind as SeaThingId, x: Math.max(-12, Math.min(12, Number(d.x))), y: Math.max(-12, Math.min(16, Number(d.y))) } };
-    if (d.op === "leak") return { type: "dev", by, dev: { op: "leak" } };
-    if (d.op === "through") return { type: "dev", by, dev: { op: "through" } };
-    if (d.op === "stock") return { type: "dev", by, dev: { op: "stock", wood: Number(d.wood) || 9 } };
-    if (d.op === "calm_sea") return { type: "dev", by, dev: { op: "calm_sea", on: !!d.on } };
-    if (d.op === "trouble") return text(d.lead) ? { type: "dev", by, dev: { op: "trouble", lead: d.lead } } : null;
-    if (d.op === "heroes_idle") return { type: "dev", by, dev: { op: "heroes_idle", on: !!d.on } };
-    if (d.op === "timer") return { type: "dev", by, dev: { op: "timer", off: !!d.off } };
-    if (d.op === "kit" && text(d.unit) && text(d.classId) && text(d.weapon) && Array.isArray(d.abilities)) {
-      return { type: "dev", by, dev: { op: "kit", unit: d.unit, classId: d.classId, weapon: d.weapon, level: Number(d.level) || 1, abilities: d.abilities.filter(text).slice(0, 20) } };
-    }
-    if (d.op === "heal" || d.op === "end_fight" || d.op === "start_fight" || d.op === "clear_surfaces" || d.op === "clear_enemies") return { type: "dev", by, dev: { op: d.op } };
-    return null;
-  }
-  if (!text(a.unit)) return null;
-  // `from`: where the hero has got to on a walk still being played, to call it off there (the reducer decides whether it may).
-  if (a.type === "move") return isHex(a.to) ? { type: "move", by, unit: a.unit, to: hex(a.to)!, ...(isHex(a.from) ? { from: hex(a.from)! } : {}), ...(a.wary === true ? { wary: true } : {}) } : null;
-  // `lean`: where in `at` it is aimed; the rules keep it inside that hex (leanWithin).
-  const leanOf = (raw: unknown) => (raw && typeof raw === "object" && Number.isFinite((raw as { q: unknown }).q) && Number.isFinite((raw as { r: unknown }).r) ? { q: Number((raw as { q: number }).q), r: Number((raw as { r: number }).r) } : undefined);
-  const lean = leanOf(a.lean);
-  // `hexes`: those laid one by one (a `placed` shape), a few at most; the rules check each.
-  const hexes = Array.isArray(a.hexes) && a.hexes.length > 0 && a.hexes.length <= 12 && a.hexes.every(isHex) ? a.hexes.map((p) => hex(p)!) : undefined;
-  // `leans`: where in each of `hexes` it was aimed, one each (null for none); kept only when there is one for each.
-  const leans = hexes && Array.isArray(a.leans) && a.leans.length === hexes.length ? a.leans.map((l) => leanOf(l) ?? null) : undefined;
-  // `targets`: which foe on each of `hexes`, by id, for foes picked one at a time; kept only when there is one for each.
-  const targets = hexes && Array.isArray(a.targets) && a.targets.length === hexes.length && a.targets.every(text) ? (a.targets as string[]) : undefined;
-  if (a.type === "use") return text(a.ability) ? { type: "use", by, unit: a.unit, ability: a.ability, target, at: hex(a.at), ...(lean ? { lean } : {}), ...(hexes ? { hexes } : {}), ...(leans ? { leans } : {}), ...(targets ? { targets } : {}) } : null;
-  if (a.type === "common") return text(a.what) ? { type: "common", by, unit: a.unit, what: a.what as never, target, at: hex(a.at) } : null;
-  // A voyage's stations: an aim in the ship's own frame (finite numbers, nothing more is asked of it here), or which way to put the helm.
-  if (a.type === "harpoon") {
-    const aim = (a.aim && typeof a.aim === "object" ? a.aim : {}) as { x?: unknown; y?: unknown };
-    return text(a.station) && Number.isFinite(aim.x) && Number.isFinite(aim.y) ? { type: "harpoon", by, unit: a.unit, station: a.station, aim: { x: Number(aim.x), y: Number(aim.y) } } : null;
-  }
-  if (a.type === "patch") return Number.isInteger(a.leak) ? { type: "patch", by, unit: a.unit, leak: a.leak as number } : null;
-  if (a.type === "steer") return a.dir === 1 || a.dir === -1 ? { type: "steer", by, unit: a.unit, dir: a.dir } : null;
-  // At an enemy in the water (`target`), or at something adrift (`adrift`, its whole number in the sea).
-  if (a.type === "cannon") {
-    if (!text(a.station)) return null;
-    if (Number.isInteger(a.adrift) && (a.adrift as number) >= 0) return { type: "cannon", by, unit: a.unit, station: a.station, adrift: a.adrift as number };
-    const aim = (a.aim && typeof a.aim === "object" ? a.aim : null) as { x?: unknown; y?: unknown } | null;
-    if (aim && Number.isFinite(aim.x) && Number.isFinite(aim.y)) return { type: "cannon", by, unit: a.unit, station: a.station, aim: { x: Number(aim.x), y: Number(aim.y) } };
-    return target ? { type: "cannon", by, unit: a.unit, station: a.station, target } : null;
-  }
-  if (a.type === "throw") return text(a.item) && isHex(a.at) ? { type: "throw", by, unit: a.unit, item: a.item as never, at: hex(a.at)! } : null;
-  if (a.type === "drink") return text(a.item) ? { type: "drink", by, unit: a.unit, item: a.item as never } : null;
-  if (a.type === "pickup") return isHex(a.at) ? { type: "pickup", by, unit: a.unit, at: hex(a.at)! } : null;
-  if (a.type === "open") return text(a.poi) ? { type: "open", by, unit: a.unit, poi: a.poi } : null;
-  if (a.type === "loot") return text(a.spot) ? { type: "loot", by, unit: a.unit, spot: a.spot } : null;
-  if (a.type === "take") {
-    // Which thing: by its own number (`uid`), or by its place in a share of the taker's own. Neither: all of it,
-    // so one that is given and makes no sense is dropped, never read as "all".
-    const whole = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0;
-    for (const v of [a.index, a.uid]) if (v !== undefined && !whole(v)) return null;
-    return text(a.spot) ? { type: "take", by, unit: a.unit, spot: a.spot, ...(whole(a.index) ? { index: a.index } : {}), ...(whole(a.uid) ? { uid: a.uid } : {}) } : null;
-  }
-  if (a.type === "unlock") return text(a.poi) ? { type: "unlock", by, unit: a.unit, poi: a.poi } : null;
-  if (a.type === "forage") return text(a.poi) ? { type: "forage", by, unit: a.unit, poi: a.poi } : null;
-  if (a.type === "light") return { type: "light", by, unit: a.unit };
-  if (a.type === "stow") return { type: "stow", by, unit: a.unit };
-  return { type: "end_turn", by, unit: a.unit };
-}
 
 /** What a hero on the map carries to drink or throw. */
 const itemsOn = (state: ZoneState, id: string): Consumables => state.units.find((u) => u.id === id)?.items ?? {};
@@ -390,7 +290,7 @@ export class ZoneRoom extends DurableObject<Env> {
       return;
     }
     // Throwing, drinking, lighting a torch, picking one up or putting one away as your own hero draws on (or adds to) your own pack. (A stand-in has no pack: it carries the kit it was given.)
-    const pack = (action.type === "throw" || action.type === "drink" || action.type === "light" || action.type === "pickup" || action.type === "stow") && action.unit === playerId ? playerId : undefined;
+    const pack = packUsedBy(action) === playerId ? playerId : undefined;
     const error = await this.serial(async () => {
       await this.load();
       return this.apply(action, pack, { ws, n });
@@ -497,7 +397,7 @@ export class ZoneRoom extends DurableObject<Env> {
    */
   private async apply(action: ZoneAction, pack?: string, from?: Asked): Promise<string | null> {
     const db = this.env.DB;
-    // A walk is timed, so the next may call it off while it is still being played (zone.ts, cutShort).
+    // A walk is timed, so the next may call it off while it is still being played (zone/strolls.ts cutShort).
     if (action.type === "move") action = { ...action, now: Date.now() };
     let prev = await this.load();
     // Time out of a fight has gone by since the last thing done here (zone/clock.ts): it passes first.

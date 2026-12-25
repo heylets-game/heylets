@@ -128,7 +128,7 @@ export function foreseeWalk(view: ZoneView, unitId: string, to: HexPos, wary = f
   if (!unit || unit.side !== "hero" || unit.down || (unit.id !== view.you && unit.controller !== view.you)) return null;
   const budget = budgetOf(view, unit);
   if (budget === undefined || sameHex(to, unit.pos)) return null;
-  // A wary walk goes round where a band would see them, as the server's does (zone.ts move).
+  // A wary walk goes round where a band would see them, as the server's does (actions.ts move).
   const shut = wary && !budget ? watchedHexes(asState(view), unit) : undefined;
   shut?.delete(posKey(unit.pos));
   const reach = zoneReach(asState(view), unit, budget ? moveLeft(budget) : FREE_WALK, shut, courseFor(asState(view), unit, budget));

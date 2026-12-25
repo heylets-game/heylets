@@ -586,7 +586,7 @@ export interface EnemyDef {
    */
   retinue?: { kind: string; count: readonly number[] };
   /**
-   * On a voyage, how many hexes off the ship's side it comes up when it surfaces (zone.ts `board`): 1 when not said,
+   * On a voyage, how many hexes off the ship's side it comes up when it surfaces (sea.ts `board`): 1 when not said,
    * right against her hull. A great one (a Kraken) comes up further out, its arms between it and her.
    */
   offshore?: number;

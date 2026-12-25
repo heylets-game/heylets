@@ -15,7 +15,8 @@ import { ACTION_AP, AP_MAX, AP_TURN, COMMON_ACTIONS, BONUS_AP, ENEMY_BURST, FLEE
 import { ENEMY_MOVE_AP, enemyMove, enemyStrikes } from "./enemystats";
 import { clusterHexes } from "./aim";
 import { heroMove } from "./rules";
-import { createZone, spentOut, standInHero, stepZone, zoneView } from "./zone";
+import { spentOut } from "./turns";
+import { createZone, standInHero, stepZone, zoneView } from "./zone";
 import type { ZoneAction, ZoneEffect, ZoneEvent, ZoneState } from "./types";
 import { board, tileEdit, hero, provoke, duel, use, nextTurn } from "./testkit";
 

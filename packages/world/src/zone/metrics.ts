@@ -276,7 +276,7 @@ export interface TurnBegun {
   ids: string[];
 }
 
-/** AP a unit spent on one thing it did (zone.ts notes these): `at`, where among the step's events the thing began. */
+/** AP a unit spent on one thing it did (turns.ts spending notes these): `at`, where among the step's events the thing began. */
 export interface ApSpent {
   at: number;
   id: string;
