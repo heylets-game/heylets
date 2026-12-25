@@ -12,7 +12,7 @@ See [TODO.md](../../TODO.md) for how these lists are kept.
 - An enemy that comes into sight (or goes out of it) in a dark cave while someone walks is drawn only once the walk has played out: no event
   tells of it, and a dev build warns `[shown] ... is not on it / there` (docs/shown-state.md rule 3; `eventsSent` and `dark` in `zone/shown.ts`).
 - Reloading while a Kraken holds a hero or the mast draws its arm as a long straight beam across the sky for up to a second (`keepHolds` in
-  `zone/keepHolds.ts`, `setHolding` in `WorldRenderer.ts`).
+  `zone/keepHolds.ts`, `WorldRenderer.setHolding`).
 - Squid Toss shows nothing for about a second between the splash and the squid (its `holds`, `zone/playOut.tsx`).
 - Words over a head start at the same spot (`WorldRenderer.float`), so "Burning" covers Lighthouse Beam's damage and "Slowed" Chorus's.
 - A field that ends within 2.5 s of being drawn keeps its ring until then (`SpellFx.ts` `GRACE`).
@@ -21,3 +21,6 @@ See [TODO.md](../../TODO.md) for how these lists are kept.
   sea snake's waits for its fangs (`Rig.strikeLands`, `render/figures/`): give the others theirs, reaching out to `Anim.aim`.
 - A hero who gains a level on a map fights on at their old level (max HP, abilities) until their bag or logbook changes something or they come
   back onto the map: nothing reads their sheet again when a won fight's XP is paid (`resheet`, `server/zone-room.ts`).
+- Starbeam and Lightning Strike draw nothing when aimed at a crate: neither look `things` (`render/moves/looks/aimed.ts`; `AT_THINGS` in `looks/index.ts`).
+- `ctx.around` measures from the middle hex of a creature that fills three, not from every hex it stands on as the rules do, so North Star's
+  flare and Taunt's "!" can miss one that is beside the hero (`zone/moveInput.ts`).

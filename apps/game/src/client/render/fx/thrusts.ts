@@ -3,7 +3,7 @@
 // Cutthroat's Stab, its Shadowstep) calls it with its own colours and adds what is its own around it.
 
 import * as THREE from "three";
-import type { MoveStage } from "../signatureMoves";
+import type { MoveStage } from "../figureStage";
 
 /** What a thrust is drawn in: the blade's line, its flash, and the crossed glint at the point. */
 export interface ThrustLook {

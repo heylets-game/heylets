@@ -497,7 +497,7 @@ function combat(r: Render, sound: SynthCombat) {
       // Iron links knocking together: each a clink of a few partials pitched apart as struck metal's are (not in
       // harmony), with a snap of bright noise. A soft jingle as it is gathered up, then a quick run of them as the chain
       // pays out through the air, and a heavy clank as the stake goes home, ringing on after (timed to its move,
-      // signatureMoves.ts ghastlyFetter: thrown at about half a second, landing at about 0.85).
+      // moves/enemies/spirits.ts ghastlyFetter: thrown at about half a second, landing at about 0.85).
       const clink = (when: number, loud: number, pitch: number) => {
         const f = (900 + r.rnd() * 700) * pitch * p;
         for (const [ratio, share] of [[1, 1], [2.76, 0.55], [5.4, 0.3]] as const) toneAt(r, when, { type: "sine", freq: f * ratio, decay: 0.05 + 0.04 / ratio, gain: v * loud * share * 0.16 });

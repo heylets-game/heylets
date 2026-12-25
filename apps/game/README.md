@@ -117,7 +117,24 @@ A tab left open on an older build is told when a newer one is out (`src/client/N
 
 ## The renderer's parts
 
-`WorldRenderer.ts` is being split into parts under `render/world/`, one job to a file (the order is in [`docs/shown-state.md`](../../docs/shown-state.md), "The second round"). `WorldRenderer` keeps its public methods and passes them on, so nothing that uses it changes. The first part is figures' motion (`world/motion.ts`: walking, leaping, dashing, being knocked, sunk and blinked, falling, and waiting for figures to arrive); `world/orb.ts` is the light drawn for a hero whose body a pit has. A new part follows it:
+`WorldRenderer.ts` keeps the public methods everything uses (the Harbor, huts, the pub, fights, the games in the world), the figures and the frame loop. The work is done by its parts under `render/world/`, one job to a file, and it passes calls on to them:
+
+| Part | What it draws or does |
+| --- | --- |
+| `motion.ts` | how figures get from place to place: walked, leapt, dashed, knocked, sunk, blinked, falling; and waiting for them to arrive. `orb.ts` is the light for a hero whose body a pit has |
+| `blows.ts` | how a blow is struck and a shot or spell let go, and whoever it reaches rocked by it |
+| `effects.ts` | small things thrown up and gone again: sprites in flight, puffs, afterimages, a sleeper's z's |
+| `words.ts` | what is written over the figures: names, plates, badges, speech, the numbers that rise |
+| `ground.ts`, `planting.ts` | the hexes, how they are painted, what grows on them; and where each tree and boulder goes |
+| `walls.ts` | a room's walls and windows, and where things hang on them |
+| `places.ts` | the places on a map stood on their hexes, and what moves in them |
+| `cameraRig.ts`, `cameraButtons.ts` | where the camera looks from and whom it follows; the buttons for it |
+| `input.ts` | the pointer, touches, wheel and keys |
+| `picker.ts`, `marker.ts` | what is under a point of the screen; the mark on it and the lights along the way |
+| `sea.ts`, `boats.ts` | the water round a map; the boat under anyone afloat |
+| `furniture.ts` | the pieces in a room, and the one being carried |
+
+`hexes.ts` is the hex arithmetic they share. Something new goes in the part whose job it is, or in a new part, which follows these rules:
 
 - **It owns the fields only it uses**, the per-figure ones too: it declares them in an interface (`MovingFigure`) that the renderer's `Unit` extends.
 - **It is given a small typed host** (`MotionHost`), made of what it needs of the renderer and no more, never the renderer itself. A test stands in for it (`test/motion.test.ts`).

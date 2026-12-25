@@ -1,6 +1,6 @@
 // Cracks in the ground (a Guardian's Earthquake): jagged lines running out from a point, forking as they go, each
 // widest where it starts and narrowing to nothing, laid flat on the ground as thin ribbons. The move's own animation
-// (signatureMoves.ts) draws them spreading out from its feet; the map (TacticsLayer) keeps a few on each hex of the
+// (moves/enemies) draws them spreading out from its feet; the map (TacticsLayer) keeps a few on each hex of the
 // cracked ground until it heaves.
 
 import * as THREE from "three";

@@ -5,7 +5,7 @@ import type { MutableRefObject } from "react";
 import { ENEMIES, mastSteps, boardingHexes, type Shown, type ZoneView as ZoneViewState } from "@heylets/world";
 import * as THREE from "three";
 import { SpellFx } from "../render/SpellFx";
-import { COIL } from "../render/signatureMoves";
+import { COIL } from "../render/fx/enemyFields";
 import { WorldRenderer, hexToWorld } from "../render/WorldRenderer";
 import { ABOARD_BODY, ABOARD_RAIL, HOLD_REACHED } from "./playHelpers";
 
