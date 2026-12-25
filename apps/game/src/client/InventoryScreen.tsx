@@ -64,22 +64,22 @@
 // where it goes. While a fight is on the gear worn stays as it is; the pack
 // can still be looked through.
 
-import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { CatchPanel } from "./CatchPanel";
 import { DetailedStats } from "./DetailedStats";
 import { LogbookButton, openedLevel } from "./Logbook";
-import { CARRY_FORMULA, CHEST_COLS, FURNISHINGS, TRADE_CELLS, TRADE_ROWS, PACK_COLS, PACK_ROWS, RARITY_COLOR, SLOTS, SLOT_ICON, SLOT_LABEL, STACK_MAX, THROWABLES, addedSlots, canHide, carryProblem, equipProblem, outfitOf, itemCells, loadoutOf, maxHpFor, heroExtras, parsePassiveLoadout, sellPrice, stackSlots, type ResourceKind, type Resources, type Slot, modName, charterName, type Charter, RESOURCE_KINDS, TOWN_STACK_MAX, TOWN_TAB_CELLS, gearPutProblem, stackPutProblem, stackSort, charterItem, charterKey, charterOfItem, statsFrom, isTwoHanded, comparedWith } from "@heylets/world";
-import { api, type InventoryItem, type Me } from "./api";
+import { CARRY_FORMULA, CHEST_COLS, TRADE_ROWS, PACK_COLS, PACK_ROWS, RARITY_COLOR, SLOTS, SLOT_ICON, SLOT_LABEL, STACK_MAX, THROWABLES, canHide, equipProblem, outfitOf, loadoutOf, maxHpFor, heroExtras, parsePassiveLoadout, sellPrice, stackSlots, type Slot, modName, charterName, type Charter, RESOURCE_KINDS, TOWN_STACK_MAX, charterKey, charterOfItem, statsFrom, isTwoHanded, comparedWith } from "@heylets/world";
+import { api, type Me } from "./api";
 import { useAct } from "./useAct";
 import { PHONE_QUERY, TOUCH_QUERY, useMedia } from "./useMedia";
 import { frozenClass, keepWheel, useAltFrozen } from "./ui/altFreeze";
-import { Icon, ItemDetail, ItemTile, TraitBadge, toOwned, type OwnedItem } from "./items";
+import { Icon, ItemDetail, ItemTile, TraitBadge } from "./items";
 import { label } from "./labels";
 import { ThingIcon, furnishingIcon, resourceIcon } from "./thingIcons";
-import { layoutPack, loadSaved, saveSaved, under, type Saved, type Shape, type Spot } from "./ui/packLayout";
+import { under, type Spot } from "./ui/packLayout";
 import { DollChart, type ChartSlot } from "./ui/DollChart";
-import { SplitPrompt, StackIcon, stackName, toStacks, type Stack } from "./ui/Slots";
+import { SplitPrompt, StackIcon, stackName, type Stack } from "./ui/Slots";
 import { ITEM_ICON, CHARTER_ICON } from "./zone/actionIcons";
 import { uiZoom } from "./uiScale";
 import { useMovable } from "./DragPanel";
@@ -89,13 +89,14 @@ import { giveProblem, partyCarry } from "./partyDrop";
 import { PartyBags, moveInParty, readPartyPacks, thingOf, type PartyPack, type PartyThing } from "./PartyBags";
 import { ownLook } from "./ownLook";
 import { withLook } from "./render/sprites";
-import { wornAhead, type WearChange } from "./wearAhead";
 import "./ui/slots.css";
 import { type CharterSlot, type OpenChest, type OpenTown, type OpenTrade, type Usable } from "./bag/open";
-import { countKey, decorKey, firstKey, iconPx, shapeOf, type Held, type Point, type Splittable, type Verdict, type Zone } from "./bag/things";
+import { countKey, firstKey, iconPx, shapeOf, type Held, type Point, type Splittable, type Verdict, type Zone } from "./bag/things";
 import { DOLL_ROWS, PAIR_THEIR_ROWS, bagLayout } from "./bag/sizes";
 import { PackGrid, gridCell } from "./bag/PackGrid";
 import { CardSheet, CharterDetail, ConsumableDetail, MaterialDetail, PARTY_HOW } from "./bag/cards";
+import { useContents } from "./bag/useContents";
+import { SIDE_VERBS } from "./bag/rules";
 
 /**
  * On a touchscreen a thing dragged rides this far above the fingertip (in CSS pixels, beyond half its own height),
@@ -109,11 +110,6 @@ const HOLD_TO_READ = 300;
 
 /** How things are handled between the bag and a chest, in the chest's foot. */
 const CHEST_KEYS = { mouse: "Shift-click sends a thing across · right-click splits a stack", touch: "Tap a thing to pick it up · hold it to read or split it" };
-/** Said when a potion or a flask is sent toward a chest or the trade table. */
-const STAYS_IN_PACK = "Potions, flasks and bombs stay in your pack: they cannot be stowed or traded yet.";
-const CHARTERS_STAY = "Charters are not stowed at home or traded hand to hand: the town chest, in the square, takes them, and the whole crew shares it.";
-/** Where a tab of the town chest keeps how its things lie, beside the chests of the hut (which are numbered from 1). */
-const TOWN_SIDE = 1_000_000;
 /** The charters tab's shelves: what a stone that carries so many is called. */
 const CHARTER_SHELVES = ["Blank", "Faded", "Fine", "Sealed"];
 /** Where each equipment slot sits over the grid's width, in squares. A hand's slot is as tall as the longest weapon. */
@@ -251,7 +247,6 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
   const phone = useMedia(PHONE_QUERY);
   /** The detailed stats window, open over the bag. */
   const [statsOpen, setStatsOpen] = useState(false);
-  const [saved, setSaved] = useState<Saved>(() => loadSaved(me.player.id));
   /** What is in hand: lifted out of the pack or the chest, or off the figure. */
   const [held, setHeld] = useState<Held | null>(null);
   const [hover, setHover] = useState<{ zone: Zone | "worn" | "theirs"; key: string } | null>(null);
@@ -275,15 +270,6 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
   /** The decoration in the chest that was last clicked, for its buttons under the grid. */
   const [pickedDecor, setPickedDecor] = useState<number | null>(null);
   const [addPiece, setAddPiece] = useState("");
-  /** Moves between the bag and a chest that are still on their way to the server: where each thing is shown meanwhile. */
-  const [gearAt, setGearAt] = useState<Map<number, { item: OwnedItem; to: Zone; box: number; op: number }>>(() => new Map());
-  /** The same for stacks (materials, and charters at the town chest), by what they are counted under: how many of a kind are shown on each side while a move of them is under way. */
-  const [matAt, setMatAt] = useState<Map<string, { pack: number; chest: number; box: number; op: number }>>(() => new Map());
-  /** Gear put on or taken off whose answer is still to come: each is shown as made meanwhile (wearAhead.ts). */
-  const [wearing, setWearing] = useState<WearChange[]>([]);
-  /** The moves go to the server one after another, so each answer is about a state the screen knows. */
-  const sending = useRef<Promise<unknown>>(Promise.resolve());
-  const opCount = useRef(0);
   /** Why a move was not even sent: no room on the other side. */
   const [refused, setRefused] = useState<string | null>(null);
   const float = useRef<HTMLDivElement>(null);
@@ -300,217 +286,17 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
     return () => removeEventListener("resize", on);
   }, []);
 
-  // What the hero has with them, with the changes of gear still on their way already made.
-  const items = useMemo(() => wornAhead(me.inventory, wearing).map(toOwned), [me.inventory, wearing]);
+  /** What lies in the pack and in the window beside it, and moving things between them (bag/useContents.ts). */
+  const bag = useContents({ me, chest, town, trade, act, setRefused });
+  const { items, worn, wornStacks, stacks, layout, packHeld, packUsed, tab, own, box, gridded, sideOpen, kept, chestStacks, inside, looseDecor, chestTotal, chestRows, chestLayout, chestUsed, chestFree, theirStacks, theirShapes, theirLayout, rules, wearing, wear, putAll, moveIn, moveOut, stacksOf, layoutOf, shapesOf, rememberIn, tidy } = bag;
+  const { fixed, inProblem, outProblem } = rules;
   const carry = me.carry;
-  const worn = useMemo(() => new Map(items.filter((i) => i.equipped).map((i) => [i.slot, i])), [items]);
-  /** The pack as it is shown: what the server lists, with the moves still under way already made. */
-  const packGear = useMemo(() => {
-    const out = items.filter((i) => !i.equipped && gearAt.get(i.id)?.to !== "chest" && !trade?.mine.items.includes(i.id));
-    for (const g of gearAt.values()) if (g.to === "pack" && !items.some((i) => i.id === g.item.id)) out.push(g.item);
-    return out;
-  }, [items, gearAt, trade?.mine.items]);
-  const packMats = useMemo(() => {
-    const out: Resources = { ...(me.materials ?? {}) };
-    for (const [k, m] of matAt) if (stackSort(k) === "material") out[k as ResourceKind] = m.pack;
-    // What is laid on the trade table is still yours, but it is on the table, not in the pack.
-    for (const [k, n] of Object.entries(trade?.mine.resources ?? {}) as [ResourceKind, number][]) out[k] = Math.max(0, (out[k] ?? 0) - n);
-    return out;
-  }, [me.materials, matAt, trade?.mine.resources]);
-  /** The charters in the pack as they are shown: the server's list, with the moves to and from the town chest already made. */
-  const packCharters = useMemo(() => {
-    const listed = me.charters ?? [];
-    const moving = [...matAt].filter(([k]) => stackSort(k) === "charter");
-    if (moving.length === 0) return listed;
-    const out = listed.map((h) => ({ ...h, qty: matAt.get(charterItem(h.stone))?.pack ?? h.qty }));
-    for (const [k, m] of moving) if (!listed.some((h) => charterItem(h.stone) === k)) out.push({ stone: charterOfItem(k)!, qty: m.pack });
-    return out.filter((h) => h.qty > 0);
-  }, [me.charters, matAt]);
-  /** How many of each stack the pack holds, by what it is counted under. */
-  const packHeld = useMemo(() => ({ ...(packMats as Record<string, number>), ...Object.fromEntries(packCharters.map((h) => [charterItem(h.stone), h.qty])) }), [packMats, packCharters]);
-  const stacks = useMemo(() => toStacks(packGear, packMats, me.consumables, packCharters), [packGear, packMats, me.consumables, packCharters]);
-  const shapes = useMemo(() => stacks.map(shapeOf), [stacks]);
-  const layout = useMemo(() => layoutPack(shapes, saved), [shapes, saved]);
-  const wornStacks = [...worn.values()].map((item): Stack => ({ t: "gear", key: `gear:${item.id}`, item }));
-
-  // ---- the grid beside the pack: a chest's, when one is open, or your side of a trade ----
-  const box = chest?.box ?? null;
-  /** The tab of the town chest that is open, and whether it is a grid of squares (the materials and charters tabs are laid out their own way). */
-  const tab = town?.tab ?? null;
-  const gridded = !tab || tab.kind === "general";
-  const boxId = box?.id ?? (tab ? TOWN_SIDE + tab.id : null);
-  const own = chest?.own ?? null;
-  /** Which grid is open beside the pack, for remembering where things lie in it: a chest's id, or -1 for the trade table. */
-  const sideId = boxId ?? (trade ? -1 : null);
-  const sideOpen = sideId !== null;
-  /** The stacks in this chest, by what they are counted under: its materials, and in the town chest its charters. */
-  const kept = useMemo(() => {
-    const out: Record<string, number> = {};
-    if (trade) return { ...trade.mine.resources } as Record<string, number>;
-    for (const s of tab?.stacks ?? []) out[s.kind] = s.qty;
-    for (const s of own?.stash ?? []) if (s.containerId === boxId) out[s.kind] = s.qty;
-    for (const [k, m] of matAt) if (m.box === boxId) out[k] = m.chest;
-    return out;
-  }, [own, tab, boxId, matAt, trade?.mine.resources]);
-  const chestStacks = useMemo(() => {
-    // Your side of the table: the gear you laid on it, in the order it was laid, and the materials.
-    if (trade) return toStacks(trade.mine.items.flatMap((id) => items.filter((i) => i.id === id && !i.equipped)), kept as Resources);
-    if (boxId === null) return [];
-    const listed = tab
-      ? tab.gear.map((g) => toOwned({ ...g, equipped: 0 } as unknown as InventoryItem))
-      : (own?.stowed ?? []).filter((g) => g.containerId === boxId).map((g) => toOwned({ ...g, id: g.itemId, equipped: 0 } as unknown as InventoryItem));
-    const gear = listed.filter((i) => gearAt.get(i.id)?.to !== "pack");
-    for (const g of gearAt.values()) if (g.to === "chest" && g.box === boxId && !listed.some((i) => i.id === g.item.id)) gear.push(g.item);
-    const keptCharters = Object.entries(kept).flatMap(([k, qty]) => {
-      const stone = qty > 0 ? charterOfItem(k) : null;
-      return stone ? [{ stone, qty }] : [];
-    });
-    return toStacks(gear, kept as Resources, {}, keptCharters);
-  }, [own, tab, boxId, kept, gearAt, trade?.mine.items, items]);
-  const inside = useMemo(() => (boxId === null ? [] : (chest?.furnishings ?? []).filter((f) => f.inId === boxId)), [chest?.furnishings, boxId]);
-  const looseDecor = boxId === null ? [] : (chest?.furnishings ?? []).filter((f) => f.q === null && f.inId === null && f.id !== boxId && !FURNISHINGS[f.defId]?.storage);
-  const chestShapes = useMemo(() => (gridded ? [...chestStacks.map(shapeOf), ...inside.map((f): Shape => ({ key: decorKey(f.id), w: 1, h: 1 }))] : []), [chestStacks, inside, gridded]);
-  const chestTotal = trade ? TRADE_CELLS : tab ? (gridded ? TOWN_TAB_CELLS : 0) : box ? FURNISHINGS[box.defId]?.storage ?? 0 : 0;
-  const chestRows = Math.max(1, Math.ceil(chestTotal / CHEST_COLS));
-  /** Where things lie in this chest: as last arranged here, or as remembered for it. */
-  const [chestEdits, setChestEdits] = useState<{ id: number; saved: Saved } | null>(null);
-  const chestSaved = useMemo(() => (sideId === null ? {} : chestEdits?.id === sideId ? chestEdits.saved : boxId === null ? {} : loadSaved(me.player.id, boxId)), [sideId, boxId, chestEdits, me.player.id]);
-  const chestLayout = useMemo(() => layoutPack(chestShapes, chestSaved, chestRows), [chestShapes, chestSaved, chestRows]);
-  const chestUsed = chestShapes.reduce((n, s) => n + s.w * s.h, 0);
-  const chestFree = Math.max(0, chestTotal - chestUsed);
+  const verbs = SIDE_VERBS[trade ? "trade" : town ? "town" : "chest"];
   /** How big everything is drawn, and whether the bag shares the screen with what is beside it as a pair (bag/sizes.ts). */
   const { pair, wide, bagU: bu, sideU: CU } = bagLayout({ w: viewW, h: viewH }, trade ? { kind: "trade" } : town ? { kind: "town" } : box ? { kind: "chest", rows: chestRows } : partyOpen ? { kind: "party" } : null, {
     // Not on the atlas, nor beside something being searched: things are dragged between the bag and what it would cover.
     open: !stones && !onLootDrop,
   });
-
-  // ---- their side of the trade: there to be looked at ----
-  const theirStacks = useMemo(() => (trade ? toStacks(trade.theirs.gear, trade.theirs.resources) : []), [trade?.theirs.gear, trade?.theirs.resources]);
-  const theirShapes = useMemo(() => theirStacks.map(shapeOf), [theirStacks]);
-  /** Where their things lie, kept so they do not shuffle as more are laid down. */
-  const [theirSaved, setTheirSaved] = useState<Saved>({});
-  const theirLayout = useMemo(() => layoutPack(theirShapes, theirSaved, TRADE_ROWS), [theirShapes, theirSaved]);
-  useEffect(() => {
-    if (theirShapes.some((s) => !theirSaved[s.key])) setTheirSaved(Object.fromEntries(theirLayout.spots));
-  }, [theirShapes, theirSaved, theirLayout]);
-
-  /** What stays in the pack it is in: what there is to drink or throw, always; charters, anywhere but at the town chest. */
-  const fixed = (s: Stack) => s.t === "use" || (s.t === "stone" && !tab);
-  /** Whether a thing (or `n` of a stack) fits in the chest by the count of its squares. */
-  const fitsIn = (s: Stack, n = s.t === "gear" ? 1 : s.qty) => !fixed(s) && (s.t === "gear" ? itemCells(s.item) : addedSlots(kept[countKey(s)] ?? 0, n)) <= chestFree;
-  /** Why a thing (or `n` of a stack) cannot go into what is open beside the pack, or null. The town chest's tabs each take their own. */
-  const inProblem = (s: Stack, n = s.t === "gear" ? 1 : s.qty): string | null =>
-    fixed(s) ? (s.t === "stone" ? CHARTERS_STAY : STAYS_IN_PACK)
-    : tab ? (s.t === "gear" ? gearPutProblem(tab.kind, chestUsed, itemCells(s.item)) : stackPutProblem(tab.kind, chestUsed, kept, countKey(s), n))
-    : fitsIn(s, n) ? null
-    : trade ? "That is more than fits on the table."
-    : `The ${box?.label ?? "chest"} is too full for that.`;
-  /** The squares of the pack that are filled, as it is shown (the server's count runs behind while moves are under way). */
-  const packUsed = shapes.reduce((n, s) => n + s.w * s.h, 0);
-  /** Why a thing cannot come out into the pack, or null. */
-  const outProblem = (s: Stack, n = s.t === "gear" ? 1 : s.qty) => (trade || fixed(s) ? null : carry ? carryProblem({ carried: packUsed, limit: carry.limit }, s.t === "gear" ? itemCells(s.item) : addedSlots(packHeld[countKey(s)] ?? 0, n)) : null);
-
-  /** Show a move at once, send it when the ones before it are done, and stop showing it over the server's lists once its own answer and the lists after it are in. */
-  const send = (show: (op: number) => void, run: () => Promise<unknown>) => {
-    const op = ++opCount.current;
-    setRefused(null);
-    show(op);
-    const settled = <K, V extends { op: number }>(was: Map<K, V>) => ([...was.values()].some((v) => v.op === op) ? new Map([...was].filter(([, v]) => v.op !== op)) : was);
-    sending.current = sending.current
-      .then(() => act(run))
-      .finally(() => {
-        setGearAt(settled);
-        setMatAt(settled);
-        setWearing((was) => (was.some((w) => w.op === op) ? was.filter((w) => w.op !== op) : was));
-      });
-  };
-  /** Across between the pack and the open chest: `to` is the side it goes to. */
-  const moveTo = (to: Zone, s: Stack, n = s.t === "gear" ? 1 : s.qty) => {
-    if (fixed(s)) return setRefused(s.t === "stone" ? CHARTERS_STAY : STAYS_IN_PACK);
-    if (trade) {
-      // Onto your side of the table, or back off it: nothing leaves the pack for real until the trade is settled.
-      if (to === "chest" && !fitsIn(s, n)) return setRefused("That is more than fits on the table.");
-      setRefused(null);
-      const mine = trade.mine;
-      if (s.t === "gear") {
-        const others = mine.items.filter((id) => id !== s.item.id);
-        return trade.setMine({ ...mine, items: to === "chest" ? [...others, s.item.id] : others });
-      }
-      if (s.t !== "mat") return;
-      const laid = mine.resources[s.kind] ?? 0;
-      const next = to === "chest" ? laid + Math.min(n, packMats[s.kind] ?? 0) : laid - Math.min(n, laid);
-      const resources = { ...mine.resources };
-      if (next > 0) resources[s.kind] = next;
-      else delete resources[s.kind];
-      return trade.setMine({ ...mine, resources });
-    }
-    if (boxId === null) return;
-    const b = boxId;
-    const problem = to === "chest" ? inProblem(s, n) : outProblem(s, n);
-    if (problem) return setRefused(problem);
-    if (s.t === "gear") {
-      const item = s.item;
-      send(
-        (op) => setGearAt((was) => new Map(was).set(item.id, { item, to, box: b, op })),
-        () => (town ? (to === "chest" ? town.stow(item.id) : town.unstow(item.id)) : api.stow(to === "chest" ? b : null, item.id)),
-      );
-    } else {
-      const kind = countKey(s);
-      const from = to === "chest" ? packHeld[kind] ?? 0 : kept[kind] ?? 0;
-      const qty = Math.min(n, from);
-      if (qty <= 0) return;
-      const pack = (packHeld[kind] ?? 0) + (to === "chest" ? -qty : qty);
-      const chest = (kept[kind] ?? 0) + (to === "chest" ? qty : -qty);
-      send(
-        (op) => setMatAt((was) => new Map(was).set(kind, { pack, chest, box: b, op })),
-        () => (town ? (to === "chest" ? town.put(kind, qty) : town.take(kind, qty)) : api.stash(b, kind, to === "chest" ? qty : -qty)),
-      );
-    }
-  };
-  /** At the town chest: everything of a sort that is in the pack, into the tab that keeps that sort. */
-  const putAll = (sort: "mat" | "stone") => {
-    for (const s of stacks) if (s.t === sort && s.key === firstKey(s)) moveTo("chest", s, s.total);
-  };
-  const moveIn = (s: Stack, n?: number) => moveTo("chest", s, n);
-  const moveOut = (s: Stack, n?: number) => moveTo("pack", s, n);
-
-  const stacksOf = (z: Zone) => (z === "chest" ? chestStacks : stacks);
-  const layoutOf = (z: Zone) => (z === "chest" ? chestLayout : layout);
-  const rememberIn = (z: Zone, changes: Saved, forget: string[] = []) => {
-    const next = new Map(layoutOf(z).spots);
-    for (const k of forget) next.delete(k);
-    for (const [k, at] of Object.entries(changes)) next.set(k, at);
-    if (z === "pack") {
-      saveSaved(me.player.id, next);
-      setSaved(Object.fromEntries(next));
-    } else if (sideId !== null) {
-      if (boxId !== null) saveSaved(me.player.id, next, boxId);
-      setChestEdits({ id: sideId, saved: Object.fromEntries(next) });
-    }
-  };
-  const tidy = (z: Zone) => {
-    const fresh = layoutPack([...(z === "chest" ? chestShapes : shapes)].sort((a, b) => b.h - a.h || b.w - a.w), {}, z === "chest" ? chestRows : PACK_ROWS);
-    if (z === "pack") {
-      saveSaved(me.player.id, fresh.spots);
-      setSaved(Object.fromEntries(fresh.spots));
-    } else if (sideId !== null) {
-      if (boxId !== null) saveSaved(me.player.id, fresh.spots, boxId);
-      setChestEdits({ id: sideId, saved: Object.fromEntries(fresh.spots) });
-    }
-  };
-
-  // A thing that has just arrived is given the first gap, and then keeps it: what was already lying there does not
-  // shuffle up when something else comes or goes.
-  useEffect(() => {
-    if (!shapes.some((s) => !saved[s.key])) return;
-    saveSaved(me.player.id, layout.spots);
-    setSaved(Object.fromEntries(layout.spots));
-  }, [shapes, saved, layout, me.player.id]);
-  useEffect(() => {
-    if (sideId === null || !chestShapes.some((s) => !chestSaved[s.key])) return;
-    if (boxId !== null) saveSaved(me.player.id, chestLayout.spots, boxId);
-    setChestEdits({ id: sideId, saved: Object.fromEntries(chestLayout.spots) });
-  }, [sideId, boxId, chestShapes, chestSaved, chestLayout, me.player.id]);
 
   // A finger reads a thing's card by pressing and holding it: the card opens over the whole screen, and stays open
   // until its X is tapped. The thing stays where it lies (the lift is not a tap). A quick tap picks it up, as a click
@@ -689,11 +475,11 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
     if (!item || equipProblem(item, c.class_id, c.level)) return void act(() => api.equip(id));
     // Put into the off hand while a lit torch is in it, it is what the hand holds: the torch is put out and stowed.
     if (torch && item.slot === TORCH_SLOT) torch.stow?.();
-    send((op) => setWearing((was) => [...was, { op, itemId: id, on: true }]), () => api.equip(id));
+    wear(id, true, () => api.equip(id));
   };
   const unequip = (id: number) => {
     if (gearLocked) return;
-    send((op) => setWearing((was) => [...was, { op, itemId: id, on: false }]), () => api.unequip(id));
+    wear(id, false, () => api.unequip(id));
   };
   // The hero out in the view wears what the bag shows, while the room they stand in has yet to hear of it.
   const lookAhead = useRef(false);
@@ -731,7 +517,7 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
     const at = { x: Math.max(0, Math.min(PACK_COLS - heldShape.w, cell.x - Math.floor((heldShape.w - 1) / 2))), y: Math.max(0, Math.min(rows - heldShape.h, cell.y - Math.floor((heldShape.h - 1) / 2))) };
     const across = held.from !== z;
     // Coming from elsewhere it is a newcomer here, whatever shares its name: nothing under it is "itself".
-    const hits = under(z === "chest" ? chestShapes : shapes, layoutOf(z).spots, across ? { ...heldShape, key: "" } : heldShape, at.x, at.y);
+    const hits = under(shapesOf(z), layoutOf(z).spots, across ? { ...heldShape, key: "" } : heldShape, at.x, at.y);
     const verdict: Verdict =
       heldShape.h > rows ? "bad"
       // Within a grid a thing may change places with one other (not a decoration, which stays put).
@@ -948,9 +734,9 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
   const actsOn = (zone: Zone | "worn" | "theirs" | "party", s: Stack): { verb: string; why?: string | null; run(): void }[] => {
     if (zone === "theirs" || zone === "party") return [];
     if (zone === "worn") return s.t === "gear" ? [{ verb: "Take off", why: gearLocked, run: () => unequip(s.item.id) }] : [];
-    if (zone === "chest") return [{ verb: trade ? "Take back" : "Take out", why: outProblem(s), run: () => moveOut(s) }];
+    if (zone === "chest") return [{ verb: verbs.out, why: outProblem(s), run: () => moveOut(s) }];
     const acts: ReturnType<typeof actsOn> = [];
-    if (sideOpen && !fixed(s)) acts.push({ verb: trade ? "Offer" : tab ? "Put in" : "Stow", why: inProblem(s), run: () => moveIn(s) });
+    if (sideOpen && !fixed(s)) acts.push({ verb: verbs.in, why: inProblem(s), run: () => moveIn(s) });
     if (s.t === "gear" && !trade) acts.push({ verb: "Wear", why: gearLocked ?? equipProblem(s.item, c.class_id, c.level), run: () => equip(s.item.id) });
     if (s.t === "use" && usable) acts.push({ verb: "Use", why: usable.blocked(s.kind), run: () => usable.use(s.kind) });
     if (s.t === "stone" && stones) acts.push({ verb: "Put in the slot", why: stones.blocked(s.stone), run: () => void putCharter(s.stone) });
@@ -1429,7 +1215,7 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
               : split.stack.qty
           }
           at={split.at}
-          verb={split.into ? (trade ? "Offer" : tab ? "Put in" : "Stow") : trade ? "Take back" : "Take"}
+          verb={split.into ? verbs.in : verbs.part}
           onPick={(n) => {
             (split.into ? moveIn : moveOut)(split.stack, n);
             setSplit(null);
