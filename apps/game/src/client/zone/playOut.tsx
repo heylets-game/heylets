@@ -69,7 +69,7 @@ export function playOut({ next, events, prev, told }: Queued, c: PlayCtx) {
     setPicture(end);
     return playNext();
   }
-  replaying.current = true;
+  replaying.current = events;
   const yours = (id: string) => next.units.some((u) => u.id === id && (ownHero(next, u.id) || ownHero(next, u.controller)));
   // The turn has passed to the enemy in this: it is watched through before the turn is yours again.
   setWatching(!!next.encounter && events.some((ev) => ev.t === "turn"));

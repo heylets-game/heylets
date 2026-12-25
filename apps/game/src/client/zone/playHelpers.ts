@@ -154,10 +154,11 @@ export type Queued = { next: ZoneViewState; events: ZoneEvent[]; prev: ZoneViewS
 /**
  * Whether an update that comes while another is being shown waits for it: in a fight, turns are seen one after another.
  * Asked of the fight as `shown` too, which goes on after the server's is over: the ground's next tick, or someone walking
- * off, is not to cut short the end of it (the last ones falling, Victory or Defeated).
+ * off, is not to cut short the end of it (the last ones falling, Victory or Defeated). And of the update being `played`:
+ * a fight begun and won by one blow is on neither the server's side nor the screen while the blow is still landing.
  */
-export const waitsItsTurn = ({ next, prev }: Pick<Queued, "next" | "prev">, shown: Pick<Shown, "encounter"> | null): boolean =>
-  !!next.encounter || !!prev?.encounter || !!shown?.encounter;
+export const waitsItsTurn = ({ next, prev }: Pick<Queued, "next" | "prev">, shown: Pick<Shown, "encounter"> | null, played: false | readonly ZoneEvent[] = false): boolean =>
+  !!next.encounter || !!prev?.encounter || !!shown?.encounter || (played && played.some((e) => e.t === "fight_start"));
 
 /**
  * Whether the one being played is kept from walking and acting by what is still being shown: `watching` the enemy's turns,

@@ -4,16 +4,17 @@
 // a stray tap walking your hero off. Off until chosen; remembered on this device.
 //
 // With it off, whatever is aimed in a fight (or goes off at once from the bar) still never goes unseen: holding a
-// finger down shows what it would do, letting go does it, and sliding off calls it off. A quick tap on the map only
-// shows it; one on the bar never brings up a card, which is there only while its slot is held (ui/Hud.tsx).
+// finger down shows what it would do, letting go does it, and sliding off calls it off. On the map a quick tap is the
+// same thing done fast: it acts. On the bar, what goes off at once has to be held first (SEEN_MS), and a slot's card
+// is up only while the slot is held (ui/Hud.tsx).
 
 /**
  * What a finger's press does in a fight: "tap" acts on any tap; "release" shows while it is down and acts on letting
- * go, once it has been down for SEEN_MS; "hold" acts by itself once held long enough ("Hold to confirm in fights").
+ * go; "hold" acts by itself once held long enough ("Hold to confirm in fights").
  */
 export type FingerPress = "tap" | "release" | "hold";
 
-/** How long a finger must have been down for what it shows to have been seen, before letting go acts on it. */
+/** How long a finger rests on a slot of the bar before its card shows, and before letting go of one that goes off at once uses it. */
 export const SEEN_MS = 200;
 
 const KEY = "gq.holdTap";
