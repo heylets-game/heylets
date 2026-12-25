@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { ATLAS_HOME, GEM_PRICE, PLAIN_CHARTER_COST, STACK_MAX, TOWN_TABS_MAX, TOWN_TAB_CELLS, atlasNodeById, attuneCost, modsOf, nodePlace, townTabCost, needsCharter, rerollCost, charterItem, temperCost, type ZoneMod, type ZoneOptions, atlasPassage, atlasWay, createZone } from "@heylets/world";
 import { abandonMap, atlasSeed, chartFor, clearNode, devClearNode, devResetChart, enterProblem, makeLandfall, openNode, scoutNode } from "../src/server/atlas";
 import { carryState, giveStatements, sellMaterial } from "../src/server/db";
+import { crewPlayers, playersOf } from "../src/server/party";
 import { applyZoneGrant } from "./grants";
 import { sellGems } from "../src/server/chartmaker";
 import { attuneCharter, cutCharter, fuseCharters, chartersOf, rerollCharter, temperCharter } from "../src/server/charters";
@@ -820,5 +821,57 @@ describe("sailing a passage", () => {
     const b = await openNode(db, CREW, "ann", passage, 2);
     expect(b).toMatchObject({ fresh: true });
     expect("code" in b && b.code).not.toBe(a.code);
+  });
+});
+
+describe("sailing alone", () => {
+  /** Leave the crew to one player: Bo is another hero of Ann's account. */
+  const oneAccount = () => sql.exec("UPDATE players SET user_id = 'u1' WHERE id IN ('ann', 'bo')");
+
+  it("counts players, not heroes", async () => {
+    expect(await crewPlayers(db, CREW)).toBe(2);
+    expect(await playersOf(db, ["ann", "bo"])).toBe(2);
+    oneAccount();
+    expect(await crewPlayers(db, CREW)).toBe(1);
+    expect(await playersOf(db, ["ann", "bo"])).toBe(1);
+  });
+
+  it("shows one player with several heroes calm water, and takes them straight to the place past it", async () => {
+    oneAccount();
+    const { from, node, passage } = barred();
+    await clearNode(db, CREW, from);
+    expect((await states()).get(node)).toBe("open");
+    expect((await chartFor(db, CREW)).passages.find((p) => p.id === passage)!.state).toBe("calm");
+    give("ann");
+    expect(await scoutNode(db, CREW, node, "")).not.toMatchObject({ site: "Open sea" });
+    const res = await openNode(db, CREW, "ann", node, 2, "", false, false, 1);
+    if ("error" in res) throw new Error(res.error);
+    expect(await getZoneRow(db, res.code)).toMatchObject({ node });
+    expect(res).not.toHaveProperty("silent");
+    expect(await scoutNode(db, CREW, passage)).toMatchObject({ status: 409 });
+  });
+
+  it("takes one player of a larger crew straight past too, leaving the water for the rest to meet", async () => {
+    const { from, node, passage } = barred();
+    await clearNode(db, CREW, from);
+    give("ann");
+    expect(await openNode(db, CREW, "ann", passage, 1, undefined, false, false, 1)).toMatchObject({ status: 409, error: expect.stringMatching(/2 players or more/) });
+    const res = await openNode(db, CREW, "ann", node, 1, "", false, false, 1);
+    if ("error" in res) throw new Error(res.error);
+    expect(await getZoneRow(db, res.code)).toMatchObject({ node });
+    expect((await chartFor(db, CREW)).passages.find((p) => p.id === passage)!.state).toBe("open");
+  });
+
+  it("goes back to a voyage already under way, spending no charter, and shows it on the chart", async () => {
+    const { from, node, passage } = barred();
+    await clearNode(db, CREW, from);
+    give("ann");
+    const voyage = await openNode(db, CREW, "ann", node, 2, "");
+    if ("error" in voyage) throw new Error(voyage.error);
+    oneAccount();
+    give("ann");
+    expect((await chartFor(db, CREW)).passages.find((p) => p.id === passage)).toMatchObject({ state: "open", zone: voyage.code });
+    expect(await openNode(db, CREW, "ann", node, 2, "", false, false, 1)).toEqual({ code: voyage.code, fresh: false });
+    expect(await openNode(db, CREW, "ann", passage, 2, undefined, false, false, 1)).toEqual({ code: voyage.code, fresh: false });
   });
 });

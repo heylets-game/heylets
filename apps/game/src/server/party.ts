@@ -83,6 +83,30 @@ export async function heroesOf(db: D1Database, playerIds: readonly string[]): Pr
   return heroes.size;
 }
 
+/** How many players (people) these heroes are played by: several heroes of one account are one player. */
+export async function playersOf(db: D1Database, heroIds: readonly string[]): Promise<number> {
+  if (heroIds.length === 0) return 0;
+  const row = await db
+    .prepare(`SELECT COUNT(DISTINCT COALESCE(user_id, id)) AS n FROM players WHERE id IN (${heroIds.map(() => "?").join(",")})`)
+    .bind(...heroIds)
+    .first<{ n: number }>();
+  return row?.n ?? 0;
+}
+
+/** How many players (people) have a finished hero in a crew's world, whether or not they are playing now. */
+export async function crewPlayers(db: D1Database, crewId: string): Promise<number> {
+  const row = await db
+    .prepare(
+      `SELECT COUNT(DISTINCT COALESCE(p.user_id, p.id)) AS n FROM crew_members m
+         JOIN players p ON p.id = m.player_id
+         JOIN characters ch ON ch.player_id = p.id AND ch.status = 'active'
+        WHERE m.crew_id = ?`,
+    )
+    .bind(crewId)
+    .first<{ n: number }>();
+  return row?.n ?? 0;
+}
+
 /** Is `heroId` one of the heroes on `userId`'s account, with a finished character? */
 async function ownHero(db: D1Database, userId: string, heroId: string): Promise<boolean> {
   return !!(await db

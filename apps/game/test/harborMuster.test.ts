@@ -6,7 +6,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ATLAS_HOME, HARBOR_SPAWN, MUSTER_CHOOSE_MS, MUSTER_LINGER_MS, MUSTER_MS, MUSTER_PARTY, atlasNodeById, atlasPassage, needsCharter, charterItem, type Muster, type MusterAnswer, type MusterMember, type ZoneMod, type ZoneOptions } from "@heylets/world";
+import { ATLAS_HOME, HARBOR_SPAWN, MUSTER_CHOOSE_MS, MUSTER_LINGER_MS, MUSTER_MS, MUSTER_PARTY, atlasNodeById, atlasPassage, atlasWay, needsCharter, charterItem, type Muster, type MusterAnswer, type MusterMember, type ZoneMod, type ZoneOptions } from "@heylets/world";
 import { atlasSeed, chartFor, clearNode, openNode, scoutNode } from "../src/server/atlas";
 import { chartersOf } from "../src/server/charters";
 import { CAVE_IDLE_MS, getZoneRow } from "../src/server/zones";
@@ -288,6 +288,26 @@ describe("answering a muster", () => {
       expect(told).not.toHaveProperty("crewId");
     }
     expect(muster).not.toHaveProperty("stone");
+  });
+
+  it("sails the water on the way if another player comes, and straight past it if nobody does", async () => {
+    inTown(ann);
+    inTown(bo);
+    // A landfall by the Harbor, and a place past it with an encounter on the only water between.
+    const [from, far] = nodeOf(ATLAS_HOME).links.flatMap((l) => nodeOf(l).links.filter((id) => nodeOf(id).ring === 2 && atlasWay(seed, new Set([l]), id)?.way === "beyond").map((id) => [l, id]))[0];
+    await clearNode(db, CREW, from);
+    give("ann");
+    await called(ann, far, "");
+    const alone = (await answer(bo, "no")).json.muster!;
+    expect(alone.failed).toBeUndefined();
+    expect(optionsOf(alone.code!).voyage).toBeUndefined();
+    expect(nodeRow(far)).toMatchObject({ zone_code: alone.code });
+    // The same again, with Bo along.
+    sql.prepare("DELETE FROM atlas_nodes WHERE node = ?").run(far);
+    give("ann");
+    await called(ann, far, "");
+    const both = (await answer(bo, "ready")).json.muster!;
+    expect(optionsOf(both.code!).voyage?.bound).toMatchObject({ node: far });
   });
 
   it("makes the map for as many as are ready once the last one asked has answered", async () => {

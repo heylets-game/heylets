@@ -239,7 +239,7 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
   const path = useMemo(() => wayTo(picked), [wayTo, picked]);
 
   /** The sea passages with something on them, beaten or not: each is marked on its route and can be picked. */
-  const passages = useMemo(() => (chart?.passages ?? []).filter((p) => p.kind !== "calm"), [chart]);
+  const passages = useMemo(() => (chart?.passages ?? []).filter((p) => p.state !== "calm"), [chart]);
   const seas = useRef(passages);
   seas.current = passages;
   const sea = passages.find((p) => p.id === picked) ?? null;
@@ -658,7 +658,7 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
             <p className="good">Cleared: the ship sails straight through.</p>
           ) : (
             <>
-              <p className="atlas-line">Tier <strong>{sea.tier}</strong> · sailed on the ship's deck · no charter needed</p>
+              <p className="atlas-line">Tier <strong>{sea.tier}</strong> · sailed on the ship's deck · {PASSAGES[sea.kind as Exclude<typeof sea.kind, "calm">].players} players or more · no charter needed</p>
               {seaBarred && <p className="atlas-line bad">{seaBarred}</p>}
               {!seaBarred && hullNote}
               <p className="atlas-line muted">{sea.here?.length ? `${sea.here.join(", ")} ${sea.here.length === 1 ? "is" : "are"} out there now.` : "Harpoon what drifts past, steer round the rocks, and hold the deck against boarders. Sail it through and the places past it open."}</p>
@@ -716,9 +716,10 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
         subtitle={chart ? `${cleared === 0 ? "Nothing cleared yet" : `${cleared} cleared · ${furthest} ${furthest === 1 ? "ring" : "rings"} out`}${hullNeeds > 0 ? ` · hull ${shipHull}/${shipDef.hull}` : ""}` : unreached ? undefined : "Unrolling the atlas…"}
         items={barItems}
       />
-      {!shown && (error ?? unreached) && (
+      {/* (With a place or a passage picked, its own panel says what went wrong.) */}
+      {!shown && ((!sea && error) || unreached) && (
         <div className="atlas-top">
-          <span className="atlas-reckoning bad" role="alert">{error ?? unreached}</span>
+          <span className="atlas-reckoning bad" role="alert">{(!sea && error) || unreached}</span>
         </div>
       )}
 
@@ -825,7 +826,7 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
                       <p className="atlas-line">
                         {(inSlot ? modsOf({ mods: inSlot }).soundings : 0) > 0
                           ? "Waters lie on the way that nobody has cleared. The pilot's soundings on this charter may see the ship past them."
-                          : "Waters lie on the way that nobody has cleared: setting out sails them first, and once through them the ship makes landfall here."}
+                          : "Waters lie on the way that nobody has cleared: setting out sails them first, and once through them the ship makes landfall here. Sail alone, and she goes straight past them."}
                       </p>
                     )}
                     {pay && (
