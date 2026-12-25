@@ -29,7 +29,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, use
 import { createPortal } from "react-dom";
 import { holdTap, type FingerPress } from "./holdTap";
 import { hexDistance, posKey, type HexPos } from "@heylets/core";
-import { FALLEN_INIT, ABILITIES, onlyWalked, COMMON_ACTIONS, CONDITION_INFO, ENEMIES, stationsOn, mastSteps, boardingHexes, ENEMY_ABILITIES, effectOf, SUMMON_CALLS, summonSpots, unitTier, strikeAim, unitStrike, FLEE_RANGE, FREE_WALK, pathIn, HARBOR_CAVE, HARBOR_SHIP, siteInside, zoneCleared, SURFACE_INFO, THROWABLES, itemsHeld, abilityArea, damageRoll, healShown, abilityBreakdown, summonBreakdown, extraSources, joinable, courseFor, courseMarks, CHART, checkAbility, goldPrice, FIGHTS_ONLY, onlyInFights, checkCommon, checkThrow, commonCost, commonCostFor, isBlink, AP_MAX, AP_TURN, SUMMON_AP_TURN, ITEM_AP, moveLeft, crateBlow, shieldOf, rangeText, sameHex, lineThrough, HEX_DIRS, tacticFor, tacticOf, tileAt, FORCE_DC, covers, span, unopened, lootIn, lootGroup, sharedLoot, checkLoot, unitsAt, type LootSpot, zoneBlast, zoneReach, watchedHexes, shownOf, type Shown, type CommonAction, type Roll, type Throwable, type Budget, type Unit, type ZoneEvent, type ShantyKind, type ZoneView as ZoneViewState, type Lean, GUARDED_CUT_PCT } from "@heylets/world";
+import { FALLEN_INIT, ABILITIES, onlyWalked, COMMON_ACTIONS, CONDITION_INFO, stationsOn, ENEMY_ABILITIES, effectOf, unitTier, strikeAim, unitStrike, FLEE_RANGE, FREE_WALK, pathIn, HARBOR_CAVE, HARBOR_SHIP, siteInside, zoneCleared, SURFACE_INFO, THROWABLES, itemsHeld, abilityArea, courseFor, courseMarks, CHART, checkAbility, checkCommon, checkThrow, commonCost, commonCostFor, isBlink, AP_MAX, AP_TURN, SUMMON_AP_TURN, ITEM_AP, moveLeft, crateBlow, shieldOf, sameHex, tacticFor, tacticOf, tileAt, covers, unopened, lootIn, lootGroup, sharedLoot, checkLoot, unitsAt, type LootSpot, zoneBlast, zoneReach, watchedHexes, shownOf, type Shown, type CommonAction, type Roll, type Budget, type Unit, type ZoneEvent, type ZoneView as ZoneViewState, type Lean } from "@heylets/world";
 import "./zone/zone.css";
 import "./zone/fight.css";
 import { api, type Me } from "./api";
@@ -44,50 +44,49 @@ import { OptionsMenu } from "./OptionsMenu";
 import { COMPASS, LEAVE } from "./ui/menuIcons";
 import * as THREE from "three";
 import { SpellFx } from "./render/SpellFx";
-import { COIL } from "./render/signatureMoves";
 import { keepLasting } from "./zone/lasting";
 import { TacticsLayer, type Overlay } from "./render/TacticsLayer";
 import { useVoyage, type VoyageHooks } from "./zone/Voyage";
 import { spriteDataUrl } from "./render/sprites";
 import { cameraStill } from "./render/cameraFollow";
 import { WorldRenderer, hexToWorld, tileTop } from "./render/WorldRenderer";
-import { HudBar, type HudSlot } from "./ui/Hud";
+import { HudBar } from "./ui/Hud";
 import { PixelIcon } from "./PixelIcon";
 import { PHONE_QUERY, TOUCH_QUERY, useMedia } from "./useMedia";
 import { uiZoom } from "./uiScale";
 import { onScreenFoot } from "./ui/useScreenFoot";
 import { EmoteWheel } from "./EmoteWheel";
 import { useZone, type ZoneSend } from "./useZone";
-import { Icon, toOwned } from "./items";
-import { BreakdownList, SummonList } from "./ui/AltMore";
-import { fxFor } from "./zone/abilityFx";
+import { toOwned } from "./items";
 import { SEA_STATES } from "./render/seaState";
-import { COMMON_ICON, ITEM_ICON, abilityIcon } from "./zone/actionIcons";
-import { BAR_SLOTS, assignSlot, barChoices, loadBar, moveSlot, saveBar } from "./zone/hotbar";
+import { BAR_SLOTS, loadBar, moveSlot, saveBar } from "./zone/hotbar";
 import type { HandOver } from "./render/fx/handOver";
 import { believe, believeShown, foreseeWalk, giveUp, settle, type Ahead } from "./zone/ahead";
 import { asides, type Playback } from "./zone/playback";
 import { ParticleFx } from "./render/fx/particles";
 import { MovePlayer } from "./render/fx/movePlayer";
 import { ConditionLooks } from "./render/fx/lookFx";
-import { moveFor } from "./render/moves";
-import { moveInputFor } from "./zone/moveInput";
-import { setFxDev, type FxDevHandle } from "./zone/fxDev";
-import { Strikes } from "./render/fx/strikes";
 import { NO_FLAGS, setZoneDev, useZoneDev } from "./zone/zoneDev";
 import { SandboxEnemy, SandboxTier, sandboxFoe, sandboxSlots } from "./zone/SandboxEnemy";
 import { CombatLog, RollToast, type LogEntry } from "./zone/CombatLog";
-import { TimedTurnBar, type SongCall } from "./zone/TurnBar";
+import { TimedTurnBar } from "./zone/TurnBar";
 import { TurnBanner, type TurnBannerShow } from "./zone/TurnBanner";
 import { InitiativeStrip } from "./zone/InitiativeStrip";
-import { ABOARD_BODY, ABOARD_RAIL, BACKLOG_MAX, HOLD_REACHED, heldBack, paceBehind, waitsItsTurn, walksAlong, type Queued } from "./zone/playHelpers";
+import { BACKLOG_MAX, heldBack, paceBehind, waitsItsTurn, walksAlong, type Queued } from "./zone/playHelpers";
 import { playOut, type PlayCtx } from "./zone/playOut";
 import { looksOf, sceneOf } from "./zone/scene";
-import { aimHintFor, aimOverlays, aimedArc, laidAim, makeAimer, moveTipFor, reachLabel, cooldownText, type Pick } from "./zone/aiming";
+import { aimHintFor, aimOverlays, aimedArc, laidAim, makeAimer, moveTipFor, type Pick } from "./zone/aiming";
 import { asState, ownHero } from "./zone/viewShared";
 import { LootPanel } from "./zone/LootPanel";
 import { rollStrip } from "./zone/rollStrip";
 import { besideHero, chestGuarded, chestName, isCave, keysText, mouthOf } from "./zone/beside";
+import { AimKeys } from "./zone/AimKeys";
+import { barEntries } from "./zone/barEntries";
+import { BarMenu } from "./zone/BarMenu";
+import { keepHolds } from "./zone/keepHolds";
+import { QuickButtons } from "./zone/QuickButtons";
+import { songsToJoin } from "./zone/songs";
+import { useFxDev } from "./zone/useFxDev";
 import { MAGNIFIER, PointerCard } from "./zone/PointerCard";
 import type { BackdropKind } from "./render/backdrop";
 import { confirmAbandon } from "./abandonMap";
@@ -103,26 +102,6 @@ const SCROLL = [".#########.", "#.........#", ".#########.", "..#.....#..", "..#
 
 
 
-
-/** What joining each shanty gives: the one who joins, then everyone in it until the Bard's next turn. */
-const JOIN_LIFT: Record<ShantyKind, [string, string]> = {
-  lively_shanty: ["You: advantage on your next attack", "Everyone in it: +1 to hit"],
-  dour_shanty: [`You: Guarded (${GUARDED_CUT_PCT}% less damage)`, "Everyone in it: +1 Defence"],
-  windgod_shanty: ["You: Disengage (no blows drawn moving away)", "Everyone in it: +1 movement for each AP"],
-  revitalizing_shanty: ["You: healed at once", "Everyone in it: +1 to the shanty's regeneration"],
-};
-
-/** Said when a finger only tapped something in the bar that goes off at once: it is held first. */
-const holdToUse = (name: string) => `Hold ${name} to see what it does, then let go to use it.`;
-
-/** What joining a shanty does, in a few lines, for the Join button's tooltip. */
-function joinTip(bard: string, kind: ShantyKind, summoned = false): string {
-  const who = bard.split(" ")[0];
-  const lift = JOIN_LIFT[kind];
-  // A creature called into the fight gets its own lift, and nothing for the rest.
-  if (summoned) return [`Join ${who}'s ${CONDITION_INFO[kind].name}`, `${COMMON_ACTIONS.join.cost} AP · once per shanty`, lift[0].replace(/^You/, "It"), "Called into the fight: the shanty reaches no further, and nobody else gets more of it"].join("\n");
-  return [`Join ${who}'s ${CONDITION_INFO[kind].name}`, `${COMMON_ACTIONS.join.cost} AP · once per shanty`, lift[0], `${lift[1]}, until ${who}'s next turn`, "The shanty reaches 1 hex further"].join("\n");
-}
 
 /** How much of the top of a phone the turn order takes, in pixels (zone/fight.css `.fight-order`). */
 const ORDER_TALL = 64;
@@ -204,8 +183,6 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   const hoverNow = useRef<HexPos | null>(null);
   /** The last hex the pointer was over: the dev toolbox's Animations tab plays at it (the pointer has left the map to press a button there). */
   const lastHover = useRef<HexPos | null>(null);
-  /** The dev toolbox's turn of a pushed target: each press of a forced-movement move turns the way they are sent by half a hex direction. */
-  const devTurn = useRef(0);
   /**
    * Exactly where on the ground the pointer is (fractions of a hex, see RendererCallbacks.onHoverSpot), for an ability
    * whose shape turns with it (clusterHexes). Only taken when the hexes it would cover change, so it does not draw the
@@ -621,120 +598,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
     if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__gqZone = { state: zone.state, believed: state, ahead, send, layer: layer.current, view: renderer.current, fx: spells.current, click: (pos: HexPos) => click.current(pos) };
   }, [zone.state, state, ahead, send]);
 
-  // The dev toolbox's Animations tab (zone/fxDev.ts): every ability's move and every condition's look, played on request
-  // from your hero at the last hex hovered. Purely visual: nothing goes to the server and no rule is touched.
-  const devFx = useRef<FxDevHandle | null>(null);
-  devFx.current = {
-    aim: () => {
-      const at = lastHover.current;
-      return `${act ? act.name : "no hero of yours on the map"}, ${at ? `hex ${at.q},${at.r}` : "no hex hovered yet (move the pointer over the map)"}`;
-    },
-    playMove: (id) => {
-      const view = renderer.current;
-      const mover = movers.current;
-      const def = moveFor(id);
-      if (!view || !mover || !def) return "Nothing to play it on.";
-      if (!state || !act) return "No hero of yours on the map.";
-      const z = asState(state);
-      const user = z.units.find((u) => u.id === act.id) ?? act;
-      const at = lastHover.current ?? undefined;
-      let covered: HexPos[];
-      try {
-        covered = abilityArea(z, user, id, at, undefined, undefined, at ? [at] : [], at ? [null] : []);
-      } catch {
-        covered = at ? [at] : [];
-      }
-      const ability = ABILITIES[id];
-      // A summon: the creatures it would call, on the hexes they would take (what the fight's own events tell it).
-      const call = effectOf(tacticOf(id), "callAlly")?.call;
-      const spots = call && at ? summonSpots(z, user, call, at) : null;
-      const summons = call && spots ? spots.map((hex, n) => ({ id: `dev${n}`, kind: SUMMON_CALLS[call][n] ?? "", at: hex })) : [];
-      const wanted = (u: { side: string }) => (ability?.heal ? u.side === user.side : u.side !== user.side);
-      const reached = z.units.filter((u) => u.hp > 0 && u.id !== user.id && wanted(u) && [...covered, ...(at ? [at] : [])].some((p) => p.q === u.pos.q && p.r === u.pos.r));
-      const results = new Map(reached.map((u) => [u.id, { outcome: ability?.heal ? ("healed" as const) : ("hit" as const), crit: false, damage: 0, healed: 0 }]));
-      const name = ability?.name ?? id;
-      // A move that forces its target along (a push) is told, as in a fight, the hexes it crossed, which the toolbox works out
-      // here: the hovered enemy, or else the nearest, sent along a line (lineThrough) that turns by 30 degrees each press, or
-      // toward the hovered hex when that is not the enemy's own. (No rule is run: only the line and the hexes it is open on.)
-      const pushed = effectOf(tacticOf(id), "push");
-      const shoves = new Map<string, { from: HexPos; to: HexPos | null; path: HexPos[] }>();
-      if (pushed && !ability?.heal) {
-        const foe = reached[0] ?? z.units.filter((u) => u.hp > 0 && u.side !== user.side).sort((a, b) => hexDistance(a.pos, user.pos) - hexDistance(b.pos, user.pos))[0];
-        if (foe) {
-          if (!reached.includes(foe)) {
-            reached.push(foe);
-            results.set(foe.id, { outcome: "hit" as const, crit: false, damage: 0, healed: 0 });
-          }
-          const turn = devTurn.current++ % 12;
-          const a = HEX_DIRS[Math.floor(turn / 2)];
-          const b = HEX_DIRS[(Math.floor(turn / 2) + (turn % 2)) % 6];
-          const toward = at && !sameHex(at, foe.pos) ? at : { q: foe.pos.q + (a.q + b.q) * 3, r: foe.pos.r + (a.r + b.r) * 3 };
-          const path: HexPos[] = [];
-          for (const h of lineThrough(foe.pos, toward, pushed.hexes)) {
-            if (!tileAt(z.map, h) || z.units.some((u) => u.hp > 0 && u.id !== foe.id && sameHex(u.pos, h))) break;
-            path.push(h);
-          }
-          if (path.length > 0) shoves.set(foe.id, { from: foe.pos, to: path[path.length - 1]!, path });
-        }
-      }
-      const startedAt = performance.now();
-      const run = mover.prepare(
-        def,
-        moveInputFor({
-          renderer: view,
-          point,
-          ability: { id, name, color: fxFor(id, false).color },
-          user,
-          units: reached,
-          results,
-          covered,
-          aimed: at ?? null,
-          picked: at ? [at] : [],
-          groundAt: (h) => ({ biome: tileAt(z.map, h)?.biome ?? "", surface: (shownNow.current?.surfaces ?? z.surfaces)[posKey(h)]?.kind ?? null }),
-          summons,
-          shoves,
-          told: false,
-          // (No shield is really laid here: the toolbox shows one for five seconds, then breaks it.)
-          shield: (uid) => (uid === (reached[0] ?? user).id && performance.now() - startedAt < 5000 ? 1 : 0),
-          holds: (uid, kind) => !!shownNow.current?.units.find((u) => u.id === uid && u.hp > 0)?.conditions.some((c) => c.kind === kind),
-          strikes: new Strikes(),
-        }),
-      );
-      // What the playback does as each target is struck, so the timing can be judged: the flinch and the sound of landing.
-      for (const u of reached) run.strikes.when(u.id, () => (ability?.heal ? view.glint(u.id, "#7dff9a") : view.landed(u.id, name, true, false, user.id)));
-      const toward = point(at ?? user.pos, 0.05);
-      const start = () => run.start();
-      const gesture = def.gesture ?? "cast";
-      if (gesture === "none") start();
-      else if (gesture === "burst") view.burst(user.id, name, def.magic ?? false, start);
-      else if (gesture === "blow" && reached[0]) view.blow(user.id, reached[0].id, name, { landed: true, onImpact: () => (run.strikes.strikeAll(), start()) });
-      else if (gesture === "blow") start();
-      else view.cast(user.id, name, toward.x, toward.z, start);
-      return `${name}: played from ${user.name}${at ? ` at hex ${at.q},${at.r}` : ""}, covering ${covered.length} hex${covered.length === 1 ? "" : "es"} and ${reached.length} ${reached.length === 1 ? "unit" : "units"}.`;
-    },
-    applyLook: (kind, stacks) => {
-      const at = lastHover.current;
-      const on = (state ? asState(state).units.find((u) => u.hp > 0 && at && u.pos.q === at.q && u.pos.r === at.r) : undefined) ?? act;
-      if (!on || !looks.current) return "No unit to put it on.";
-      looks.current.force(on.id, kind, Math.max(1, stacks));
-      return `${CONDITION_INFO[kind as keyof typeof CONDITION_INFO]?.name ?? kind}: on ${on.name}, ×${Math.max(1, stacks)}.`;
-    },
-    removeLook: (kind) => {
-      const at = lastHover.current;
-      const on = (state ? asState(state).units.find((u) => u.hp > 0 && at && u.pos.q === at.q && u.pos.r === at.r) : undefined) ?? act;
-      if (!on || !looks.current) return "No unit to take it off.";
-      looks.current.remove(on.id, kind);
-      return `${kind}: taken off ${on.name}.`;
-    },
-    clearLooks: () => {
-      looks.current?.clearForced();
-      return "Every look put on by hand is taken off.";
-    },
-  };
-  useEffect(() => {
-    setFxDev({ aim: () => devFx.current!.aim(), playMove: (id) => devFx.current!.playMove(id), applyLook: (k, n) => devFx.current!.applyLook(k, n), removeLook: (k) => devFx.current!.removeLook(k), clearLooks: () => devFx.current!.clearLooks() });
-    return () => setFxDev(null);
-  }, []);
+  useFxDev({ state, act, renderer, movers, looks, lastHover, shownNow, point });
 
   const picking = !!pick || !!dev.tool;
   const reach = useMemo(() => {
@@ -789,72 +653,10 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       if (spells.current && renderer.current) keepLasting({ fxs: spells.current, view: renderer.current, shownNow, point, chained: chainedAt.current });
     };
     // Whoever holds someone in its coils (a Kraken's arm) stays reached out to them until they are free or it wears off.
-    // (Who was told to hold is kept from one picture to the next, so one let go between them is told so: holdersNow.)
-    const holders = holdersNow.current;
-    const keepHolds = () => {
-      const shown = shownNow.current;
-      const view = renderer.current;
-      if (!shown || !view) return;
-      // Who holds what: a hero in its coils, or her mast it has wrapped itself round (Mast Grip, while it lasts); and
-      // one hauled up onto her rail by its arms on her mast (EnemyDef `climbs`), what it is hauled to.
-      type Point = { x: number; y: number; z: number };
-      const now = new Map<string, { at: Point; from?: Point }>();
-      for (const u of shown.units) {
-        const c = !u.down && u.hp > 0 ? u.conditions.find((c) => c.kind === "fettered" && c.look === "coil" && c.by) : undefined;
-        const feet = c?.by ? view.unitFeet(u.id) : null;
-        if (c?.by && feet) now.set(c.by, { at: { x: feet.x, y: feet.y, z: feet.z } });
-      }
-      const round = roundNow.current;
-      const grips = (u: (typeof shown.units)[number]) => !u.down && !!u.grip && round <= u.grip.until;
-      /** Where each band's climber has its body, hauled up on her rail: its arms on her mast run from there. */
-      const bodies = new Map<string, Point>();
-      const deck = deckNow.current;
-      for (const u of shown.units) {
-        if (u.down || !u.group || !ENEMIES[u.kind]?.climbs || !deck || !shown.units.some((o) => o.group === u.group && grips(o))) continue;
-        // To the rail where it comes aboard (the middle of the hexes it comes up on), at her deck's height.
-        const landing = boardingHexes(deck, u.pos).map((p) => hexToWorld(p));
-        if (landing.length === 0) continue;
-        const mid = landing.reduce((m, p) => ({ x: m.x + p.x / landing.length, z: m.z + p.z / landing.length }), { x: 0, z: 0 });
-        const me = hexToWorld(u.pos);
-        const len = Math.hypot(me.x - mid.x, me.z - mid.z) || 1;
-        const [dx, dz] = [(me.x - mid.x) / len, (me.z - mid.z) / len];
-        const top = view.groundAt(mid.x, mid.z)?.top ?? 0;
-        const rail = { x: mid.x + dx * ABOARD_RAIL, y: top, z: mid.z + dz * ABOARD_RAIL };
-        now.set(u.id, { at: rail });
-        bodies.set(u.group, { x: rail.x + dx * ABOARD_BODY.out, y: top + ABOARD_BODY.up, z: rail.z + dz * ABOARD_BODY.out });
-      }
-      const fxs = spells.current;
-      for (const u of shown.units) {
-        if (!grips(u) || !u.grip || now.has(u.id)) continue;
-        // A mast is stepped between two rows (voyage.ts mastSteps): halfway between the hexes either side of it.
-        const step = shipNow.current ? mastSteps(shipNow.current).find((m) => m.aft.q === u.grip!.at.q && m.aft.r === u.grip!.at.r) : undefined;
-        const a = hexToWorld(u.grip.at);
-        const b = step ? hexToWorld(step.fore) : a;
-        const at = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 };
-        const mast = { x: at.x, y: view.groundAt(a.x, a.z)?.top ?? 0, z: at.z };
-        // The arm reaches for the middle of its coils, not the deck at the mast's foot: from the water where it stands, or
-        // from its band's body hauled up on her rail.
-        const body = u.group ? bodies.get(u.group) : undefined;
-        now.set(u.id, { at: { ...mast, y: mast.y + 0.58 }, ...(body ? { from: body } : {}) });
-        // Its coils round the mast, for as long as it holds on.
-        const key = `grip:${u.id}`;
-        const id = u.id;
-        if (fxs && !fxs.holds(key)) {
-          const gripping = () => {
-            const me = shownNow.current?.units.find((x) => x.id === id && !x.down);
-            return !!me?.grip && roundNow.current <= me.grip.until;
-          };
-          fxs.coil({ key, follow: () => new THREE.Vector3(mast.x, mast.y + 0.35, mast.z), holding: gripping, ready: () => (renderer.current?.holdReached(id) ?? 1) >= HOLD_REACHED }, COIL);
-        }
-      }
-      for (const [by, { at, from }] of now) view.setHolding(by, at, from);
-      for (const by of holders) if (!now.has(by)) view.setHolding(by, null);
-      holders.clear();
-      for (const by of now.keys()) holders.add(by);
-    };
+    const holds = () => keepHolds({ shownNow, renderer, spells, roundNow, ship: shipNow.current, deck: deckNow.current, holders: holdersNow.current });
     const keepAll = () => {
       keep();
-      keepHolds();
+      holds();
     };
     keepAll();
     const every = setInterval(keepAll, 700);
@@ -1493,14 +1295,11 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
 
   // ---------- the bar ----------
 
-  const costName = (cost: number) => `${cost} AP`;
   /** Why the AP are not there for something that costs `cost`, in words. */
   const short = (cost: number) => `That takes ${cost} AP, and you have ${budget?.ap ?? 0} left.`;
   // Getting away: on your turn, with the AP for it, and no enemy in the fight within FLEE_RANGE.
   const fleeCost = commonCost("flee");
   const fleeBlock = !fighting ? "That is for a fight." : !myTurn ? "Wait for your turn." : !canPay(fleeCost) ? short(fleeCost) : checkCommon(asState(state), act, "flee", {}, budget ?? null);
-  // Disengage is once a fight.
-  const disengaged = !!state.encounter?.disengaged?.includes(act.id);
   /** From the middle of a fight: flee it, then `go` once out of it. */
   const fleeThen = (go: () => void) => {
     zone.clearError();
@@ -1510,77 +1309,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   const fleeAndLeave = () => fleeThen(leave);
   /** The slots something was just done from, and not yet answered: each is shown taken until it is. */
   const taken = new Set(ahead.flatMap((a) => (a.kind === "act" && a.slot ? [a.slot] : [])));
-  /** Everything that could be on the bar, by key, as it stands right now. */
-  const entries: Record<string, HudSlot> = {};
-  for (const id of act.abilities) {
-    const def = ABILITIES[id];
-    const tactic = tacticNow(id);
-    const wait = act.cooldowns[id] ?? 0;
-    // Paid from the party's gold between them, which is what `me` has (server/purse.ts). The server has the last word.
-    const price = goldPrice(act, id);
-    const poor = price > (me.character?.gold ?? 0);
-    const reachText = reachLabel(tactic);
-    // As this hero would roll it now: the ability's range grown by their stats, and what the moment adds.
-    const dice = def.damage ? `${rangeText(damageRoll(asState(state), act, def))} damage` : def.heal ? `heals ${rangeText(healShown(act, def))}` : "";
-    entries[`ab:${id}`] = {
-      id: `ab:${id}`,
-      icon: { ...abilityIcon(id), flat: true },
-      name: def.name,
-      line: [costName(tactic.cost), price > 0 ? `${price} gold` : "", cooldownText(tactic.cooldown ?? 0), reachText, dice].filter(Boolean).join(" · "),
-      more: [def.blurb, !fighting && onlyInFights(def) ? FIGHTS_ONLY : "", poor ? `You have ${me.character?.gold ?? 0} gold.` : ""].filter(Boolean).join(" "),
-      // Where each of its numbers comes from, with what the hero wears named piece by piece.
-      // A summon's, the creatures it calls too: their numbers and how they grow with yours.
-      detail: () => (
-        <>
-          <BreakdownList lines={abilityBreakdown(act, id, { state: asState(state), sources: extraSources(me.inventory.map(toOwned).filter((i) => i.equipped), act.passives ?? []) })} />
-          <SummonList summons={summonBreakdown(act, id)} />
-        </>
-      ),
-      wait: wait || undefined,
-      picked: (pick?.kind === "ability" && pick.id === id) || taken.has(`ab:${id}`),
-      // One for fights alone (onlyInFights) is shown spent out of one, while no fight is on for it to reach a friend in.
-      spent: !canPay(tactic.cost) || poor || (fighting && wait > 0) || (!fighting && onlyInFights(def) && !state.encounter),
-      // In a fight, what goes off at once is used by finger as a hex is acted on: never by a quick tap.
-      press: fighting && atOnce(id) ? barPress : undefined,
-      onQuickTap: () => setNote(holdToUse(def.name)),
-      run: () => choose(id),
-    };
-  }
-  for (const what of Object.keys(COMMON_ICON) as CommonAction[]) {
-    const cost = commonCostFor(act, what);
-    const needsFight = what === "disengage" || what === "flee";
-    entries[`do:${what}`] = {
-      id: `do:${what}`,
-      icon: { ...COMMON_ICON[what], flat: true },
-      name: COMMON_ACTIONS[what].name,
-      line: costName(cost),
-      more: what === "flee" && myTurn && fleeBlock ? `${COMMON_ACTIONS[what].blurb} ${fleeBlock}` : what === "disengage" && disengaged ? `${COMMON_ACTIONS[what].blurb} You have already disengaged this fight.` : COMMON_ACTIONS[what].blurb,
-      picked: (pick?.kind === "common" && pick.what === what) || taken.has(`do:${what}`),
-      spent: !canPay(cost) || (needsFight && !fighting) || (what === "flee" && !!fleeBlock) || (what === "disengage" && disengaged),
-      press: fighting && needsFight ? barPress : undefined,
-      onQuickTap: () => setNote(holdToUse(COMMON_ACTIONS[what].name)),
-      run: () => (needsFight ? common(what) : setPick((p) => (p?.kind === "common" && p.what === what ? null : { kind: "common", what }))),
-    };
-  }
-  for (const item of Object.keys(ITEM_ICON) as Throwable[]) {
-    const def = THROWABLES[item];
-    // What Contraband smuggled in is used before the pack's own.
-    const have = itemsHeld(act, item);
-    // A torch lit in the hand can be thrown with none left in the pack.
-    const held = !!def.light && (act.torch ?? 0) > 0;
-    entries[`it:${item}`] = {
-      id: `it:${item}`,
-      icon: ITEM_ICON[item],
-      name: held ? `${def.name} (lit, ${act.torch} rounds left)` : def.name,
-      line: def.drink ? `Throw it (${ITEM_AP.throw} AP), or ${tap} yourself to drink it (${ITEM_AP.drink} AP)` : def.light ? (held ? `Throw the lit torch down where it should burn (${ITEM_AP.throw} AP)` : `Throw it lit (${ITEM_AP.throw} AP), or ${tap} yourself to light it to hold (${ITEM_AP.light} AP)`) : `Throw it (${ITEM_AP.throw} AP)`,
-      more: def.blurb,
-      count: have,
-      picked: (pick?.kind === "item" && pick.item === item) || taken.has(`it:${item}`),
-      // Thrown for more AP than a potion is drunk, or a torch lit, for: those can still be done with too few left to throw.
-      spent: (have <= 0 && !held) || !(canPay(ITEM_AP.throw) || ((!!def.drink || (!!def.light && !held)) && canPay(ITEM_AP.drink))),
-      run: () => setPick((p) => (p?.kind === "item" && p.item === item ? null : { kind: "item", item })),
-    };
-  }
+  const entries = barEntries({ state, act, gold: me.character?.gold ?? 0, worn: () => me.inventory.map(toOwned).filter((i) => i.equipped), fighting, myTurn, pick, taken, fleeBlock, tap, barPress, canPay, tacticNow, atOnce, choose, common, setPick, setNote });
   // Playing an enemy in the combat sandbox: its abilities are the bar, in its own order.
   const foeSlots = foe && z ? sandboxSlots(z, foe, dev) : null;
   const slots = foeSlots ? Array.from({ length: BAR_SLOTS }, (_, i) => foeSlots[i] ?? null) : Array.from({ length: BAR_SLOTS }, (_, i) => entries[bar[i] ?? ""] ?? null);
@@ -1594,7 +1323,8 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   const handWhy = fighting && !myTurn ? "Wait for your turn." : !handFree ? short(ITEM_AP.light) : undefined;
   const stowTorch = act && act.torch && !act.down && canPay(ITEM_AP.stow) ? () => reachFor({ type: "stow", unit: act.id }, ITEM_AP.stow, null) : undefined;
   // What is within reach: a torch burning on the ground, a locked door, a chest, a crate, mushrooms, a cave's way out.
-  const { torch: torchBeside, door: doorBeside, chest: chestBeside, crate: crateBeside, glow: glowBeside, atMouth } = besideHero(state, act);
+  const atHand = besideHero(state, act);
+  const { door: doorBeside, chest: chestBeside, crate: crateBeside, atMouth } = atHand;
   // What of yours would break at the crate.
   const crateHit = crateBeside ? crateBlow(asState(state), act, crateBeside.id) : null;
   const keys = state.keys ?? 0;
@@ -1649,86 +1379,12 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   // The crew who are online (on a map, this one or another, or in the Harbor) and not among your own here. Nobody offline.
   const crewOnline = crew.filter((m) => !mine.some((u) => u.id === m.id) && (m.zone || m.town));
 
-  // The shanties an ally is singing that the hero stands in and has not joined: each a call of its own over the turn bar.
-  const joinCost = commonCost("join");
-  const songCalls: SongCall[] = fighting && myTurn
-    ? joinable(asState(state), act).map((s) => ({
-        key: s.bard.id,
-        bard: s.bard.name,
-        song: CONDITION_INFO[s.song.kind].name,
-        color: CONDITION_INFO[s.song.kind].color,
-        cost: joinCost,
-        ...(canPay(joinCost) ? {} : { blocked: `You have too few AP left for it (${budget?.ap ?? 0}).` }),
-        // Its first line names the shanty, which the card says already.
-        tip: joinTip(s.bard.name, s.song.kind, !!act.summon).split("\n").slice(1),
-        onJoin: () => common("join", { target: s.bard.id }),
-      }))
-    : [];
+  /** The shanties the hero could join from where they stand. */
+  const songCalls = fighting && myTurn ? songsToJoin({ state, act, ap: budget?.ap ?? 0, canPay, join: (bard) => common("join", { target: bard }) }) : [];
 
-  // By finger, what Enter, the right button and Esc do while something is aimed: go with what is laid, take the last
-  // back, and put it away; with what to tap next, where that is not plain.
-  const laid = pick?.kind === "ability" ? (pick.placed?.length ?? 0) : 0;
-  // The words are for what the picture cannot say: picks made in steps, and what a flask or a torch does on yourself.
-  // The rest is told only with Hold to confirm on; with it off, holding the slot is what says what an ability is (ui/Hud.tsx).
-  const aimWords = !pick ? null
-    : aimHint
-      ?? (pick.kind === "item" && THROWABLES[pick.item].drink ? "Tap where to throw it, or yourself to drink it"
-        : pick.kind === "item" && THROWABLES[pick.item].light && !act.torch ? "Tap where to throw it, or yourself to hold it lit"
-        : holdOn ? (fighting ? "Hold a finger on the target" : "Tap a target") : null);
-  const aimKeys = finger && pick ? (
-    <div className={`aim-keys timber ${aimWords ? "" : "bare"}`} role="group" aria-label="Aiming">
-      {aimWords && (
-        <span className="aim-what">
-          {holdOn && <strong>{pick.kind === "ability" ? ABILITIES[pick.id].name : pick.kind === "item" ? THROWABLES[pick.item].name : COMMON_ACTIONS[pick.what].name}</strong>}
-          <small>{aimWords}</small>
-        </span>
-      )}
-      {pick.kind === "ability" && laid > 0 && (
-        <>
-          <button type="button" onClick={unlay}>Undo</button>
-          <button type="button" className="primary" onClick={() => use(pick.id, laidAim(pick))}>Use it</button>
-        </>
-      )}
-      <button type="button" onClick={() => setPick(null)}>Cancel</button>
-    </div>
-  ) : null;
+  const aimKeys = finger && pick ? <AimKeys pick={pick} hint={aimHint} holdOn={holdOn} fighting={fighting} torch={!!act.torch} onUndo={unlay} onUse={() => pick.kind === "ability" && use(pick.id, laidAim(pick))} onCancel={() => setPick(null)} /> : null;
 
-  // What can be done right here, as buttons: over the rack out of a fight, over the turn bar in one.
-  const quick = (
-    <>
-        {!shownFighting && !act.down && !phone && <EmoteWheel onEmote={zone.emote} />}
-        {torchBeside && (!fighting || myTurn) && (
-          <button className="small" disabled={!canPay(ITEM_AP.pickup)} title={fighting ? costName(ITEM_AP.pickup) : undefined} onClick={() => reachFor({ type: "pickup", unit: act.id, at: torchBeside }, ITEM_AP.pickup, torchBeside)}>
-            {act.torch ? "Stow the torch" : "Pick up the torch"}
-          </button>
-        )}
-        {doorBeside && (!fighting || myTurn) && (
-          <button className="small primary" disabled={!canPay(ITEM_AP.unlock)} title={`${fighting ? `${costName(ITEM_AP.unlock)}. ` : ""}${keys > 0 ? "Uses a key off the ring" : `A roll of ${FORCE_DC} or better. Loud: the nearest band within earshot will come.`}`} onClick={() => reachFor({ type: "unlock", unit: act.id, poi: doorBeside.id }, ITEM_AP.unlock, doorBeside.pos)}>
-            {keys > 0 ? "Unlock the door" : "Force the door"}
-          </button>
-        )}
-        {chestBeside && (!fighting || myTurn) && (
-          <button className="small primary" disabled={chestGuarded(state, chestBeside) || !canPay(ITEM_AP.open)} title={chestGuarded(state, chestBeside) ? "Its guards still stand over it" : fighting ? costName(ITEM_AP.open) : undefined} onClick={() => reachFor({ type: "open", unit: act.id, poi: chestBeside.id }, ITEM_AP.open, chestBeside.pos)}>
-            Open {chestName(chestBeside)}
-          </button>
-        )}
-        {glowBeside && (!fighting || myTurn) && (
-          <button className="small" disabled={!canPay(ITEM_AP.forage)} title={fighting ? costName(ITEM_AP.forage) : "Mushrooms for the apothecary. Picked, they stop glowing."} onClick={() => reachFor({ type: "forage", unit: act.id, poi: glowBeside.id }, ITEM_AP.forage, glowBeside.pos)}>
-            Pick the mushrooms
-          </button>
-        )}
-        {/* At a cave's mouth, out of a fight, the way up is a button of its own (a map is left from the options menu,
-            and fleeing a fight is on the hotbar). */}
-        {atMouth && !fighting && !act.down && (
-          <button className="small primary" title="Back up to the Harbor. The cave stays as you left it." onClick={leave}>Climb out</button>
-        )}
-        {crateBeside && (!fighting || myTurn) && (
-          <button className="small" disabled={!crateHit || !canPay(tacticNow(crateHit).cost)} title={crateHit ? `${ABILITIES[crateHit].name}${fighting ? `, for ${costName(tacticNow(crateHit).cost)}` : ""}: every blow at a crate lands` : "Nothing you have reaches it"} onClick={() => crateHit && use(crateHit, { target: crateBeside.id })}>
-            Break the crate
-          </button>
-        )}
-    </>
-  );
+  const quick = <QuickButtons state={state} act={act} beside={atHand} fighting={fighting} myTurn={myTurn} canPay={canPay} reachFor={reachFor} crate={!crateHit ? null : { name: ABILITIES[crateHit].name, cost: tacticNow(crateHit).cost, run: () => crateBeside && use(crateHit, { target: crateBeside.id }) }} onLeave={leave} first={!shownFighting && !act.down && !phone && <EmoteWheel onEmote={zone.emote} />} />;
 
   return (
     <div
@@ -1974,28 +1630,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
 
       {foe && tierOf === foe.id && <SandboxTier key={foe.id} foe={foe} onClose={() => setTierOf(null)} />}
 
-      {barMenu !== null && (
-        <div className="zone-barmenu panel" role="dialog" aria-label="Choose what goes in this slot">
-          <div className="zone-barmenu-head">
-            <strong>Slot {barMenu < 9 ? barMenu + 1 : `Shift ${barMenu - 8}`}</strong>
-            <span className="muted">Pick what goes here. Drag slots on the bar to swap them.</span>
-            <button className="link" onClick={() => setBarMenu(null)}>Close</button>
-          </div>
-          <div className="zone-barmenu-list">
-            {barChoices(act.abilities).map((key) => {
-              const entry = entries[key];
-              if (!entry) return null;
-              return (
-                <button key={key} className={`zone-barmenu-item ${bar[barMenu] === key ? "selected" : ""}`} title={entry.more} onClick={() => { arrange(assignSlot(bar, barMenu, key)); setBarMenu(null); }}>
-                  <Icon name={entry.icon.name} color={entry.icon.color} size={27} flat={entry.icon.flat} />
-                  <span>{entry.name}{entry.count !== undefined ? ` × ${entry.count}` : ""}</span>
-                </button>
-              );
-            })}
-            <button className="zone-barmenu-item" onClick={() => { arrange(assignSlot(bar, barMenu, "")); setBarMenu(null); }}><span>Leave it empty</span></button>
-          </div>
-        </div>
-      )}
+      {barMenu !== null && <BarMenu slot={barMenu} bar={bar} abilities={act.abilities} entries={entries} onChange={arrange} onClose={() => setBarMenu(null)} />}
 
       {/* In a fight: the turn's Action Points and movement, whose turn it is, and the way to end it, over the bar. */}
       {shownFight && shownFighting && (
