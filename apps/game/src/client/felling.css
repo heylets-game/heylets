@@ -125,3 +125,18 @@ button.big { font-size: 18px; padding: 10px 18px; }
 .fa-dial.below i { background: #8ad0ff; box-shadow: 0 0 4px #8ad0ff; }
 @media (hover: none) and (pointer: coarse) { .felling-angle .keys { display: none; } }
 .fc-tally.one { grid-template-columns: 1fr; }
+
+/* A phone has no room for the Harbor's own bar and the crew over the clock and the way out. */
+@media (max-width: 760px), (max-height: 520px) {
+  .harbor-view.felling :is(.harbor-top, .roster-panel) { visibility: hidden; }
+  .felling-hud { padding-top: 8px; }
+}
+@media (pointer: coarse) { .felling-top button { min-height: 40px; min-width: 64px; } }
+/* On its side the board under the view is one low row, so the trunk shows whole. */
+@media (max-height: 520px) {
+  .felling-bottom { width: min(640px, 100%); display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; padding: 5px 8px; }
+  .felling-tree { min-height: 44px; padding: 4px 6px 6px; gap: 0; }
+  .felling-angle { flex-direction: column; gap: 0; font-size: 11px; }
+  .fa-dial { width: 24px; height: 24px; }
+  .fa-dial i { width: 12px; }
+}

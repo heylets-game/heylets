@@ -32,7 +32,7 @@
 .book-corner.br { right: -4px; bottom: -4px; scale: -1 -1; }
 
 .book-page {
-  position: relative; min-height: 500px; max-height: calc(100vh / var(--ui-z, 1) - 110px); overflow-y: auto; padding: 22px 30px 24px;
+  position: relative; min-height: 500px; max-height: calc(100dvh / var(--ui-z, 1) - 110px); overflow-y: auto; padding: 22px 30px 24px;
   background:
     linear-gradient(180deg, rgba(255, 250, 232, 0.22), rgba(150, 110, 50, 0.08)),
     var(--tex-paper, none) 0 0 / 512px 512px,
@@ -149,7 +149,7 @@
     background: #1c3a59; box-shadow: inset 0 -1px 0 rgba(227, 183, 87, 0.7), 0 2px 4px rgba(0, 0, 0, 0.35);
   }
   .book .ribbon, .book .ribbon.catch {
-    flex: 1 1 0; min-width: 0; margin: 0; padding: 10px 4px 9px; clip-path: none; filter: none; text-align: center; font-size: 13px;
+    flex: 1 1 auto; min-width: 0; margin: 0; padding: 10px 4px 9px; clip-path: none; filter: none; text-align: center; font-size: 13px;
     overflow: hidden; text-overflow: ellipsis; color: #c9d6e6; background: none; box-shadow: none;
   }
   .book .ribbon:hover:not(:disabled) { background: rgba(255, 255, 255, 0.06); box-shadow: none; }
@@ -158,6 +158,18 @@
   /* Held at the top with the tabs, at their right end. */
   .book-close { order: -2; position: sticky; top: 5px; align-self: flex-end; flex: none; margin: 5px 6px -35px 0; }
   .book-marker, .book-corner { display: none; }
+}
+
+/* A finger's room round the small round buttons and the plain links. */
+@media (pointer: coarse) {
+  .book .book-plus { width: 34px; height: 34px; font-size: 22px; }
+  .book .ribbon { min-height: 42px; }
+  .book-close { width: 34px; height: 34px; }
+  /* A tapped slot keeps no hover: the finger has gone. */
+  .book :is(.ability-slot, .book-pool-item):hover:not(:disabled) { color: inherit; background: rgba(255, 244, 214, 0.45); }
+  .book-close::after, .book .book-link::after { content: ""; position: absolute; inset: -5px; }
+  .book .book-link { position: relative; }
+  .book .book-link::after { inset: -10px -7px; }
 }
 
 /* Class ability slots (Skills page): three slots, and the class's pool to fill the one being changed. */

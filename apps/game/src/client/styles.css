@@ -13,6 +13,7 @@
 
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; }
+html { overscroll-behavior: none; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body {
   background: #23304f;
   color: var(--text);
@@ -128,6 +129,7 @@ input:focus, button:focus-visible, select:focus { outline: 2px solid var(--accen
 .tile-action button { position: absolute; left: 0; bottom: 52px; transform: translateX(-50%); pointer-events: auto; white-space: nowrap; padding: 3px 10px; font-size: 13px; box-shadow: 0 2px 0 rgba(0, 0, 0, 0.45); }
 .tile-action button::after { content: ""; position: absolute; left: 50%; top: 100%; margin: 2px 0 0 -6px; border: 6px solid transparent; border-bottom-width: 0; border-top-color: #58c486; }
 .tile-action button:hover::after { border-top-color: var(--accent); }
+@media (pointer: coarse) { .tile-action button { min-height: 42px; padding: 3px 14px; } }
 /* A bouncing "!" over something with news: the Harbor's notice board. */
 .attention-mark { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 6; pointer-events: none; visibility: hidden; will-change: transform; }
 /* Drawn in blocks rather than a glyph, so it is chunky and pixel-sharp at any zoom: a bar and a dot, outlined. */
@@ -180,6 +182,7 @@ input:focus, button:focus-visible, select:focus { outline: 2px solid var(--accen
 /* The Harbor's top bar (ui/TopBar.tsx): its guide to the docks, and the ways to be shown each place. */
 .harbor-guide-go { display: flex; flex-direction: column; gap: 5px; margin-top: 8px; }
 .timber .harbor-guide-go button { text-align: left; min-height: 30px; }
+@media (pointer: coarse) { .timber .harbor-guide-go button { min-height: 40px; } }
 /* A phone: one tab leaves room for words, so the bar keeps the Harbor's name and the tab's label, and is only as
    wide as they are (clear of the party's portraits down the right). Its drop opens across the screen under it. */
 @media (max-width: 760px), (max-height: 520px) {
@@ -313,7 +316,13 @@ input:focus, button:focus-visible, select:focus { outline: 2px solid var(--accen
   .grip, .min-btn { width: 32px; height: 32px; font-size: 17px; }
   .inv-head { padding-right: 68px; }
 }
-body { touch-action: manipulation; overscroll-behavior: none; }
+/* Two fingers never zoom the page itself: they zoom and turn the view (and a page zoomed by a pinch that strayed onto a
+   panel is hard to put back). Everything on it is drawn larger or smaller by the UI size in the settings. */
+body { touch-action: pan-x pan-y; overscroll-behavior: none; }
+/* iOS zooms the whole page in on a field whose letters are under 16 (drawn) pixels, and leaves it zoomed. */
+@media (pointer: coarse) {
+  input:not([type="checkbox"], [type="radio"], [type="range"], .mm-code), textarea, select { font-size: max(16px, calc(16px / var(--ui-z, 1))) !important; }
+}
 /* A game, not a page: holding a button or dragging across the screen never selects text or offers to save an image.
    What is typed stays selectable, and so does a code a player copies (mark it .selectable), and the admin pages. */
 body { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
@@ -354,13 +363,13 @@ body.drag-carrying, body.drag-carrying * { cursor: grabbing !important; }
 /* Panels that can run long: the frame holds still and only the body scrolls, so the
    title and the tools (and a panel's own header, below) stay at the top.
    :where() keeps this from beating rules that hide these panels. */
-:where(.story, .docks, .pub-bar, .hut-storage, .hut-craft, .hut-info, .dice-table, .shoals-table, .gather, .notice-board):not(.folded) { display: flex; flex-direction: column; overflow: hidden; }
-:where(.story, .docks, .pub-bar, .hut-storage, .hut-craft, .hut-info, .dice-table, .shoals-table, .gather, .notice-board):not(.folded) > .panel-body {
+:where(.story, .docks, .pub-bar, .hut-storage, .hut-craft, .hut-info, .dice-table, .shoals-table, .gather, .catch-book, .notice-board):not(.folded) { display: flex; flex-direction: column; overflow: hidden; }
+:where(.story, .docks, .pub-bar, .hut-storage, .hut-craft, .hut-info, .dice-table, .shoals-table, .gather, .catch-book, .notice-board):not(.folded) > .panel-body {
   display: block; flex: 0 1 auto; min-height: 0; overflow-y: auto;
   /* Out to the frame's edges, so the scrollbar sits where it always did. */
   margin: 0 -14px -12px; padding: 0 14px 12px;
 }
-:where(.dice-table, .shoals-table, .gather, .notice-board):not(.folded) > .panel-body { display: flex; flex-direction: column; gap: inherit; }
+:where(.dice-table, .shoals-table, .gather, .catch-book, .notice-board):not(.folded) > .panel-body { display: flex; flex-direction: column; gap: inherit; }
 /* Panels with a header row of their own (and its Close button) keep it in view. */
 .gather-head, .notice-head { position: sticky; top: 0; z-index: 1; background: var(--panel); }
 

@@ -213,8 +213,8 @@ function InterfacePage() {
         <Toggle
           icon={HOLD}
           label="Hold to confirm in fights"
-          note="A tap shows where you'd go; hold to go there"
-          title="In a fight, a quick tap on the map only shows where it would take you; hold your finger there a moment to move or act. Drag the map about without walking off by mistake."
+          note="Off, letting go uses what you aim; on, keep holding until the ring fills"
+          title="In a fight, a quick tap on the map only shows where it would take you; hold your finger there a moment to move or act. Drag the map about without walking off by mistake. Off, a tap walks, and an ability shows what it would do while your finger is down and goes when you let go; slide off to call it off."
           on={holdOn}
           onChange={(on) => holdTap.set(on)}
         />

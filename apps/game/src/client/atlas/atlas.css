@@ -66,6 +66,12 @@
 /* The way on from a card: its buttons a little bigger than the bar's, the first one green. */
 .timber .atlas-go button { height: 30px; padding: 0 14px; font-size: 14px; }
 .timber .atlas-go button.small { height: 26px; padding: 0 9px; font-size: 12px; }
+@media (pointer: coarse) {
+  .timber .atlas-go button, .timber .atlas-go button.small { height: 40px; }
+  .timber button.atlas-panel-shut { width: 36px; height: 36px; font-size: 20px; }
+  .atlas-panel h3, .atlas-sea h3 { margin-right: 34px; }
+  .atlas-view button.atlas-pack-stone { width: 42px; height: 42px; }
+}
 /* One line of what there is to know at a glance. */
 .atlas-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-family: var(--font-head, serif); font-size: 13px; }
 .atlas-own { display: inline-flex; gap: 5px; margin-left: auto; }
@@ -124,13 +130,13 @@
 /* A short screen (a phone on its side): the panel of the place picked does not follow it about, where it would
    run under the buttons in the corner and off the bottom, but keeps to the left edge, as tall as the screen
    allows, and scrolls. What a stone carries stands out to its right. */
-@media (max-height: 520px) and (min-width: 761px) {
-  .atlas-panel-at { transform: translate(8px, 8px) !important; }
-  .atlas-panel { max-height: calc(100dvh / var(--ui-z, 1) - 16px); overflow-y: auto; overscroll-behavior: contain; }
+@media (max-height: 520px) and (min-width: 561px) {
+  .atlas-panel-at { transform: translate(8px, 62px) !important; }
+  .atlas-panel { max-height: calc(100dvh / var(--ui-z, 1) - 70px); overflow-y: auto; overscroll-behavior: contain; }
   .atlas-panel-at.left .atlas-stone-card { left: calc(100% + 8px); right: auto; }
 }
 /* A narrow screen: the title to one side, and what a stone carries under the panel, not beside it. */
-@media (max-width: 760px) {
+@media (max-width: 560px), (max-width: 760px) and (min-height: 521px) {
   .atlas-top { top: 58px; }
   .atlas-sea { left: 8px; right: 8px; width: auto; top: 58px; }
   .atlas-stone-card, .atlas-panel-at.left .atlas-stone-card { left: 0; right: auto; top: calc(100% + 6px); width: 100%; }

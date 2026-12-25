@@ -28,6 +28,8 @@ export interface Lens {
   reach: number;
   /** Where on screen what is framed must fit: SHOT_BOX unless the fight's panels say otherwise. */
   box?: Box;
+  /** How far up the picture is moved to clear what covers the foot of the view, as a share of its height (WorldRenderer setClear). */
+  rise?: number;
 }
 
 /** Something a shot takes in: where its feet are, and how tall it stands there. */
@@ -55,6 +57,8 @@ export const SHOT_MAX = 4;
 export function placeEye(cam: THREE.PerspectiveCamera, target: THREE.Vector3, dist: number, lens: Lens) {
   cam.fov = lens.fov;
   cam.aspect = lens.aspect;
+  if (lens.rise) cam.setViewOffset(lens.aspect, 1, 0, lens.rise, lens.aspect, 1);
+  else cam.clearViewOffset();
   cam.updateProjectionMatrix();
   const reach = dist * lens.reach;
   const flat = reach * Math.cos(lens.pitch);
